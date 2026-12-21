@@ -1,0 +1,123 @@
+package com.frameflow.studio.core.designsystem.icon
+
+import androidx.annotation.DrawableRes
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.frameflow.studio.core.designsystem.R
+
+/** A bundled thin-line icon (Material Symbols Rounded, weight 300). */
+@Immutable
+@JvmInline
+value class FfIcon(@param:DrawableRes val resId: Int)
+
+@Composable
+fun FfIconImage(
+    icon: FfIcon,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
+    Icon(painterResource(icon.resId), contentDescription, modifier, tint)
+}
+
+object FfIcons {
+    // Navigation
+    val Home = FfIcon(R.drawable.ff_ic_home)
+    val HomeSelected = FfIcon(R.drawable.ff_ic_home_filled)
+    val Projects = FfIcon(R.drawable.ff_ic_folder)
+    val ProjectsSelected = FfIcon(R.drawable.ff_ic_folder_filled)
+    val AiStudio = FfIcon(R.drawable.ff_ic_wand_stars)
+    val AiStudioSelected = FfIcon(R.drawable.ff_ic_wand_stars_filled)
+    val Templates = FfIcon(R.drawable.ff_ic_space_dashboard)
+    val TemplatesSelected = FfIcon(R.drawable.ff_ic_space_dashboard_filled)
+    val Settings = FfIcon(R.drawable.ff_ic_settings)
+    val SettingsSelected = FfIcon(R.drawable.ff_ic_settings_filled)
+
+    // General actions
+    val Add = FfIcon(R.drawable.ff_ic_add)
+    val Back = FfIcon(R.drawable.ff_ic_arrow_back)
+    val ChevronRight = FfIcon(R.drawable.ff_ic_chevron_right)
+    val ExpandMore = FfIcon(R.drawable.ff_ic_keyboard_arrow_down)
+    val More = FfIcon(R.drawable.ff_ic_more_vert)
+    val Close = FfIcon(R.drawable.ff_ic_close)
+    val Check = FfIcon(R.drawable.ff_ic_check)
+    val Search = FfIcon(R.drawable.ff_ic_search)
+    val Sort = FfIcon(R.drawable.ff_ic_sort)
+    val Tune = FfIcon(R.drawable.ff_ic_tune)
+    val Info = FfIcon(R.drawable.ff_ic_info)
+    val Lock = FfIcon(R.drawable.ff_ic_lock)
+    val Warning = FfIcon(R.drawable.ff_ic_warning)
+    val Error = FfIcon(R.drawable.ff_ic_error)
+    val History = FfIcon(R.drawable.ff_ic_history)
+    val Undo = FfIcon(R.drawable.ff_ic_undo)
+    val Delete = FfIcon(R.drawable.ff_ic_delete)
+    val DeleteForever = FfIcon(R.drawable.ff_ic_delete_forever)
+    val Restore = FfIcon(R.drawable.ff_ic_restore_from_trash)
+    val Edit = FfIcon(R.drawable.ff_ic_edit)
+    val Duplicate = FfIcon(R.drawable.ff_ic_content_copy)
+    val Share = FfIcon(R.drawable.ff_ic_ios_share)
+    val FileOpen = FfIcon(R.drawable.ff_ic_file_open)
+    val Download = FfIcon(R.drawable.ff_ic_download)
+    val Link = FfIcon(R.drawable.ff_ic_link)
+    val OpenInNew = FfIcon(R.drawable.ff_ic_open_in_new)
+    val Schedule = FfIcon(R.drawable.ff_ic_schedule)
+    val Draft = FfIcon(R.drawable.ff_ic_draft)
+    val Refresh = FfIcon(R.drawable.ff_ic_refresh)
+
+    // Media
+    val Movie = FfIcon(R.drawable.ff_ic_movie)
+    val Image = FfIcon(R.drawable.ff_ic_image)
+    val Video = FfIcon(R.drawable.ff_ic_videocam)
+    val Album = FfIcon(R.drawable.ff_ic_photo_library)
+    val Play = FfIcon(R.drawable.ff_ic_play_arrow)
+    val Pause = FfIcon(R.drawable.ff_ic_pause)
+    val VolumeOn = FfIcon(R.drawable.ff_ic_volume_up)
+    val VolumeOff = FfIcon(R.drawable.ff_ic_volume_off)
+    val NewVideo = FfIcon(R.drawable.ff_ic_video_camera_back_add)
+    val NewPhoto = FfIcon(R.drawable.ff_ic_add_photo_alternate)
+
+    // Tools
+    val AutoEdit = FfIcon(R.drawable.ff_ic_wand_shine)
+    val AiVideo = FfIcon(R.drawable.ff_ic_movie_edit)
+    val AiPhoto = FfIcon(R.drawable.ff_ic_photo_auto_merge)
+    val Trim = FfIcon(R.drawable.ff_ic_content_cut)
+    val Crop = FfIcon(R.drawable.ff_ic_crop)
+    val Compress = FfIcon(R.drawable.ff_ic_compress)
+    val Speed = FfIcon(R.drawable.ff_ic_speed)
+    val Music = FfIcon(R.drawable.ff_ic_music_note)
+    val Text = FfIcon(R.drawable.ff_ic_text_fields)
+    val Transition = FfIcon(R.drawable.ff_ic_transition_fade)
+    val Animation = FfIcon(R.drawable.ff_ic_animation)
+
+    // AI features
+    val SceneDetection = FfIcon(R.drawable.ff_ic_auto_awesome_motion)
+    val SmartCrop = FfIcon(R.drawable.ff_ic_crop_free)
+    val Captions = FfIcon(R.drawable.ff_ic_closed_caption)
+    val BackgroundRemove = FfIcon(R.drawable.ff_ic_background_dot_large)
+    val BackgroundReplace = FfIcon(R.drawable.ff_ic_background_replace)
+    val Enhance = FfIcon(R.drawable.ff_ic_hdr_auto)
+    val Upscale = FfIcon(R.drawable.ff_ic_high_res)
+    val ObjectRemove = FfIcon(R.drawable.ff_ic_ink_eraser)
+    val Portrait = FfIcon(R.drawable.ff_ic_face)
+    val SpeechToText = FfIcon(R.drawable.ff_ic_speech_to_text)
+    val Voiceover = FfIcon(R.drawable.ff_ic_record_voice_over)
+    val MusicGeneration = FfIcon(R.drawable.ff_ic_library_music)
+    val ImageGeneration = FfIcon(R.drawable.ff_ic_imagesmode)
+    val PhotoToVideo = FfIcon(R.drawable.ff_ic_animated_images)
+    val VideoGeneration = FfIcon(R.drawable.ff_ic_smart_display)
+
+    // Settings
+    val Appearance = FfIcon(R.drawable.ff_ic_palette)
+    val Language = FfIcon(R.drawable.ff_ic_language)
+    val VideoSettings = FfIcon(R.drawable.ff_ic_video_settings)
+    val Storage = FfIcon(R.drawable.ff_ic_hard_drive)
+    val Privacy = FfIcon(R.drawable.ff_ic_shield)
+    val Help = FfIcon(R.drawable.ff_ic_help)
+    val Licence = FfIcon(R.drawable.ff_ic_description)
+    val BugReport = FfIcon(R.drawable.ff_ic_bug_report)
+}

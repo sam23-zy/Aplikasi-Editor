@@ -1,0 +1,93 @@
+# Material Symbols Rounded (weight 300) bundled as vector drawables.
+# One symbol name per line; add "fill" to also bundle the filled variant.
+# Regenerate: python3 tools/icons/convert_material_symbols.py <svg-300 package>/rounded
+
+# Navigation
+home fill
+folder fill
+wand_stars fill
+space_dashboard fill
+settings fill
+
+# General actions
+add
+arrow_back
+chevron_right
+keyboard_arrow_down
+more_vert
+close
+check
+search
+sort
+tune
+info
+lock
+warning
+error
+history
+undo
+delete
+delete_forever
+restore_from_trash
+edit
+content_copy
+ios_share
+file_open
+download
+link
+open_in_new
+schedule
+draft
+refresh
+
+# Media
+movie
+image
+videocam
+photo_library
+play_arrow
+pause
+volume_up
+volume_off
+video_camera_back_add
+add_photo_alternate
+
+# Tools
+wand_shine
+movie_edit
+photo_auto_merge
+content_cut
+crop
+compress
+speed
+music_note
+text_fields
+transition_fade
+animation
+
+# AI features
+auto_awesome_motion
+crop_free
+closed_caption
+background_dot_large
+background_replace
+hdr_auto
+high_res
+ink_eraser
+face
+speech_to_text
+record_voice_over
+library_music
+imagesmode
+animated_images
+smart_display
+
+# Settings
+palette
+language
+video_settings
+hard_drive
+shield
+help
+description
+bug_report

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ff_cd_back">Back</string>
+    <string name="ff_cd_clear_search">Clear search</string>
+    <string name="ff_cd_close">Close</string>
+    <string name="ff_cd_more">More options</string>
+</resources>

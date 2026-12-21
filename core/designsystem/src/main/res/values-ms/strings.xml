@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ff_cd_back">Kembali</string>
+    <string name="ff_cd_clear_search">Kosongkan carian</string>
+    <string name="ff_cd_close">Tutup</string>
+    <string name="ff_cd_more">Lagi pilihan</string>
+</resources>

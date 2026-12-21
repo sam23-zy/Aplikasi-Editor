@@ -1,0 +1,86 @@
+plugins {
+    alias(libs.plugins.frameflow.android.application)
+    alias(libs.plugins.frameflow.android.compose)
+    alias(libs.plugins.frameflow.hilt)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "com.frameflow.studio"
+
+    defaultConfig {
+        applicationId = "com.frameflow.studio"
+        // CI passes the run number so every published preview build can be
+        // installed over the previous one.
+        versionCode = providers.gradleProperty("frameflow.versionCode").orNull?.toIntOrNull() ?: 1
+        versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        // Public test key for preview builds only. Play releases are signed with
+        // a private upload key that is never committed.
+        create("preview") {
+            storeFile = file("preview.keystore")
+            storePassword = "frameflow-preview"
+            keyAlias = "preview"
+            keyPassword = "frameflow-preview"
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("preview")
+            matchingFallbacks += listOf("release")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":core:common"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:ui"))
+    implementation(project(":core:data"))
+    implementation(project(":core:media"))
+    implementation(project(":feature:home"))
+    implementation(project(":feature:gallery"))
+    implementation(project(":feature:projects"))
+    implementation(project(":feature:editor"))
+    implementation(project(":feature:aistudio"))
+    implementation(project(":feature:templates"))
+    implementation(project(":feature:settings"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.core)
+
+    testImplementation(libs.kotlinx.coroutines.test)
+}

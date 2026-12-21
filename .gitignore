@@ -1,0 +1,22 @@
+# Gradle / build
+.gradle/
+build/
+.kotlin/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Release signing material must never be committed.
+# (app/preview.keystore is a public test key used only for CI preview builds.)
+*.jks
+release.keystore
+keystore.properties
+
+# Agent scratch
+.superpowers/

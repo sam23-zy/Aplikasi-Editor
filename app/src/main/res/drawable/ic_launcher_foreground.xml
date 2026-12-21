@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FRAMEFLOW mark: an "F" built from three rounded timeline clips. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stem -->
+    <path
+        android:fillColor="#F4F4F5"
+        android:pathData="M38,35h4a4,4 0,0 1,4 4v30a4,4 0,0 1,-4 4h-4a4,4 0,0 1,-4 -4v-30a4,4 0,0 1,4 -4z" />
+    <!-- Top clip (accent) -->
+    <path
+        android:fillColor="#E8B14A"
+        android:pathData="M53,35h18a4,4 0,0 1,4 4v0a4,4 0,0 1,-4 4h-18a4,4 0,0 1,-4 -4v0a4,4 0,0 1,4 -4z" />
+    <!-- Middle clip -->
+    <path
+        android:fillColor="#F4F4F5"
+        android:pathData="M53,50h10a4,4 0,0 1,4 4v0a4,4 0,0 1,-4 4h-10a4,4 0,0 1,-4 -4v0a4,4 0,0 1,4 -4z" />
+</vector>

@@ -4,10 +4,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -53,5 +56,40 @@ class NavigationTest {
         compose.onNode(hasText("FRAMEFLOW") and isHeading()).assertIsDisplayed()
     }
 
+    @Test
+    fun newVideoOnHomeOpensTheGalleryAndBackReturns() {
+        compose.onNode(hasText("New video") and isButton).performClick()
+        compose.onNode(hasText("New video") and isHeading()).assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        compose.onNode(hasText("FRAMEFLOW") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun newPhotoOnHomeOpensTheGalleryForOnePhoto() {
+        compose.onNode(hasText("New photo") and isButton).performClick()
+
+        compose.onNode(hasText("New photo") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun theTemplatesToolOpensTheTemplatesTab() {
+        compose.onNode(hasText("Templates") and isButton).performScrollTo().performClick()
+
+        compose.onNode(hasText("Templates") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Templates") and isTab).assertIsSelected()
+    }
+
+    @Test
+    fun anAiToolLeadsToAiStudio() {
+        compose.onNode(hasText("AI video") and isButton).performScrollTo().performClick()
+        compose.onNodeWithText("Open AI Studio").performClick()
+
+        compose.onNode(hasText("AI Studio") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("AI Studio") and isTab).assertIsSelected()
+    }
+
     private val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+    private val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 }

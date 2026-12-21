@@ -10,6 +10,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
 import com.frameflow.studio.feature.editor.navigation.editorScreen
@@ -20,6 +21,7 @@ import com.frameflow.studio.feature.gallery.navigation.galleryScreen
 import com.frameflow.studio.feature.gallery.navigation.navigateToGallery
 import com.frameflow.studio.feature.home.navigation.HomeRoute
 import com.frameflow.studio.feature.home.navigation.homeScreen
+import com.frameflow.studio.feature.projects.navigation.ProjectsRoute
 import com.frameflow.studio.feature.projects.navigation.projectsScreen
 import com.frameflow.studio.feature.settings.navigation.settingsScreen
 import com.frameflow.studio.feature.templates.navigation.templatesScreen
@@ -37,7 +39,15 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
         popEnterTransition = { fadeIn(tween(TRANSITION_MS)) },
         popExitTransition = { fadeOut(tween(TRANSITION_MS)) },
     ) {
-        homeScreen()
+        homeScreen(
+            onNewVideo = { navController.navigateToGallery(GalleryMode.NEW_VIDEO_PROJECT) },
+            onNewPhoto = { navController.navigateToGallery(GalleryMode.NEW_PHOTO_PROJECT) },
+            onOpenProject = { projectId, skipped -> navController.navigateToEditor(projectId, skipped) },
+            onSeeAllProjects = { navController.navigateToProjects(ProjectFilter.ALL) },
+            onOpenDrafts = { navController.navigateToProjects(ProjectFilter.DRAFTS) },
+            onOpenTemplates = { navController.navigateToTopLevel(TopLevelDestination.TEMPLATES) },
+            onOpenAiStudio = { navController.navigateToTopLevel(TopLevelDestination.AI_STUDIO) },
+        )
         projectsScreen()
         aiStudioScreen()
         templatesScreen()
@@ -61,6 +71,17 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.navigateToGallery(mode, projectId, assetId)
             },
         )
+    }
+}
+
+/**
+ * Opens the Projects tab on [filter], as a fresh list: the tab's last search and scroll give
+ * way to what was asked for.
+ */
+fun NavController.navigateToProjects(filter: ProjectFilter) {
+    navigate(ProjectsRoute(filter)) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
     }
 }
 

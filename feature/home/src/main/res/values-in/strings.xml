@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_new_video">Video baru</string>
+    <string name="home_new_photo">Foto baru</string>
+    <string name="home_resume_title">Lanjutkan mengedit</string>
+    <string name="home_resume">Lanjutkan</string>
+    <string name="home_resume_dismiss">Abaikan</string>
+    <string name="home_tools">Alat</string>
+    <string name="home_tool_import">Impor</string>
+    <string name="home_tool_auto_edit">Auto Edit</string>
+    <string name="home_tool_ai_video">Video AI</string>
+    <string name="home_tool_ai_photo">Foto AI</string>
+    <string name="home_tool_templates">Template</string>
+    <string name="home_tool_trim">Pangkas</string>
+    <string name="home_tool_speed">Kecepatan</string>
+    <string name="home_tool_compress">Kompres</string>
+    <string name="home_tool_soon">Segera</string>
+    <string name="home_tool_coming">%1$s akan hadir di Fase %2$d.</string>
+    <string name="home_open_ai_studio">Buka AI Studio</string>
+    <string name="home_recent">Terbaru</string>
+    <string name="home_see_all">Lihat semua</string>
+    <string name="home_recent_empty">Belum ada proyek. Mulai video atau foto baru; pekerjaan Anda tersimpan di sini secara otomatis.</string>
+    <string name="home_drafts">Draf</string>
+    <string name="home_project_photo">Foto</string>
+    <string name="home_edited_just_now">Baru saja</string>
+    <string name="home_recent_details">%1$s · %2$s</string>
+    <string name="home_import_reading">Membaca %1$d dari %2$d</string>
+    <string name="home_import_creating">Membuat proyek…</string>
+    <string name="home_import_cancel">Batal</string>
+    <string name="home_message_nothing_imported">Tidak ada file yang dapat dibuka. Coba file lain.</string>
+    <string name="home_message_import_failed">Proyek tidak dapat disimpan. Kosongkan sebagian ruang lalu coba lagi.</string>
+    <string name="home_message_no_file_picker">Perangkat ini tidak memiliki pemilih file.</string>
+</resources>

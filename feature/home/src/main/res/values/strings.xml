@@ -1,4 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_wordmark" translatable="false">FRAMEFLOW</string>
+    <string name="home_new_video">New video</string>
+    <string name="home_new_photo">New photo</string>
+    <string name="home_resume_title">Continue editing</string>
+    <string name="home_resume">Resume</string>
+    <string name="home_resume_dismiss">Dismiss</string>
+    <string name="home_tools">Tools</string>
+    <string name="home_tool_import">Import</string>
+    <string name="home_tool_auto_edit">Auto Edit</string>
+    <string name="home_tool_ai_video">AI video</string>
+    <string name="home_tool_ai_photo">AI photo</string>
+    <string name="home_tool_templates">Templates</string>
+    <string name="home_tool_trim">Trim</string>
+    <string name="home_tool_speed">Speed</string>
+    <string name="home_tool_compress">Compress</string>
+    <string name="home_tool_soon">Soon</string>
+    <!-- %1$s is a tool name, %2$d the development phase that brings it. -->
+    <string name="home_tool_coming">%1$s is coming in Phase %2$d.</string>
+    <string name="home_open_ai_studio">Open AI Studio</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_recent_empty">No projects yet. Start a new video or photo; your work is saved here as you go.</string>
+    <string name="home_drafts">Drafts</string>
+    <string name="home_project_photo">Photo</string>
+    <string name="home_edited_just_now">Just now</string>
+    <!-- When a project was last edited, then its length (or "Photo"). -->
+    <string name="home_recent_details">%1$s · %2$s</string>
+    <string name="home_import_reading">Reading %1$d of %2$d</string>
+    <string name="home_import_creating">Creating project…</string>
+    <string name="home_import_cancel">Cancel</string>
+    <string name="home_message_nothing_imported">None of these files could be opened. Try other files.</string>
+    <string name="home_message_import_failed">Couldn\'t save the project. Free up some space and try again.</string>
+    <string name="home_message_no_file_picker">This device has no file picker.</string>
 </resources>

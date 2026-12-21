@@ -55,6 +55,9 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
     /** Thrown by every session save while set, as a full disk would. */
     var saveFailure: Exception? = null
 
+    /** Thrown by [createProject] while set, as a full disk would. */
+    var createFailure: Exception? = null
+
     private var nextId = 0
 
     fun newId(): String = "p${++nextId}"
@@ -86,6 +89,7 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         settings: AppSettings,
         name: String?,
     ): String {
+        createFailure?.let { throw it }
         val id = newId()
         val aspect = when (type) {
             ProjectType.VIDEO -> CanvasRules.resolveAspect(settings.defaultAspect, assets)
@@ -174,7 +178,6 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
     override suspend fun exportTo(id: String, out: OutputStream) {
         val entry = requireNotNull(entries.value[id]) { "Unknown project $id" }
         out.write(ProjectFileCodec.encode(entry.document, now).toByteArray())
-        modify(id) { it.copy(exportedAt = now) }
     }
 
     override suspend fun importFrom(input: InputStream): String {

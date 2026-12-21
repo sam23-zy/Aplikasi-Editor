@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="templates_title">Templates</string>
+    <string name="templates_category_trending">Trending</string>
+    <string name="templates_category_cinematic">Cinematic</string>
+    <string name="templates_category_gaming">Gaming</string>
+    <string name="templates_category_travel">Travel</string>
+    <string name="templates_category_social_media">Social Media</string>
+    <string name="templates_category_business">Business</string>
+    <string name="templates_category_photography">Photography</string>
+    <string name="templates_category_birthday">Birthday</string>
+    <string name="templates_category_slideshow">Slideshow</string>
+    <string name="templates_category_intro_outro">Intro &amp; Outro</string>
+    <string name="templates_arrive">%1$s templates arrive in Phase %2$d</string>
+    <string name="templates_explained">The template library comes with Auto Edit: choose a style, add your clips, and FRAMEFLOW cuts them to fit.</string>
 </resources>

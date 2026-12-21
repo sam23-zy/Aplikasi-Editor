@@ -1,15 +1,201 @@
 package com.frameflow.studio.feature.aistudio
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.frameflow.studio.core.designsystem.component.FfChip
+import com.frameflow.studio.core.designsystem.component.FfEmptyState
+import com.frameflow.studio.core.designsystem.component.FfSectionHeader
+import com.frameflow.studio.core.designsystem.component.FfTag
+import com.frameflow.studio.core.designsystem.component.FfTagStyle
 import com.frameflow.studio.core.designsystem.component.FfTopBar
+import com.frameflow.studio.core.designsystem.icon.FfIconImage
+import com.frameflow.studio.core.designsystem.icon.FfIcons
+import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.ai.AiFeatureState
+import com.frameflow.studio.core.model.ai.AiFeatureStatus
 
+/** Wide enough for the English status tags, so the legend's explanations line up. */
+private val LEGEND_TAG_WIDTH = 124.dp
+
+/** AI Studio, bound to its [AiStudioViewModel]. */
 @Composable
-internal fun AiStudioScreen(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize()) {
+internal fun AiStudioScreen(viewModel: AiStudioViewModel) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    AiStudioContent(state = state, onFilterChange = viewModel::setFilter)
+}
+
+/**
+ * Every planned AI feature with its honest status: what works, what is being built (and in
+ * which phase), and what is built but waits for an AI service.
+ */
+@Composable
+internal fun AiStudioContent(
+    state: AiStudioUiState,
+    onFilterChange: (AiFeatureStatus?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = FrameflowTheme.spacing
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(FrameflowTheme.colors.canvas)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+    ) {
         FfTopBar(title = stringResource(R.string.ai_studio_title), large = true)
+        if (!state.loaded) return@Column
+        StatusFilters(state, onFilterChange, Modifier.padding(top = spacing.xs))
+        val filter = state.filter
+        if (state.groups.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                FfEmptyState(
+                    icon = FfIcons.AiStudio,
+                    title = stringResource(filter?.emptyTitle ?: R.string.ai_empty_all_title),
+                    message = filter?.let { stringResource(it.emptyMessage) },
+                    actionLabel = filter?.let { stringResource(R.string.ai_show_all) },
+                    onAction = filter?.let { { onFilterChange(null) } },
+                )
+            }
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = spacing.xxl)) {
+            item(key = "legend", contentType = "legend") { Legend(Modifier.padding(top = spacing.lg)) }
+            state.groups.forEach { group ->
+                item(key = group.category.name, contentType = "header") {
+                    FfSectionHeader(title = stringResource(group.category.title))
+                }
+                items(group.features, key = { it.id.name }, contentType = { "feature" }) { feature ->
+                    FeatureRow(feature)
+                }
+            }
+        }
     }
 }
+
+@Composable
+private fun StatusFilters(state: AiStudioUiState, onFilterChange: (AiFeatureStatus?) -> Unit, modifier: Modifier = Modifier) {
+    val spacing = FrameflowTheme.spacing
+    Row(
+        modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = spacing.screen)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        FfChip(
+            text = stringResource(R.string.ai_filter_all),
+            selected = state.filter == null,
+            onClick = { onFilterChange(null) },
+            count = state.total,
+        )
+        AiFeatureStatus.entries.forEach { status ->
+            FfChip(
+                text = stringResource(status.label),
+                selected = state.filter == status,
+                onClick = { onFilterChange(status) },
+                count = state.counts[status] ?: 0,
+            )
+        }
+    }
+}
+
+/** What each status means, read as one line per status. */
+@Composable
+private fun Legend(modifier: Modifier = Modifier) {
+    val spacing = FrameflowTheme.spacing
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        AiFeatureStatus.entries.forEach { status ->
+            Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
+                Box(Modifier.widthIn(min = LEGEND_TAG_WIDTH)) {
+                    FfTag(text = stringResource(status.label), style = status.tagStyle)
+                }
+                Text(
+                    text = stringResource(status.meaning),
+                    modifier = Modifier.weight(1f).padding(start = spacing.sm),
+                    style = FrameflowTheme.typography.bodySmall,
+                    color = FrameflowTheme.colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+/** Icon, name, what it does, then its status and where it runs; read as one item. */
+@Composable
+private fun FeatureRow(feature: AiFeatureState, modifier: Modifier = Modifier) {
+    val colors = FrameflowTheme.colors
+    val spacing = FrameflowTheme.spacing
+    val available = feature.status == AiFeatureStatus.AVAILABLE
+    Row(
+        modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = spacing.screen, vertical = spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
+    ) {
+        FfIconImage(
+            icon = feature.id.icon,
+            contentDescription = null,
+            modifier = Modifier.padding(top = 1.dp).size(22.dp),
+            tint = if (available) colors.textPrimary else colors.textTertiary,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(feature.id.title), style = FrameflowTheme.typography.body, color = colors.textPrimary)
+            Text(
+                text = stringResource(feature.id.description),
+                style = FrameflowTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+            Row(Modifier.padding(top = spacing.sm), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                FfTag(
+                    text = if (feature.status == AiFeatureStatus.IN_DEVELOPMENT) {
+                        stringResource(R.string.ai_status_in_development_phase, feature.id.targetPhase)
+                    } else {
+                        stringResource(feature.status.label)
+                    },
+                    style = feature.status.tagStyle,
+                )
+                FfTag(text = stringResource(feature.id.requirement.label), style = FfTagStyle.Outline)
+            }
+        }
+    }
+}
+
+/** The accent only for what works; quiet for the rest. */
+private val AiFeatureStatus.tagStyle: FfTagStyle
+    get() = when (this) {
+        AiFeatureStatus.AVAILABLE -> FfTagStyle.Accent
+        AiFeatureStatus.IN_DEVELOPMENT -> FfTagStyle.Muted
+        AiFeatureStatus.REQUIRES_API -> FfTagStyle.Neutral
+    }

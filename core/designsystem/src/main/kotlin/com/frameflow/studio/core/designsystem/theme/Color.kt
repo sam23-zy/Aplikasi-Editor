@@ -23,6 +23,8 @@ data class FfColors(
     val textSecondary: Color,
     val textTertiary: Color,
     val accent: Color,
+    /** The accent where it colours small text; darker than [accent] in light so it stays readable. */
+    val accentText: Color,
     val onAccent: Color,
     val danger: Color,
     /** Primary buttons are monochrome: the reverse of the canvas. */
@@ -42,6 +44,7 @@ val DarkFfColors = FfColors(
     textSecondary = Color(0xFFA0A0A8),
     textTertiary = Color(0xFF6C6C74),
     accent = Color(0xFFE8B14A),
+    accentText = Color(0xFFE8B14A),
     onAccent = Color(0xFF1C1405),
     danger = Color(0xFFE5484D),
     primaryButton = Color(0xFFEDEDEF),
@@ -59,7 +62,8 @@ val LightFfColors = FfColors(
     textPrimary = Color(0xFF111113),
     textSecondary = Color(0xFF5E5E66),
     textTertiary = Color(0xFF8D8D95),
-    accent = Color(0xFFA9690C),
+    accent = Color(0xFFA3650B),
+    accentText = Color(0xFF8C5308),
     onAccent = Color(0xFFFFFFFF),
     danger = Color(0xFFD7262C),
     primaryButton = Color(0xFF111113),

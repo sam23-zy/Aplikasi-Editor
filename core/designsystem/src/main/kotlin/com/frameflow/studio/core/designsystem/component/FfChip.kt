@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.frameflow.studio.core.designsystem.theme.FfColors
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 
 /** A filter chip. Selected chips are filled with a neutral surface, never with colour. */
@@ -27,13 +28,13 @@ fun FfChip(
     modifier: Modifier = Modifier,
     count: Int? = null,
 ) {
-    val colors = FrameflowTheme.colors
+    val colors = FrameflowTheme.colors.chipColors(selected)
     val shape = FrameflowTheme.shapes.small
     Row(
         modifier = modifier
             .clip(shape)
-            .background(if (selected) colors.surface3 else Color.Transparent)
-            .border(1.dp, if (selected) colors.surface3 else colors.hairline, shape)
+            .background(colors.background)
+            .border(1.dp, colors.border, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 34.dp)
             .padding(horizontal = 12.dp),
@@ -42,7 +43,7 @@ fun FfChip(
         Text(
             text = text,
             style = FrameflowTheme.typography.label,
-            color = if (selected) colors.textPrimary else colors.textSecondary,
+            color = colors.label,
             maxLines = 1,
         )
         if (count != null) {
@@ -50,8 +51,17 @@ fun FfChip(
             Text(
                 text = count.toString(),
                 style = FrameflowTheme.typography.numeric,
-                color = colors.textTertiary,
+                color = colors.count,
             )
         }
     }
+}
+
+internal data class ChipColors(val background: Color, val border: Color, val label: Color, val count: Color)
+
+/** A chip's colours; an unselected chip is transparent on the canvas. */
+internal fun FfColors.chipColors(selected: Boolean): ChipColors = if (selected) {
+    ChipColors(background = surface3, border = surface3, label = textPrimary, count = textSecondary)
+} else {
+    ChipColors(background = Color.Transparent, border = hairline, label = textSecondary, count = textSecondary)
 }

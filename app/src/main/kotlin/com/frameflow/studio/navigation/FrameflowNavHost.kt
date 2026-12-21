@@ -10,6 +10,11 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
+import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
+import com.frameflow.studio.feature.editor.navigation.editorScreen
+import com.frameflow.studio.feature.editor.navigation.navigateToEditor
+import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
+import com.frameflow.studio.feature.gallery.navigation.galleryScreen
 import com.frameflow.studio.feature.home.navigation.HomeRoute
 import com.frameflow.studio.feature.home.navigation.homeScreen
 import com.frameflow.studio.feature.projects.navigation.projectsScreen
@@ -34,6 +39,18 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
         aiStudioScreen()
         templatesScreen()
         settingsScreen()
+        galleryScreen(
+            onClose = { navController.popBackStack() },
+            onOpenEditor = { projectId, skipped ->
+                // Back from the new project goes where the gallery was opened from, not to the gallery.
+                navController.navigateToEditor(projectId, skipped) { popUpTo<GalleryRoute> { inclusive = true } }
+            },
+            onFinished = { skipped ->
+                navController.previousBackStackEntry?.savedStateHandle?.set(IMPORT_SKIPPED_RESULT, skipped)
+                navController.popBackStack()
+            },
+        )
+        editorScreen(onBack = { navController.popBackStack() })
     }
 }
 

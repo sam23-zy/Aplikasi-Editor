@@ -73,6 +73,10 @@ class ProjectSession(
     @Volatile
     private var closing = false
 
+    /** False once [close] has been called. */
+    val isOpen: Boolean
+        get() = !closing
+
     /** Changes the project content. [structural] = false for view state that is not content. */
     fun edit(structural: Boolean = true, transform: (ProjectDocument) -> ProjectDocument) {
         if (closing) return

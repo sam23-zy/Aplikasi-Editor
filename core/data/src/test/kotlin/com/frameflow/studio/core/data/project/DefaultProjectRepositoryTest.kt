@@ -18,6 +18,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -59,6 +61,19 @@ class DefaultProjectRepositoryTest {
     )
 
     private val settings = AppSettings()
+
+    @Test
+    fun activeSession_isTheOpenSessionUntilItIsClosed() = runTest {
+        val repository = repository()
+        val id = repository.createProject(ProjectType.VIDEO, listOf(testVideo("v1")), settings)
+        assertNull(repository.activeSession(id))
+
+        val session = repository.openSession(id, backgroundScope)
+        assertSame(session, repository.activeSession(id))
+
+        session.close()
+        assertNull(repository.activeSession(id))
+    }
 
     @Test
     fun createProject_isListedWithClipsDurationAndADocumentFile() = runTest {

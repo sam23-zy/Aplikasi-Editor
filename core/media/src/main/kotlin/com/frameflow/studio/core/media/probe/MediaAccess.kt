@@ -1,7 +1,7 @@
 package com.frameflow.studio.core.media.probe
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import com.frameflow.studio.core.common.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
@@ -21,7 +21,7 @@ class AndroidMediaAccess @Inject constructor(
 
     override suspend fun isReadable(uri: String): Boolean = withContext(io) {
         try {
-            context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.use { true } ?: false
+            context.contentResolver.openFileDescriptor(uri.toUri(), "r")?.use { true } ?: false
         } catch (_: IOException) {
             false
         } catch (_: SecurityException) {

@@ -55,6 +55,12 @@ interface ProjectRepository {
      */
     suspend fun openSession(id: String, scope: CoroutineScope): ProjectSession
 
+    /**
+     * The session already open for [id], or null. Change an open project through it, so the
+     * screen editing it sees the change and nothing is written behind its back.
+     */
+    fun activeSession(id: String): ProjectSession?
+
     suspend fun markOpened(id: String)
 
     /** Restore points, newest first. */

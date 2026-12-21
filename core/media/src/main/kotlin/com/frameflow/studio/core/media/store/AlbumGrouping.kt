@@ -1,7 +1,7 @@
 package com.frameflow.studio.core.media.store
 
 /** Builds the album list: "All media" first, then folders ordered by their newest item. */
-internal object AlbumGrouping {
+object AlbumGrouping {
 
     fun group(media: List<DeviceMedia>): List<DeviceAlbum> {
         if (media.isEmpty()) return emptyList()

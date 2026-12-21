@@ -140,7 +140,7 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
     override suspend fun openSession(id: String, scope: CoroutineScope): ProjectSession {
         openFailure?.let { throw it }
         val entry = entries.value[id] ?: throw ProjectUnavailableException(id, ProjectUnavailableException.Reason.MISSING)
-        return ProjectSession(
+        val session = ProjectSession(
             initial = entry.document,
             recovered = null,
             scope = scope,
@@ -149,7 +149,15 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
             clock = Clock { now },
             lastSnapshotAtMillis = now,
         )
+        openedSessions += id to session
+        return session
     }
+
+    /** Every session opened, in order: project id to session. */
+    val openedSessions = mutableListOf<Pair<String, ProjectSession>>()
+
+    override fun activeSession(id: String): ProjectSession? =
+        openedSessions.lastOrNull { it.first == id }?.second?.takeIf { it.isOpen }
 
     override suspend fun markOpened(id: String) = modify(id) { it.copy(lastOpenedAt = now) }
 

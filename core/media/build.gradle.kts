@@ -14,6 +14,7 @@ dependencies {
     api(libs.androidx.media3.exoplayer)
     api(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.exifinterface)
     implementation(libs.coil.core)
     implementation(libs.kotlinx.coroutines.android)

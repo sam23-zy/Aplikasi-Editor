@@ -52,9 +52,6 @@ interface MediaStoreSource {
     /** Media of [kinds], newest first, optionally limited to one album. */
     suspend fun query(kinds: Set<MediaKind>, bucketId: String? = null): List<DeviceMedia>
 
-    /** "All media" followed by the device's albums that hold media of [kinds]; empty when there is none. */
-    suspend fun albums(kinds: Set<MediaKind>): List<DeviceAlbum>
-
     /** Emits whenever the device's photos or videos change. */
     fun changes(): Flow<Unit>
 }
@@ -84,8 +81,6 @@ class AndroidMediaStoreSource @Inject constructor(
             emptyList()
         }
     }
-
-    override suspend fun albums(kinds: Set<MediaKind>): List<DeviceAlbum> = AlbumGrouping.group(query(kinds))
 
     override fun changes(): Flow<Unit> = callbackFlow {
         val observer = object : ContentObserver(null) {

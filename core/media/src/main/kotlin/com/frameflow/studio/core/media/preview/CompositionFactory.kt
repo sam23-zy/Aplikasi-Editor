@@ -1,6 +1,8 @@
 package com.frameflow.studio.core.media.preview
 
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -19,6 +21,7 @@ import javax.inject.Inject
  * export will render in a later phase). Clips keep their trims; photos last as long as their
  * clip; every clip is fitted into the project's canvas.
  */
+@OptIn(UnstableApi::class)
 class CompositionFactory @Inject constructor() {
 
     /**

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gallery_title_new_video">Video baharu</string>
+    <string name="gallery_title_new_photo">Foto baharu</string>
+    <string name="gallery_title_add">Tambah media</string>
+    <string name="gallery_title_relink_video">Ganti video yang hilang</string>
+    <string name="gallery_title_relink_photo">Ganti foto yang hilang</string>
+
+    <string name="gallery_tab_video">Video</string>
+    <string name="gallery_tab_photo">Foto</string>
+    <string name="gallery_tab_album">Album</string>
+
+    <string name="gallery_album_all">Semua media</string>
+    <string name="gallery_album_other">Lain-lain</string>
+    <plurals name="gallery_item_count">
+        <item quantity="other">%d item</item>
+    </plurals>
+
+    <string name="gallery_empty_videos">Tiada video</string>
+    <string name="gallery_empty_photos">Tiada foto</string>
+    <string name="gallery_empty_albums">Tiada album</string>
+    <string name="gallery_empty_message">Foto dan video yang disimpan pada peranti ini dipaparkan di sini.</string>
+    <string name="gallery_empty_message_partial">Hanya item yang anda pilih untuk dikongsi dipaparkan di sini. Ketik Urus untuk berkongsi lagi.</string>
+
+    <string name="gallery_partial_banner">FRAMEFLOW hanya boleh melihat item yang anda pilih.</string>
+    <string name="gallery_partial_manage">Urus</string>
+
+    <string name="gallery_permission_title">Benarkan akses kepada foto dan video</string>
+    <string name="gallery_permission_message">FRAMEFLOW menyenaraikannya di sini supaya anda boleh memilih apa yang hendak disunting. Tiada apa-apa dimuat naik, dan fail asal anda tidak pernah diubah.</string>
+    <string name="gallery_permission_allow">Benarkan akses</string>
+    <string name="gallery_permission_blocked">Akses dimatikan. Hidupkan Foto dan video untuk FRAMEFLOW dalam Tetapan.</string>
+    <string name="gallery_permission_settings">Buka tetapan</string>
+    <string name="gallery_use_system_picker">Guna pemilih sistem</string>
+
+    <plurals name="gallery_selected_count">
+        <item quantity="other">%d dipilih</item>
+    </plurals>
+    <string name="gallery_action_create">Cipta</string>
+    <string name="gallery_action_add">Tambah</string>
+    <string name="gallery_action_replace">Ganti</string>
+
+    <string name="gallery_progress_reading">Membaca %1$d daripada %2$d</string>
+    <string name="gallery_progress_creating">Mencipta projek…</string>
+    <string name="gallery_progress_adding">Menambah ke projek…</string>
+    <string name="gallery_progress_checking">Menyemak fail…</string>
+    <string name="gallery_cancel">Batal</string>
+
+    <plurals name="gallery_message_limit">
+        <item quantity="other">Anda boleh memilih sehingga %d item</item>
+    </plurals>
+    <string name="gallery_message_nothing_imported">Tiada satu pun boleh dibuka. Cuba fail lain.</string>
+    <string name="gallery_message_cannot_use">Fail ini tidak boleh menggantikan fail yang hilang. Pilih yang lain.</string>
+    <string name="gallery_message_project_unavailable">Projek ini tidak dapat dibuka sekarang.</string>
+    <string name="gallery_message_import_failed">Projek tidak dapat disimpan. Kosongkan sedikit ruang dan cuba lagi.</string>
+
+    <string name="gallery_preview_select">Pilih</string>
+    <string name="gallery_preview_selected">Dipilih · %d</string>
+    <string name="gallery_cd_close_preview">Tutup pratonton</string>
+    <string name="gallery_cd_play_pause">Main atau jeda</string>
+    <string name="gallery_cd_video">Video, %1$s</string>
+    <string name="gallery_cd_photo">Foto</string>
+    <string name="gallery_cd_selected">Dipilih, nombor %1$d</string>
+    <string name="gallery_cd_not_selected">Tidak dipilih</string>
+    <string name="gallery_cd_preview">Pratonton</string>
+    <string name="gallery_cd_remove">Buang nombor %1$d</string>
+    <string name="gallery_cd_albums">Kembali ke album</string>
+</resources>

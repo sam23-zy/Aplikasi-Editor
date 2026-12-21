@@ -1,0 +1,44 @@
+package com.frameflow.studio.feature.gallery.navigation
+
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import com.frameflow.studio.feature.gallery.GalleryMode
+import com.frameflow.studio.feature.gallery.GalleryScreen
+import com.frameflow.studio.feature.gallery.GalleryViewModel
+import kotlinx.serialization.Serializable
+
+/**
+ * The gallery. [projectId] names the project to add to or relink in; [assetId] the asset a
+ * relink replaces.
+ */
+@Serializable
+data class GalleryRoute(
+    val mode: GalleryMode,
+    val projectId: String? = null,
+    val assetId: String? = null,
+)
+
+fun NavController.navigateToGallery(mode: GalleryMode, projectId: String? = null, assetId: String? = null) {
+    navigate(GalleryRoute(mode, projectId, assetId))
+}
+
+/**
+ * [onOpenEditor] gets a new project and how many picked items could not be read;
+ * [onFinished] how many could not be read when adding or relinking.
+ */
+fun NavGraphBuilder.galleryScreen(
+    onClose: () -> Unit,
+    onOpenEditor: (projectId: String, skipped: Int) -> Unit,
+    onFinished: (skipped: Int) -> Unit,
+) {
+    composable<GalleryRoute> { entry ->
+        val route = entry.toRoute<GalleryRoute>()
+        val viewModel = hiltViewModel<GalleryViewModel, GalleryViewModel.Factory>(
+            creationCallback = { factory -> factory.create(route) },
+        )
+        GalleryScreen(viewModel, onClose, onOpenEditor, onFinished)
+    }
+}

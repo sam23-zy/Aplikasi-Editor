@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gallery_title_new_video">New video</string>
+    <string name="gallery_title_new_photo">New photo</string>
+    <string name="gallery_title_add">Add media</string>
+    <string name="gallery_title_relink_video">Replace missing video</string>
+    <string name="gallery_title_relink_photo">Replace missing photo</string>
+
+    <string name="gallery_tab_video">Video</string>
+    <string name="gallery_tab_photo">Photo</string>
+    <string name="gallery_tab_album">Album</string>
+
+    <string name="gallery_album_all">All media</string>
+    <string name="gallery_album_other">Other</string>
+    <plurals name="gallery_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+
+    <string name="gallery_empty_videos">No videos</string>
+    <string name="gallery_empty_photos">No photos</string>
+    <string name="gallery_empty_albums">No albums</string>
+    <string name="gallery_empty_message">Photos and videos saved on this device appear here.</string>
+    <string name="gallery_empty_message_partial">Only the items you chose to share appear here. Tap Manage to share more.</string>
+
+    <string name="gallery_partial_banner">FRAMEFLOW can see only the items you chose.</string>
+    <string name="gallery_partial_manage">Manage</string>
+
+    <string name="gallery_permission_title">Allow access to photos and videos</string>
+    <string name="gallery_permission_message">FRAMEFLOW lists them here so you can choose what to edit. Nothing is uploaded, and your originals are never changed.</string>
+    <string name="gallery_permission_allow">Allow access</string>
+    <string name="gallery_permission_blocked">Access is turned off. Turn on Photos and videos for FRAMEFLOW in Settings.</string>
+    <string name="gallery_permission_settings">Open settings</string>
+    <string name="gallery_use_system_picker">Use system picker</string>
+
+    <plurals name="gallery_selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="gallery_action_create">Create</string>
+    <string name="gallery_action_add">Add</string>
+    <string name="gallery_action_replace">Replace</string>
+
+    <string name="gallery_progress_reading">Reading %1$d of %2$d</string>
+    <string name="gallery_progress_creating">Creating project…</string>
+    <string name="gallery_progress_adding">Adding to project…</string>
+    <string name="gallery_progress_checking">Checking the file…</string>
+    <string name="gallery_cancel">Cancel</string>
+
+    <plurals name="gallery_message_limit">
+        <item quantity="one">You can choose up to %d item</item>
+        <item quantity="other">You can choose up to %d items</item>
+    </plurals>
+    <string name="gallery_message_nothing_imported">None of these could be opened. Try other files.</string>
+    <string name="gallery_message_cannot_use">This file can\'t replace the missing one. Choose another.</string>
+    <string name="gallery_message_project_unavailable">This project can\'t be opened right now.</string>
+    <string name="gallery_message_import_failed">Couldn\'t save the project. Free up some space and try again.</string>
+
+    <string name="gallery_preview_select">Select</string>
+    <string name="gallery_preview_selected">Selected · %d</string>
+    <string name="gallery_cd_close_preview">Close preview</string>
+    <string name="gallery_cd_play_pause">Play or pause</string>
+    <string name="gallery_cd_video">Video, %1$s</string>
+    <string name="gallery_cd_photo">Photo</string>
+    <string name="gallery_cd_selected">Selected, number %1$d</string>
+    <string name="gallery_cd_not_selected">Not selected</string>
+    <string name="gallery_cd_preview">Preview</string>
+    <string name="gallery_cd_remove">Remove number %1$d</string>
+    <string name="gallery_cd_albums">Back to albums</string>
+</resources>

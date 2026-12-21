@@ -1,0 +1,311 @@
+package com.frameflow.studio.feature.gallery
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.frameflow.studio.core.data.importing.ImportItem
+import com.frameflow.studio.core.data.importing.ImportMediaUseCase
+import com.frameflow.studio.core.data.project.ProjectRepository
+import com.frameflow.studio.core.data.project.ProjectSession
+import com.frameflow.studio.core.data.project.ProjectUnavailableException
+import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.media.store.AlbumGrouping
+import com.frameflow.studio.core.media.store.DeviceAlbum
+import com.frameflow.studio.core.media.store.DeviceMedia
+import com.frameflow.studio.core.media.store.MediaStoreSource
+import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class ImportProgress(val done: Int, val total: Int) {
+    val fraction: Float
+        get() = if (total == 0) 0f else done.toFloat() / total
+}
+
+data class GalleryUiState(
+    val mode: GalleryMode,
+    val tab: GalleryTab = mode.tabs.first(),
+    /** Null until the screen has checked the permission. */
+    val access: MediaAccessLevel? = null,
+    val loading: Boolean = false,
+    val videos: List<DeviceMedia> = emptyList(),
+    val photos: List<DeviceMedia> = emptyList(),
+    val albums: List<DeviceAlbum> = emptyList(),
+    val openAlbum: DeviceAlbum? = null,
+    val albumItems: List<DeviceMedia> = emptyList(),
+    val selection: SelectionState = SelectionState(),
+    /** The picked items in pick order, for the tray. */
+    val selectedItems: List<DeviceMedia> = emptyList(),
+    /** How long the picked items play for: videos at their length, photos at the photo duration. */
+    val totalDurationUs: Long = 0,
+    val importProgress: ImportProgress? = null,
+    val previewItem: DeviceMedia? = null,
+) {
+    val tabs: List<GalleryTab>
+        get() = mode.tabs
+
+    val isImporting: Boolean
+        get() = importProgress != null
+}
+
+sealed interface GalleryEffect {
+    data class OpenEditor(val projectId: String, val skipped: Int) : GalleryEffect
+
+    /** Added or relinked; [skipped] items could not be read. */
+    data class Finished(val skipped: Int) : GalleryEffect
+
+    data class ShowMessage(val message: GalleryMessage) : GalleryEffect
+}
+
+sealed interface GalleryMessage {
+    data class LimitReached(val max: Int) : GalleryMessage
+
+    /** None of the chosen items could be read. */
+    data object NothingImported : GalleryMessage
+
+    /** The chosen file cannot stand in for the missing one. */
+    data object CannotUse : GalleryMessage
+
+    /** The project to add to cannot be opened. */
+    data object ProjectUnavailable : GalleryMessage
+
+    /** Saving the project failed, e.g. the device is out of space. */
+    data object ImportFailed : GalleryMessage
+}
+
+@HiltViewModel(assistedFactory = GalleryViewModel.Factory::class)
+class GalleryViewModel @AssistedInject constructor(
+    @Assisted private val route: GalleryRoute,
+    private val source: MediaStoreSource,
+    private val importer: ImportMediaUseCase,
+    private val repository: ProjectRepository,
+    settings: SettingsRepository,
+) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(route: GalleryRoute): GalleryViewModel
+    }
+
+    private val mode = route.mode
+    private val _uiState = MutableStateFlow(GalleryUiState(mode))
+    val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
+
+    private val _effects = Channel<GalleryEffect>(Channel.BUFFERED)
+    val effects: Flow<GalleryEffect> = _effects.receiveAsFlow()
+
+    private val access = MutableStateFlow<MediaAccessLevel?>(null)
+    private val reloads = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val photoDurationUs = settings.settings.map { it.photoDurationUs }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DEFAULT_PHOTO_DURATION_US)
+    private var library: List<DeviceMedia> = emptyList()
+    private var importJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            access.filterNotNull().collectLatest { level ->
+                if (level.canRead) {
+                    merge(flowOf(Unit), reloads, source.changes()).collectLatest { load() }
+                } else {
+                    showLibrary(emptyList())
+                }
+            }
+        }
+    }
+
+    /** The screen reports what it may read, on start and whenever it comes back to the front. */
+    fun onAccessChanged(level: MediaAccessLevel) {
+        _uiState.update { it.copy(access = level) }
+        // With partial access the user may have shared other items since the last look.
+        if (level == MediaAccessLevel.PARTIAL && access.value == level) reloads.tryEmit(Unit)
+        access.value = level
+    }
+
+    fun selectTab(tab: GalleryTab) {
+        if (tab in mode.tabs) _uiState.update { it.copy(tab = tab) }
+    }
+
+    fun openAlbum(album: DeviceAlbum) {
+        _uiState.update { it.copy(openAlbum = album, albumItems = itemsIn(album)) }
+    }
+
+    fun closeAlbum() {
+        _uiState.update { it.copy(openAlbum = null, albumItems = emptyList()) }
+    }
+
+    /** Picks or unpicks [item]. */
+    fun toggle(item: DeviceMedia) {
+        val state = _uiState.value
+        if (state.isImporting) return
+        when (val result = state.selection.toggle(item.id, mode.maxSelection)) {
+            is SelectionResult.Changed -> {
+                val known = (state.selectedItems + item).associateBy { it.id }
+                updateSelection(result.state) { known[it] }
+            }
+            SelectionResult.LimitReached ->
+                _effects.trySend(GalleryEffect.ShowMessage(GalleryMessage.LimitReached(mode.maxSelection)))
+        }
+    }
+
+    /** Takes [id] out of the selection; the ones after it move up a number. */
+    fun remove(id: Long) {
+        val state = _uiState.value
+        if (state.isImporting) return
+        val known = state.selectedItems.associateBy { it.id }
+        updateSelection(state.selection.remove(id)) { known[it] }
+    }
+
+    fun showPreview(item: DeviceMedia) = _uiState.update { it.copy(previewItem = item) }
+
+    fun closePreview() = _uiState.update { it.copy(previewItem = null) }
+
+    /** Imports the picked items: makes the project, adds to it, or relinks. */
+    fun confirm() {
+        val items = _uiState.value.selectedItems
+        if (items.isNotEmpty()) startImport(items.map { ImportItem(it.uri, it) })
+    }
+
+    /** Imports what the system photo picker returned; the gallery knows nothing more about these. */
+    fun onPickedWithSystemPicker(uris: List<String>) {
+        if (uris.isNotEmpty()) startImport(uris.map { ImportItem(it) })
+    }
+
+    fun cancelImport() {
+        importJob?.cancel()
+    }
+
+    private suspend fun load() {
+        if (library.isEmpty()) _uiState.update { it.copy(loading = true) }
+        val media = try {
+            source.query(mode.kinds)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            // A broken MediaStore row or provider: show what we have rather than crash the screen.
+            library
+        }
+        showLibrary(media)
+    }
+
+    private fun showLibrary(media: List<DeviceMedia>) {
+        library = media
+        val byId = media.associateBy { it.id }
+        val albums = AlbumGrouping.group(media)
+        _uiState.update { state ->
+            val openAlbum = state.openAlbum?.let { open -> albums.firstOrNull { it.id == open.id } }
+            val selection = state.selection.retainAll(byId.keys)
+            state.copy(
+                loading = false,
+                videos = media.filter { it.kind == MediaKind.VIDEO },
+                photos = media.filter { it.kind == MediaKind.IMAGE },
+                albums = albums,
+                openAlbum = openAlbum,
+                albumItems = openAlbum?.let(::itemsIn).orEmpty(),
+                previewItem = state.previewItem?.let { byId[it.id] },
+            ).withSelection(selection) { byId[it] }
+        }
+    }
+
+    private fun itemsIn(album: DeviceAlbum): List<DeviceMedia> =
+        if (album.id == null) library else library.filter { it.bucketId == album.id }
+
+    private fun updateSelection(selection: SelectionState, lookup: (Long) -> DeviceMedia?) {
+        _uiState.update { it.withSelection(selection, lookup) }
+    }
+
+    private fun GalleryUiState.withSelection(selection: SelectionState, lookup: (Long) -> DeviceMedia?): GalleryUiState {
+        val items = selection.ids.mapNotNull(lookup)
+        val photoUs = photoDurationUs.value
+        return copy(
+            selection = selection,
+            selectedItems = items,
+            totalDurationUs = items.sumOf { if (it.kind == MediaKind.IMAGE) photoUs else it.durationMs * 1_000 },
+        )
+    }
+
+    private fun startImport(items: List<ImportItem>) {
+        if (importJob?.isActive == true) return
+        importJob = viewModelScope.launch {
+            _uiState.update { it.copy(importProgress = ImportProgress(0, items.size)) }
+            try {
+                _effects.send(runImport(items))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IOException) {
+                _effects.send(GalleryEffect.ShowMessage(GalleryMessage.ImportFailed))
+            } finally {
+                _uiState.update { it.copy(importProgress = null) }
+            }
+        }
+    }
+
+    private suspend fun runImport(items: List<ImportItem>): GalleryEffect {
+        val onProgress = { done: Int, total: Int ->
+            _uiState.update { it.copy(importProgress = ImportProgress(done, total)) }
+        }
+        return when (mode) {
+            GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT -> {
+                val type = if (mode == GalleryMode.NEW_PHOTO_PROJECT) ProjectType.PHOTO else ProjectType.VIDEO
+                val result = importer.createProject(type, items, onProgress)
+                val projectId = result.projectId ?: return GalleryEffect.ShowMessage(GalleryMessage.NothingImported)
+                GalleryEffect.OpenEditor(projectId, result.skipped)
+            }
+            GalleryMode.ADD_TO_PROJECT -> withProjectSession { session ->
+                val result = importer.addToProject(session, items, onProgress)
+                if (result.imported == 0) {
+                    GalleryEffect.ShowMessage(GalleryMessage.NothingImported)
+                } else {
+                    GalleryEffect.Finished(result.skipped)
+                }
+            }
+            GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> withProjectSession { session ->
+                val assetId = route.assetId ?: return@withProjectSession GalleryEffect.ShowMessage(GalleryMessage.ProjectUnavailable)
+                val result = importer.relink(session, assetId, items.first())
+                if (result.imported == 0) GalleryEffect.ShowMessage(GalleryMessage.CannotUse) else GalleryEffect.Finished(0)
+            }
+        }
+    }
+
+    /** Runs [block] on the project's open session, or opens one just for it. */
+    private suspend fun withProjectSession(block: suspend (ProjectSession) -> GalleryEffect): GalleryEffect {
+        val projectId = route.projectId ?: return GalleryEffect.ShowMessage(GalleryMessage.ProjectUnavailable)
+        repository.activeSession(projectId)?.let { return block(it) }
+        val session = try {
+            repository.openSession(projectId, viewModelScope)
+        } catch (_: ProjectUnavailableException) {
+            return GalleryEffect.ShowMessage(GalleryMessage.ProjectUnavailable)
+        }
+        return try {
+            block(session)
+        } finally {
+            session.close()
+        }
+    }
+
+    private companion object {
+        const val DEFAULT_PHOTO_DURATION_US = 3_000_000L
+    }
+}

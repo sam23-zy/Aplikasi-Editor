@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
+import androidx.core.net.toUri
 import coil3.ImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
@@ -29,7 +30,7 @@ class ThumbnailFetcher(
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult {
-        val uri = Uri.parse(request.uri)
+        val uri = request.uri.toUri()
         val bitmap = systemThumbnail(uri) ?: decoded(uri) ?: throw IOException("No thumbnail for ${request.uri}")
         return ImageFetchResult(image = bitmap.asImage(), isSampled = true, dataSource = DataSource.DISK)
     }

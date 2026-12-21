@@ -2,7 +2,7 @@ package com.frameflow.studio.core.media.thumbnail
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.net.Uri
+import androidx.core.net.toUri
 import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
@@ -31,7 +31,7 @@ class AndroidProjectThumbnailGenerator @Inject constructor(
 ) : ProjectThumbnailGenerator {
 
     override suspend fun generate(asset: MediaAsset, atUs: Long, maxSizePx: Int): ByteArray? = withContext(io) {
-        val uri = Uri.parse(asset.uri)
+        val uri = asset.uri.toUri()
         val bitmap = when (asset.kind) {
             MediaKind.IMAGE -> MediaBitmaps.photo(context, uri, maxSizePx, asset.rotationDegrees)
             MediaKind.VIDEO -> MediaBitmaps.videoFrame(context, uri, atUs, maxSizePx)

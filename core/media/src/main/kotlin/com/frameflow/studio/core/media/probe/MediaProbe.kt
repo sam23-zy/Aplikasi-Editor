@@ -8,6 +8,7 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
@@ -45,7 +46,7 @@ class AndroidMediaProbe @Inject constructor(
 
     override suspend fun probe(uri: String, hint: DeviceMedia?): Result<MediaAsset> = withContext(io) {
         try {
-            Result.success(probeNow(Uri.parse(uri), hint))
+            Result.success(probeNow(uri.toUri(), hint))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

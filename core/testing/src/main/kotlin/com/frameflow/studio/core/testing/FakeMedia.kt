@@ -1,0 +1,100 @@
+package com.frameflow.studio.core.testing
+
+import com.frameflow.studio.core.media.probe.MediaAccess
+import com.frameflow.studio.core.media.probe.MediaProbe
+import com.frameflow.studio.core.media.store.DeviceMedia
+import com.frameflow.studio.core.media.store.MediaStoreSource
+import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.MediaKind
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** A device library held in memory. */
+class FakeMediaStoreSource(media: List<DeviceMedia> = emptyList()) : MediaStoreSource {
+    val media = MutableStateFlow(media)
+    var queries = 0
+        private set
+    private val changeSignals = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    override suspend fun query(kinds: Set<MediaKind>, bucketId: String?): List<DeviceMedia> {
+        queries++
+        return media.value
+            .filter { it.kind in kinds && (bucketId == null || it.bucketId == bucketId) }
+            .sortedWith(compareByDescending<DeviceMedia> { it.dateTakenMillis }.thenByDescending { it.id })
+    }
+
+    override fun changes(): Flow<Unit> = changeSignals
+
+    /** Tells observers the library changed, as MediaStore would. */
+    fun notifyChanged() {
+        changeSignals.tryEmit(Unit)
+    }
+}
+
+/** Probes nothing: every URI is readable (built from the gallery's hint) unless listed in [failing]. */
+class FakeMediaProbe : MediaProbe {
+    val failing = mutableSetOf<String>()
+    val probed = mutableListOf<String>()
+    private var nextId = 0
+
+    override suspend fun probe(uri: String, hint: DeviceMedia?): Result<MediaAsset> {
+        probed += uri
+        if (uri in failing) return Result.failure(IOException("Cannot read $uri"))
+        val kind = hint?.kind ?: MediaKind.VIDEO
+        return Result.success(
+            MediaAsset(
+                id = "asset${++nextId}",
+                uri = uri,
+                kind = kind,
+                displayName = hint?.displayName ?: uri.substringAfterLast('/'),
+                mimeType = hint?.mimeType,
+                durationUs = if (kind == MediaKind.VIDEO) (hint?.durationMs?.takeIf { it > 0 } ?: 3_000) * 1_000 else 0,
+                width = hint?.width ?: 1920,
+                height = hint?.height ?: 1080,
+                rotationDegrees = hint?.orientation ?: 0,
+            ),
+        )
+    }
+}
+
+class FakeThumbnailGenerator : ProjectThumbnailGenerator {
+    val generatedFor = mutableListOf<MediaAsset>()
+
+    override suspend fun generate(asset: MediaAsset, atUs: Long, maxSizePx: Int): ByteArray {
+        generatedFor += asset
+        return byteArrayOf(1)
+    }
+}
+
+/** Every URI is readable unless listed in [unreadable]. */
+class FakeMediaAccess : MediaAccess {
+    val unreadable = mutableSetOf<String>()
+
+    override suspend fun isReadable(uri: String): Boolean = uri !in unreadable
+}
+
+fun deviceMedia(
+    id: Long,
+    kind: MediaKind = MediaKind.VIDEO,
+    dateTakenMillis: Long = id,
+    durationMs: Long = if (kind == MediaKind.VIDEO) 5_000 else 0,
+    bucketId: String? = "camera",
+    bucketName: String? = "Camera",
+) = DeviceMedia(
+    id = id,
+    uri = if (kind == MediaKind.VIDEO) "content://media/external/video/media/$id" else "content://media/external/images/media/$id",
+    kind = kind,
+    displayName = if (kind == MediaKind.VIDEO) "VID_$id.mp4" else "IMG_$id.jpg",
+    mimeType = if (kind == MediaKind.VIDEO) "video/mp4" else "image/jpeg",
+    durationMs = durationMs,
+    width = 1920,
+    height = 1080,
+    orientation = 0,
+    sizeBytes = 1_000,
+    dateTakenMillis = dateTakenMillis,
+    bucketId = bucketId,
+    bucketName = bucketName,
+)

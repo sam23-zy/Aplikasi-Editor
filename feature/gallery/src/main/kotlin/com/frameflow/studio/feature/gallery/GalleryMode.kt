@@ -1,0 +1,50 @@
+package com.frameflow.studio.feature.gallery
+
+import androidx.annotation.Keep
+import com.frameflow.studio.core.model.MediaKind
+
+/**
+ * Why the gallery was opened: what it may pick, how many, and what confirming does. Kept by
+ * name because navigation looks route enums up by class name.
+ */
+@Keep
+enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
+    NEW_VIDEO_PROJECT(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 100),
+    NEW_PHOTO_PROJECT(setOf(MediaKind.IMAGE), 1),
+    ADD_TO_PROJECT(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 100),
+    RELINK_VIDEO(setOf(MediaKind.VIDEO), 1),
+    RELINK_IMAGE(setOf(MediaKind.IMAGE), 1),
+    ;
+
+    /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */
+    val tabs: List<GalleryTab>
+        get() = buildList {
+            if (MediaKind.VIDEO in kinds) add(GalleryTab.VIDEO)
+            if (MediaKind.IMAGE in kinds) add(GalleryTab.PHOTO)
+            add(GalleryTab.ALBUM)
+        }
+
+    val isRelink: Boolean
+        get() = this == RELINK_VIDEO || this == RELINK_IMAGE
+}
+
+enum class GalleryTab { VIDEO, PHOTO, ALBUM }
+
+/** What the app may read from the device's media library. */
+enum class MediaAccessLevel {
+    /** Every photo and video. */
+    FULL,
+
+    /** Only the items the user chose (Android 14+). */
+    PARTIAL,
+
+    /** Asked and refused. */
+    DENIED,
+
+    /** Not asked yet. */
+    NOT_REQUESTED,
+    ;
+
+    val canRead: Boolean
+        get() = this == FULL || this == PARTIAL
+}

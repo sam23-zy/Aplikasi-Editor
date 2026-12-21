@@ -13,4 +13,5 @@ dependencies {
     api(project(":core:data"))
     api(project(":core:media"))
     api(libs.kotlinx.coroutines.test)
+    api(libs.junit)
 }

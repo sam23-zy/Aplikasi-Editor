@@ -1,9 +1,12 @@
 package com.frameflow.studio.core.media.preview
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.ExperimentalApi
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.CompositionPlayer
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +31,7 @@ data class PreviewState(
 )
 
 /** Plays a project's composition. Use from the main thread. */
+@OptIn(UnstableApi::class)
 interface PreviewPlayer {
     val state: StateFlow<PreviewState>
 
@@ -52,6 +56,7 @@ fun interface PreviewPlayerFactory {
 }
 
 /** [PreviewPlayer] on Media3's [CompositionPlayer]. Create it on the main thread. */
+@OptIn(UnstableApi::class, ExperimentalApi::class)
 class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
 
     private val compositionPlayer = CompositionPlayer.Builder(context.applicationContext).build()

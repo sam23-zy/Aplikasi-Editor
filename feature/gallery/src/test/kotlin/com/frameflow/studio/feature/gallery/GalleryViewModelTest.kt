@@ -1,0 +1,277 @@
+package com.frameflow.studio.feature.gallery
+
+import app.cash.turbine.test
+import com.frameflow.studio.core.data.importing.ImportMediaUseCase
+import com.frameflow.studio.core.media.store.DeviceMedia
+import com.frameflow.studio.core.model.AppSettings
+import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.testing.FakeMediaProbe
+import com.frameflow.studio.core.testing.FakeMediaStoreSource
+import com.frameflow.studio.core.testing.FakeProjectRepository
+import com.frameflow.studio.core.testing.FakeSettingsRepository
+import com.frameflow.studio.core.testing.FakeThumbnailGenerator
+import com.frameflow.studio.core.testing.MainDispatcherRule
+import com.frameflow.studio.core.testing.deviceMedia
+import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+
+class GalleryViewModelTest {
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    private val source = FakeMediaStoreSource()
+    private val probe = FakeMediaProbe()
+    private val repository = FakeProjectRepository()
+    private val settings = FakeSettingsRepository(AppSettings(photoDurationMs = 2_000))
+    private var nextId = 0
+    private val importer = ImportMediaUseCase(
+        probe = probe,
+        thumbnails = FakeThumbnailGenerator(),
+        repository = repository,
+        settings = settings,
+        ids = { "id${++nextId}" },
+        clock = { 0L },
+    )
+
+    private fun viewModel(
+        mode: GalleryMode = GalleryMode.NEW_VIDEO_PROJECT,
+        projectId: String? = null,
+        assetId: String? = null,
+    ) = GalleryViewModel(GalleryRoute(mode, projectId, assetId), source, importer, repository, settings)
+
+    private fun library(vararg media: DeviceMedia) {
+        source.media.value = media.toList()
+    }
+
+    @Test
+    fun nothingIsReadBeforeAccessIsGranted() {
+        library(deviceMedia(1))
+        val viewModel = viewModel()
+
+        assertEquals(0, source.queries)
+        assertTrue(viewModel.uiState.value.videos.isEmpty())
+
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+
+        assertEquals(listOf(1L), viewModel.uiState.value.videos.map { it.id })
+    }
+
+    @Test
+    fun videosAndPhotosAreListedNewestFirstWithAllMediaFirstAmongAlbums() {
+        library(
+            deviceMedia(1, MediaKind.VIDEO, dateTakenMillis = 10),
+            deviceMedia(2, MediaKind.IMAGE, dateTakenMillis = 30, bucketId = "shots", bucketName = "Screenshots"),
+            deviceMedia(3, MediaKind.VIDEO, dateTakenMillis = 20),
+        )
+        val viewModel = viewModel()
+
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(3L, 1L), state.videos.map { it.id })
+        assertEquals(listOf(2L), state.photos.map { it.id })
+        assertNull(state.albums.first().id)
+        assertEquals(3, state.albums.first().count)
+        assertEquals(listOf("shots", "camera"), state.albums.drop(1).map { it.id })
+    }
+
+    @Test
+    fun photoOnlyModesHaveNoVideoTab() {
+        val state = viewModel(GalleryMode.NEW_PHOTO_PROJECT).uiState.value
+
+        assertEquals(listOf(GalleryTab.PHOTO, GalleryTab.ALBUM), state.tabs)
+        assertEquals(GalleryTab.PHOTO, state.tab)
+    }
+
+    @Test
+    fun numberingIsKeptAcrossTabsAndAlbums() {
+        val video = deviceMedia(1, MediaKind.VIDEO)
+        val photo = deviceMedia(2, MediaKind.IMAGE, bucketId = "shots", bucketName = "Screenshots")
+        library(video, photo)
+        val viewModel = viewModel()
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+
+        viewModel.toggle(video)
+        viewModel.selectTab(GalleryTab.PHOTO)
+        viewModel.toggle(photo)
+        viewModel.selectTab(GalleryTab.ALBUM)
+        viewModel.openAlbum(viewModel.uiState.value.albums.first { it.id == "camera" })
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(video), state.albumItems)
+        assertEquals(1, state.selection.orderOf(1))
+        assertEquals(2, state.selection.orderOf(2))
+        assertEquals(listOf(video, photo), state.selectedItems)
+        assertEquals(7_000_000, state.totalDurationUs)
+    }
+
+    @Test
+    fun pickingPastTheLimitTellsTheUser() = runTest {
+        val media = (1L..101L).map { deviceMedia(it) }
+        library(*media.toTypedArray())
+        val viewModel = viewModel()
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        media.take(100).forEach(viewModel::toggle)
+
+        viewModel.effects.test {
+            viewModel.toggle(media.last())
+
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.LimitReached(100)), awaitItem())
+        }
+        assertEquals(100, viewModel.uiState.value.selection.size)
+    }
+
+    @Test
+    fun confirmingCreatesTheProjectInPickOrderAndOpensTheEditor() = runTest {
+        val first = deviceMedia(1)
+        val second = deviceMedia(2)
+        library(first, second, deviceMedia(3))
+        val viewModel = viewModel()
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(second)
+        viewModel.toggle(first)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+            assertEquals(0, effect.skipped)
+            val document = repository.document(effect.projectId)!!
+            assertEquals(ProjectType.VIDEO, document.type)
+            assertEquals(listOf(second.uri, first.uri), document.assets.map { it.uri })
+        }
+        assertNull(viewModel.uiState.value.importProgress)
+    }
+
+    @Test
+    fun itemsThatCannotBeReadAreCountedForTheEditor() = runTest {
+        val good = deviceMedia(1)
+        val bad = deviceMedia(2)
+        library(good, bad)
+        probe.failing += bad.uri
+        val viewModel = viewModel()
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(good)
+        viewModel.toggle(bad)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(1, assertIs<GalleryEffect.OpenEditor>(awaitItem()).skipped)
+        }
+    }
+
+    @Test
+    fun whenNothingCanBeReadNoProjectIsMadeAndTheUserIsTold() = runTest {
+        val bad = deviceMedia(1)
+        library(bad)
+        probe.failing += bad.uri
+        val viewModel = viewModel()
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(bad)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.NothingImported), awaitItem())
+        }
+        assertTrue(repository.entries.value.isEmpty())
+        assertEquals(listOf(1L), viewModel.uiState.value.selection.ids)
+    }
+
+    @Test
+    fun addingGoesIntoTheProjectAlreadyOpenAndReturns() = runTest {
+        val existing = probe.probe("content://existing", deviceMedia(90)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.VIDEO, listOf(existing), settings.settings.value)
+        val session = repository.openSession(projectId, backgroundScope)
+        val added = deviceMedia(1, MediaKind.IMAGE)
+        library(added)
+        val viewModel = viewModel(GalleryMode.ADD_TO_PROJECT, projectId = projectId)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(added)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Finished(skipped = 0), awaitItem())
+        }
+        assertEquals(listOf("content://existing", added.uri), session.document.value.assets.map { it.uri })
+        assertEquals(1, repository.openedSessions.size)
+    }
+
+    @Test
+    fun relinkPointsTheMissingAssetAtTheNewFile() = runTest {
+        val missing = probe.probe("content://gone", deviceMedia(90)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.VIDEO, listOf(missing), settings.settings.value)
+        val session = repository.openSession(projectId, backgroundScope)
+        val replacement = deviceMedia(5)
+        library(replacement)
+        val viewModel = viewModel(GalleryMode.RELINK_VIDEO, projectId = projectId, assetId = missing.id)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(replacement)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Finished(skipped = 0), awaitItem())
+        }
+        assertEquals(replacement.uri, session.document.value.asset(missing.id)?.uri)
+    }
+
+    @Test
+    fun aFileThatCannotReplaceTheAssetKeepsTheGalleryOpen() = runTest {
+        val missing = probe.probe("content://gone", deviceMedia(90)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.VIDEO, listOf(missing), settings.settings.value)
+        repository.openSession(projectId, backgroundScope)
+        val unreadable = deviceMedia(5)
+        probe.failing += unreadable.uri
+        library(unreadable)
+        val viewModel = viewModel(GalleryMode.RELINK_VIDEO, projectId = projectId, assetId = missing.id)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(unreadable)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.CannotUse), awaitItem())
+        }
+    }
+
+    @Test
+    fun anItemDeletedFromTheDeviceLeavesTheSelection() {
+        val kept = deviceMedia(1)
+        val deleted = deviceMedia(2)
+        library(kept, deleted)
+        val viewModel = viewModel()
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(deleted)
+        viewModel.toggle(kept)
+
+        library(kept)
+        source.notifyChanged()
+
+        assertEquals(listOf(1L), viewModel.uiState.value.selection.ids)
+        assertEquals(listOf(kept), viewModel.uiState.value.selectedItems)
+    }
+
+    @Test
+    fun systemPickerChoicesAreImportedWithoutGalleryAccess() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAccessChanged(MediaAccessLevel.DENIED)
+
+        viewModel.effects.test {
+            viewModel.onPickedWithSystemPicker(listOf("content://picker/7"))
+
+            val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+            assertEquals(listOf("content://picker/7"), repository.document(effect.projectId)!!.assets.map { it.uri })
+        }
+        assertEquals(0, source.queries)
+    }
+}

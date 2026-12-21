@@ -1,4 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="projects_title">Proyek</string>
+    <string name="projects_search">Cari proyek</string>
+    <string name="projects_filter_all">Semua</string>
+    <string name="projects_filter_video">Video</string>
+    <string name="projects_filter_photo">Foto</string>
+    <string name="projects_filter_drafts">Draf</string>
+    <plurals name="projects_count">
+        <item quantity="other">%d proyek</item>
+    </plurals>
+    <string name="projects_sort_last_edited">Terakhir diedit</string>
+    <string name="projects_sort_name">Nama</string>
+    <string name="projects_sort_created">Tanggal dibuat</string>
+    <string name="projects_sort_duration">Durasi</string>
+    <string name="projects_sort_change">Ubah urutan</string>
+    <string name="projects_more">Opsi lainnya</string>
+    <string name="projects_menu_import">Impor file proyek</string>
+    <string name="projects_menu_trash">Baru dihapus</string>
+    <string name="projects_cd_options">Opsi lainnya untuk %1$s</string>
+    <string name="projects_open">Buka</string>
+    <string name="projects_rename">Ganti nama</string>
+    <string name="projects_duplicate">Duplikat</string>
+    <string name="projects_export">Ekspor file proyek</string>
+    <string name="projects_delete">Hapus</string>
+    <string name="projects_rename_title">Ganti nama proyek</string>
+    <string name="projects_cancel">Batal</string>
+    <string name="projects_edited_just_now">Baru saja</string>
+    <string name="projects_photo">Foto</string>
+    <string name="projects_details">%1$s · %2$s</string>
+    <string name="projects_empty_title">Belum ada proyek</string>
+    <string name="projects_empty_message">Mulai video di sini, atau impor file proyek dari menu.</string>
+    <string name="projects_new_video">Video baru</string>
+    <string name="projects_no_matches_title">Tidak ada proyek yang cocok</string>
+    <string name="projects_no_matches_message">Coba nama atau filter lain.</string>
+    <string name="projects_clear_search">Hapus pencarian dan filter</string>
+    <string name="projects_moved_to_trash">“%1$s” dipindahkan ke Baru dihapus</string>
+    <string name="projects_undo">Urungkan</string>
+    <string name="projects_message_duplicated">Salinan dibuat</string>
+    <string name="projects_message_exported">File proyek disimpan</string>
+    <string name="projects_message_export_failed">File proyek tidak dapat disimpan. Tidak ada yang berubah pada proyek Anda.</string>
+    <string name="projects_message_not_a_project">File itu bukan file proyek FRAMEFLOW.</string>
+    <string name="projects_message_import_failed">File itu tidak dapat dibaca.</string>
+    <string name="projects_message_unavailable">Proyek itu sudah tidak ada.</string>
+    <string name="projects_message_failed">Tidak dapat diselesaikan. Coba lagi.</string>
+    <string name="projects_message_no_file_app">Tidak ada aplikasi di perangkat ini yang dapat memilih file.</string>
+
+    <string name="trash_title">Baru dihapus</string>
+    <plurals name="trash_retention">
+        <item quantity="other">Proyek disimpan di sini selama %d hari, lalu dihapus permanen.</item>
+    </plurals>
+    <plurals name="trash_days_left">
+        <item quantity="other">%d hari lagi</item>
+    </plurals>
+    <string name="trash_deletes_today">Dihapus hari ini</string>
+    <string name="trash_restore">Pulihkan</string>
+    <string name="trash_cd_delete_forever">Hapus permanen %1$s</string>
+    <string name="trash_delete_forever_title">Hapus “%1$s” secara permanen?</string>
+    <string name="trash_cannot_undo">Tindakan ini tidak dapat diurungkan.</string>
+    <string name="trash_delete">Hapus</string>
+    <string name="trash_delete_all">Hapus semua</string>
+    <plurals name="trash_delete_all_title">
+        <item quantity="other">Hapus %d proyek secara permanen?</item>
+    </plurals>
+    <string name="trash_cancel">Batal</string>
+    <string name="trash_nothing_title">Tidak ada apa-apa di sini</string>
+    <plurals name="trash_nothing_message">
+        <item quantity="other">Proyek yang Anda hapus disimpan di sini selama %d hari.</item>
+    </plurals>
+    <string name="trash_restored">“%1$s” dipulihkan</string>
+    <string name="trash_failed">Tidak dapat diselesaikan. Coba lagi.</string>
 </resources>

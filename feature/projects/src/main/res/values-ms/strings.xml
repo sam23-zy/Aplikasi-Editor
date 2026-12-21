@@ -1,4 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="projects_title">Projek</string>
+    <string name="projects_search">Cari projek</string>
+    <string name="projects_filter_all">Semua</string>
+    <string name="projects_filter_video">Video</string>
+    <string name="projects_filter_photo">Foto</string>
+    <string name="projects_filter_drafts">Draf</string>
+    <plurals name="projects_count">
+        <item quantity="other">%d projek</item>
+    </plurals>
+    <string name="projects_sort_last_edited">Terakhir disunting</string>
+    <string name="projects_sort_name">Nama</string>
+    <string name="projects_sort_created">Tarikh dibuat</string>
+    <string name="projects_sort_duration">Tempoh</string>
+    <string name="projects_sort_change">Tukar susunan</string>
+    <string name="projects_more">Pilihan lain</string>
+    <string name="projects_menu_import">Import fail projek</string>
+    <string name="projects_menu_trash">Baru dipadam</string>
+    <string name="projects_cd_options">Pilihan lain untuk %1$s</string>
+    <string name="projects_open">Buka</string>
+    <string name="projects_rename">Namakan semula</string>
+    <string name="projects_duplicate">Buat salinan</string>
+    <string name="projects_export">Eksport fail projek</string>
+    <string name="projects_delete">Padam</string>
+    <string name="projects_rename_title">Namakan semula projek</string>
+    <string name="projects_cancel">Batal</string>
+    <string name="projects_edited_just_now">Baru sahaja</string>
+    <string name="projects_photo">Foto</string>
+    <string name="projects_details">%1$s · %2$s</string>
+    <string name="projects_empty_title">Belum ada projek</string>
+    <string name="projects_empty_message">Mulakan video di sini, atau import fail projek daripada menu.</string>
+    <string name="projects_new_video">Video baharu</string>
+    <string name="projects_no_matches_title">Tiada projek yang sepadan</string>
+    <string name="projects_no_matches_message">Cuba nama atau penapis lain.</string>
+    <string name="projects_clear_search">Kosongkan carian dan penapis</string>
+    <string name="projects_moved_to_trash">“%1$s” dipindahkan ke Baru dipadam</string>
+    <string name="projects_undo">Buat asal</string>
+    <string name="projects_message_duplicated">Salinan dibuat</string>
+    <string name="projects_message_exported">Fail projek disimpan</string>
+    <string name="projects_message_export_failed">Fail projek tidak dapat disimpan. Tiada apa-apa yang berubah pada projek anda.</string>
+    <string name="projects_message_not_a_project">Fail itu bukan fail projek FRAMEFLOW.</string>
+    <string name="projects_message_import_failed">Fail itu tidak dapat dibaca.</string>
+    <string name="projects_message_unavailable">Projek itu sudah tiada.</string>
+    <string name="projects_message_failed">Tidak dapat diselesaikan. Cuba lagi.</string>
+    <string name="projects_message_no_file_app">Tiada aplikasi pada peranti ini yang boleh memilih fail.</string>
+
+    <string name="trash_title">Baru dipadam</string>
+    <plurals name="trash_retention">
+        <item quantity="other">Projek disimpan di sini selama %d hari, kemudian dipadam terus.</item>
+    </plurals>
+    <plurals name="trash_days_left">
+        <item quantity="other">%d hari lagi</item>
+    </plurals>
+    <string name="trash_deletes_today">Dipadam hari ini</string>
+    <string name="trash_restore">Pulihkan</string>
+    <string name="trash_cd_delete_forever">Padam %1$s terus</string>
+    <string name="trash_delete_forever_title">Padam “%1$s” terus?</string>
+    <string name="trash_cannot_undo">Tindakan ini tidak boleh dibuat asal.</string>
+    <string name="trash_delete">Padam</string>
+    <string name="trash_delete_all">Padam semua</string>
+    <plurals name="trash_delete_all_title">
+        <item quantity="other">Padam %d projek terus?</item>
+    </plurals>
+    <string name="trash_cancel">Batal</string>
+    <string name="trash_nothing_title">Tiada apa-apa di sini</string>
+    <plurals name="trash_nothing_message">
+        <item quantity="other">Projek yang anda padam disimpan di sini selama %d hari.</item>
+    </plurals>
+    <string name="trash_restored">“%1$s” dipulihkan</string>
+    <string name="trash_failed">Tidak dapat diselesaikan. Cuba lagi.</string>
 </resources>

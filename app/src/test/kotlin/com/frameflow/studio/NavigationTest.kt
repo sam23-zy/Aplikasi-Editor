@@ -3,11 +3,13 @@ package com.frameflow.studio
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -54,6 +56,28 @@ class NavigationTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
         compose.onNode(hasText("FRAMEFLOW") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun recentlyDeletedOpensFromProjectsAndBackReturns() {
+        compose.onNode(hasText("Projects") and isTab).performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Recently deleted").performClick()
+
+        compose.onNode(hasText("Recently deleted") and isHeading()).assertIsDisplayed()
+        compose.onAllNodes(isTab).assertCountEquals(0)
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        compose.onNode(hasText("Projects") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun withNoProjectsNewVideoOnProjectsOpensTheGallery() {
+        compose.onNode(hasText("Projects") and isTab).performClick()
+        compose.onNode(hasText("New video") and isButton).performClick()
+
+        compose.onNode(hasText("New video") and isHeading()).assertIsDisplayed()
     }
 
     @Test

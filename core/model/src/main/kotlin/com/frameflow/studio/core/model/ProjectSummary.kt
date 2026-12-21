@@ -1,5 +1,7 @@
 package com.frameflow.studio.core.model
 
+import androidx.annotation.Keep
+
 /** What lists need to know about a project, without loading its document. */
 data class ProjectSummary(
     val id: String,
@@ -21,4 +23,6 @@ data class ProjectSummary(
 
 enum class ProjectSort { LAST_EDITED, NAME, CREATED, DURATION }
 
+/** Kept by name: the Projects route carries it, and navigation looks route enums up by class name. */
+@Keep
 enum class ProjectFilter { ALL, VIDEO, PHOTO, DRAFTS }

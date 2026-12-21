@@ -22,7 +22,9 @@ import com.frameflow.studio.feature.gallery.navigation.navigateToGallery
 import com.frameflow.studio.feature.home.navigation.HomeRoute
 import com.frameflow.studio.feature.home.navigation.homeScreen
 import com.frameflow.studio.feature.projects.navigation.ProjectsRoute
+import com.frameflow.studio.feature.projects.navigation.navigateToTrash
 import com.frameflow.studio.feature.projects.navigation.projectsScreen
+import com.frameflow.studio.feature.projects.navigation.trashScreen
 import com.frameflow.studio.feature.settings.navigation.settingsScreen
 import com.frameflow.studio.feature.templates.navigation.templatesScreen
 
@@ -48,7 +50,12 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenTemplates = { navController.navigateToTopLevel(TopLevelDestination.TEMPLATES) },
             onOpenAiStudio = { navController.navigateToTopLevel(TopLevelDestination.AI_STUDIO) },
         )
-        projectsScreen()
+        projectsScreen(
+            onOpenProject = { projectId -> navController.navigateToEditor(projectId) },
+            onNewVideo = { navController.navigateToGallery(GalleryMode.NEW_VIDEO_PROJECT) },
+            onOpenTrash = { navController.navigateToTrash() },
+        )
+        trashScreen(onBack = { navController.popBackStack() })
         aiStudioScreen()
         templatesScreen()
         settingsScreen()

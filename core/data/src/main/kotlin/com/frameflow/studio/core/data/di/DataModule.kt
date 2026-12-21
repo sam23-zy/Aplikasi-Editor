@@ -6,6 +6,8 @@ import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.DefaultDispatcher
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.common.IoDispatcher
+import com.frameflow.studio.core.data.files.ContentResolverDocumentStreams
+import com.frameflow.studio.core.data.files.DocumentStreams
 import com.frameflow.studio.core.data.project.DefaultProjectRepository
 import com.frameflow.studio.core.data.project.ProjectDocumentStore
 import com.frameflow.studio.core.data.project.ProjectRepository
@@ -37,6 +39,9 @@ internal interface DataBindingsModule {
 
     @Binds
     fun settingsRepository(impl: DefaultSettingsRepository): SettingsRepository
+
+    @Binds
+    fun documentStreams(impl: ContentResolverDocumentStreams): DocumentStreams
 }
 
 @Module

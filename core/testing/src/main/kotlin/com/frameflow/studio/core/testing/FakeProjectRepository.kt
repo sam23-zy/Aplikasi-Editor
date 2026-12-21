@@ -12,6 +12,7 @@ import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.CanvasRules
+import com.frameflow.studio.core.model.EditorState
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
@@ -60,7 +61,14 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
 
     private var nextId = 0
 
-    fun newId(): String = "p${++nextId}"
+    /** A fresh id, never one already in the repository (tests also [put] projects by id). */
+    fun newId(): String {
+        var id: String
+        do {
+            id = "p${++nextId}"
+        } while (id in entries.value)
+        return id
+    }
 
     /** Puts [document] in the repository as it is. */
     fun put(document: ProjectDocument, deletedAt: Long? = null, exportedAt: Long? = null) {
@@ -119,15 +127,16 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
     }
 
     override suspend fun duplicate(id: String): String {
-        val source = requireNotNull(entries.value[id]) { "Unknown project $id" }
+        val source = entries.value[id] ?: throw missing(id)
         val copyId = newId()
         put(source.document.copy(id = copyId, name = "${source.document.name} (copy)", createdAtMillis = now, updatedAtMillis = now))
         return copyId
     }
 
-    override suspend fun moveToTrash(id: String) = modify(id) { it.copy(deletedAt = now) }
+    // Like the real database update, trash changes to an unknown project do nothing.
+    override suspend fun moveToTrash(id: String) = modifyIfPresent(id) { it.copy(deletedAt = now) }
 
-    override suspend fun restoreFromTrash(id: String) = modify(id) { it.copy(deletedAt = null) }
+    override suspend fun restoreFromTrash(id: String) = modifyIfPresent(id) { it.copy(deletedAt = null) }
 
     override suspend fun deletePermanently(id: String) {
         entries.update { it - id }
@@ -170,20 +179,20 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
     override fun activeSession(id: String): ProjectSession? =
         openedSessions.lastOrNull { it.first == id }?.second?.takeIf { it.isOpen }
 
-    override suspend fun markOpened(id: String) = modify(id) { it.copy(lastOpenedAt = now) }
+    override suspend fun markOpened(id: String) = modifyIfPresent(id) { it.copy(lastOpenedAt = now) }
 
     override suspend fun history(id: String): List<SnapshotInfo> =
         snapshots[id].orEmpty().map { it.first }.sortedByDescending { it.createdAtMillis }
 
     override suspend fun exportTo(id: String, out: OutputStream) {
-        val entry = requireNotNull(entries.value[id]) { "Unknown project $id" }
+        val entry = entries.value[id] ?: throw missing(id)
         out.write(ProjectFileCodec.encode(entry.document, now).toByteArray())
     }
 
     override suspend fun importFrom(input: InputStream): String {
         val document = ProjectFileCodec.decode(input.readBytes().decodeToString())
         val id = newId()
-        put(document.copy(id = id, updatedAtMillis = now))
+        put(document.copy(id = id, createdAtMillis = now, updatedAtMillis = now, editorState = EditorState()))
         return id
     }
 
@@ -191,10 +200,17 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
 
     private fun modify(id: String, change: (Entry) -> Entry) {
         entries.update { all ->
-            val entry = requireNotNull(all[id]) { "Unknown project $id" }
+            val entry = all[id] ?: throw missing(id)
             all + (id to change(entry))
         }
     }
+
+    private fun modifyIfPresent(id: String, change: (Entry) -> Entry) {
+        entries.update { all -> all[id]?.let { all + (id to change(it)) } ?: all }
+    }
+
+    /** What the real repository throws for a project whose document is gone. */
+    private fun missing(id: String) = ProjectUnavailableException(id, ProjectUnavailableException.Reason.MISSING)
 
     private fun Entry.summary() = ProjectSummary(
         id = document.id,

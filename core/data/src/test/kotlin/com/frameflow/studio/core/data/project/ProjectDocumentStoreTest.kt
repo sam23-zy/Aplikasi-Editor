@@ -117,13 +117,32 @@ class ProjectDocumentStoreTest {
     fun copyProject_copiesDocumentAndThumbnailButNotHistory() {
         store.write(testDocument())
         store.snapshot(testDocument(), reason = "open", nowMillis = 5_000)
-        store.thumbnailFile("p1").writeBytes(byteArrayOf(1, 2, 3))
+        store.writeThumbnail("p1", byteArrayOf(1, 2, 3), version = 7)
 
         store.copyProject("p1", "p2")
 
         assertTrue(File(store.projectDir("p2"), "project.json").exists())
-        assertEquals(3, store.thumbnailFile("p2").length())
+        assertEquals(3L, store.thumbnailFile("p2")?.length())
         assertTrue(store.listSnapshots("p2").isEmpty())
+    }
+
+    @Test
+    fun writeThumbnail_replacesThePreviousOneUnderANewName() {
+        store.write(testDocument())
+        val first = store.writeThumbnail("p1", byteArrayOf(1), version = 1)
+
+        val second = store.writeThumbnail("p1", byteArrayOf(2, 2), version = 2)
+
+        assertTrue(first.name != second.name)
+        assertEquals(false, first.exists())
+        assertEquals(second, store.thumbnailFile("p1"))
+    }
+
+    @Test
+    fun noThumbnail_isNull() {
+        store.write(testDocument())
+
+        assertEquals(null, store.thumbnailFile("p1"))
     }
 
     @Test

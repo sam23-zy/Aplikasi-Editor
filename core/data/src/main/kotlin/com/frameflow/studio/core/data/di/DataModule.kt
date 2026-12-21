@@ -1,0 +1,83 @@
+package com.frameflow.studio.core.data.di
+
+import android.content.Context
+import com.frameflow.studio.core.common.ApplicationScope
+import com.frameflow.studio.core.common.Clock
+import com.frameflow.studio.core.common.DefaultDispatcher
+import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.common.IoDispatcher
+import com.frameflow.studio.core.data.project.DefaultProjectRepository
+import com.frameflow.studio.core.data.project.ProjectDocumentStore
+import com.frameflow.studio.core.data.project.ProjectRepository
+import com.frameflow.studio.core.data.settings.DefaultSettingsRepository
+import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.data.storage.ProjectsDir
+import com.frameflow.studio.core.data.storage.TempDir
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.io.File
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/** App-private folders. Original media is never stored here. */
+data class AppDirectories(val projects: File, val thumbnailCache: File, val temp: File)
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface DataBindingsModule {
+    @Binds
+    fun projectRepository(impl: DefaultProjectRepository): ProjectRepository
+
+    @Binds
+    fun settingsRepository(impl: DefaultSettingsRepository): SettingsRepository
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object DataProvidersModule {
+    @Provides
+    @Singleton
+    fun directories(@ApplicationContext context: Context) = AppDirectories(
+        projects = File(context.filesDir, "projects"),
+        thumbnailCache = File(context.cacheDir, "thumbnails"),
+        temp = File(context.cacheDir, "tmp"),
+    )
+
+    @Provides
+    @Singleton
+    fun documentStore(directories: AppDirectories) = ProjectDocumentStore(directories.projects)
+
+    @Provides
+    @ProjectsDir
+    fun projectsDir(directories: AppDirectories): File = directories.projects
+
+    @Provides
+    @TempDir
+    fun tempDir(directories: AppDirectories): File = directories.temp
+
+    @Provides
+    fun clock(): Clock = Clock.System
+
+    @Provides
+    fun ids(): IdGenerator = IdGenerator.Uuid
+
+    @Provides
+    @IoDispatcher
+    fun ioDispatcher(): CoroutineDispatcher = Dispatchers.IO
+
+    @Provides
+    @DefaultDispatcher
+    fun defaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
+
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+}

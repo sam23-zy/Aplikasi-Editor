@@ -1,0 +1,75 @@
+package com.frameflow.studio.core.data.project
+
+import com.frameflow.studio.core.model.AppSettings
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.ProjectSummary
+import com.frameflow.studio.core.model.ProjectType
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+
+/** Projects stay in the trash this long before they are deleted for good. */
+const val TRASH_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 1_000
+
+interface ProjectRepository {
+    /** Projects not in the trash, most recently edited first. */
+    fun observeProjects(): Flow<List<ProjectSummary>>
+
+    /** Projects in the trash, most recently deleted first. */
+    fun observeTrash(): Flow<List<ProjectSummary>>
+
+    fun observeSummary(id: String): Flow<ProjectSummary?>
+
+    /**
+     * Creates a project from [assets] (references only; files are never copied)
+     * and returns its id. [name] defaults to the creation date and time.
+     */
+    suspend fun createProject(
+        type: ProjectType,
+        assets: List<MediaAsset>,
+        settings: AppSettings,
+        name: String? = null,
+    ): String
+
+    suspend fun rename(id: String, name: String)
+
+    /** Copies a project (not its history) and returns the new id. */
+    suspend fun duplicate(id: String): String
+
+    suspend fun moveToTrash(id: String)
+
+    suspend fun restoreFromTrash(id: String)
+
+    suspend fun deletePermanently(id: String)
+
+    suspend fun emptyTrash()
+
+    /** Deletes trashed projects older than [olderThanMillis]; returns how many. */
+    suspend fun purgeTrash(olderThanMillis: Long = TRASH_RETENTION_MILLIS): Int
+
+    /**
+     * Opens a project for editing. Edits made through the session are saved
+     * automatically. Throws [ProjectUnavailableException] if the project
+     * cannot be read.
+     */
+    suspend fun openSession(id: String, scope: CoroutineScope): ProjectSession
+
+    suspend fun markOpened(id: String)
+
+    /** Restore points, newest first. */
+    suspend fun history(id: String): List<SnapshotInfo>
+
+    /** Writes a `.ffproj` project file (document only; media stays where it is). */
+    suspend fun exportTo(id: String, out: OutputStream)
+
+    /** Reads a `.ffproj` file into a new project and returns its id. */
+    suspend fun importFrom(input: InputStream): String
+
+    suspend fun setThumbnail(id: String, jpeg: ByteArray)
+}
+
+class ProjectUnavailableException(val projectId: String, val reason: Reason) :
+    Exception("Project $projectId is ${reason.name.lowercase()}") {
+    enum class Reason { MISSING, UNREADABLE }
+}

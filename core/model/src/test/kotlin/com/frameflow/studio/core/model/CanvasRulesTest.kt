@@ -47,4 +47,17 @@ class CanvasRulesTest {
         assertEquals(1680, wide.outputWidth)
         assertEquals(720, wide.outputHeight)
     }
+
+    @Test
+    fun photoAspect_isThePhotosOwnReducedRatio() {
+        assertEquals(AspectRatio(3, 4), CanvasRules.photoAspect(image("i1", width = 3000, height = 4000)))
+        assertEquals(AspectRatio(4, 3), CanvasRules.photoAspect(image("i2", width = 4032, height = 3024)))
+    }
+
+    @Test
+    fun photoAspect_appliesRotation_andFallsBackForUnknownSize() {
+        val rotated = image("i1", width = 4000, height = 3000).copy(rotationDegrees = 90)
+        assertEquals(AspectRatio(3, 4), CanvasRules.photoAspect(rotated))
+        assertEquals(AspectRatio.Portrait9x16, CanvasRules.photoAspect(image("i2", width = 0, height = 0)))
+    }
 }

@@ -64,4 +64,15 @@ object CanvasRules {
             else -> AspectRatio.Square
         }
     }
+
+    /** A photo project keeps the photo's own proportions (rotation applied), reduced: 3000×4000 → 3:4. */
+    fun photoAspect(photo: MediaAsset): AspectRatio {
+        val width = photo.displayWidth
+        val height = photo.displayHeight
+        if (width <= 0 || height <= 0) return AspectRatio.Portrait9x16
+        val divisor = gcd(width, height)
+        return AspectRatio(width / divisor, height / divisor)
+    }
+
+    private tailrec fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
 }

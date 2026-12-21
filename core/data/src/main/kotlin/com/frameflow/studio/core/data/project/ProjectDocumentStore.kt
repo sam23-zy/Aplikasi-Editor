@@ -32,7 +32,7 @@ data class SnapshotInfo(
  * <root>/<id>/project.json        current document (atomic writes)
  *            /project.json.bak    the version before the last write
  *            /snapshots/<time>-<reason>.json   up to 20 restore points
- *            /thumbnail.jpg       cover image for lists
+ *            /thumbnail-<v>.jpg   cover image for lists
  * ```
  *
  * Reads fall back from the document to the backup to the newest readable
@@ -46,7 +46,25 @@ class ProjectDocumentStore(private val rootDir: File) {
         return File(rootDir, id)
     }
 
-    fun thumbnailFile(id: String): File = File(projectDir(id), THUMBNAIL)
+    /** The current cover image, or null when none has been made yet. */
+    fun thumbnailFile(id: String): File? = thumbnailFiles(id).firstOrNull()
+
+    /**
+     * Saves a new cover image. Each version gets its own file name so image
+     * caches never show an outdated cover; older versions are removed.
+     */
+    fun writeThumbnail(id: String, jpeg: ByteArray, version: Long): File = withLock(id) {
+        val file = File(projectDir(id), "$THUMBNAIL_PREFIX$version$THUMBNAIL_SUFFIX")
+        AtomicFileWriter.write(file, jpeg)
+        thumbnailFiles(id).filter { it != file }.forEach { it.delete() }
+        file
+    }
+
+    /** Newest first. */
+    private fun thumbnailFiles(id: String): List<File> =
+        projectDir(id).listFiles { file -> file.isFile && THUMBNAIL_NAME.matches(file.name) }
+            ?.sortedByDescending { it.name.removePrefix(THUMBNAIL_PREFIX).removeSuffix(THUMBNAIL_SUFFIX).toLongOrNull() ?: 0L }
+            .orEmpty()
 
     private fun documentFile(id: String) = File(projectDir(id), DOCUMENT)
     private fun backupFile(id: String) = File(projectDir(id), DOCUMENT + BACKUP_SUFFIX)
@@ -122,7 +140,7 @@ class ProjectDocumentStore(private val rootDir: File) {
         withLock(fromId) {
             target.mkdirs()
             documentFile(fromId).takeIf { it.isFile }?.copyTo(documentFile(toId))
-            thumbnailFile(fromId).takeIf { it.isFile }?.copyTo(thumbnailFile(toId))
+            thumbnailFile(fromId)?.let { it.copyTo(File(target, it.name)) }
         }
     }
 
@@ -162,7 +180,9 @@ class ProjectDocumentStore(private val rootDir: File) {
         private const val BACKUP_SUFFIX = ".bak"
         private const val DAMAGED_SUFFIX = ".damaged"
         private const val SNAPSHOTS = "snapshots"
-        private const val THUMBNAIL = "thumbnail.jpg"
+        private const val THUMBNAIL_PREFIX = "thumbnail-"
+        private const val THUMBNAIL_SUFFIX = ".jpg"
+        private val THUMBNAIL_NAME = Regex("thumbnail-\\d+\\.jpg")
         private val ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
         private val SNAPSHOT_NAME = Regex("\\d{13}-[a-z0-9-]+\\.json")
     }

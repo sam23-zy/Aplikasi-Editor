@@ -1,0 +1,127 @@
+package com.frameflow.studio.core.data.importing
+
+import com.frameflow.studio.core.common.Clock
+import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.data.project.ProjectRepository
+import com.frameflow.studio.core.data.project.ProjectSession
+import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.media.probe.MediaProbe
+import com.frameflow.studio.core.media.store.DeviceMedia
+import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.appendAssets
+import com.frameflow.studio.core.model.relinkAsset
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+
+/** A picked photo or video: its URI and what the gallery already knows about it, if anything. */
+data class ImportItem(val uri: String, val hint: DeviceMedia? = null)
+
+/** What an import did. [projectId] is null when no project was created because nothing could be read. */
+data class ImportResult(val projectId: String?, val imported: Int, val skipped: Int)
+
+/**
+ * Brings picked media into projects. Each item is probed; items that cannot be read are
+ * skipped and counted, never silently dropped. Media is referenced, never copied.
+ */
+class ImportMediaUseCase @Inject constructor(
+    private val probe: MediaProbe,
+    private val thumbnails: ProjectThumbnailGenerator,
+    private val repository: ProjectRepository,
+    private val settings: SettingsRepository,
+    private val ids: IdGenerator,
+    private val clock: Clock,
+) {
+
+    /** Creates a project from [items] in their order. No project is created if none can be read. */
+    suspend fun createProject(
+        type: ProjectType,
+        items: List<ImportItem>,
+        onProgress: (done: Int, total: Int) -> Unit = NO_PROGRESS,
+    ): ImportResult {
+        val readable = probeAll(items, onProgress)
+        val assets = when (type) {
+            ProjectType.VIDEO -> readable
+            ProjectType.PHOTO -> readable.filter { it.kind == MediaKind.IMAGE }.take(1)
+        }
+        if (assets.isEmpty()) return ImportResult(projectId = null, imported = 0, skipped = items.size)
+        val projectId = repository.createProject(type, assets, settings.settings.first())
+        saveThumbnail(projectId, assets.first())
+        return ImportResult(projectId, imported = assets.size, skipped = items.size - assets.size)
+    }
+
+    /** Appends [items] to the end of the project open in [session]. */
+    suspend fun addToProject(
+        session: ProjectSession,
+        items: List<ImportItem>,
+        onProgress: (done: Int, total: Int) -> Unit = NO_PROGRESS,
+    ): ImportResult {
+        val readable = probeAll(items, onProgress)
+        if (readable.isNotEmpty()) {
+            val photoDurationUs = settings.settings.first().photoDurationUs
+            session.edit { document ->
+                // Media already in the project keeps its asset, so relinking it later fixes every use.
+                val assets = readable.map { asset -> document.assets.firstOrNull { it.uri == asset.uri } ?: asset }
+                document.appendAssets(assets, photoDurationUs, ids::newId, clock.nowMillis())
+            }
+        }
+        return ImportResult(session.projectId, imported = readable.size, skipped = items.size - readable.size)
+    }
+
+    /** Points [assetId] at the media in [item]; rejected when it cannot be read or is a different kind. */
+    suspend fun relink(session: ProjectSession, assetId: String, item: ImportItem): ImportResult {
+        val rejected = ImportResult(session.projectId, imported = 0, skipped = 1)
+        val current = session.document.value.asset(assetId) ?: return rejected
+        val replacement = probe.probe(item.uri, item.hint).getOrNull() ?: return rejected
+        if (replacement.kind != current.kind) return rejected
+        session.edit { document ->
+            if (document.asset(assetId)?.kind == replacement.kind) {
+                document.relinkAsset(assetId, replacement, clock.nowMillis())
+            } else {
+                document
+            }
+        }
+        return ImportResult(session.projectId, imported = 1, skipped = 0)
+    }
+
+    /** Probes [items] a few at a time and returns the readable ones in the original order. */
+    private suspend fun probeAll(items: List<ImportItem>, onProgress: (Int, Int) -> Unit): List<MediaAsset> =
+        coroutineScope {
+            val total = items.size
+            onProgress(0, total)
+            val permits = Semaphore(MAX_PARALLEL_PROBES)
+            val progressLock = Mutex()
+            var done = 0
+            items.map { item ->
+                async {
+                    val result = permits.withPermit { probe.probe(item.uri, item.hint) }
+                    progressLock.withLock { onProgress(++done, total) }
+                    result.getOrNull()?.takeIf { it.isVisual }
+                }
+            }.awaitAll().filterNotNull()
+        }
+
+    private suspend fun saveThumbnail(projectId: String, cover: MediaAsset) {
+        val jpeg = thumbnails.generate(cover) ?: return
+        try {
+            repository.setThumbnail(projectId, jpeg)
+        } catch (_: IOException) {
+            // The project is fine without a picture; lists show a placeholder.
+        }
+    }
+
+    private companion object {
+        const val MAX_PARALLEL_PROBES = 4
+        val NO_PROGRESS: (Int, Int) -> Unit = { _, _ -> }
+    }
+}

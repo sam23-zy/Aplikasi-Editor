@@ -9,12 +9,15 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
 import com.frameflow.studio.feature.editor.navigation.editorScreen
 import com.frameflow.studio.feature.editor.navigation.navigateToEditor
+import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
 import com.frameflow.studio.feature.gallery.navigation.galleryScreen
+import com.frameflow.studio.feature.gallery.navigation.navigateToGallery
 import com.frameflow.studio.feature.home.navigation.HomeRoute
 import com.frameflow.studio.feature.home.navigation.homeScreen
 import com.frameflow.studio.feature.projects.navigation.projectsScreen
@@ -50,7 +53,14 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.popBackStack()
             },
         )
-        editorScreen(onBack = { navController.popBackStack() })
+        editorScreen(
+            onBack = { navController.popBackStack() },
+            onAddMedia = { projectId -> navController.navigateToGallery(GalleryMode.ADD_TO_PROJECT, projectId) },
+            onRelink = { projectId, assetId, kind ->
+                val mode = if (kind == MediaKind.IMAGE) GalleryMode.RELINK_IMAGE else GalleryMode.RELINK_VIDEO
+                navController.navigateToGallery(mode, projectId, assetId)
+            },
+        )
     }
 }
 

@@ -51,6 +51,17 @@ fun ProjectDocument.removeClip(clipId: String, nowMillis: Long): ProjectDocument
 }
 
 /**
+ * Puts [clip] back on the main track at [index] (kept in range), for example to undo
+ * [removeClip]. A clip that is already on the timeline is left alone.
+ */
+fun ProjectDocument.insertClip(clip: Clip, index: Int, nowMillis: Long): ProjectDocument {
+    if (timeline.clips.any { it.id == clip.id }) return this
+    val main = timeline.mainTrack ?: Track(id = MAIN_TRACK_ID, kind = TrackKind.MAIN)
+    val clips = main.clips.toMutableList().apply { add(index.coerceIn(0, size), clip) }
+    return copy(timeline = timeline.withTrack(main.copy(clips = clips).packed()), updatedAtMillis = nowMillis)
+}
+
+/**
  * Points an asset at new media of the same kind (for example after the
  * original file was moved). The asset keeps its id; clips that now run past
  * the end of the new media are shortened.

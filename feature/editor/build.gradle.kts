@@ -5,3 +5,8 @@ plugins {
 android {
     namespace = "com.frameflow.studio.feature.editor"
 }
+
+dependencies {
+    implementation(libs.androidx.media3.ui.compose)
+    implementation(libs.coil.compose)
+}

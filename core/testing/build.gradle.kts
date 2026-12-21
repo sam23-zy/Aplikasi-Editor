@@ -12,6 +12,7 @@ dependencies {
     api(project(":core:common"))
     api(project(":core:data"))
     api(project(":core:media"))
+    implementation(project(":core:datastore"))
     api(libs.kotlinx.coroutines.test)
     api(libs.junit)
 }

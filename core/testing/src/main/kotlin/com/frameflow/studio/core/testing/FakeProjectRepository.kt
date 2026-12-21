@@ -6,6 +6,7 @@ import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.data.project.ProjectSessionStorage
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
+import com.frameflow.studio.core.data.project.RecoverySource
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
@@ -47,6 +48,12 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
 
     /** Thrown by [openSession] for every project. */
     var openFailure: Exception? = null
+
+    /** Reported by sessions opened from now on, as if the document had to be recovered. */
+    var recovery: RecoverySource? = null
+
+    /** Thrown by every session save while set, as a full disk would. */
+    var saveFailure: Exception? = null
 
     private var nextId = 0
 
@@ -142,7 +149,7 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         val entry = entries.value[id] ?: throw ProjectUnavailableException(id, ProjectUnavailableException.Reason.MISSING)
         val session = ProjectSession(
             initial = entry.document,
-            recovered = null,
+            recovered = recovery,
             scope = scope,
             closeScope = scope,
             storage = Storage(id),
@@ -203,6 +210,7 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
 
     private inner class Storage(private val id: String) : ProjectSessionStorage {
         override suspend fun save(document: ProjectDocument, structural: Boolean) {
+            saveFailure?.let { throw it }
             entries.update { all ->
                 val entry = all[id] ?: Entry(document)
                 all + (id to entry.copy(document = document))
@@ -215,6 +223,7 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         }
 
         override suspend fun readSnapshot(fileName: String): ProjectDocument =
-            snapshots[id].orEmpty().first { it.first.fileName == fileName }.second
+            snapshots[id].orEmpty().firstOrNull { it.first.fileName == fileName }?.second
+                ?: throw java.io.FileNotFoundException(fileName)
     }
 }

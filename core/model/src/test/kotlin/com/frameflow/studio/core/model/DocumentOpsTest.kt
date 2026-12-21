@@ -56,6 +56,35 @@ class DocumentOpsTest {
     }
 
     @Test
+    fun insertClip_undoesARemovalInPlace() {
+        val ids = SequentialIds("c")
+        val doc = emptyDocument().appendAssets(
+            listOf(video("v1", 1_000_000), video("v2", 2_000_000), video("v3", 4_000_000)),
+            photoUs, ids::newId, 2_000,
+        )
+        val removed = doc.timeline.mainTrack!!.clips[1]
+
+        val result = doc.removeClip("c2", nowMillis = 5_000).insertClip(removed, index = 1, nowMillis = 6_000)
+
+        assertEquals(doc.timeline, result.timeline)
+        assertEquals(6_000L, result.updatedAtMillis)
+    }
+
+    @Test
+    fun insertClip_keepsTheIndexInRangeAndIgnoresAClipAlreadyThere() {
+        val ids = SequentialIds("c")
+        val doc = emptyDocument().appendAssets(
+            listOf(video("v1", 1_000_000), video("v2", 2_000_000)),
+            photoUs, ids::newId, 2_000,
+        )
+        val last = doc.timeline.mainTrack!!.clips[1]
+        val withoutLast = doc.removeClip(last.id, nowMillis = 3_000)
+
+        assertEquals(listOf("c1", "c2"), withoutLast.insertClip(last, index = 9, nowMillis = 4_000).timeline.clips.map { it.id })
+        assertEquals(doc, doc.insertClip(last, index = 0, nowMillis = 4_000))
+    }
+
+    @Test
     fun relinkAsset_clampsClipsToAShorterReplacement() {
         val ids = SequentialIds("c")
         val doc = emptyDocument().appendAssets(

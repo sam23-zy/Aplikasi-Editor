@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">FRAMEFLOW Studio</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_projects">Projects</string>
+    <string name="nav_ai_studio">AI Studio</string>
+    <string name="nav_templates">Templates</string>
+    <string name="nav_settings">Settings</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.frameflow.studio.core.media.di
 
 import android.content.Context
+import com.frameflow.studio.core.media.audio.AndroidVoiceRecorder
+import com.frameflow.studio.core.media.audio.VoiceRecorder
 import com.frameflow.studio.core.media.capabilities.AndroidEncoderCatalog
 import com.frameflow.studio.core.media.capabilities.AndroidVideoEncoderCapabilities
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
@@ -55,6 +57,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun lookPictures(impl: MediaLookPictures): LookPictureSource
+
+    @Binds
+    abstract fun voiceRecorder(impl: AndroidVoiceRecorder): VoiceRecorder
 }
 
 @Module

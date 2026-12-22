@@ -1,5 +1,10 @@
 package com.frameflow.studio.core.testing
 
+import com.frameflow.studio.core.media.audio.RecordedAudio
+import com.frameflow.studio.core.media.audio.RecordingEnd
+import com.frameflow.studio.core.media.audio.RecordingException
+import com.frameflow.studio.core.media.audio.RecordingSession
+import com.frameflow.studio.core.media.audio.VoiceRecorder
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.probe.MediaAccess
@@ -115,3 +120,59 @@ fun testMediaLocator(root: File): MediaLocator = MediaLocator(
         waveforms = File(root, "waveforms"),
     ),
 )
+
+/**
+ * A recorder that writes a small stand-in file instead of sound; tests advance and end its sessions
+ * by hand. [failToStart] makes the next start fail as a busy microphone would.
+ */
+class FakeVoiceRecorder(override var canReduceNoise: Boolean = true) : VoiceRecorder {
+    var failToStart: Boolean = false
+
+    /** Every start: the file asked for and whether noise was to be reduced. */
+    val starts = mutableListOf<Pair<File, Boolean>>()
+    var session: FakeRecordingSession? = null
+        private set
+
+    override fun start(output: File, reduceNoise: Boolean): RecordingSession {
+        if (failToStart) throw RecordingException("The microphone is in use")
+        starts += output to reduceNoise
+        output.parentFile?.mkdirs()
+        output.writeBytes(ByteArray(16))
+        return FakeRecordingSession(output).also { session = it }
+    }
+}
+
+class FakeRecordingSession(private val output: File) : RecordingSession {
+    override val level = MutableStateFlow(0f)
+    override val elapsedUs = MutableStateFlow(0L)
+    override val ended = MutableStateFlow<RecordingEnd?>(null)
+    var cancelled = false
+        private set
+
+    /** Records [us] more at [level], as the microphone would. */
+    fun advance(us: Long, level: Float = 0.5f) {
+        elapsedUs.value += us
+        this.level.value = level
+    }
+
+    /** Ends by itself, as at the limit or when the microphone fails; what was recorded is kept. */
+    fun end(reason: RecordingEnd) {
+        ended.value = reason
+    }
+
+    override suspend fun stop(): RecordedAudio? {
+        if (ended.value == null) ended.value = RecordingEnd.STOPPED
+        if (cancelled || elapsedUs.value == 0L) {
+            output.delete()
+            return null
+        }
+        return RecordedAudio(output, elapsedUs.value)
+    }
+
+    override fun cancel() {
+        cancelled = true
+        output.delete()
+        if (ended.value == null) ended.value = RecordingEnd.STOPPED
+    }
+}
+

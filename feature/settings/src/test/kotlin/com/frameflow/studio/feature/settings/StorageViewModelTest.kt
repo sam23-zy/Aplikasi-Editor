@@ -116,6 +116,20 @@ class StorageViewModelTest {
     }
 
     @Test
+    fun aSecondClearWhileOneRunsIsIgnored() = runTest {
+        val io = StandardTestDispatcher(testScheduler)
+        val vm = viewModel(io)
+        advanceUntilIdle()
+
+        vm.clear(StorageBucket.THUMBNAILS)
+        vm.clear(StorageBucket.TEMPORARY)
+        advanceUntilIdle()
+
+        assertEquals(StorageEffect.Cleared(StorageBucket.THUMBNAILS, freedBytes = 4_000), vm.effects.first())
+        assertEquals(300L, vm.uiState.value.usage?.tempBytes)
+    }
+
+    @Test
     fun storageThatCannotBeMeasuredReadsAsUnknown() = runTest {
         // Coil's disk cache can fail to open its journal on a full disk: the very time people come here.
         cache.sizeFailure = IOException("No space left on device")

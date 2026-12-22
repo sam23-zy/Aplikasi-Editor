@@ -1,6 +1,7 @@
 package com.frameflow.studio.feature.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -90,6 +91,40 @@ class SettingsContentTest {
 
         assertEquals(listOf("theme:LIGHT"), calls)
         compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun everyDialogMarksTheCurrentChoiceAndClosesOnceOneIsMade() {
+        show(
+            loaded.copy(
+                theme = ThemeMode.LIGHT,
+                language = AppLanguage.MALAY,
+                resolution = ResolutionPreset.P720,
+                frameRate = 60,
+                aspect = AspectChoice.R21_9,
+                photoDurationMs = 8_000,
+            ),
+        )
+        // The row, the current value it shows and the dialog marks, and the option to choose.
+        val dialogs = listOf(
+            Triple("Theme", "Light", "Dark"),
+            Triple("App language", "Bahasa Melayu", "English"),
+            Triple("Resolution", "720p (HD)", "1080p (Full HD)"),
+            Triple("Frame rate", "60 fps", "24 fps"),
+            Triple("Aspect ratio", "21:9 Cinema", "1:1 Square"),
+            Triple("Photo length", "8 seconds", "2 seconds"),
+        )
+
+        for ((title, current, choice) in dialogs) {
+            scrollTo(title)
+            compose.onNode(row(title, current)).performClick()
+            option(current).assertIsSelected()
+            option(choice).assertIsNotSelected()
+            option(choice).performClick()
+            compose.onNode(isDialog()).assertDoesNotExist()
+        }
+
+        assertEquals(listOf("theme:DARK", "language:ENGLISH", "resolution:P1080", "fps:24", "aspect:R1_1", "photo:2000"), calls)
     }
 
     @Test
@@ -184,6 +219,9 @@ class SettingsContentTest {
 
         compose.onNode(hasText("Storage & privacy") and isHeading()).assertExists()
         compose.onNode(hasText("Storage") and isHeading()).assertDoesNotExist()
+        // Privacy is not under About: About heads only Help & support and About FRAMEFLOW Studio.
+        scrollTo("About FRAMEFLOW Studio")
+        compose.onAllNodes(hasText("About") and isHeading()).fetchSemanticsNodes().let { assertEquals(1, it.size) }
     }
 
     @Test

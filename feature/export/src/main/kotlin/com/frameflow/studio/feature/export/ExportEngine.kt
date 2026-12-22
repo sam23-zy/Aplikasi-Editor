@@ -10,6 +10,7 @@ import com.frameflow.studio.core.media.export.VideoExportSettings
 import com.frameflow.studio.core.media.export.VideoExporter
 import com.frameflow.studio.core.media.gl.PixelSize
 import com.frameflow.studio.core.media.photo.PhotoExporter
+import com.frameflow.studio.core.media.photo.PhotoSizeOption
 import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ProjectDocument
@@ -31,6 +32,9 @@ interface ExportEngine {
 
     /** Renders [document] into [output], emitting the percent done; see [VideoExporter.export]. */
     fun renderVideo(document: ProjectDocument, offlineAssetIds: Set<String>, settings: VideoExportSettings, output: File): Flow<Int>
+
+    /** The sizes the photo can be saved at, largest first; throws `PhotoExportException` when it cannot be read. */
+    suspend fun photoSizes(spec: PhotoSpec): List<PhotoSizeOption>
 
     /** Draws the photo into [output]; throws `PhotoExportException`. */
     suspend fun renderPhoto(spec: PhotoSpec, size: PixelSize, format: PhotoFormat, quality: Int, output: File)
@@ -59,6 +63,8 @@ internal class MediaExportEngine @Inject constructor(
 
     override fun renderVideo(document: ProjectDocument, offlineAssetIds: Set<String>, settings: VideoExportSettings, output: File): Flow<Int> =
         videos.export(document, offlineAssetIds, settings, output)
+
+    override suspend fun photoSizes(spec: PhotoSpec): List<PhotoSizeOption> = photos.sizes(spec)
 
     override suspend fun renderPhoto(spec: PhotoSpec, size: PixelSize, format: PhotoFormat, quality: Int, output: File) =
         photos.export(spec, size, format, quality, output)

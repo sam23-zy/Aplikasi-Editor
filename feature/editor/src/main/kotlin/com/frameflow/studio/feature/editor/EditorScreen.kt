@@ -90,6 +90,7 @@ internal fun EditorScreen(
     onAddMedia: () -> Unit,
     onRelink: (assetId: String, kind: MediaKind) -> Unit,
     onAddLayers: () -> Unit,
+    onExport: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
@@ -143,6 +144,7 @@ internal fun EditorScreen(
     val addMedia by rememberUpdatedState(onAddMedia)
     val relink by rememberUpdatedState(onRelink)
     val addLayers by rememberUpdatedState(onAddLayers)
+    val exportProject by rememberUpdatedState(onExport)
     val pick by rememberUpdatedState(pickLut)
     val actions = remember(viewModel) {
         ViewModelActions(
@@ -152,6 +154,7 @@ internal fun EditorScreen(
             onRelink = { id, kind -> relink(id, kind) },
             onAddLayers = { addLayers() },
             onPickLut = { pick() },
+            onExport = { exportProject() },
         )
     }
     EditorContent(state = state, player = preview?.player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
@@ -202,6 +205,9 @@ internal interface EditorActions {
 
     /** Asks for a `.cube` file to import as a look. */
     fun importLut()
+
+    /** Opens the Export screen for this project. */
+    fun export()
     fun savePreset(name: String)
     fun renameLut(id: String, name: String)
     fun deleteLut(id: String)
@@ -216,12 +222,14 @@ private class ViewModelActions(
     private val onRelink: (assetId: String, kind: MediaKind) -> Unit,
     private val onAddLayers: () -> Unit,
     private val onPickLut: () -> Unit,
+    private val onExport: () -> Unit,
 ) : EditorActions {
     override fun addLayers() {
         viewModel.onAddLayers()
         onAddLayers()
     }
     override fun importLut() = onPickLut()
+    override fun export() = onExport()
     override fun savePreset(name: String) = viewModel.savePreset(name)
     override fun renameLut(id: String, name: String) = viewModel.renameLut(id, name)
     override fun deleteLut(id: String) = viewModel.deleteLut(id)
@@ -313,6 +321,7 @@ internal fun EditorContent(
                     } else {
                         null
                     },
+                    onExport = if (state.canExport) actions::export else null,
                 )
             }
             when (state.status) {
@@ -403,6 +412,7 @@ private fun EditorTopBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     compare: (@Composable () -> Unit)?,
+    onExport: (() -> Unit)?,
 ) {
     val ready = state.status == EditorStatus.READY
     FfTopBar(
@@ -432,6 +442,14 @@ private fun EditorTopBar(
                 compare?.invoke()
                 FfIconButton(FfIcons.Undo, stringResource(R.string.editor_undo), onClick = onUndo, enabled = state.canUndo)
                 FfIconButton(FfIcons.Redo, stringResource(R.string.editor_redo), onClick = onRedo, enabled = state.canRedo)
+                if (onExport != null) {
+                    FfIconButton(
+                        FfIcons.Export,
+                        stringResource(R.string.editor_export),
+                        onClick = onExport,
+                        tint = FrameflowTheme.colors.accent,
+                    )
+                }
             }
             if (ready) {
                 var menuOpen by remember { mutableStateOf(false) }

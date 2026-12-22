@@ -18,9 +18,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.data.project.ProjectRepository
+import com.frameflow.studio.core.model.AppSettings
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ProjectType
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import javax.inject.Inject
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +43,9 @@ class NavigationTest {
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @Inject
+    lateinit var projects: ProjectRepository
 
     @Test
     fun everyTabOpensItsScreen() {
@@ -158,6 +168,36 @@ class NavigationTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
         compose.onNode(hasText("About") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun exportOpensFromTheEditor() {
+        hilt.inject()
+        runBlocking {
+            val clip = MediaAsset(
+                id = "v1",
+                uri = "content://media/external/video/media/1",
+                kind = MediaKind.VIDEO,
+                displayName = "VID_1.mp4",
+                durationUs = 5_000_000,
+                width = 1920,
+                height = 1080,
+            )
+            projects.createProject(ProjectType.VIDEO, listOf(clip), AppSettings(), name = "Trip")
+        }
+        val trip = hasText("Trip") and hasClickAction()
+        // Home learns of the project from the database, a moment later.
+        compose.waitUntil(5_000) { compose.onAllNodes(trip).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(trip).performScrollTo().performClick()
+
+        // The editor reads the project off the main thread before its top bar offers Export.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Export")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Export").performClick()
+        compose.onNode(hasText("Export") and isHeading()).assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        compose.onNodeWithContentDescription("Export").assertIsDisplayed()
     }
 
     /** Settings is a lazy list: rows below the fold exist only once scrolled to. */

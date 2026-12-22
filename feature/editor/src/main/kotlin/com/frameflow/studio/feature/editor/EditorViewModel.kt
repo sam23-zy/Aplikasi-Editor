@@ -192,6 +192,13 @@ data class EditorUiState(
     /** Something can be played: at least one clip whose media is available. */
     val canPlay: Boolean get() = clips.any { !it.offline }
 
+    /** A video with clips or a photo project with its photo: something the Export screen can work with. */
+    val canExport: Boolean
+        get() = status == EditorStatus.READY && when (type) {
+            ProjectType.VIDEO -> clips.isNotEmpty()
+            ProjectType.PHOTO -> photo != null
+        }
+
     val selectedClip: ClipUi? get() = clips.firstOrNull { it.id == selectedClipId }
 }
 

@@ -147,18 +147,15 @@ class ExportManager @Inject constructor(
         }
     }
 
-    private fun videoWork(document: ProjectDocument, offline: Set<String>, settings: VideoExportSettings, displayName: String): Work {
-        val videoBps = ExportRules.videoBitrate(settings.resolution, settings.frameRate, settings.codec, settings.quality, catalog)
-        val audioBps = if (ExportRules.hasSound(document, offline)) settings.audioKbps * BITS_PER_KILOBIT else 0
-        return Work(
-            bytes = ExportRules.estimateBytes(document.durationUs, videoBps, audioBps),
+    private fun videoWork(document: ProjectDocument, offline: Set<String>, settings: VideoExportSettings, displayName: String): Work =
+        Work(
+            bytes = VideoChoices.estimateBytes(document, offline, settings, catalog),
             displayName = displayName,
             mimeType = VIDEO_MIME_TYPE,
             kind = SavedKind.VIDEO,
             extension = VIDEO_EXTENSION,
             render = { output, progress -> engine.renderVideo(document, offline, settings, output).collect { progress(it) } },
         )
-    }
 
     /** An export ready to render: about how big it is, what it is saved as, and how it is made. */
     private class Work(
@@ -173,7 +170,6 @@ class ExportManager @Inject constructor(
     private companion object {
         const val VIDEO_EXTENSION = "mp4"
         const val VIDEO_MIME_TYPE = "video/mp4"
-        const val BITS_PER_KILOBIT = 1_000
     }
 }
 

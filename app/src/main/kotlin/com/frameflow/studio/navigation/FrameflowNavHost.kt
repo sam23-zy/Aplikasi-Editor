@@ -17,6 +17,8 @@ import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
 import com.frameflow.studio.feature.editor.navigation.editorScreen
 import com.frameflow.studio.feature.editor.navigation.navigateToEditor
+import com.frameflow.studio.feature.export.navigation.exportScreen
+import com.frameflow.studio.feature.export.navigation.navigateToExport
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
 import com.frameflow.studio.feature.gallery.navigation.galleryScreen
@@ -111,7 +113,9 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.navigateToGallery(mode, projectId, assetId)
             },
             onAddLayers = { projectId -> navController.navigateToGallery(GalleryMode.ADD_LAYERS, projectId) },
+            onExport = { projectId -> navController.navigateToExport(projectId) },
         )
+        exportScreen(onBack = { navController.popBackStack() })
     }
 }
 

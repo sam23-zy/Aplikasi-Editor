@@ -184,4 +184,5 @@
     <string name="editor_flip_horizontal">Flip horizontal</string>
     <string name="editor_flip_vertical">Flip vertical</string>
     <string name="editor_crop_area">Crop area</string>
+    <string name="editor_export">Export</string>
 </resources>

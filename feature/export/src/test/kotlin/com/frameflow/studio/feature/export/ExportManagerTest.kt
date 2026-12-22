@@ -2,7 +2,6 @@ package com.frameflow.studio.feature.export
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.common.Clock
-import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.export.ExportFailure
 import com.frameflow.studio.core.media.export.ExportRules
 import com.frameflow.studio.core.media.export.SavedKind
@@ -29,10 +28,6 @@ import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -52,13 +47,14 @@ class ExportManagerTest {
     private val access = FakeMediaAccess()
     private val probe = FakeMediaProbe()
     private val service = FakeServiceStarter()
+    private val catalog = FakeCatalog()
     private val engine by lazy { FakeEngine(folder.newFolder("export")) }
     private val manager by lazy {
         ExportManager(
             projects = repository,
             access = access,
             probe = probe,
-            catalog = Catalog,
+            catalog = catalog,
             engine = engine,
             service = service,
             clock = Clock { NOW },
@@ -153,7 +149,7 @@ class ExportManagerTest {
         assertEquals(ExportState.Failed(job, ExportFailure.Reason.NO_SPACE), manager.state.value)
         assertTrue(engine.videos.isEmpty())
         assertEquals(0, service.starts)
-        val videoBps = ExportRules.videoBitrate(ResolutionPreset.P1080, 30, VideoCodec.H264, ExportQuality.RECOMMENDED, Catalog)
+        val videoBps = ExportRules.videoBitrate(ResolutionPreset.P1080, 30, VideoCodec.H264, ExportQuality.RECOMMENDED, catalog)
         assertEquals(ExportRules.estimateBytes(10_000_000, videoBps, 192_000), engine.askedBytes, "video and sound for the whole length")
     }
 
@@ -165,6 +161,8 @@ class ExportManagerTest {
         manager.start(ExportJob.Video(id, "Trip", SETTINGS))
 
         assertEquals(setOf("v2"), engine.videos.single().offline)
+        val videoBps = ExportRules.videoBitrate(ResolutionPreset.P1080, 30, VideoCodec.H264, ExportQuality.RECOMMENDED, catalog)
+        assertEquals(ExportRules.estimateBytes(10_000_000, videoBps, 192_000), engine.askedBytes, "the offline clip is not in the file")
     }
 
     @Test
@@ -301,78 +299,5 @@ class ExportManagerTest {
     private companion object {
         const val NOW = 1_766_400_000_000L
         val SETTINGS = VideoExportSettings(ResolutionPreset.P1080, 30, VideoCodec.H264, ExportQuality.RECOMMENDED, 192)
-    }
-}
-
-private object Catalog : EncoderCatalog {
-    override fun has(codec: VideoCodec): Boolean = codec == VideoCodec.H264
-
-    override fun supports(codec: VideoCodec, width: Int, height: Int, frameRate: Int): Boolean = codec == VideoCodec.H264
-
-    override fun bitrateRange(codec: VideoCodec): IntRange = 100_000..100_000_000
-}
-
-private class FakeServiceStarter : ExportServiceStarter {
-    var starts = 0
-
-    override fun start() {
-        starts++
-    }
-}
-
-/** Renders by writing "rendered" into the output; a video then reports what the test sends to [progress]. */
-private class FakeEngine(private val dir: File) : ExportEngine {
-    data class VideoRender(val document: ProjectDocument, val offline: Set<String>, val settings: VideoExportSettings)
-
-    data class PhotoRender(val spec: PhotoSpec, val size: PixelSize, val format: PhotoFormat, val quality: Int)
-
-    data class Saved(val content: String, val displayName: String, val mimeType: String, val kind: SavedKind)
-
-    var room = true
-    var askedBytes: Long? = null
-    var videoFailure: Exception? = null
-    var photoFailure: Exception? = null
-    var saveFailure: Exception? = null
-    val videos = mutableListOf<VideoRender>()
-    val photos = mutableListOf<PhotoRender>()
-    val outputs = mutableListOf<File>()
-    val saved = mutableListOf<Saved>()
-    private val channels = mutableListOf<Channel<Int>>()
-
-    /** The running video render's progress; closing it finishes the render. */
-    val progress: Channel<Int> get() = channels.last()
-
-    override fun workDir(): File = dir
-
-    override fun hasRoomFor(dir: File, bytes: Long): Boolean {
-        askedBytes = bytes
-        return room
-    }
-
-    override fun renderVideo(document: ProjectDocument, offlineAssetIds: Set<String>, settings: VideoExportSettings, output: File): Flow<Int> = flow {
-        videos += VideoRender(document, offlineAssetIds, settings)
-        outputs += output
-        output.writeText("rendered")
-        videoFailure?.let { throw it }
-        val channel = Channel<Int>(Channel.UNLIMITED).also { channels += it }
-        emitAll(channel)
-    }
-
-    override suspend fun renderPhoto(spec: PhotoSpec, size: PixelSize, format: PhotoFormat, quality: Int, output: File) {
-        photos += PhotoRender(spec, size, format, quality)
-        outputs += output
-        output.writeText("rendered")
-        photoFailure?.let { throw it }
-    }
-
-    override suspend fun save(file: File, displayName: String, mimeType: String, kind: SavedKind): String {
-        saveFailure?.let { throw it }
-        saved += Saved(file.readText(), displayName, mimeType, kind)
-        return "content://saved/${saved.size}"
-    }
-
-    override fun folderName(kind: SavedKind): String = when (kind) {
-        SavedKind.VIDEO -> "Movies/FRAMEFLOW"
-        SavedKind.PHOTO -> "Pictures/FRAMEFLOW"
     }
 }

@@ -35,6 +35,7 @@ import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ProjectType
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -89,6 +90,27 @@ class EditorContentTest {
         preview = PreviewState(durationUs = 8_000_000, ready = true),
         durationUs = 8_000_000,
     )
+
+    @Test
+    fun exportButtonOnlyWithSomethingToExport() {
+        show(ready.copy(clips = emptyList(), preview = PreviewState()))
+        compose.onNodeWithContentDescription("Export").assertDoesNotExist()
+
+        current = ready.copy(type = ProjectType.PHOTO, clips = emptyList(), photo = null)
+        compose.onNodeWithContentDescription("Export").assertDoesNotExist()
+
+        current = ready.copy(
+            type = ProjectType.PHOTO,
+            clips = emptyList(),
+            photo = PhotoUi("a9", "content://media/external/images/media/9", "IMG_9.jpg", 3000, 4000, 0, 2_500_000, null, offline = false),
+        )
+        compose.onNodeWithContentDescription("Export").assertIsDisplayed()
+
+        current = ready
+        compose.onNodeWithContentDescription("Export").performClick()
+
+        assertEquals(listOf("export"), calls)
+    }
 
     @Test
     fun anEmptyProject_offersToAddMedia() {

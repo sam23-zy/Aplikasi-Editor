@@ -46,13 +46,14 @@ fun NavController.navigateToEditor(
 
 /**
  * [onAddMedia] opens the gallery to add to the project; [onRelink] to replace an offline
- * asset with media of the same [MediaKind].
+ * asset with media of the same [MediaKind]; [onExport] opens the project's Export screen.
  */
 fun NavGraphBuilder.editorScreen(
     onBack: () -> Unit,
     onAddMedia: (projectId: String) -> Unit,
     onRelink: (projectId: String, assetId: String, kind: MediaKind) -> Unit,
     onAddLayers: (projectId: String) -> Unit,
+    onExport: (projectId: String) -> Unit,
 ) {
     composable<EditorRoute> { entry ->
         val route = entry.toRoute<EditorRoute>()
@@ -73,6 +74,7 @@ fun NavGraphBuilder.editorScreen(
             onAddMedia = { onAddMedia(route.projectId) },
             onRelink = { assetId, kind -> onRelink(route.projectId, assetId, kind) },
             onAddLayers = { onAddLayers(route.projectId) },
+            onExport = { onExport(route.projectId) },
         )
     }
 }

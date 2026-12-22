@@ -39,6 +39,7 @@ import kotlin.math.sqrt
 internal object DeviceMedia {
     private const val EXPORT_TIMEOUT_S = 180L
     private const val DECODE_TIMEOUT_MS = 30_000L
+    private const val SAMPLE_BUFFER_BYTES = 8 * 1024 * 1024
 
     /** A 4:3 project at 480p (640×480) holding [clips] of [asset] on its main track. */
     fun project(asset: MediaAsset, clips: List<Clip>): ProjectDocument = ProjectDocument(
@@ -106,6 +107,46 @@ internal object DeviceMedia {
             extractor.release()
         }
     }
+
+    /** The format of the file's first track whose type starts with [typePrefix] ("video/" or "audio/"). */
+    fun trackFormat(file: File, typePrefix: String): MediaFormat {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.path)
+            return (0 until extractor.trackCount).map(extractor::getTrackFormat)
+                .firstOrNull { it.getString(MediaFormat.KEY_MIME).orEmpty().startsWith(typePrefix) }
+                ?: throw AssertionError("No $typePrefix track in $file")
+        } finally {
+            extractor.release()
+        }
+    }
+
+    /** How many pictures the file's video track holds, and how many bytes they take. */
+    fun videoSamples(file: File): Pair<Int, Long> {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.path)
+            val track = (0 until extractor.trackCount)
+                .first { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }
+            extractor.selectTrack(track)
+            val buffer = java.nio.ByteBuffer.allocate(SAMPLE_BUFFER_BYTES)
+            var count = 0
+            var bytes = 0L
+            while (true) {
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                count++
+                bytes += size
+                extractor.advance()
+            }
+            return count to bytes
+        } finally {
+            extractor.release()
+        }
+    }
+
+    /** The file's pictures per second of its picture track. */
+    fun framesPerSecond(file: File): Double = videoSamples(file).first * 1_000_000.0 / durationUs(file)
 
     /** The decoded picture closest to [timeUs]. */
     fun frameAt(file: File, timeUs: Long): Bitmap {

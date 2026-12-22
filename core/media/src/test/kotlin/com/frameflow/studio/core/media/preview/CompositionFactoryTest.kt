@@ -2,6 +2,7 @@ package com.frameflow.studio.core.media.preview
 
 import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.Size
+import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.EditedMediaItem
@@ -194,6 +195,54 @@ class CompositionFactoryTest {
         val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
 
         assertEquals(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL, factory.build(doc, emptySet())!!.hdrMode)
+    }
+
+    @Test
+    fun exportTargetFitsIntoTheChosenSize() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+
+        val effects = items(factory.build(doc, emptySet(), RenderTarget.Export(1440, 2560, 30))!!).single().effects.videoEffects
+
+        // The preview stops at 720p; an export is made at the size chosen for it.
+        assertEquals(Size(1440, 2560), effects.filterIsInstance<Presentation>().single().configure(1920, 1080))
+    }
+
+    @Test
+    fun exportTargetGivesPhotosItsFrameRate() {
+        val doc = document(assets = listOf(photo), clips = listOf(clip("c1", photo, 0, 3_000_000)))
+
+        val item = items(factory.build(doc, emptySet(), RenderTarget.Export(1080, 1920, 60))!!).single()
+
+        assertEquals(60, item.frameRate)
+        assertTrue(item.effects.videoEffects.none { it is FrameDropEffect })
+    }
+
+    @Test
+    fun exportTargetThinsVideoToItsFrameRateBeforeAnythingElse() {
+        val graded = clip("c1", video1, 0, 10_000_000).copy(
+            transform = ClipTransform(rotationDegrees = 90),
+            grade = ColorGrade(adjustments = Adjustments(exposure = 0.3f)),
+        )
+        val doc = document(assets = listOf(video1), clips = listOf(graded))
+
+        val effects = items(factory.build(doc, emptySet(), RenderTarget.Export(1080, 1920, 24))!!).single().effects.videoEffects
+
+        assertEquals(4, effects.size)
+        assertTrue(effects[0] is FrameDropEffect)
+        assertTrue(effects[1] is ScaleAndRotateTransformation)
+        assertTrue(effects[2] is ColorGradeEffect)
+        assertTrue(effects[3] is Presentation)
+    }
+
+    @Test
+    fun previewIsTheDefaultTarget_andNeverThinsFrames() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+
+        val effects = items(factory.build(doc, emptySet())!!).single().effects.videoEffects
+
+        assertTrue(effects.none { it is FrameDropEffect })
+        assertEquals(Size(720, 1280), effects.filterIsInstance<Presentation>().single().configure(1920, 1080))
+        assertEquals(effects.size, items(factory.build(doc, emptySet(), RenderTarget.Preview)!!).single().effects.videoEffects.size)
     }
 
     private fun items(composition: androidx.media3.transformer.Composition): List<EditedMediaItem> =

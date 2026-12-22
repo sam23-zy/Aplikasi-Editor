@@ -1,7 +1,9 @@
 package com.frameflow.studio.core.media.di
 
 import android.content.Context
+import com.frameflow.studio.core.media.capabilities.AndroidEncoderCatalog
 import com.frameflow.studio.core.media.capabilities.AndroidVideoEncoderCapabilities
+import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.capabilities.VideoEncoderCapabilities
 import com.frameflow.studio.core.media.color.LookPictureSource
 import com.frameflow.studio.core.media.color.MediaLookPictures
@@ -38,6 +40,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun projectThumbnailGenerator(impl: AndroidProjectThumbnailGenerator): ProjectThumbnailGenerator
+
+    @Binds
+    abstract fun encoderCatalog(impl: AndroidEncoderCatalog): EncoderCatalog
 
     @Binds
     abstract fun videoEncoderCapabilities(impl: AndroidVideoEncoderCapabilities): VideoEncoderCapabilities

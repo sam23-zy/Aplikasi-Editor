@@ -41,8 +41,11 @@ import com.frameflow.studio.core.designsystem.component.FfTopBar
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.ExportQuality
+import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.VideoCodec
 import kotlinx.coroutines.launch
 
 /** Settings, bound to its [SettingsViewModel]; Help opens the project's GitHub issues. */
@@ -79,6 +82,10 @@ internal fun SettingsScreen(
             onFrameRateChange = viewModel::setFrameRate,
             onAspectChange = viewModel::setAspect,
             onPhotoDurationChange = viewModel::setPhotoDuration,
+            onExportCodecChange = viewModel::setExportCodec,
+            onExportQualityChange = viewModel::setExportQuality,
+            onPhotoFormatChange = viewModel::setPhotoFormat,
+            onPhotoQualityChange = viewModel::setPhotoQuality,
             onOpenStorage = onOpenStorage,
             onOpenPrivacy = onOpenPrivacy,
             onOpenHelp = {
@@ -95,7 +102,18 @@ internal fun SettingsScreen(
 }
 
 /** The setting whose choices are open. */
-private enum class SettingsChoice { THEME, LANGUAGE, RESOLUTION, FRAME_RATE, ASPECT, PHOTO_DURATION }
+private enum class SettingsChoice {
+    THEME,
+    LANGUAGE,
+    RESOLUTION,
+    FRAME_RATE,
+    ASPECT,
+    PHOTO_DURATION,
+    EXPORT_CODEC,
+    EXPORT_QUALITY,
+    PHOTO_FORMAT,
+    PHOTO_QUALITY,
+}
 
 @Composable
 internal fun SettingsContent(
@@ -107,6 +125,10 @@ internal fun SettingsContent(
     onFrameRateChange: (Int) -> Unit,
     onAspectChange: (AspectChoice) -> Unit,
     onPhotoDurationChange: (Long) -> Unit,
+    onExportCodecChange: (VideoCodec) -> Unit,
+    onExportQualityChange: (ExportQuality) -> Unit,
+    onPhotoFormatChange: (PhotoFormat) -> Unit,
+    onPhotoQualityChange: (Int) -> Unit,
     onOpenStorage: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -168,6 +190,32 @@ internal fun SettingsContent(
                     style = FrameflowTheme.typography.bodySmall,
                     color = FrameflowTheme.colors.textSecondary,
                 )
+            }
+            item(key = "export") {
+                FfSectionHeader(stringResource(R.string.settings_section_export))
+                FfListRow(
+                    title = stringResource(R.string.settings_video_format),
+                    subtitle = codecLabel(state.exportCodec),
+                    onClick = { choice = SettingsChoice.EXPORT_CODEC },
+                )
+                FfListRow(
+                    title = stringResource(R.string.settings_video_quality),
+                    subtitle = qualityLabel(state.exportQuality),
+                    onClick = { choice = SettingsChoice.EXPORT_QUALITY },
+                )
+                FfListRow(
+                    title = stringResource(R.string.settings_photo_format),
+                    subtitle = photoFormatLabel(state.photoFormat),
+                    onClick = { choice = SettingsChoice.PHOTO_FORMAT },
+                )
+                // PNG keeps every detail, so it has no quality to choose.
+                if (state.photoFormat != PhotoFormat.PNG) {
+                    FfListRow(
+                        title = stringResource(R.string.settings_photo_quality),
+                        subtitle = photoQualityLabel(state.photoQuality),
+                        onClick = { choice = SettingsChoice.PHOTO_QUALITY },
+                    )
+                }
             }
             item(key = "storage_privacy") {
                 FfSectionHeader(stringResource(R.string.settings_section_storage_privacy))
@@ -248,6 +296,38 @@ internal fun SettingsContent(
             onSelect = { close(); onPhotoDurationChange(it) },
             onDismiss = close,
         )
+        SettingsChoice.EXPORT_CODEC -> ChoiceDialog(
+            title = stringResource(R.string.settings_video_format),
+            options = state.exportCodecs,
+            selected = state.exportCodec,
+            label = { codecLabel(it) },
+            onSelect = { close(); onExportCodecChange(it) },
+            onDismiss = close,
+        )
+        SettingsChoice.EXPORT_QUALITY -> ChoiceDialog(
+            title = stringResource(R.string.settings_video_quality),
+            options = ExportQuality.entries,
+            selected = state.exportQuality,
+            label = { qualityLabel(it) },
+            onSelect = { close(); onExportQualityChange(it) },
+            onDismiss = close,
+        )
+        SettingsChoice.PHOTO_FORMAT -> ChoiceDialog(
+            title = stringResource(R.string.settings_photo_format),
+            options = PhotoFormat.entries,
+            selected = state.photoFormat,
+            label = { photoFormatLabel(it) },
+            onSelect = { close(); onPhotoFormatChange(it) },
+            onDismiss = close,
+        )
+        SettingsChoice.PHOTO_QUALITY -> ChoiceDialog(
+            title = stringResource(R.string.settings_photo_quality),
+            options = AppSettings.PHOTO_QUALITIES,
+            selected = state.photoQuality,
+            label = { photoQualityLabel(it) },
+            onSelect = { close(); onPhotoQualityChange(it) },
+            onDismiss = close,
+        )
         null -> Unit
     }
 }
@@ -297,6 +377,35 @@ private fun aspectLabel(aspect: AspectChoice): String = stringResource(
         AspectChoice.R21_9 -> R.string.settings_aspect_21_9
     },
 )
+
+@Composable
+private fun codecLabel(codec: VideoCodec): String = stringResource(
+    when (codec) {
+        VideoCodec.H264 -> R.string.settings_codec_h264
+        VideoCodec.H265 -> R.string.settings_codec_h265
+    },
+)
+
+@Composable
+private fun qualityLabel(quality: ExportQuality): String = stringResource(
+    when (quality) {
+        ExportQuality.SMALLER -> R.string.settings_quality_smaller
+        ExportQuality.RECOMMENDED -> R.string.settings_quality_recommended
+        ExportQuality.HIGHER -> R.string.settings_quality_higher
+    },
+)
+
+@Composable
+private fun photoFormatLabel(format: PhotoFormat): String = stringResource(
+    when (format) {
+        PhotoFormat.JPEG -> R.string.settings_photo_format_jpeg
+        PhotoFormat.PNG -> R.string.settings_photo_format_png
+        PhotoFormat.WEBP -> R.string.settings_photo_format_webp
+    },
+)
+
+@Composable
+private fun photoQualityLabel(quality: Int): String = stringResource(R.string.settings_photo_quality_value, quality)
 
 @Composable
 private fun photoDurationLabel(durationMs: Long): String {

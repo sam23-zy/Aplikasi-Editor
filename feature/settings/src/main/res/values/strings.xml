@@ -37,7 +37,21 @@
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>
     </plurals>
-    <string name="settings_new_projects_note">Applies to projects you create, and photos you add, from now on. Only resolutions and frame rates this device can produce are offered; the resolution is used for export, which arrives in Phase 3.</string>
+    <string name="settings_new_projects_note">Applies to projects you create, and photos you add, from now on. Only resolutions and frame rates this device can produce are offered; a project\'s export starts at its resolution.</string>
+    <string name="settings_section_export">Export</string>
+    <string name="settings_video_format">Video format</string>
+    <string name="settings_codec_h264">H.264 (plays everywhere)</string>
+    <string name="settings_codec_h265">H.265 (smaller files)</string>
+    <string name="settings_video_quality">Video quality</string>
+    <string name="settings_quality_smaller">Smaller file</string>
+    <string name="settings_quality_recommended">Recommended</string>
+    <string name="settings_quality_higher">Higher quality</string>
+    <string name="settings_photo_format">Photo format</string>
+    <string name="settings_photo_format_jpeg">JPEG</string>
+    <string name="settings_photo_format_png">PNG</string>
+    <string name="settings_photo_format_webp">WebP</string>
+    <string name="settings_photo_quality">Photo quality</string>
+    <string name="settings_photo_quality_value">%1$d%%</string>
 
     <string name="settings_section_storage_privacy">Storage &amp; privacy</string>
     <string name="settings_storage">Storage</string>

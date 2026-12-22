@@ -16,11 +16,14 @@ import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.ExportQuality
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.VideoCodec
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -303,5 +306,13 @@ class ImportMediaUseCaseTest {
         override suspend fun setDefaultAspect(aspect: AspectChoice) = Unit
 
         override suspend fun setPhotoDurationMs(durationMs: Long) = Unit
+
+        override suspend fun setExportCodec(codec: VideoCodec) = Unit
+
+        override suspend fun setExportQuality(quality: ExportQuality) = Unit
+
+        override suspend fun setPhotoFormat(format: PhotoFormat) = Unit
+
+        override suspend fun setPhotoQuality(quality: Int) = Unit
     }
 }

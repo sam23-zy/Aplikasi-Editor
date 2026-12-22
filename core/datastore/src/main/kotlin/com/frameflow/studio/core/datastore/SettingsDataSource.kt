@@ -9,8 +9,11 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.ExportQuality
+import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.VideoCodec
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +37,10 @@ class SettingsDataSource @Inject constructor(
                 defaultAspect = enumOrNull<AspectChoice>(prefs[ASPECT]) ?: defaults.defaultAspect,
                 photoDurationMs = prefs[PHOTO_DURATION_MS]?.takeIf { it in AppSettings.PHOTO_DURATIONS_MS }
                     ?: defaults.photoDurationMs,
+                exportCodec = enumOrNull<VideoCodec>(prefs[EXPORT_CODEC]) ?: defaults.exportCodec,
+                exportQuality = enumOrNull<ExportQuality>(prefs[EXPORT_QUALITY]) ?: defaults.exportQuality,
+                photoFormat = enumOrNull<PhotoFormat>(prefs[PHOTO_FORMAT]) ?: defaults.photoFormat,
+                photoQuality = prefs[PHOTO_QUALITY]?.takeIf { it in AppSettings.PHOTO_QUALITIES } ?: defaults.photoQuality,
             )
         }
         .distinctUntilChanged()
@@ -60,12 +67,33 @@ class SettingsDataSource @Inject constructor(
         dataStore.edit { it[PHOTO_DURATION_MS] = durationMs }
     }
 
+    suspend fun setExportCodec(codec: VideoCodec) {
+        dataStore.edit { it[EXPORT_CODEC] = codec.name }
+    }
+
+    suspend fun setExportQuality(quality: ExportQuality) {
+        dataStore.edit { it[EXPORT_QUALITY] = quality.name }
+    }
+
+    suspend fun setPhotoFormat(format: PhotoFormat) {
+        dataStore.edit { it[PHOTO_FORMAT] = format.name }
+    }
+
+    suspend fun setPhotoQuality(quality: Int) {
+        require(quality in AppSettings.PHOTO_QUALITIES) { "Unsupported photo quality $quality" }
+        dataStore.edit { it[PHOTO_QUALITY] = quality }
+    }
+
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val RESOLUTION = stringPreferencesKey("default_resolution")
         val FRAME_RATE = intPreferencesKey("default_frame_rate")
         val ASPECT = stringPreferencesKey("default_aspect")
         val PHOTO_DURATION_MS = longPreferencesKey("photo_duration_ms")
+        val EXPORT_CODEC = stringPreferencesKey("export_codec")
+        val EXPORT_QUALITY = stringPreferencesKey("export_quality")
+        val PHOTO_FORMAT = stringPreferencesKey("photo_format")
+        val PHOTO_QUALITY = intPreferencesKey("photo_quality")
 
         inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? =
             name?.let { stored -> enumValues<T>().firstOrNull { it.name == stored } }

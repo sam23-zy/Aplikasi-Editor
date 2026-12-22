@@ -3,12 +3,19 @@ package com.frameflow.studio.core.datastore
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.ExportQuality
+import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.VideoCodec
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -67,5 +74,67 @@ class SettingsDataSourceTest {
             second.settings.first(),
         )
         secondJob.cancelAndJoin()
+    }
+
+    @Test
+    fun exportDefaults() = runTest {
+        val job = Job()
+        val settings = SettingsDataSource(dataStore(File(tmp.root, "settings.preferences_pb"), job)).settings.first()
+
+        assertEquals(VideoCodec.H264, settings.exportCodec)
+        assertEquals(ExportQuality.RECOMMENDED, settings.exportQuality)
+        assertEquals(PhotoFormat.JPEG, settings.photoFormat)
+        assertEquals(92, settings.photoQuality)
+        assertEquals(listOf(70, 80, 92, 100), AppSettings.PHOTO_QUALITIES)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun exportChoicesPersist() = runTest {
+        val file = File(tmp.root, "settings.preferences_pb")
+        val firstJob = Job()
+        val first = SettingsDataSource(dataStore(file, firstJob))
+        first.setExportCodec(VideoCodec.H265)
+        first.setExportQuality(ExportQuality.HIGHER)
+        first.setPhotoFormat(PhotoFormat.WEBP)
+        first.setPhotoQuality(80)
+        firstJob.cancelAndJoin()
+
+        val secondJob = Job()
+        val read = SettingsDataSource(dataStore(file, secondJob)).settings.first()
+
+        assertEquals(VideoCodec.H265, read.exportCodec)
+        assertEquals(ExportQuality.HIGHER, read.exportQuality)
+        assertEquals(PhotoFormat.WEBP, read.photoFormat)
+        assertEquals(80, read.photoQuality)
+        assertEquals(AppSettings().copy(exportCodec = VideoCodec.H265, exportQuality = ExportQuality.HIGHER, photoFormat = PhotoFormat.WEBP, photoQuality = 80), read)
+        secondJob.cancelAndJoin()
+    }
+
+    @Test
+    fun badStoredValuesFallBack() = runTest {
+        val job = Job()
+        val store = dataStore(File(tmp.root, "settings.preferences_pb"), job)
+        store.edit {
+            it[stringPreferencesKey("export_codec")] = "AV1"
+            it[stringPreferencesKey("export_quality")] = "BEST"
+            it[stringPreferencesKey("photo_format")] = "HEIC"
+            it[intPreferencesKey("photo_quality")] = 55
+        }
+
+        val read = SettingsDataSource(store).settings.first()
+
+        assertEquals(AppSettings(), read)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun aPhotoQualityNotOnTheListIsRefused() = runTest {
+        val job = Job()
+        val source = SettingsDataSource(dataStore(File(tmp.root, "settings.preferences_pb"), job))
+
+        assertFailsWith<IllegalArgumentException> { source.setPhotoQuality(55) }
+        assertEquals(92, source.settings.first().photoQuality)
+        job.cancelAndJoin()
     }
 }

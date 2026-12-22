@@ -9,7 +9,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.VideoCodec
 import com.frameflow.studio.core.testing.FakeSettingsRepository
 import java.io.IOException
 import kotlin.test.assertEquals
@@ -31,10 +33,18 @@ class SettingsScreenTest {
         override fun apply(language: AppLanguage) = Unit
     }
 
+    private object H264Only : EncoderCatalog {
+        override fun has(codec: VideoCodec) = codec == VideoCodec.H264
+
+        override fun supports(codec: VideoCodec, width: Int, height: Int, frameRate: Int) = has(codec)
+
+        override fun bitrateRange(codec: VideoCodec): IntRange? = null
+    }
+
     @Test
     fun aChoiceThatCannotBeSavedSaysSoAndTheSavedOneStays() {
         val settings = FakeSettingsRepository().apply { writeFailure = IOException("No space left on device") }
-        val viewModel = SettingsViewModel(settings, SystemLanguage, { _, _, _ -> true }, Dispatchers.Unconfined)
+        val viewModel = SettingsViewModel(settings, SystemLanguage, { _, _, _ -> true }, H264Only, Dispatchers.Unconfined)
         compose.setContent {
             FrameflowTheme {
                 SettingsScreen(viewModel, versionName = "0.1.0", onOpenStorage = {}, onOpenPrivacy = {}, onOpenAbout = {})

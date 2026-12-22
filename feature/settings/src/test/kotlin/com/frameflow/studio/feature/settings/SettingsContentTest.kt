@@ -16,8 +16,11 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.ExportQuality
+import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.VideoCodec
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +53,10 @@ class SettingsContentTest {
                     onFrameRateChange = { calls += "fps:$it" },
                     onAspectChange = { calls += "aspect:$it" },
                     onPhotoDurationChange = { calls += "photo:$it" },
+                    onExportCodecChange = { calls += "codec:$it" },
+                    onExportQualityChange = { calls += "quality:$it" },
+                    onPhotoFormatChange = { calls += "photoFormat:$it" },
+                    onPhotoQualityChange = { calls += "photoQuality:$it" },
                     onOpenStorage = { calls += "storage" },
                     onOpenPrivacy = { calls += "privacy" },
                     onOpenHelp = { calls += "help" },
@@ -195,7 +202,76 @@ class SettingsContentTest {
         scrollTo("Photo length")
         // Photo length also applies to photos added to existing projects.
         compose.onNodeWithText("Applies to projects you create, and photos you add, from now on", substring = true).assertExists()
-        compose.onNodeWithText("export, which arrives in Phase 3", substring = true).assertExists()
+        compose.onNodeWithText("a project's export starts at its resolution", substring = true).assertExists()
+    }
+
+    @Test
+    fun exportSectionShowsTheFourChoices() {
+        show()
+
+        scrollTo("Photo quality")
+
+        compose.onNode(hasText("Export") and isHeading()).assertExists()
+        compose.onNode(row("Video format", "H.264 (plays everywhere)")).assertIsDisplayed()
+        compose.onNode(row("Video quality", "Recommended")).assertIsDisplayed()
+        compose.onNode(row("Photo format", "JPEG")).assertIsDisplayed()
+        compose.onNode(row("Photo quality", "92%")).assertIsDisplayed()
+    }
+
+    @Test
+    fun choosingPhotoFormatSavesIt() {
+        show()
+
+        scrollTo("Photo format")
+        compose.onNode(row("Photo format", "JPEG")).performClick()
+        option("JPEG").assertIsSelected()
+        option("WebP").assertExists()
+        option("PNG").performClick()
+
+        assertEquals(listOf("photoFormat:PNG"), calls)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun codecQualityAndPhotoQualityCanBeChosen() {
+        show(loaded.copy(exportCodecs = listOf(VideoCodec.H264, VideoCodec.H265)))
+
+        scrollTo("Video format")
+        compose.onNode(row("Video format", "H.264 (plays everywhere)")).performClick()
+        option("H.265 (smaller files)").performClick()
+        scrollTo("Video quality")
+        compose.onNode(row("Video quality", "Recommended")).performClick()
+        option("Smaller file").assertExists()
+        option("Higher quality").performClick()
+        scrollTo("Photo quality")
+        compose.onNode(row("Photo quality", "92%")).performClick()
+        option("70%").assertExists()
+        option("80%").assertExists()
+        option("100%").performClick()
+
+        assertEquals(listOf("codec:H265", "quality:HIGHER", "photoQuality:100"), calls)
+    }
+
+    @Test
+    fun withoutH265OnlyH264IsOffered() {
+        show()
+
+        scrollTo("Video format")
+        compose.onNode(row("Video format", "H.264 (plays everywhere)")).performClick()
+
+        option("H.264 (plays everywhere)").assertIsSelected()
+        option("H.265 (smaller files)").assertDoesNotExist()
+    }
+
+    @Test
+    fun pngHasNoPhotoQuality_asItKeepsEveryDetail() {
+        show(loaded.copy(photoFormat = PhotoFormat.PNG, exportQuality = ExportQuality.HIGHER))
+
+        scrollTo("Photo format")
+
+        compose.onNode(row("Photo format", "PNG")).assertIsDisplayed()
+        compose.onNode(row("Video quality", "Higher quality")).assertExists()
+        compose.onNode(hasText("Photo quality") and hasClickAction()).assertDoesNotExist()
     }
 
     @Test

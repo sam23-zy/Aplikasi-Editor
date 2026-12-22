@@ -32,7 +32,21 @@
     <plurals name="settings_photo_duration_value">
         <item quantity="other">%1$d saat</item>
     </plurals>
-    <string name="settings_new_projects_note">Digunakan untuk projek yang anda cipta, dan foto yang anda tambah, mulai sekarang. Hanya resolusi dan kadar bingkai yang boleh dihasilkan oleh peranti ini ditawarkan; resolusi digunakan semasa eksport, yang tiba dalam Fasa 3.</string>
+    <string name="settings_new_projects_note">Digunakan untuk projek yang anda cipta, dan foto yang anda tambah, mulai sekarang. Hanya resolusi dan kadar bingkai yang boleh dihasilkan oleh peranti ini ditawarkan; eksport sesuatu projek bermula pada resolusinya.</string>
+    <string name="settings_section_export">Eksport</string>
+    <string name="settings_video_format">Format video</string>
+    <string name="settings_codec_h264">H.264 (dimainkan di mana-mana)</string>
+    <string name="settings_codec_h265">H.265 (fail lebih kecil)</string>
+    <string name="settings_video_quality">Kualiti video</string>
+    <string name="settings_quality_smaller">Fail lebih kecil</string>
+    <string name="settings_quality_recommended">Disyorkan</string>
+    <string name="settings_quality_higher">Kualiti lebih tinggi</string>
+    <string name="settings_photo_format">Format foto</string>
+    <string name="settings_photo_format_jpeg">JPEG</string>
+    <string name="settings_photo_format_png">PNG</string>
+    <string name="settings_photo_format_webp">WebP</string>
+    <string name="settings_photo_quality">Kualiti foto</string>
+    <string name="settings_photo_quality_value">%1$d%%</string>
 
     <string name="settings_section_storage_privacy">Storan &amp; privasi</string>
     <string name="settings_storage">Storan</string>

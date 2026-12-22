@@ -1,10 +1,14 @@
 package com.frameflow.studio.feature.settings
 
+import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.capabilities.VideoEncoderCapabilities
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.ExportQuality
+import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.VideoCodec
 import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import java.io.IOException
@@ -43,11 +47,23 @@ class SettingsViewModelTest {
             shortSide <= maxShortSide && fps <= (limits[shortSide] ?: maxFps)
         }
 
+    /** A device whose encoders make [codecs], at any size. */
+    private fun catalog(vararg codecs: VideoCodec) = object : EncoderCatalog {
+        override fun has(codec: VideoCodec) = codec in codecs
+
+        override fun supports(codec: VideoCodec, width: Int, height: Int, frameRate: Int) = codec in codecs
+
+        override fun bitrateRange(codec: VideoCodec): IntRange? = null
+    }
+
     private val settings = FakeSettingsRepository()
     private val language = FakeLanguageController()
 
-    private fun TestScope.viewModel(encoder: VideoEncoderCapabilities = encoder(1080, 60)): SettingsViewModel {
-        val vm = SettingsViewModel(settings, language, encoder, UnconfinedTestDispatcher(testScheduler))
+    private fun TestScope.viewModel(
+        encoder: VideoEncoderCapabilities = encoder(1080, 60),
+        catalog: EncoderCatalog = catalog(VideoCodec.H264),
+    ): SettingsViewModel {
+        val vm = SettingsViewModel(settings, language, encoder, catalog, UnconfinedTestDispatcher(testScheduler))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -183,5 +199,40 @@ class SettingsViewModelTest {
         assertEquals(5, failures.size)
         assertEquals(AppSettings(), settings.settings.value)
         assertEquals(ThemeMode.DARK, vm.uiState.value.theme)
+    }
+
+    @Test
+    fun h265OfferedOnlyWhenTheDeviceHasIt() = runTest {
+        assertEquals(listOf(VideoCodec.H264), viewModel(catalog = catalog(VideoCodec.H264)).uiState.value.exportCodecs)
+        assertEquals(
+            listOf(VideoCodec.H264, VideoCodec.H265),
+            viewModel(catalog = catalog(VideoCodec.H264, VideoCodec.H265)).uiState.value.exportCodecs,
+        )
+    }
+
+    @Test
+    fun aSavedH265ReadsAsH264OnADeviceWithoutIt() = runTest {
+        settings.settings.value = AppSettings(exportCodec = VideoCodec.H265)
+
+        assertEquals(VideoCodec.H264, viewModel(catalog = catalog(VideoCodec.H264)).uiState.value.exportCodec)
+        assertEquals(VideoCodec.H265, viewModel(catalog = catalog(VideoCodec.H264, VideoCodec.H265)).uiState.value.exportCodec)
+    }
+
+    @Test
+    fun exportChoicesAreShownAndPersist() = runTest {
+        val vm = viewModel(catalog = catalog(VideoCodec.H264, VideoCodec.H265))
+
+        vm.setExportCodec(VideoCodec.H265)
+        vm.setExportQuality(ExportQuality.SMALLER)
+        vm.setPhotoFormat(PhotoFormat.PNG)
+        vm.setPhotoQuality(100)
+
+        val saved = settings.settings.first()
+        assertEquals(VideoCodec.H265, saved.exportCodec)
+        assertEquals(ExportQuality.SMALLER, saved.exportQuality)
+        assertEquals(PhotoFormat.PNG, saved.photoFormat)
+        assertEquals(100, saved.photoQuality)
+        val state = vm.uiState.value
+        assertEquals(listOf(VideoCodec.H265, ExportQuality.SMALLER, PhotoFormat.PNG, 100), listOf(state.exportCodec, state.exportQuality, state.photoFormat, state.photoQuality))
     }
 }

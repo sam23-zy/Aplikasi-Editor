@@ -21,11 +21,18 @@ data class AppSettings(
     val defaultFrameRate: Int = 30,
     val defaultAspect: AspectChoice = AspectChoice.AUTO,
     val photoDurationMs: Long = 3_000,
+    /** What the export sheets start from. */
+    val exportCodec: VideoCodec = VideoCodec.H264,
+    val exportQuality: ExportQuality = ExportQuality.RECOMMENDED,
+    val photoFormat: PhotoFormat = PhotoFormat.JPEG,
+    /** JPEG and WebP quality, 0–100; PNG keeps every detail. */
+    val photoQuality: Int = 92,
 ) {
     val photoDurationUs: Long get() = photoDurationMs * 1_000
 
     companion object {
         val FRAME_RATES = listOf(24, 25, 30, 50, 60)
         val PHOTO_DURATIONS_MS = listOf(1_000L, 2_000L, 3_000L, 5_000L, 8_000L)
+        val PHOTO_QUALITIES = listOf(70, 80, 92, 100)
     }
 }

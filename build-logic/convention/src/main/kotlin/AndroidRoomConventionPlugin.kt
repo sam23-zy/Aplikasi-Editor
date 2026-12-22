@@ -9,6 +9,7 @@ class AndroidRoomConventionPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("androidx.room")
             pluginManager.apply("com.google.devtools.ksp")
+            runKspOneAtATime()
             extensions.configure<RoomExtension> {
                 // Exported schemas are committed so migrations can be verified.
                 schemaDirectory("$projectDir/schemas")

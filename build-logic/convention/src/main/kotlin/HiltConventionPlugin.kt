@@ -6,6 +6,7 @@ class HiltConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
             pluginManager.apply("com.google.devtools.ksp")
+            runKspOneAtATime()
             dependencies {
                 add("ksp", libs.lib("hilt-compiler"))
             }

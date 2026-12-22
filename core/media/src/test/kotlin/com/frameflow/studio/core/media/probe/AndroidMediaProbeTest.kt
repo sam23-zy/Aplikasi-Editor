@@ -119,6 +119,42 @@ class AndroidMediaProbeTest {
         assertTrue(probe.probe(Uri.fromFile(file).toString(), deviceMedia(kind = MediaKind.IMAGE)).isFailure)
     }
 
+    @Test
+    fun soundFileIsReadAsAudio() = runTest {
+        val uri = Uri.parse("content://media/external/audio/media/9")
+        val source = DataSource.toDataSource(context, uri)
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_DURATION, "2000")
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO, "yes")
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_MIMETYPE, "audio/mp4")
+        ShadowMediaExtractor.addTrack(source, MediaFormat.createAudioFormat("audio/mp4a-latm", 44_100, 1), ByteArray(0))
+
+        val asset = probe.probe(uri.toString(), hint = null).getOrThrow()
+
+        assertEquals(MediaKind.AUDIO, asset.kind)
+        assertEquals(2_000_000L, asset.durationUs)
+        assertEquals(true, asset.hasAudio)
+        assertEquals(0 to 0, asset.width to asset.height)
+        assertEquals("audio/mp4", asset.mimeType)
+    }
+
+    @Test
+    fun soundLengthComesFromTheTrackWhenTheFileDoesNotSay() = runTest {
+        val uri = Uri.parse("content://media/external/audio/media/10")
+        val source = DataSource.toDataSource(context, uri)
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO, "yes")
+        val format = MediaFormat.createAudioFormat("audio/raw", 44_100, 1).apply { setLong(MediaFormat.KEY_DURATION, 1_500_000) }
+        ShadowMediaExtractor.addTrack(source, format, ByteArray(0))
+
+        assertEquals(1_500_000L, probe.probe(uri.toString(), hint = null).getOrThrow().durationUs)
+    }
+
+    @Test
+    fun fileThatIsNeitherPictureNorSoundFailsTheProbe() = runTest {
+        val file = folder.newFile("song.mp3").apply { writeText("not a song") }
+
+        assertTrue(probe.probe(Uri.fromFile(file).toString(), hint = null).isFailure)
+    }
+
     private fun registerVideo(uri: Uri, width: Int, height: Int, rotation: Int, durationMs: Long, withAudio: Boolean = true) {
         val source = DataSource.toDataSource(context, uri)
         ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_DURATION, "$durationMs")

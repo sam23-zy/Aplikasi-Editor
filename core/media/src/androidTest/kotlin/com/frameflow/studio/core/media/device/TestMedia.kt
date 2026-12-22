@@ -166,7 +166,8 @@ internal object TestMedia {
     }
 
     /** 16-bit mono PCM in a WAV container. */
-    private fun writeTone(file: File) {
+    /** A 2 s, 1 kHz tone at half scale as a 16-bit mono WAV file. */
+    fun writeTone(file: File) {
         val samples = (SAMPLE_RATE * DURATION_US / 1_000_000).toInt()
         val pcm = ByteBuffer.allocate(samples * 2).order(ByteOrder.LITTLE_ENDIAN)
         repeat(samples) { i ->

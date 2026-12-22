@@ -34,6 +34,11 @@ class AndroidMediaAccessTest {
     }
 
     @Test
+    fun folderIsNotReadable() = runTest {
+        assertFalse(access.isReadable(Uri.fromFile(folder.newFolder("media")).toString()))
+    }
+
+    @Test
     fun contentThatNoAppProvidesIsNotReadable() = runTest {
         assertFalse(access.isReadable("content://com.example.gone/video/1"))
     }

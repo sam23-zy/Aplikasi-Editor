@@ -71,6 +71,9 @@ class ProjectFileCodecTest {
             "a frame rate no video has" to doc.copy(canvas = doc.canvas.copy(frameRate = 100_000)),
             "a video without a length" to doc.copy(assets = listOf(doc.assets[0].copy(durationUs = 0), doc.assets[1])),
             "two media with one id" to doc.copy(assets = doc.assets + doc.assets[0].copy(uri = "content://other")),
+            "app media outside its project" to doc.copy(assets = listOf(doc.assets[0].copy(uri = "ff-project:../x"), doc.assets[1])),
+            "a sound that is not a word" to doc.copy(assets = listOf(doc.assets[0], doc.assets[1].copy(uri = "ff-sound:../x"))),
+            "a built-in sound that is a picture" to doc.copy(assets = listOf(doc.assets[0], doc.assets[1].copy(uri = "ff-sound:whoosh"))),
             "two clips with one id" to changed({ it.copy(id = photo.id) }),
             "a clip of media the project does not hold" to changed({ it.copy(assetId = "gone") }),
             "a clip placed before the start" to changed({ it.copy(startUs = -1) }),
@@ -166,7 +169,8 @@ class ProjectFileCodecTest {
         val music = Track("a1", TrackKind.AUDIO, listOf(Clip("m1", "s1", 1_000_000, 0, 4_000_000, fadeOutUs = 1_000_000)))
         val text = Track("x1", TrackKind.TEXT, texts = listOf(TextClip("t1", 0, 2_000_000, "Hi")))
         val captions = Track("cc", TrackKind.CAPTIONS, texts = listOf(TextClip("q1", 0, 1_000_000, "Hey")), captionStyle = CaptionStyle())
-        val written = doc.copy(assets = doc.assets + testAudio("s1"), timeline = Timeline(listOf(gappy, text, captions, music)))
+        val owned = listOf(testAudio("s2", uri = "ff-project:rec-a1.m4a"), testAudio("s3", uri = "ff-sound:whoosh"))
+        val written = doc.copy(assets = doc.assets + testAudio("s1") + owned, timeline = Timeline(listOf(gappy, text, captions, music)))
 
         val decoded = ProjectFileCodec.decode(ProjectFileCodec.encode(written, exportedAtMillis = 9_000))
 

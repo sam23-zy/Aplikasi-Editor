@@ -133,7 +133,7 @@ class ProjectDocumentStore(private val rootDir: File) {
         return ProjectJson.decode(File(snapshotDir(id), fileName).readText())
     }
 
-    /** Copies the current document and thumbnail; history is not copied. */
+    /** Copies the current document, thumbnail and the project's own media; history is not copied. */
     fun copyProject(fromId: String, toId: String) {
         val target = projectDir(toId)
         require(!target.exists()) { "Project $toId already exists" }
@@ -141,6 +141,7 @@ class ProjectDocumentStore(private val rootDir: File) {
             target.mkdirs()
             documentFile(fromId).takeIf { it.isFile }?.copyTo(documentFile(toId))
             thumbnailFile(fromId)?.let { it.copyTo(File(target, it.name)) }
+            File(projectDir(fromId), MEDIA_DIR).takeIf { it.isDirectory }?.copyRecursively(File(target, MEDIA_DIR))
         }
     }
 
@@ -180,6 +181,9 @@ class ProjectDocumentStore(private val rootDir: File) {
         private const val BACKUP_SUFFIX = ".bak"
         private const val DAMAGED_SUFFIX = ".damaged"
         private const val SNAPSHOTS = "snapshots"
+
+        /** The project's own media, such as recordings; see `OwnedMedia`. */
+        private const val MEDIA_DIR = "media"
         private const val THUMBNAIL_PREFIX = "thumbnail-"
         private const val THUMBNAIL_SUFFIX = ".jpg"
         private val THUMBNAIL_NAME = Regex("thumbnail-\\d+\\.jpg")

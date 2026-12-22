@@ -7,6 +7,7 @@ import com.frameflow.studio.core.model.MAX_VOLUME
 import com.frameflow.studio.core.model.MIN_SPEED
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.OwnedMedia
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectJson
 import com.frameflow.studio.core.model.Track
@@ -89,6 +90,7 @@ object ProjectFileCodec {
             assetsById.size == assets.size &&
             itemIds.toSet().size == itemIds.size &&
             assets.none { it.kind == MediaKind.VIDEO && it.durationUs <= 0 } &&
+            assets.all { it.uriIsWellFormed() } &&
             clips.all { clip ->
                 clip.assetId in assetsById &&
                     clip.startUs in 0..MAX_TIME_US &&
@@ -105,6 +107,13 @@ object ProjectFileCodec {
             } &&
             tracksCanBeOpened(assetsById) &&
             photoCanBeOpened()
+    }
+
+    /** Media the app owns stays inside its project's folder, and a built-in sound is a sound. */
+    private fun MediaAsset.uriIsWellFormed(): Boolean = when {
+        uri.startsWith(OwnedMedia.PROJECT) -> OwnedMedia.projectFileName(uri) != null
+        uri.startsWith(OwnedMedia.SOUND) -> OwnedMedia.soundId(uri) != null && kind == MediaKind.AUDIO
+        else -> true
     }
 
     /** Track ids are distinct, each kind stays within its limit and every track holds only its own items. */

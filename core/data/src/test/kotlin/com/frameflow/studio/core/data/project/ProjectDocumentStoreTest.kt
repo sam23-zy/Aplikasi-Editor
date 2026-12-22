@@ -127,6 +127,19 @@ class ProjectDocumentStoreTest {
     }
 
     @Test
+    fun copyProject_copiesTheProjectsMedia() {
+        store.write(testDocument())
+        val media = File(store.projectDir("p1"), "media").apply { mkdirs() }
+        File(media, "rec-a1.m4a").writeBytes(byteArrayOf(4, 5, 6))
+        File(media, "sub").mkdirs()
+
+        store.copyProject("p1", "p2")
+
+        assertEquals(listOf<Byte>(4, 5, 6), File(store.projectDir("p2"), "media/rec-a1.m4a").readBytes().toList())
+        assertTrue(File(store.projectDir("p1"), "media/rec-a1.m4a").exists(), "the original keeps its media")
+    }
+
+    @Test
     fun writeThumbnail_replacesThePreviousOneUnderANewName() {
         store.write(testDocument())
         val first = store.writeThumbnail("p1", byteArrayOf(1), version = 1)

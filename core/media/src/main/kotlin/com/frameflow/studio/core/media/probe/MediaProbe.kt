@@ -24,11 +24,12 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
-/** Reads what a project needs to know about a photo or video, without changing it. */
+/** Reads what a project needs to know about a photo, video or sound file, without changing it. */
 interface MediaProbe {
     /**
      * Probes [uri]. [hint] is what the gallery already knows about it; the file itself wins where
-     * the two disagree. Fails when the media cannot be opened or is not a usable photo or video.
+     * the two disagree. Fails when the media cannot be opened or is not a usable photo, video or
+     * sound.
      */
     suspend fun probe(uri: String, hint: DeviceMedia? = null): Result<MediaAsset>
 }
@@ -56,13 +57,13 @@ class AndroidMediaProbe @Inject constructor(
 
     private fun probeNow(uri: Uri, hint: DeviceMedia?): MediaAsset {
         val kind = hint?.kind
-            ?: visualKindOfMime(typeOf(uri))
+            ?: kindOfMime(typeOf(uri))
             ?: sniffKind(uri)
-            ?: throw MediaProbeException("Not a photo or video: $uri")
+            ?: throw MediaProbeException("Not a photo, video or sound: $uri")
         val media = when (kind) {
             MediaKind.VIDEO -> readVideo(uri, hint)
             MediaKind.IMAGE -> readImage(uri, hint)
-            MediaKind.AUDIO -> throw MediaProbeException("Audio cannot be imported here: $uri")
+            MediaKind.AUDIO -> readAudio(uri)
         }
         val openable by lazy { openableInfo(uri) }
         return MediaAsset(
@@ -115,21 +116,62 @@ class AndroidMediaProbe @Inject constructor(
         }
     }
 
+    /** A sound file: it must hold an audio track; its length comes from the file, else from that track. */
+    private fun readAudio(uri: Uri): ProbedMedia {
+        val tracks = readTracks(uri)
+        val retriever = MediaMetadataRetriever()
+        try {
+            val keys = try {
+                retriever.setDataSource(context, uri)
+                retriever
+            } catch (_: Exception) {
+                null
+            }
+            fun key(key: Int): String? = keys?.extractMetadata(key)
+            val hasSound = tracks?.hasAudio == true || key(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+            if (!hasSound) throw MediaProbeException("No sound in $uri")
+            val durationUs = key(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0 }?.let { it * 1_000 }
+                ?: tracks?.audioDurationUs?.takeIf { it > 0 }
+                ?: throw MediaProbeException("Unknown length: $uri")
+            return ProbedMedia(
+                mimeType = key(MediaMetadataRetriever.METADATA_KEY_MIMETYPE) ?: typeOf(uri),
+                durationUs = durationUs,
+                width = 0,
+                height = 0,
+                rotationDegrees = 0,
+                frameRate = null,
+                hasAudio = true,
+            )
+        } finally {
+            retriever.closeQuietly()
+        }
+    }
+
     private fun readTracks(uri: Uri): Tracks? {
         val extractor = MediaExtractor()
         return try {
             extractor.setDataSource(context, uri, null)
             var frameRate: Float? = null
+            var hasVideo = false
             var hasAudio = false
+            var audioDurationUs: Long? = null
             for (index in 0 until extractor.trackCount) {
                 val format = extractor.getTrackFormat(index)
                 val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
                 when {
-                    mime.startsWith("video/") && frameRate == null -> frameRate = format.frameRateOrNull()
-                    mime.startsWith("audio/") -> hasAudio = true
+                    mime.startsWith("video/") -> {
+                        hasVideo = true
+                        if (frameRate == null) frameRate = format.frameRateOrNull()
+                    }
+                    mime.startsWith("audio/") -> {
+                        hasAudio = true
+                        if (audioDurationUs == null && format.containsKey(MediaFormat.KEY_DURATION)) {
+                            audioDurationUs = format.getLong(MediaFormat.KEY_DURATION)
+                        }
+                    }
                 }
             }
-            Tracks(frameRate, hasAudio)
+            Tracks(frameRate, hasVideo, hasAudio, audioDurationUs)
         } catch (_: IOException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -166,7 +208,7 @@ class AndroidMediaProbe @Inject constructor(
         null
     }
 
-    /** Photo or video, judged from the content itself when nothing names its type. */
+    /** Photo, video or sound, judged from the content itself when nothing names its type: sound has an audio track and no picture. */
     private fun sniffKind(uri: Uri): MediaKind? {
         val isPhoto = try {
             decodeBounds(uri).outWidth > 0
@@ -174,16 +216,26 @@ class AndroidMediaProbe @Inject constructor(
             false
         }
         if (isPhoto) return MediaKind.IMAGE
+        val tracks = readTracks(uri)
         val retriever = MediaMetadataRetriever()
-        return try {
+        val (hasVideo, hasAudio) = try {
             retriever.setDataSource(context, uri)
-            if (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes") MediaKind.VIDEO else null
+            (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes") to
+                (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
         } catch (_: Exception) {
-            null
+            false to false
         } finally {
             retriever.closeQuietly()
         }
+        return when {
+            hasVideo || tracks?.hasVideo == true -> MediaKind.VIDEO
+            hasAudio || tracks?.hasAudio == true -> MediaKind.AUDIO
+            else -> null
+        }
     }
+
+    private fun kindOfMime(mimeType: String?): MediaKind? =
+        visualKindOfMime(mimeType) ?: MediaKind.AUDIO.takeIf { mimeType?.startsWith("audio/") == true }
 
     private fun typeOf(uri: Uri): String? = try {
         resolver.getType(uri)
@@ -239,7 +291,7 @@ class AndroidMediaProbe @Inject constructor(
         val hasAudio: Boolean,
     )
 
-    private class Tracks(val frameRate: Float?, val hasAudio: Boolean)
+    private class Tracks(val frameRate: Float?, val hasVideo: Boolean, val hasAudio: Boolean, val audioDurationUs: Long?)
 
     private class Openable(val name: String?, val size: Long?)
 }

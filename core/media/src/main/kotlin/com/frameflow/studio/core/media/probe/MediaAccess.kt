@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.net.toUri
 import com.frameflow.studio.core.common.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -21,7 +22,9 @@ class AndroidMediaAccess @Inject constructor(
 
     override suspend fun isReadable(uri: String): Boolean = withContext(io) {
         try {
-            context.contentResolver.openFileDescriptor(uri.toUri(), "r")?.use { true } ?: false
+            val parsed = uri.toUri()
+            if (parsed.scheme == "file") return@withContext parsed.path?.let { File(it) }?.let { it.isFile && it.canRead() } == true
+            context.contentResolver.openFileDescriptor(parsed, "r")?.use { true } ?: false
         } catch (_: IOException) {
             false
         } catch (_: SecurityException) {

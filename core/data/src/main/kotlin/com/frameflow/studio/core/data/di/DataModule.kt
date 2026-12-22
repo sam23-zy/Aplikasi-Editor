@@ -19,6 +19,7 @@ import com.frameflow.studio.core.data.settings.SettingsRepository
 import com.frameflow.studio.core.data.storage.ProjectsDir
 import com.frameflow.studio.core.data.storage.TempDir
 import com.frameflow.studio.core.media.color.LutSource
+import com.frameflow.studio.core.media.files.MediaDirectories
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -59,8 +60,8 @@ internal interface DataBindingsModule {
 internal object DataProvidersModule {
     @Provides
     @Singleton
-    fun directories(@ApplicationContext context: Context) = AppDirectories(
-        projects = File(context.filesDir, "projects"),
+    fun directories(@ApplicationContext context: Context, media: MediaDirectories) = AppDirectories(
+        projects = media.projects,
         thumbnailCache = File(context.cacheDir, "thumbnails"),
         temp = File(context.cacheDir, "tmp"),
     )

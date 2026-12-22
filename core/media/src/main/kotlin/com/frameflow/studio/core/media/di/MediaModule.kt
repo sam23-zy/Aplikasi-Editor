@@ -7,6 +7,7 @@ import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.capabilities.VideoEncoderCapabilities
 import com.frameflow.studio.core.media.color.LookPictureSource
 import com.frameflow.studio.core.media.color.MediaLookPictures
+import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.photo.PhotoPreviewFactory
 import com.frameflow.studio.core.media.photo.PhotoPreviewRendererFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
@@ -25,6 +26,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -57,6 +60,15 @@ abstract class MediaBindingsModule {
 @Module
 @InstallIn(SingletonComponent::class)
 object MediaProvidersModule {
+    @Provides
+    @Singleton
+    fun mediaDirectories(@ApplicationContext context: Context) = MediaDirectories(
+        projects = File(context.filesDir, "projects"),
+        sounds = File(context.filesDir, "sounds"),
+        fonts = File(context.filesDir, "fonts"),
+        waveforms = File(context.cacheDir, "waveforms"),
+    )
+
     @Provides
     fun previewPlayerFactory(@ApplicationContext context: Context): PreviewPlayerFactory =
         PreviewPlayerFactory { ProjectPreviewPlayer(context) }

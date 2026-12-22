@@ -8,6 +8,7 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import com.frameflow.studio.core.data.di.AppDirectories
 import com.frameflow.studio.core.media.thumbnail.ThumbnailFetcher
+import com.frameflow.studio.core.media.thumbnail.VideoFrameFetcher
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import okio.Path.Companion.toOkioPath
@@ -31,6 +32,8 @@ class FrameflowApplication : Application(), SingletonImageLoader.Factory {
             .components {
                 add(ThumbnailFetcher.Factory(context))
                 add(ThumbnailFetcher.Key())
+                add(VideoFrameFetcher.Factory(context))
+                add(VideoFrameFetcher.Key())
             }
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, MEMORY_CACHE_FRACTION).build() }
             .diskCache {

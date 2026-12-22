@@ -91,20 +91,41 @@ fun ProjectDocument.moveClip(clipId: String, toIndex: Int, nowMillis: Long): Pro
         clips.filterNot { it.id == clipId }.toMutableList().apply { add(toIndex.coerceIn(0, size), moving) }
     }
 
-/** Video only; kept within [MIN_SPEED]..[MAX_SPEED]. */
+/**
+ * Video and sound; kept within [MIN_SPEED]..[MAX_SPEED]. On a lane a clip is never slowed so far
+ * that it runs into the next item.
+ */
 fun ProjectDocument.setClipSpeed(clipId: String, speed: Float, nowMillis: Long): ProjectDocument {
     if (speed.isNaN()) return this
+    val track = timeline.trackOf(clipId) ?: return this
+    val nextStartUs = if (track.kind == TrackKind.MAIN) null else track.nextStartAfter(clipId)
     return editClip(clipId, nowMillis) { clip, asset ->
-        if (asset.kind == MediaKind.VIDEO) clip.copy(speed = speed.coerceIn(MIN_SPEED, MAX_SPEED)) else clip
+        if (asset.kind != MediaKind.VIDEO && asset.kind != MediaKind.AUDIO) return@editClip clip
+        val slowest = nextStartUs?.let { clip.slowestSpeedEndingBy(it) } ?: MIN_SPEED
+        clip.copy(speed = speed.coerceIn(MIN_SPEED, MAX_SPEED).coerceAtLeast(slowest).coerceAtMost(MAX_SPEED))
     }
 }
 
-/** Video with sound only; kept within 0..[MAX_VOLUME]. */
+/** Clips with sound only; kept within 0..[MAX_VOLUME]. */
 fun ProjectDocument.setClipVolume(clipId: String, volume: Float, nowMillis: Long): ProjectDocument {
     if (volume.isNaN()) return this
     return editClip(clipId, nowMillis) { clip, asset ->
-        if (asset.kind == MediaKind.VIDEO && asset.hasAudio) clip.copy(volume = volume.coerceIn(0f, MAX_VOLUME)) else clip
+        if (asset.hasSound) clip.copy(volume = volume.coerceIn(0f, MAX_VOLUME)) else clip
     }
+}
+
+/** The slowest speed at which this clip still ends by [limitUs], to the precision of a Float. */
+private fun Clip.slowestSpeedEndingBy(limitUs: Long): Float {
+    val roomUs = limitUs - startUs
+    if (roomUs <= 0) return MAX_SPEED
+    var speed = ((sourceEndUs - sourceStartUs).toDouble() / roomUs).toFloat().coerceAtLeast(Float.MIN_VALUE)
+    while (copy(speed = speed).endUs > limitUs) speed = Math.nextUp(speed)
+    while (true) {
+        val slower = Math.nextDown(speed)
+        if (slower <= 0f || copy(speed = slower).endUs > limitUs) break
+        speed = slower
+    }
+    return speed
 }
 
 /** Photos and videos; a transform that is not [ClipTransform.isValid] is refused. */
@@ -123,7 +144,7 @@ fun ProjectDocument.setClipGrade(clipId: String, grade: ColorGrade, nowMillis: L
 fun ProjectDocument.setCanvasAspect(ratio: AspectRatio, nowMillis: Long): ProjectDocument =
     if (ratio == canvas.aspectRatio) this else copy(canvas = canvas.copy(aspectRatio = ratio), updatedAtMillis = nowMillis)
 
-private fun ProjectDocument.editClip(clipId: String, nowMillis: Long, change: (Clip, MediaAsset) -> Clip): ProjectDocument {
+internal fun ProjectDocument.editClip(clipId: String, nowMillis: Long, change: (Clip, MediaAsset) -> Clip): ProjectDocument {
     val clip = timeline.clips.firstOrNull { it.id == clipId } ?: return this
     val asset = asset(clip.assetId) ?: return this
     val changed = change(clip, asset)
@@ -162,4 +183,4 @@ private fun Clip.splitAt(atUs: Long, newId: String, kind: MediaKind): List<Clip>
 }
 
 /** Like coerceIn, but an empty range gives [low] instead of throwing. */
-private fun Long.clampedTo(low: Long, high: Long): Long = if (high < low) low else coerceIn(low, high)
+internal fun Long.clampedTo(low: Long, high: Long): Long = if (high < low) low else coerceIn(low, high)

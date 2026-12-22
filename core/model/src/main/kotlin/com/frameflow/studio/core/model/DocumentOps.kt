@@ -32,23 +32,8 @@ fun ProjectDocument.appendAssets(
     )
 }
 
-/** Removes a clip from whichever track holds it. */
-fun ProjectDocument.removeClip(clipId: String, nowMillis: Long): ProjectDocument {
-    val tracks = timeline.tracks.map { track ->
-        if (track.clips.none { it.id == clipId }) {
-            track
-        } else {
-            val remaining = track.copy(clips = track.clips.filterNot { it.id == clipId })
-            if (track.kind == TrackKind.MAIN) remaining.packed() else remaining
-        }
-    }
-    val selection = editorState.selectedClipId.takeUnless { it == clipId }
-    return copy(
-        timeline = timeline.copy(tracks = tracks),
-        editorState = editorState.copy(selectedClipId = selection),
-        updatedAtMillis = nowMillis,
-    )
-}
+/** Removes a clip or text from whichever track holds it; see [removeItem]. */
+fun ProjectDocument.removeClip(clipId: String, nowMillis: Long): ProjectDocument = removeItem(clipId, nowMillis)
 
 /**
  * Puts [clip] back on the main track at [index] (kept in range), for example to undo

@@ -200,7 +200,7 @@ Focus names exist, and that CI is green.
 
 Fixed:
 
-- CI could hang until its 45-minute limit, publishing no APK, when two modules' KSP tasks ran at once (run 28: :feature:editor:kspDebugKotlin and :feature:export:kspDebugKotlin started 0.1 s apart and never finished; the same stall twice locally in Task 13) — every KSP task now holds one shared build service with maxParallelUsages 1 (build-logic KspOneAtATime.kt, applied where KSP is applied); other tasks still run in parallel — check: KSP task spans recorded by an init script, 20 overlapping pairs before → 0 after (RED→GREEN), suite 843/843, preview APK builds.
+- CI could hang until its 45-minute limit, publishing no APK, when two modules' KSP tasks ran at once (run 28: :feature:editor:kspDebugKotlin and :feature:export:kspDebugKotlin started 0.1 s apart and never finished; the same stall twice locally in Task 13) — every KSP task now holds one shared build service with maxParallelUsages 1 (build-logic KspOneAtATime.kt, applied where KSP is applied); other tasks still run in parallel — check: KSP task spans recorded by an init script, 20 overlapping pairs before → 0 after (RED→GREEN), suite 843/843, preview APK builds; CI run 31 then passed both jobs in about five minutes and published 0.3.0 build 31.
 
 Rulings:
 

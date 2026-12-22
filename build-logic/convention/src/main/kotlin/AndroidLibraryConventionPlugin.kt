@@ -10,6 +10,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             pluginManager.apply("com.android.library")
             extensions.configure<LibraryExtension> {
                 configureKotlinAndroid(this)
+                defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 testOptions.targetSdk = FrameflowSdk.TARGET
                 lint.targetSdk = FrameflowSdk.TARGET
             }

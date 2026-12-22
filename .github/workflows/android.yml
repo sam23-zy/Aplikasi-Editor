@@ -127,3 +127,59 @@ jobs:
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${id}" --silent ||
               echo "::warning::Could not remove run ${id}"
           done
+
+  # Exports and plays real media on an Android emulator: trims, splits,
+  # speed, volume, rotation, flips and crops are checked in the output file.
+  media-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the media tests on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          # On failure the device log goes into the job log, so nothing is uploaded as a zip.
+          script: |
+            adb logcat -c
+            ./gradlew :core:media:connectedDebugAndroidTest --stacktrace || (adb logcat -d '*:W' | tail -n 400; exit 1)
+
+      - name: Show failed device tests
+        if: failure()
+        run: |
+          python3 -I - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob("core/media/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  for problem in list(case.findall("failure")) + list(case.findall("error")):
+                      print(f"::error title={case.get('classname')}.{case.get('name')}::{(problem.get('message') or '')[:500]}")
+                      print((problem.text or "")[:4000])
+          PY

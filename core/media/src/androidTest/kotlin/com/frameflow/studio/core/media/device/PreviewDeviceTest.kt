@@ -1,0 +1,87 @@
+package com.frameflow.studio.core.media.device
+
+import android.content.Context
+import android.graphics.PixelFormat
+import android.media.ImageReader
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.frameflow.studio.core.media.preview.CompositionFactory
+import com.frameflow.studio.core.media.preview.PreviewState
+import com.frameflow.studio.core.media.preview.ProjectPreviewPlayer
+import com.frameflow.studio.core.model.Clip
+import kotlin.math.abs
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The editor's preview player on real media, drawing into an off-screen surface. */
+@RunWith(AndroidJUnit4::class)
+class PreviewDeviceTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val asset by lazy { TestMedia.twoColourVideo(context) }
+    private val frameThread = HandlerThread("preview-frames").apply { start() }
+    private val frames = ImageReader.newInstance(640, 480, PixelFormat.RGBA_8888, 3).apply {
+        // Take every frame so the player never waits for the surface.
+        setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(frameThread.looper))
+    }
+    private var player: ProjectPreviewPlayer? = null
+
+    @After
+    fun tearDown() {
+        instrumentation.runOnMainSync { player?.release() }
+        frames.close()
+        frameThread.quitSafely()
+    }
+
+    @Test
+    fun previewReachesReadyAndPlays() {
+        val preview = start(DeviceMedia.wholeClip(asset))
+
+        awaitState(preview, "ready") { it.ready }
+        instrumentation.runOnMainSync { preview.play() }
+        SystemClock.sleep(1_000)
+
+        val state = preview.state.value
+        assertFalse("the preview failed", state.failed)
+        assertTrue("played only to ${state.positionUs} µs", state.positionUs > 200_000)
+    }
+
+    @Test
+    fun previewHonoursSpeed() {
+        val preview = start(DeviceMedia.wholeClip(asset).copy(speed = 2f))
+
+        val state = awaitState(preview, "ready") { it.ready }
+
+        assertTrue("2x lasted ${state.durationUs} µs", abs(state.durationUs - asset.durationUs / 2) <= 100_000)
+    }
+
+    private fun start(clip: Clip): ProjectPreviewPlayer {
+        val composition = checkNotNull(CompositionFactory().build(DeviceMedia.project(asset, listOf(clip)), emptySet()))
+        lateinit var created: ProjectPreviewPlayer
+        instrumentation.runOnMainSync {
+            created = ProjectPreviewPlayer(context)
+            created.player.setVideoSurface(frames.surface)
+            created.setComposition(composition)
+        }
+        player = created
+        return created
+    }
+
+    private fun awaitState(preview: ProjectPreviewPlayer, what: String, condition: (PreviewState) -> Boolean): PreviewState {
+        val deadline = SystemClock.elapsedRealtime() + 10_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val state = preview.state.value
+            check(!state.failed) { "The preview failed while waiting for $what" }
+            if (condition(state)) return state
+            SystemClock.sleep(50)
+        }
+        throw AssertionError("The preview was not $what within 10 s: ${preview.state.value}")
+    }
+}

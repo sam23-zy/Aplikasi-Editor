@@ -250,7 +250,9 @@ These answer what a builder would otherwise have to ask. Each one is my decision
   shader sees video pixels encoded the way photo pixels are.
 - **Video export geometry.** The composition is fitted to the chosen resolution in the project's
   shape; preview stays at 720p or less. Photos on the timeline get the chosen frame rate. Video
-  above the chosen rate is thinned with Media3's frame-drop effect.
+  above the chosen rate is thinned by the app's frame cap: at most one frame in each 1/rate of a
+  second, counted from the clip's first frame. (Media3's frame-drop effect, the first choice, keeps
+  every frame unless the rate is below two thirds of the footage's, so 30 to 24 kept 30.)
 - **Adding layers** goes through the gallery: photos only, up to 10, imported as Add media imports
   (probed, linked, never copied). The import adds one layer per photo, and the editor records the
   change as one undo step.

@@ -95,16 +95,23 @@ class ExportDeviceTest {
     }
 
     @Test
-    fun bitrateIsNearTheRequest() {
-        val noise = TestMedia.noiseVideo(context)
-        val chosen = settings(quality = ExportQuality.SMALLER)
-        val requested = ExportRules.videoBitrate(chosen.resolution, chosen.frameRate, chosen.codec, chosen.quality, catalog)
+    fun bitrateFollowsTheRequest() {
+        val texture = TestMedia.textureVideo(context)
+        val project = DeviceMedia.project(texture, listOf(DeviceMedia.wholeClip(texture)))
 
-        val file = export(DeviceMedia.project(noise, listOf(DeviceMedia.wholeClip(noise))), chosen)
+        // Asked for and found, in bit/s, for the smallest and the largest quality.
+        val (smaller, higher) = listOf(ExportQuality.SMALLER, ExportQuality.HIGHER).map { quality ->
+            val chosen = settings(quality = quality)
+            val requested = ExportRules.videoBitrate(chosen.resolution, chosen.frameRate, chosen.codec, chosen.quality, catalog)
+            val file = export(project, chosen)
+            requested to DeviceMedia.videoSamples(file).second * 8 * 1_000_000.0 / DeviceMedia.durationUs(file)
+        }
 
-        val bytes = DeviceMedia.videoSamples(file).second
-        val actual = bytes * 8 * 1_000_000.0 / DeviceMedia.durationUs(file)
-        assertTrue("asked for $requested bit/s, the file has $actual", actual in requested * 0.3..requested * 2.5)
+        val found = "Smaller asked ${smaller.first}, has ${smaller.second}; Higher asked ${higher.first}, has ${higher.second}"
+        for ((requested, actual) in listOf(smaller, higher)) {
+            assertTrue(found, actual in requested * 0.3..requested * 2.5)
+        }
+        assertTrue(found, higher.second >= smaller.second * 1.25)
     }
 
     @Test

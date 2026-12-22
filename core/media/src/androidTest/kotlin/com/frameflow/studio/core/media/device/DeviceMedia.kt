@@ -14,9 +14,11 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
@@ -64,15 +66,24 @@ internal object DeviceMedia {
     }
 
     /** Writes [composition] to [output] as H.264 video and AAC sound, on the main thread's looper. */
-    fun render(context: Context, composition: Composition, output: File) {
+    /** Renders [composition] into [output] as H.264 and AAC, at [videoBps] when given. */
+    fun render(context: Context, composition: Composition, output: File, videoBps: Int? = null) {
         output.delete()
         val done = CountDownLatch(1)
         val failure = AtomicReference<Throwable?>(null)
         Handler(Looper.getMainLooper()).post {
             try {
-                Transformer.Builder(context)
+                val builder = Transformer.Builder(context)
                     .setVideoMimeType(MimeTypes.VIDEO_H264)
                     .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                if (videoBps != null) {
+                    builder.setEncoderFactory(
+                        DefaultEncoderFactory.Builder(context)
+                            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(videoBps).build())
+                            .build(),
+                    )
+                }
+                builder
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             done.countDown()

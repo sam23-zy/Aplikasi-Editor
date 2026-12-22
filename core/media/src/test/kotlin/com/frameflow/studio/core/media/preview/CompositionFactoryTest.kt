@@ -2,7 +2,6 @@ package com.frameflow.studio.core.media.preview
 
 import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.Size
-import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.EditedMediaItem
@@ -214,7 +213,7 @@ class CompositionFactoryTest {
         val item = items(factory.build(doc, emptySet(), RenderTarget.Export(1080, 1920, 60))!!).single()
 
         assertEquals(60, item.frameRate)
-        assertTrue(item.effects.videoEffects.none { it is FrameDropEffect })
+        assertTrue(item.effects.videoEffects.none { it is FrameCapEffect })
     }
 
     @Test
@@ -228,7 +227,7 @@ class CompositionFactoryTest {
         val effects = items(factory.build(doc, emptySet(), RenderTarget.Export(1080, 1920, 24))!!).single().effects.videoEffects
 
         assertEquals(4, effects.size)
-        assertTrue(effects[0] is FrameDropEffect)
+        assertEquals(24, (effects[0] as FrameCapEffect).maxFrameRate)
         assertTrue(effects[1] is ScaleAndRotateTransformation)
         assertTrue(effects[2] is ColorGradeEffect)
         assertTrue(effects[3] is Presentation)
@@ -240,7 +239,7 @@ class CompositionFactoryTest {
 
         val effects = items(factory.build(doc, emptySet())!!).single().effects.videoEffects
 
-        assertTrue(effects.none { it is FrameDropEffect })
+        assertTrue(effects.none { it is FrameCapEffect })
         assertEquals(Size(720, 1280), effects.filterIsInstance<Presentation>().single().configure(1920, 1080))
         assertEquals(effects.size, items(factory.build(doc, emptySet(), RenderTarget.Preview)!!).single().effects.videoEffects.size)
     }

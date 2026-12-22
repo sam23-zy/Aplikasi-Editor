@@ -6,7 +6,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.SpeedParameters
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -104,7 +103,7 @@ class CompositionFactory @Inject constructor(private val lutSource: LutSource) {
 
         /** Only ever lowers the rate: footage at or below it keeps every frame. */
         fun thinning(): List<Effect> =
-            if (thins) listOf(FrameDropEffect.createDefaultFrameDropEffect(frameRate.toFloat())) else emptyList()
+            if (thins) listOf(FrameCapEffect(frameRate)) else emptyList()
     }
 
     private companion object {

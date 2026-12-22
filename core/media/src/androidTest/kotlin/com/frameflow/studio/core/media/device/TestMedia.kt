@@ -36,8 +36,8 @@ import kotlinx.coroutines.runBlocking
 /**
  * Real media made on the device for the tests, once per run with Transformer and read back by the
  * app's own probe: a 320×240, 30 fps, 2 s video whose left half is red and right half is blue, and
- * a 640×480 one of noise that turns and grows every frame. Both have a 1 kHz tone at half scale
- * (mono, 44.1 kHz).
+ * a 640×480 one of a soft colour texture that turns and grows every frame. Both have a 1 kHz tone at
+ * half scale (mono, 44.1 kHz).
  */
 @OptIn(UnstableApi::class)
 internal object TestMedia {
@@ -48,22 +48,32 @@ internal object TestMedia {
     private const val SAMPLE_RATE = 44_100
     private const val TONE_HZ = 1_000.0
 
-    const val NOISE_WIDTH = 640
-    const val NOISE_HEIGHT = 480
+    const val TEXTURE_WIDTH = 640
+    const val TEXTURE_HEIGHT = 480
+
+    /** The texture's video is kept rich, so exports at the app's bitrates have detail to spend them on. */
+    private const val TEXTURE_SOURCE_BPS = 8_000_000
+
+    /** Squares of the texture before smoothing: about the detail of a photo, far from noise. */
+    private const val TEXTURE_CELL = 4
 
     @Volatile
     private var twoColours: MediaAsset? = null
 
     @Volatile
-    private var noise: MediaAsset? = null
+    private var texture: MediaAsset? = null
 
     fun twoColourVideo(context: Context): MediaAsset = twoColours ?: synchronized(this) {
-        twoColours ?: make(context, "two-colours", WIDTH, HEIGHT, ::writePicture, emptyList()).also { twoColours = it }
+        twoColours ?: make(context, "two-colours", WIDTH, HEIGHT, ::writePicture, emptyList(), sourceBps = null).also { twoColours = it }
     }
 
-    /** Hard to compress, so an encoder spends all the bitrate it is given on it. */
-    fun noiseVideo(context: Context): MediaAsset = noise ?: synchronized(this) {
-        noise ?: make(context, "noise", NOISE_WIDTH, NOISE_HEIGHT, ::writeNoise, listOf(turning())).also { noise = it }
+    /**
+     * Busy enough that every frame costs bits and soft enough that an encoder can meet the app's
+     * bitrates: random noise cannot be squeezed to them by a software encoder at its coarsest step.
+     */
+    fun textureVideo(context: Context): MediaAsset = texture ?: synchronized(this) {
+        texture ?: make(context, "texture", TEXTURE_WIDTH, TEXTURE_HEIGHT, ::writeTexture, listOf(turning()), TEXTURE_SOURCE_BPS)
+            .also { texture = it }
     }
 
     /** The two-colour picture itself, as a photo for a photo clip. */
@@ -89,7 +99,15 @@ internal object TestMedia {
         }
     }
 
-    private fun make(context: Context, name: String, width: Int, height: Int, draw: (File) -> Unit, effects: List<Effect>): MediaAsset {
+    private fun make(
+        context: Context,
+        name: String,
+        width: Int,
+        height: Int,
+        draw: (File) -> Unit,
+        effects: List<Effect>,
+        sourceBps: Int?,
+    ): MediaAsset {
         val dir = File(context.cacheDir, "device-test-$name").apply {
             deleteRecursively()
             mkdirs()
@@ -112,7 +130,7 @@ internal object TestMedia {
             EditedMediaItemSequence.withVideoFrom(listOf(image)),
             EditedMediaItemSequence.withAudioFrom(listOf(sound)),
         ).build()
-        DeviceMedia.render(context, composition, video)
+        DeviceMedia.render(context, composition, video, sourceBps)
 
         val probe = AndroidMediaProbe(context, IdGenerator { name }, Clock.System, Dispatchers.IO)
         val asset = runBlocking { probe.probe(Uri.fromFile(video).toString()) }.getOrThrow()
@@ -134,11 +152,16 @@ internal object TestMedia {
         bitmap.recycle()
     }
 
-    private fun writeNoise(file: File) {
+    /** Random colours in [TEXTURE_CELL]-pixel squares, smoothed into one another. */
+    private fun writeTexture(file: File) {
         val random = Random(7)
-        val pixels = IntArray(NOISE_WIDTH * NOISE_HEIGHT) { Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256)) }
-        val bitmap = Bitmap.createBitmap(pixels, NOISE_WIDTH, NOISE_HEIGHT, Bitmap.Config.ARGB_8888)
+        val columns = TEXTURE_WIDTH / TEXTURE_CELL
+        val rows = TEXTURE_HEIGHT / TEXTURE_CELL
+        val pixels = IntArray(columns * rows) { Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256)) }
+        val squares = Bitmap.createBitmap(pixels, columns, rows, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createScaledBitmap(squares, TEXTURE_WIDTH, TEXTURE_HEIGHT, true)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        squares.recycle()
         bitmap.recycle()
     }
 

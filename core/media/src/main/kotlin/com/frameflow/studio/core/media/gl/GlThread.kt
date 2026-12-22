@@ -92,6 +92,8 @@ class GlThread(name: String) : AutoCloseable {
         val tearDown = FutureTask {
             runCatching { GlUtil.destroyEglSurface(display, placeholder) }
             runCatching { GlUtil.destroyEglContext(display, context) }
+            // Frees this thread's EGL state; the display stays, as other contexts share it.
+            EGL14.eglReleaseThread()
         }
         if (Looper.myLooper() == thread.looper) {
             tearDown.run()

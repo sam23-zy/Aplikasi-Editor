@@ -1,6 +1,5 @@
 package com.frameflow.studio.core.media.device
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.opengl.GLES20
@@ -28,7 +27,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
+import org.junit.AfterClass
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -39,8 +40,6 @@ import org.junit.runner.RunWith
 @OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
 class ColorShaderDeviceTest {
-    private val context: Context = ApplicationProvider.getApplicationContext()
-
     private val pattern: Bitmap by lazy {
         val random = Random(42)
         Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888).apply {
@@ -158,40 +157,55 @@ class ColorShaderDeviceTest {
     private fun channels(colour: Int) = floatArrayOf(Color.red(colour) / 255f, Color.green(colour) / 255f, Color.blue(colour) / 255f)
 
     /** The graded picture, row 0 at the top, as 0..255 RGB per pixel. */
-    private fun renderOnGpu(source: Bitmap, grade: PreparedGrade): List<IntArray> = GlThread("shader-test").use { gl ->
-        runBlocking {
-            gl.run {
-                val program = GradeGlProgram(context)
-                val sourceTexture = GlUtil.createTexture(source)
-                val target = GlUtil.createTexture(SIZE, SIZE, false)
-                val fbo = GlUtil.createFboForTexture(target)
-                try {
-                    GlUtil.focusFramebufferUsingCurrentContext(fbo, SIZE, SIZE)
-                    program.setGrade(grade)
-                    // The bitmap's top row is at v = 0, and the output's top is the frame's top.
-                    program.draw(sourceTexture, floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f), floatArrayOf(1f / SIZE, 1f / SIZE))
-                    val pixels = ByteBuffer.allocateDirect(SIZE * SIZE * 4).order(ByteOrder.nativeOrder())
-                    GLES20.glReadPixels(0, 0, SIZE, SIZE, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
-                    GlUtil.checkGlError()
-                    List(SIZE * SIZE) { i ->
-                        val x = i % SIZE
-                        val y = i / SIZE
-                        // glReadPixels returns the bottom row first.
-                        val offset = ((SIZE - 1 - y) * SIZE + x) * 4
-                        IntArray(3) { c -> pixels.get(offset + c).toInt() and 0xFF }
-                    }
-                } finally {
-                    program.release()
-                    GlUtil.deleteFbo(fbo)
-                    GlUtil.deleteTexture(target)
-                    GlUtil.deleteTexture(sourceTexture)
+    private fun renderOnGpu(source: Bitmap, grade: PreparedGrade): List<IntArray> = runBlocking {
+        gl.run {
+            val sourceTexture = GlUtil.createTexture(source)
+            val target = GlUtil.createTexture(SIZE, SIZE, false)
+            val fbo = GlUtil.createFboForTexture(target)
+            try {
+                GlUtil.focusFramebufferUsingCurrentContext(fbo, SIZE, SIZE)
+                program.setGrade(grade)
+                // The bitmap's top row is at v = 0, and the output's top is the frame's top.
+                program.draw(sourceTexture, floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f), floatArrayOf(1f / SIZE, 1f / SIZE))
+                val pixels = ByteBuffer.allocateDirect(SIZE * SIZE * 4).order(ByteOrder.nativeOrder())
+                GLES20.glReadPixels(0, 0, SIZE, SIZE, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+                GlUtil.checkGlError()
+                List(SIZE * SIZE) { i ->
+                    val x = i % SIZE
+                    val y = i / SIZE
+                    // glReadPixels returns the bottom row first.
+                    val offset = ((SIZE - 1 - y) * SIZE + x) * 4
+                    IntArray(3) { c -> pixels.get(offset + c).toInt() and 0xFF }
                 }
+            } finally {
+                GlUtil.deleteFbo(fbo)
+                GlUtil.deleteTexture(target)
+                GlUtil.deleteTexture(sourceTexture)
             }
         }
     }
 
-    private companion object {
-        const val SIZE = 16
-        const val TOLERANCE = 3
+    companion object {
+        private const val SIZE = 16
+        private const val TOLERANCE = 3
+
+        // One context and one program for the class, as an editor keeps them: each grade is set
+        // on the same program, so changing tables is tested too.
+        private lateinit var gl: GlThread
+        private lateinit var program: GradeGlProgram
+
+        @JvmStatic
+        @BeforeClass
+        fun startGl() {
+            gl = GlThread("shader-test")
+            program = runBlocking { gl.run { GradeGlProgram(ApplicationProvider.getApplicationContext()) } }
+        }
+
+        @JvmStatic
+        @AfterClass
+        fun stopGl() {
+            runBlocking { gl.run { program.release() } }
+            gl.close()
+        }
     }
 }

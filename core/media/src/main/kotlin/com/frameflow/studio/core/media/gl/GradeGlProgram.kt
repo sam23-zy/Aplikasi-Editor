@@ -47,11 +47,27 @@ class GradeGlProgram(context: Context) {
     }
 
     /**
-     * Draws [sourceTexId] graded. [sourceCorners] are the u, v the output frame's top-left,
-     * top-right, bottom-left and bottom-right corners read; [sourceStep] is one output pixel in
-     * source texture units, for sharpening.
+     * Draws [sourceTexId] graded over the whole viewport. [sourceCorners] are the u, v the output
+     * frame's top-left, top-right, bottom-left and bottom-right corners read; [sourceStep] is one
+     * output pixel in source texture units, for sharpening.
      */
-    fun draw(sourceTexId: Int, sourceCorners: FloatArray, sourceStep: FloatArray) {
+    fun draw(sourceTexId: Int, sourceCorners: FloatArray, sourceStep: FloatArray) =
+        draw(sourceTexId, FULL_QUAD, sourceCorners, FULL_FRAME, sourceStep, mipmapped = false)
+
+    /**
+     * Draws [sourceTexId] graded into a quad. Each array lists the top-left, top-right,
+     * bottom-left and bottom-right corners: [quad] in NDC, [sourceCorners] as source u, v, and
+     * [frameCorners] as fractions of the photo's frame (y down), which place the vignette. A
+     * [mipmapped] source is read through its mipmaps.
+     */
+    fun draw(
+        sourceTexId: Int,
+        quad: FloatArray,
+        sourceCorners: FloatArray,
+        frameCorners: FloatArray,
+        sourceStep: FloatArray,
+        mipmapped: Boolean,
+    ) {
         val a = grade.grade.adjustments
         program.use()
         program.setSamplerTexIdUniform("uSource", sourceTexId, 0)
@@ -74,11 +90,14 @@ class GradeGlProgram(context: Context) {
         program.setIntUniform("uLutOn", if (grade.lut != null) 1 else 0)
         program.setFloatsUniformIfPresent("uLutSize", floatArrayOf((grade.lut?.size ?: 2).toFloat()))
         program.setFloatsUniformIfPresent("uLutIntensity", floatArrayOf(grade.filterIntensity))
-        program.setBufferAttribute("aFramePosition", GlUtil.getNormalizedCoordinateBounds(), GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE)
-        // The quad runs bottom-left, bottom-right, top-left, top-right.
-        val c = sourceCorners
-        program.setBufferAttribute("aSourceCoord", floatArrayOf(c[4], c[5], c[6], c[7], c[0], c[1], c[2], c[3]), 2)
+        // Top-left, top-right, bottom-left, bottom-right is a strip of two triangles.
+        program.setBufferAttribute("aFramePosition", quad, 2)
+        program.setBufferAttribute("aSourceCoord", sourceCorners, 2)
+        program.setBufferAttribute("aFrameCoord", frameCorners, 2)
         program.bindAttributesAndUniforms()
+        // GlProgram binds every sampler with plain linear filtering; a mipmapped source gets its
+        // mipmaps back.
+        if (mipmapped) useMipmaps(sourceTexId)
         // GlProgram sets one value per uniform, so the HSL array is set by hand, after it.
         if (hslLocation != -1) GLES20.glUniform1fv(hslLocation, grade.hsl.size, grade.hsl, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -116,6 +135,22 @@ class GradeGlProgram(context: Context) {
 
         /** The output frame's corners reading a Media3 frame texture as it is (its v = 0 is the bottom). */
         val MEDIA3_CORNERS = floatArrayOf(0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f)
+
+        /** The whole viewport, top-left, top-right, bottom-left, bottom-right, in NDC. */
+        val FULL_QUAD = floatArrayOf(-1f, 1f, 1f, 1f, -1f, -1f, 1f, -1f)
+
+        /** The whole frame, in the same order, as fractions with y down. */
+        val FULL_FRAME = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
+
+        /**
+         * Reads the 2D texture [texId] (bound on unit 0) through its mipmaps. Call after
+         * GlProgram binds its samplers, which resets the filtering.
+         */
+        internal fun useMipmaps(texId: Int) {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
+        }
 
         private val IDENTITY_CURVES = FloatArray(CurveTable.ENTRIES) { it / (CurveTable.ENTRIES - 1f) }
             .let { line -> CurveTable(line, line, line) }

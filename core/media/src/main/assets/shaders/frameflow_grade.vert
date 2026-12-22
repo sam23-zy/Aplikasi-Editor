@@ -3,13 +3,14 @@
 
 attribute vec4 aFramePosition;
 attribute vec2 aSourceCoord;
+// Where the corner sits in the photo's frame, 0..1 with y down, for the vignette.
+attribute vec2 aFrameCoord;
 
 varying vec2 vSource;
-// The output frame, 0..1 with y down, for the vignette.
 varying vec2 vFrame;
 
 void main() {
     gl_Position = aFramePosition;
     vSource = aSourceCoord;
-    vFrame = vec2(aFramePosition.x * 0.5 + 0.5, 0.5 - aFramePosition.y * 0.5);
+    vFrame = aFrameCoord;
 }

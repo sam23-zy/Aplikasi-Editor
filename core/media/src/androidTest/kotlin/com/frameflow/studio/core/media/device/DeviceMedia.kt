@@ -189,7 +189,9 @@ internal object DeviceMedia {
         val (r, g, b) = Triple(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
         return when {
             r > 150 && g < 90 && b < 90 -> "red"
+            g > 150 && r < 90 && b < 90 -> "green"
             b > 150 && r < 90 && g < 90 -> "blue"
+            r > 200 && g > 200 && b > 200 -> "white"
             r < 40 && g < 40 && b < 40 -> "black"
             else -> "rgb($r, $g, $b)"
         }

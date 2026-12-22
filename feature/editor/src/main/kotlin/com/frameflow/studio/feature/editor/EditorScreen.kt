@@ -1,7 +1,13 @@
 package com.frameflow.studio.feature.editor
 
+import android.content.ActivityNotFoundException
+import android.content.ContentResolver
 import android.content.res.Resources
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +32,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,6 +51,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
+import com.frameflow.studio.core.data.looks.LookLibrary
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfButtonStyle
@@ -56,6 +65,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.ClipTransform
@@ -68,7 +78,9 @@ import com.frameflow.studio.feature.editor.crop.CropEditor
 import com.frameflow.studio.feature.editor.photo.CompareButton
 import com.frameflow.studio.feature.editor.photo.PhotoEditor
 import com.frameflow.studio.feature.editor.timeline.TimelineView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The project workspace, bound to its [EditorViewModel]. */
 @Composable
@@ -112,11 +124,32 @@ internal fun EditorScreen(
         }
     }
 
+    val scope = rememberCoroutineScope()
+    val resolver = LocalContext.current.contentResolver
+    val lutPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { viewModel.importLut(uri.toString(), displayNameOf(resolver, uri)) }
+    }
+    val pickLut = {
+        try {
+            // A .cube file has no type of its own that file apps agree on, so any file can be picked.
+            lutPicker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.editor_no_file_app)) }
+        }
+    }
+
     val back by rememberUpdatedState(onBack)
     val addMedia by rememberUpdatedState(onAddMedia)
     val relink by rememberUpdatedState(onRelink)
+    val pick by rememberUpdatedState(pickLut)
     val actions = remember(viewModel) {
-        ViewModelActions(viewModel, onBack = { back() }, onAddMedia = { addMedia() }, onRelink = { id, kind -> relink(id, kind) })
+        ViewModelActions(
+            viewModel,
+            onBack = { back() },
+            onAddMedia = { addMedia() },
+            onRelink = { id, kind -> relink(id, kind) },
+            onPickLut = { pick() },
+        )
     }
     EditorContent(state = state, player = preview?.player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
 }
@@ -160,6 +193,14 @@ internal interface EditorActions {
     fun moveLayer(layerId: String, toIndex: Int)
     fun removeLayer(layerId: String)
     fun selectLayer(layerId: String?)
+
+    /** Asks for a `.cube` file to import as a look. */
+    fun importLut()
+    fun savePreset(name: String)
+    fun renameLut(id: String, name: String)
+    fun deleteLut(id: String)
+    fun renamePreset(id: String, name: String)
+    fun deletePreset(id: String)
 }
 
 private class ViewModelActions(
@@ -167,7 +208,14 @@ private class ViewModelActions(
     private val onBack: () -> Unit,
     private val onAddMedia: () -> Unit,
     private val onRelink: (assetId: String, kind: MediaKind) -> Unit,
+    private val onPickLut: () -> Unit,
 ) : EditorActions {
+    override fun importLut() = onPickLut()
+    override fun savePreset(name: String) = viewModel.savePreset(name)
+    override fun renameLut(id: String, name: String) = viewModel.renameLut(id, name)
+    override fun deleteLut(id: String) = viewModel.deleteLut(id)
+    override fun renamePreset(id: String, name: String) = viewModel.renamePreset(id, name)
+    override fun deletePreset(id: String) = viewModel.deletePreset(id)
     override fun back() = onBack()
     override fun rename(name: String) = viewModel.rename(name)
     override fun retrySave() = viewModel.retrySave()
@@ -400,7 +448,7 @@ private fun EditorTopBar(
 }
 
 @Composable
-private fun MenuItem(icon: FfIcon, text: String, onClick: () -> Unit) {
+internal fun MenuItem(icon: FfIcon, text: String, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(text, style = FrameflowTheme.typography.body, color = FrameflowTheme.colors.textPrimary) },
         leadingIcon = {
@@ -579,4 +627,32 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     is EditorMessage.ItemsSkipped -> resources.getQuantityString(R.plurals.editor_items_skipped, count, count)
     EditorMessage.VersionRestored -> resources.getString(R.string.editor_version_restored)
     EditorMessage.RestoreFailed -> resources.getString(R.string.editor_restore_failed)
+    is EditorMessage.LutRefused -> resources.getString(R.string.editor_lut_refused, resources.getString(reason.text))
+    EditorMessage.LutsFull -> resources.getQuantityString(R.plurals.editor_luts_full, LookLibrary.MAX_LUTS, LookLibrary.MAX_LUTS)
+    EditorMessage.LutUnreadable -> resources.getString(R.string.editor_lut_unreadable)
+    EditorMessage.NotALut -> resources.getString(R.string.editor_not_a_lut)
+    EditorMessage.PresetsFull -> resources.getQuantityString(R.plurals.editor_presets_full, LookLibrary.MAX_PRESETS, LookLibrary.MAX_PRESETS)
+}
+
+/** Why a `.cube` file was refused, in a sentence. */
+private val InvalidLutException.Reason.text: Int
+    get() = when (this) {
+        InvalidLutException.Reason.NOT_3D -> R.string.editor_lut_reason_not_3d
+        InvalidLutException.Reason.BAD_SIZE -> R.string.editor_lut_reason_bad_size
+        InvalidLutException.Reason.BAD_NUMBER -> R.string.editor_lut_reason_bad_number
+        InvalidLutException.Reason.WRONG_COUNT -> R.string.editor_lut_reason_wrong_count
+        InvalidLutException.Reason.BAD_DOMAIN -> R.string.editor_lut_reason_bad_domain
+        InvalidLutException.Reason.TOO_LARGE -> R.string.editor_lut_reason_too_large
+        InvalidLutException.Reason.EMPTY -> R.string.editor_lut_reason_empty
+    }
+
+/** The name [uri]'s provider gives it, or null when it gives none. */
+private suspend fun displayNameOf(resolver: ContentResolver, uri: Uri): String? = withContext(Dispatchers.IO) {
+    try {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0)?.takeIf { it.isNotBlank() } else null
+        }
+    } catch (_: Exception) {
+        null
+    }
 }

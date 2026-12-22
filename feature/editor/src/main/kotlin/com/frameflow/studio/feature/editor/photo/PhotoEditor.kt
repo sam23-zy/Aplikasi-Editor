@@ -55,6 +55,7 @@ import com.frameflow.studio.feature.editor.PhotoUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolButton
 import com.frameflow.studio.feature.editor.color.AdjustPanel
+import com.frameflow.studio.feature.editor.color.FiltersPanel
 import com.frameflow.studio.feature.editor.crop.CropEditor
 
 /**
@@ -117,6 +118,18 @@ internal fun PhotoEditor(
                         onCommit = actions::setPhotoGrade,
                         onClose = { actions.openTool(null) },
                     )
+                    state.tool == EditorTool.FILTERS && committed != null -> FiltersPanel(
+                        state = state.looks.filtersFor(committed.grade),
+                        onPreview = { draftGrade = it },
+                        onCommit = actions::setPhotoGrade,
+                        onImport = actions::importLut,
+                        onSavePreset = actions::savePreset,
+                        onRenameLut = actions::renameLut,
+                        onDeleteLut = actions::deleteLut,
+                        onRenamePreset = actions::renamePreset,
+                        onDeletePreset = actions::deletePreset,
+                        onClose = { actions.openTool(null) },
+                    )
                     else -> PhotoTools(canEdit = spec != null, onTool = actions::openTool)
                 }
             }
@@ -156,6 +169,12 @@ private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit) {
                     label = stringResource(R.string.editor_tool_adjust),
                     onClick = { onTool(EditorTool.ADJUST) },
                     modifier = Modifier.testTag("tool_adjust"),
+                )
+                ToolButton(
+                    icon = FfIcons.Filters,
+                    label = stringResource(R.string.editor_tool_filters),
+                    onClick = { onTool(EditorTool.FILTERS) },
+                    modifier = Modifier.testTag("tool_filters"),
                 )
             }
             ToolButton(

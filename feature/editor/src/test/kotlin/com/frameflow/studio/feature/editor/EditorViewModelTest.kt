@@ -5,12 +5,16 @@ import androidx.media3.transformer.Composition
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.data.looks.LutImport
+import com.frameflow.studio.core.data.looks.SavedLut
 import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
 import com.frameflow.studio.core.data.project.RecoverySource
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
+import com.frameflow.studio.core.media.color.BuiltInLooks
 import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
 import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.media.preview.CompositionFactory
@@ -22,6 +26,7 @@ import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.EditorState
+import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
@@ -32,6 +37,8 @@ import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
+import com.frameflow.studio.core.testing.FakeLookLibrary
+import com.frameflow.studio.core.testing.FakeLookPictures
 import com.frameflow.studio.core.testing.FakeMediaAccess
 import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
@@ -59,6 +66,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
+import android.graphics.Bitmap
+import android.graphics.Color
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -72,6 +82,8 @@ class EditorViewModelTest {
     private val repository = FakeProjectRepository()
     private val access = FakeMediaAccess()
     private val settings = FakeSettingsRepository()
+    private val looks = FakeLookLibrary()
+    private val pictures = FakeLookPictures()
     private var nextId = 0
     private val players = mutableListOf<FakePreviewPlayer>()
     private val player: FakePreviewPlayer get() = players.single()
@@ -103,6 +115,8 @@ class EditorViewModelTest {
             covers += spec
             coverJpeg
         },
+        looks = looks,
+        pictures = pictures,
         settings = settings,
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },
@@ -374,6 +388,165 @@ class EditorViewModelTest {
 
         viewModel.setClipGrade("c2", ColorGrade(adjustments = Adjustments(contrast = 0.3f)))
         assertEquals(ColorGrade(), viewModel.clip("c2").clip.grade, "an offline clip keeps its colour")
+    }
+
+    @Test
+    fun importedLutIsApplied() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        viewModel.openTool(EditorTool.FILTERS)
+        assertEquals(EditorTool.FILTERS, viewModel.uiState.value.tool)
+
+        viewModel.importLut("content://files/teal.cube", "teal.cube")
+
+        assertEquals(listOf("content://files/teal.cube"), looks.imported)
+        assertEquals(FilterChoice.lut("lut1", 1f), viewModel.photoGrade().filter)
+        assertEquals(listOf(SavedLut("lut1", "teal", 1)), viewModel.uiState.value.looks.luts)
+        viewModel.undo()
+        assertNull(viewModel.photoGrade().filter)
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun refusedLutSaysWhy() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        viewModel.openTool(EditorTool.FILTERS)
+
+        viewModel.effects.test {
+            looks.nextImport = LutImport.Refused(InvalidLutException.Reason.NOT_3D)
+            viewModel.importLut("content://files/flat.cube", "flat.cube")
+            assertEquals(EditorEffect.ShowMessage(EditorMessage.LutRefused(InvalidLutException.Reason.NOT_3D)), awaitItem())
+
+            looks.nextImport = LutImport.Full
+            viewModel.importLut("content://files/more.cube", "more.cube")
+            assertEquals(EditorEffect.ShowMessage(EditorMessage.LutsFull), awaitItem())
+
+            looks.nextImport = LutImport.Unreadable
+            viewModel.importLut("content://files/gone.cube", "gone.cube")
+            assertEquals(EditorEffect.ShowMessage(EditorMessage.LutUnreadable), awaitItem())
+
+            viewModel.importLut("content://files/beach.jpg", "beach.jpg")
+            assertEquals(EditorEffect.ShowMessage(EditorMessage.NotALut), awaitItem())
+        }
+        assertEquals(3, looks.imported.size, "a file not named .cube is not read")
+        assertNull(viewModel.photoGrade().filter)
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun aLutWithoutAKnownName_isStillTried() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        viewModel.openTool(EditorTool.FILTERS)
+
+        viewModel.importLut("content://files/42", displayName = null)
+
+        assertEquals(listOf("content://files/42"), looks.imported)
+        assertEquals(FilterChoice.lut("lut1", 1f), viewModel.photoGrade().filter)
+    }
+
+    @Test
+    fun savePresetUsesTheCurrentGrade() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        val grade = ColorGrade(adjustments = Adjustments(exposure = 0.3f), filter = FilterChoice.builtin("film", 0.6f))
+        viewModel.setPhotoGrade(grade)
+        viewModel.openTool(EditorTool.FILTERS)
+
+        viewModel.savePreset("Golden")
+
+        val preset = looks.presets.value.single()
+        assertEquals("Golden", preset.name)
+        assertEquals(grade, preset.grade)
+        assertEquals(listOf(preset), viewModel.uiState.value.looks.presets)
+
+        viewModel.renamePreset(preset.id, "Gold")
+        assertEquals("Gold", viewModel.uiState.value.looks.presets.single().name)
+        viewModel.deletePreset(preset.id)
+        assertTrue(viewModel.uiState.value.looks.presets.isEmpty())
+    }
+
+    @Test
+    fun aFullPresetLibrarySaysSo() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        viewModel.setPhotoGrade(ColorGrade(adjustments = Adjustments(exposure = 0.3f)))
+        viewModel.openTool(EditorTool.FILTERS)
+        repeat(100) { viewModel.savePreset("Look $it") }
+
+        viewModel.effects.test {
+            viewModel.savePreset("One more")
+            assertEquals(EditorEffect.ShowMessage(EditorMessage.PresetsFull), awaitItem())
+        }
+        assertEquals(100, looks.presets.value.size)
+    }
+
+    @Test
+    fun filtersForAClipCommitToThatClip() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+        viewModel.openTool(EditorTool.FILTERS)
+        assertNull(viewModel.uiState.value.tool, "nothing is selected")
+        viewModel.selectClip("c2")
+        viewModel.openTool(EditorTool.FILTERS)
+        assertEquals(EditorTool.FILTERS, viewModel.uiState.value.tool)
+
+        viewModel.importLut("content://files/teal.cube", "Teal.CUBE")
+        assertEquals(FilterChoice.lut("lut1", 1f), viewModel.clip("c2").clip.grade.filter)
+        assertEquals(ColorGrade(), viewModel.clip("c1").clip.grade)
+
+        viewModel.setClipGrade("c2", viewModel.clip("c2").clip.grade.copy(adjustments = Adjustments(contrast = 0.2f)))
+        viewModel.savePreset("Clip look")
+        assertEquals(viewModel.clip("c2").clip.grade, looks.presets.value.single().grade)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theFiltersPanelShowsEachLookOnThePicture() = runTest {
+        pictures.picture = { Bitmap.createBitmap(8, 6, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GRAY) } }
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        assertTrue(viewModel.uiState.value.looks.thumbnails.isEmpty())
+
+        viewModel.openTool(EditorTool.FILTERS)
+        assertEquals(
+            setOf("none") + BuiltInLooks.names.map { "builtin:$it" },
+            viewModel.uiState.value.looks.thumbnails.keys,
+        )
+        assertEquals(listOf("photo:${photo(1).uri}"), pictures.requests)
+
+        viewModel.importLut("content://files/teal.cube", "teal.cube")
+        viewModel.savePreset("Teal")
+        val keys = viewModel.uiState.value.looks.thumbnails.keys
+        assertTrue("lut:lut1" in keys && looks.presets.value.single().let { "preset:${it.id}" } in keys, "$keys")
+        assertEquals(1, pictures.requests.size, "the picture is read once")
+
+        viewModel.openTool(null)
+        assertTrue(viewModel.uiState.value.looks.thumbnails.isEmpty())
+    }
+
+    @Test
+    fun aClipShowsTheLooksOnItsFrameAtThePlayhead() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 6_000_000, selectedClipId = "c2")))
+        val viewModel = viewModel()
+
+        viewModel.openTool(EditorTool.FILTERS)
+
+        val c2 = viewModel.clip("c2")
+        assertEquals(listOf("frame:${c2.asset.uri}@${6_000_000 - c2.clip.startUs + c2.clip.sourceStartUs}"), pictures.requests)
+    }
+
+    @Test
+    fun aLookThatIsNotOnThisDeviceIsReported() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        viewModel.setPhotoGrade(ColorGrade(filter = FilterChoice.lut("gone")))
+        viewModel.openTool(EditorTool.FILTERS)
+        assertTrue(viewModel.uiState.value.looks.missingLook)
+
+        viewModel.setPhotoGrade(ColorGrade(filter = FilterChoice.builtin("vivid")))
+        assertFalse(viewModel.uiState.value.looks.missingLook)
     }
 
     @Test
@@ -1016,6 +1189,8 @@ class EditorViewModelTest {
         document(ProjectType.PHOTO).copy(assets = listOf(photo(1)) + extra, photo = PhotoEdit(layers = layers.toList()))
 
     private fun EditorViewModel.photoEdit(): PhotoEdit = uiState.value.photoEditor!!.edit
+
+    private fun EditorViewModel.photoGrade(): ColorGrade = uiState.value.photoEditor!!.edit.grade
 
     private fun EditorViewModel.clip(id: String): ClipUi = uiState.value.clips.single { it.id == id }
 

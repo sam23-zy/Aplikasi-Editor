@@ -9,6 +9,8 @@ import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.DefaultDispatcher
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.data.looks.LookLibrary
+import com.frameflow.studio.core.data.looks.LutImport
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
@@ -16,6 +18,10 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.data.session.SessionTracker
 import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.media.color.InvalidLutException
+import com.frameflow.studio.core.media.color.LookPictureSource
+import com.frameflow.studio.core.media.gl.PixelSize
+import com.frameflow.studio.core.media.photo.PhotoImage
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.media.photo.PhotoPreviewFactory
 import com.frameflow.studio.core.media.photo.PhotoSpec
@@ -30,6 +36,7 @@ import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
@@ -58,6 +65,10 @@ import com.frameflow.studio.core.model.splitClip
 import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.updateImageLayer
 import com.frameflow.studio.core.model.withEditorState
+import com.frameflow.studio.feature.editor.color.LookPicture
+import com.frameflow.studio.feature.editor.color.LookShelf
+import com.frameflow.studio.feature.editor.color.LooksUi
+import com.frameflow.studio.feature.editor.crop.stillFrameTimeUs
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.photo.PhotoCoverRenderer
@@ -172,6 +183,8 @@ data class EditorUiState(
     val timelineDpPerSecond: Float = 0f,
     /** The photo length set in Settings, for the Duration panel's Reset. */
     val defaultPhotoDurationUs: Long = AppSettings().photoDurationUs,
+    /** The user's looks and presets for the Filters panel, with its thumbnails while it is open. */
+    val looks: LooksUi = LooksUi(),
 ) {
     /** A video project with nothing on its timeline. */
     val isEmpty: Boolean get() = status == EditorStatus.READY && type == ProjectType.VIDEO && clips.isEmpty()
@@ -196,6 +209,18 @@ sealed interface EditorMessage {
     data object VersionRestored : EditorMessage
 
     data object RestoreFailed : EditorMessage
+
+    /** The picked `.cube` file is not a look this app can use. */
+    data class LutRefused(val reason: InvalidLutException.Reason) : EditorMessage
+
+    data object LutsFull : EditorMessage
+
+    data object LutUnreadable : EditorMessage
+
+    /** The picked file is not named `.cube`. */
+    data object NotALut : EditorMessage
+
+    data object PresetsFull : EditorMessage
 }
 
 /**
@@ -218,6 +243,8 @@ class EditorViewModel @AssistedInject constructor(
     @param:DefaultDispatcher private val compute: CoroutineDispatcher,
     private val photoPreviews: PhotoPreviewFactory,
     private val covers: PhotoCoverRenderer,
+    private val looks: LookLibrary,
+    pictures: LookPictureSource,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -251,6 +278,8 @@ class EditorViewModel @AssistedInject constructor(
     /** What the project's cover shows: the photo as it was opened, then as last rendered. */
     private var coverSpec: PhotoSpec? = null
 
+    private val shelf = LookShelf(viewModelScope, looks, pictures, compute)
+
     private var session: ProjectSession? = null
 
     /** Whether each media URI checked so far can be opened. */
@@ -270,6 +299,7 @@ class EditorViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch { open() }
+        viewModelScope.launch { shelf.state.collect { shelved -> _uiState.update { it.copy(looks = shelved) } } }
         viewModelScope.launch {
             settings.settings.map { it.photoDurationUs }.distinctUntilChanged().collect { durationUs ->
                 _uiState.update { it.copy(defaultPhotoDurationUs = durationUs) }
@@ -334,9 +364,15 @@ class EditorViewModel @AssistedInject constructor(
     fun openTool(tool: EditorTool?) {
         val document = session?.document?.value ?: return
         val forProject = document.type == ProjectType.PHOTO || tool == EditorTool.RATIO
-        val opened = tool?.let { OpenPanel(it, clipId = if (forProject) null else document.editorState.selectedClipId) }
+        val clipId = if (forProject) null else document.editorState.selectedClipId
+        // Filters shows its looks on the clip's frame at the playhead as the panel opens.
+        val frameUs = document.timeline.clips.firstOrNull { it.id == clipId }
+            ?.takeIf { tool == EditorTool.FILTERS }
+            ?.let { stillFrameTimeUs(it, document.editorState.playheadUs) } ?: 0L
+        val opened = tool?.let { OpenPanel(it, clipId = clipId, frameUs = frameUs) }
         if (opened != null && !opened.isValidIn(document, offlineIds(document, readable.value))) return
         panel = opened
+        shelf.show(filtersTargetOf(document, opened))
         // Crop is edited on a still frame that covers the preview, so playback stops.
         if (opened?.tool == EditorTool.CROP) _previewPlayer.value?.pause()
         _uiState.update { it.copy(tool = opened?.tool) }
@@ -637,6 +673,7 @@ class EditorViewModel @AssistedInject constructor(
         if (selected != layerId) selectedLayer.value = selected
         val openPanel = panel?.takeIf { it.isValidIn(document, offline) }
         panel = openPanel
+        shelf.show(filtersTargetOf(document, openPanel))
         val clips = document.timeline.mainTrack?.clips.orEmpty().mapNotNull { clip ->
             val asset = document.asset(clip.assetId) ?: return@mapNotNull null
             ClipUi(clip = clip, asset = asset, offline = asset.id in offline)
@@ -669,6 +706,84 @@ class EditorViewModel @AssistedInject constructor(
                 timelineDpPerSecond = document.editorState.timelineDpPerSecond,
             )
         }
+    }
+
+    /** Copies the `.cube` file at [uri] into the looks library and puts it on what Filters is open for, at 100%. */
+    fun importLut(uri: String, displayName: String?) {
+        // A name that is known must say it is a look; some providers name nothing, and then the file itself decides.
+        if (displayName != null && !displayName.endsWith(CUBE_SUFFIX, ignoreCase = true)) {
+            _effects.trySend(EditorEffect.ShowMessage(EditorMessage.NotALut))
+            return
+        }
+        viewModelScope.launch {
+            // The copy finishes even if the editor closes meanwhile.
+            val result = appScope.async { looks.importLut(uri, displayName ?: DEFAULT_LUT_NAME) }.await()
+            val message = when (result) {
+                is LutImport.Imported -> return@launch editFiltersGrade { it.copy(filter = FilterChoice.lut(result.lut.id, 1f)) }
+                is LutImport.Refused -> EditorMessage.LutRefused(result.reason)
+                LutImport.Full -> EditorMessage.LutsFull
+                LutImport.Unreadable -> EditorMessage.LutUnreadable
+            }
+            _effects.trySend(EditorEffect.ShowMessage(message))
+        }
+    }
+
+    /** Keeps the whole colour of what Filters is open for as a preset named [name]. */
+    fun savePreset(name: String) {
+        val grade = filtersGrade() ?: return
+        appScope.launch {
+            if (looks.savePreset(name, grade) == null) _effects.trySend(EditorEffect.ShowMessage(EditorMessage.PresetsFull))
+        }
+    }
+
+    fun renameLut(id: String, name: String) {
+        appScope.launch { looks.renameLut(id, name) }
+    }
+
+    /** Projects that use the look render without it from now on, and their Filters panel says so. */
+    fun deleteLut(id: String) {
+        appScope.launch { looks.deleteLut(id) }
+    }
+
+    fun renamePreset(id: String, name: String) {
+        appScope.launch { looks.renamePreset(id, name) }
+    }
+
+    fun deletePreset(id: String) {
+        appScope.launch { looks.deletePreset(id) }
+    }
+
+    /** The grade the open Filters panel changes: the photo's, or its clip's; null when Filters is not open. */
+    private fun filtersGrade(): ColorGrade? {
+        val document = session?.document?.value ?: return null
+        val open = panel?.takeIf { it.tool == EditorTool.FILTERS && it.isValidIn(document, offlineIds(document, readable.value)) }
+            ?: return null
+        if (document.type == ProjectType.PHOTO) return document.photo.grade
+        return document.timeline.clips.firstOrNull { it.id == open.clipId }?.grade
+    }
+
+    /** Changes [filtersGrade] as one undo step. */
+    private fun editFiltersGrade(edit: (ColorGrade) -> ColorGrade) {
+        val document = session?.document?.value ?: return
+        val grade = filtersGrade() ?: return
+        if (document.type == ProjectType.PHOTO) setPhotoGrade(edit(grade)) else panel?.clipId?.let { setClipGrade(it, edit(grade)) }
+    }
+
+    /** What the open Filters panel shows its looks on; null when Filters is not open. */
+    private fun filtersTargetOf(document: ProjectDocument, open: OpenPanel?): LookShelf.Target? {
+        if (open?.tool != EditorTool.FILTERS) return null
+        if (document.type == ProjectType.PHOTO) {
+            val spec = PhotoSpec.of(document) ?: return null
+            return LookShelf.Target(LookPicture.Photo(spec.base, spec.transform), spec.grade)
+        }
+        val clip = document.timeline.clips.firstOrNull { it.id == open.clipId } ?: return null
+        val asset = document.asset(clip.assetId) ?: return null
+        val picture = when (asset.kind) {
+            MediaKind.IMAGE -> LookPicture.Photo(PhotoImage(asset.uri, asset.rotationDegrees, PixelSize(asset.width, asset.height)), clip.transform)
+            MediaKind.VIDEO -> LookPicture.Frame(asset.uri, open.frameUs, clip.transform)
+            else -> return null
+        }
+        return LookShelf.Target(picture, clip.grade)
     }
 
     /** Renders a photo project's cover once its photo looks different from the cover it has. */
@@ -784,7 +899,7 @@ class EditorViewModel @AssistedInject constructor(
     )
 
     /** A panel open for [clipId] (null: for the project). */
-    private data class OpenPanel(val tool: EditorTool, val clipId: String?) {
+    private data class OpenPanel(val tool: EditorTool, val clipId: String?, val frameUs: Long = 0) {
         /**
          * Still usable: in a photo project, a photo tool on a photo that can be opened (Info on any);
          * otherwise its clip is the selected one, online, and of a kind the tool applies to.
@@ -794,7 +909,7 @@ class EditorViewModel @AssistedInject constructor(
                 val photo = document.basePhoto ?: return false
                 return when (tool) {
                     EditorTool.INFO -> true
-                    EditorTool.CROP, EditorTool.ADJUST -> photo.id !in offline
+                    EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> photo.id !in offline
                     else -> false
                 }
             }
@@ -806,10 +921,10 @@ class EditorViewModel @AssistedInject constructor(
             return when (tool) {
                 EditorTool.SPEED -> asset.kind == MediaKind.VIDEO
                 EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
-                EditorTool.CROP, EditorTool.ADJUST -> asset.isVisual
+                EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.RATIO -> true
-                EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.INFO -> false
+                EditorTool.LAYERS, EditorTool.INFO -> false
             }
         }
     }
@@ -820,6 +935,11 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The player reports its position in whole milliseconds. */
         const val PLAYER_STEP_US = 1_000L
+
+        const val CUBE_SUFFIX = ".cube"
+
+        /** The name of an imported look whose file names neither itself nor its title. */
+        const val DEFAULT_LUT_NAME = "LUT"
     }
 }
 

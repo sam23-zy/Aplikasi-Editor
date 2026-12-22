@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.os.Build
 import androidx.annotation.OptIn
+import androidx.core.graphics.createBitmap
 import androidx.media3.common.util.GlUtil
 import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.media.color.LutSource
@@ -137,7 +138,7 @@ class PhotoExporter @Inject constructor(
             GLES20.glReadPixels(0, 0, size.width, size.height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
             GlUtil.checkGlError()
             // Drawn top row first, so the rows are already in a bitmap's order.
-            return Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(pixels) }
+            return createBitmap(size.width, size.height).apply { copyPixelsFromBuffer(pixels) }
         } finally {
             renderer.release()
             if (framebuffer != 0) runCatching { GlUtil.deleteFbo(framebuffer) }

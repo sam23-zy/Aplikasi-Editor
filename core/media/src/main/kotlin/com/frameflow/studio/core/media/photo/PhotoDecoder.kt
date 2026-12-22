@@ -6,8 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.ColorSpace
 import android.graphics.Rect
-import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import com.frameflow.studio.core.media.gl.PixelSize
 import java.io.InputStream
 
@@ -39,7 +39,7 @@ internal class PhotoDecoder(private val context: Context) {
      * its format cannot be read in parts.
      */
     fun <T> regions(uri: String, block: (RegionReader) -> T): T? {
-        val descriptor = readOrNull { context.contentResolver.openFileDescriptor(Uri.parse(uri), "r") } ?: return null
+        val descriptor = readOrNull { context.contentResolver.openFileDescriptor(uri.toUri(), "r") } ?: return null
         return descriptor.use {
             val decoder = readOrNull {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -57,7 +57,7 @@ internal class PhotoDecoder(private val context: Context) {
         }
     }
 
-    private fun open(uri: String): InputStream? = context.contentResolver.openInputStream(Uri.parse(uri))
+    private fun open(uri: String): InputStream? = context.contentResolver.openInputStream(uri.toUri())
 
     private fun options(sampleSize: Int) = BitmapFactory.Options().apply {
         inSampleSize = sampleSize

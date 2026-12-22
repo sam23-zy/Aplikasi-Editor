@@ -26,6 +26,7 @@ import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,13 +90,13 @@ class ToolPanelsTest {
     @Test
     fun toolsMatchTheSelectedClip() {
         show(editing(video(1, 10)))
-        assertEquals(listOf("split", "speed", "volume", "crop", "adjust", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "volume", "crop", "adjust", "filters", "duplicate", "delete"), tools())
 
         state = editing(photo(2, 3_000_000))
-        assertEquals(listOf("split", "duration", "crop", "adjust", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "duration", "crop", "adjust", "filters", "duplicate", "delete"), tools())
 
         state = editing(video(3, 10, sound = false))
-        assertEquals(listOf("split", "speed", "crop", "adjust", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "crop", "adjust", "filters", "duplicate", "delete"), tools())
 
         state = editing(video(4, 10, offline = true))
         assertEquals(listOf("relink", "delete"), tools())
@@ -118,9 +119,23 @@ class ToolPanelsTest {
     }
 
     @Test
+    fun clipFiltersCommitToTheClip() {
+        show(editing(video(1, 10), tool = EditorTool.FILTERS))
+        compose.onNodeWithText("Vivid").performClick()
+
+        val commit = calls.single { it.startsWith("clipGrade:c1:") }
+        assertTrue("builtin:vivid" in commit, commit)
+        compose.onNodeWithText("Import LUT").performClick()
+        assertEquals("importLut", calls.last())
+    }
+
+    @Test
     fun theToolsDoWhatTheySay() {
         show(editing(video(1, 10)))
-        for (tool in listOf("split", "speed", "volume", "crop", "adjust", "duplicate", "delete")) compose.onNodeWithTag("tool_$tool").performClick()
+        // More tools than fit across scroll sideways.
+        for (tool in listOf("split", "speed", "volume", "crop", "adjust", "filters", "duplicate", "delete")) {
+            compose.onNodeWithTag("tool_$tool").performScrollTo().performClick()
+        }
 
         state = editing(video(4, 10, offline = true))
         compose.onNodeWithTag("tool_relink").performClick()
@@ -130,7 +145,7 @@ class ToolPanelsTest {
         compose.onNodeWithTag("tool_ratio").performClick()
 
         assertEquals(
-            listOf("split", "tool:SPEED", "tool:VOLUME", "tool:CROP", "tool:ADJUST", "duplicate:c1", "remove:c1", "relink:a4:VIDEO", "add", "tool:RATIO"),
+            listOf("split", "tool:SPEED", "tool:VOLUME", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "duplicate:c1", "remove:c1", "relink:a4:VIDEO", "add", "tool:RATIO"),
             calls,
         )
     }

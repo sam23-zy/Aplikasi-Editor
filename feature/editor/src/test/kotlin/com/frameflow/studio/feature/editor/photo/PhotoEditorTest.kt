@@ -121,19 +121,15 @@ class PhotoEditorTest {
     }
 
     @Test
-    fun photoToolsAreCropAdjustAndInfo() {
+    fun photoToolsAreCropAdjustFiltersAndInfo() {
         show(ready())
 
-        compose.onNodeWithText("Crop").assertIsDisplayed()
-        compose.onNodeWithText("Adjust").assertIsDisplayed()
-        compose.onNodeWithText("Info").assertIsDisplayed()
-        // Filters and Layers arrive with their panels; until then they are not shown at all.
-        for (later in listOf("Filters", "Layers")) compose.onAllNodesWithText(later).assertCountEquals(0)
-        compose.onNodeWithText("Crop").performClick()
-        compose.onNodeWithText("Adjust").performClick()
-        compose.onNodeWithText("Info").performClick()
+        for (tool in listOf("Crop", "Adjust", "Filters", "Info")) compose.onNodeWithText(tool).assertIsDisplayed()
+        // Layers arrives with its panel; until then it is not shown at all.
+        compose.onAllNodesWithText("Layers").assertCountEquals(0)
+        for (tool in listOf("Crop", "Adjust", "Filters", "Info")) compose.onNodeWithText(tool).performClick()
 
-        assertEquals(listOf("tool:CROP", "tool:ADJUST", "tool:INFO"), calls)
+        assertEquals(listOf("tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:INFO"), calls)
     }
 
     @Test

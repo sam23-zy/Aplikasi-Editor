@@ -28,6 +28,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.feature.editor.color.AdjustPanel
+import com.frameflow.studio.feature.editor.color.FiltersPanel
 
 /** A tool in the row under the timeline; its test tag is `tool_<tag>`. */
 internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label: Int) {
@@ -37,6 +38,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     DURATION("duration", FfIcons.Timer, R.string.editor_tool_duration),
     CROP("crop", FfIcons.Crop, R.string.editor_tool_crop),
     ADJUST("adjust", FfIcons.Adjust, R.string.editor_tool_adjust),
+    FILTERS("filters", FfIcons.Filters, R.string.editor_tool_filters),
     DUPLICATE("duplicate", FfIcons.Duplicate, R.string.editor_tool_duplicate),
     DELETE("delete", FfIcons.Delete, R.string.editor_tool_delete),
     RELINK("relink", FfIcons.Link, R.string.editor_relink),
@@ -52,9 +54,9 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
 internal fun toolsFor(clip: ClipUi?): List<Tool> = when {
     clip == null -> listOf(Tool.SPLIT, Tool.ADD, Tool.RATIO)
     clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
-    clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.DURATION, Tool.CROP, Tool.ADJUST, Tool.DUPLICATE, Tool.DELETE)
-    clip.hasSound -> listOf(Tool.SPLIT, Tool.SPEED, Tool.VOLUME, Tool.CROP, Tool.ADJUST, Tool.DUPLICATE, Tool.DELETE)
-    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.CROP, Tool.ADJUST, Tool.DUPLICATE, Tool.DELETE)
+    clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.DURATION, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+    clip.hasSound -> listOf(Tool.SPLIT, Tool.SPEED, Tool.VOLUME, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
 }
 
 /** The tool row for what is selected, or the open tool's panel in its place. */
@@ -92,8 +94,20 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             onClose = close,
             modifier = modifier,
         )
+        EditorTool.FILTERS -> FiltersPanel(
+            state = state.looks.filtersFor(clip.clip.grade),
+            onCommit = { actions.setClipGrade(clip.id, it) },
+            onImport = actions::importLut,
+            onSavePreset = actions::savePreset,
+            onRenameLut = actions::renameLut,
+            onDeleteLut = actions::deleteLut,
+            onRenamePreset = actions::renamePreset,
+            onDeletePreset = actions::deletePreset,
+            onClose = close,
+            modifier = modifier,
+        )
         // Photo tools; a video project never opens them (OpenPanel.isValidIn).
-        EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.INFO -> ToolRow(state, clip, actions, modifier)
+        EditorTool.LAYERS, EditorTool.INFO -> ToolRow(state, clip, actions, modifier)
     }
 }
 
@@ -124,6 +138,7 @@ private fun use(tool: Tool, clip: ClipUi?, actions: EditorActions) {
         Tool.DURATION -> actions.openTool(EditorTool.DURATION)
         Tool.CROP -> actions.openTool(EditorTool.CROP)
         Tool.ADJUST -> actions.openTool(EditorTool.ADJUST)
+        Tool.FILTERS -> actions.openTool(EditorTool.FILTERS)
         Tool.RATIO -> actions.openTool(EditorTool.RATIO)
         Tool.ADD -> actions.addMedia()
         Tool.DUPLICATE -> clip?.let { actions.duplicate(it.id) }

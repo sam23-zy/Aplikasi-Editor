@@ -3,6 +3,8 @@ package com.frameflow.studio.core.media.di
 import android.content.Context
 import com.frameflow.studio.core.media.capabilities.AndroidVideoEncoderCapabilities
 import com.frameflow.studio.core.media.capabilities.VideoEncoderCapabilities
+import com.frameflow.studio.core.media.color.LookPictureSource
+import com.frameflow.studio.core.media.color.MediaLookPictures
 import com.frameflow.studio.core.media.photo.PhotoPreviewFactory
 import com.frameflow.studio.core.media.photo.PhotoPreviewRendererFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
@@ -42,6 +44,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun photoPreviewFactory(impl: PhotoPreviewRendererFactory): PhotoPreviewFactory
+
+    @Binds
+    abstract fun lookPictures(impl: MediaLookPictures): LookPictureSource
 }
 
 @Module

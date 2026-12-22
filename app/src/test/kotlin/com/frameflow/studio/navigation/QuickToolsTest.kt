@@ -13,6 +13,7 @@ class QuickToolsTest {
     fun eachQuickToolPicksInItsOwnGalleryMode() {
         assertEquals(GalleryMode.QUICK_TRIM, galleryModeFor(HomeQuickTool.TRIM))
         assertEquals(GalleryMode.QUICK_SPEED, galleryModeFor(HomeQuickTool.SPEED))
+        assertEquals(GalleryMode.COMPRESS, galleryModeFor(HomeQuickTool.COMPRESS))
     }
 
     @Test

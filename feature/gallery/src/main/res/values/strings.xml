@@ -8,6 +8,7 @@
     <string name="gallery_title_quick_trim">Trim a video</string>
     <string name="gallery_title_quick_speed">Change a video\'s speed</string>
     <string name="gallery_title_add_layers">Add images as layers</string>
+    <string name="gallery_title_compress">Compress a video</string>
 
     <string name="gallery_tab_video">Video</string>
     <string name="gallery_tab_photo">Photo</string>

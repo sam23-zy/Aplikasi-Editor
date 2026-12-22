@@ -85,6 +85,20 @@ class ExportRulesTest {
     }
 
     @Test
+    fun aCapKeepsTheVideoBitrateAtOrBelowIt() {
+        val capped = VideoExportSettings(P1080, 30, H264, ExportQuality.HIGHER, 128, maxVideoBps = 7_000_000)
+
+        assertEquals(7_000_000, ExportRules.videoBitrate(capped, anyEncoder), "15 Mbit/s wanted, 7 allowed")
+        assertEquals(6_000_000, ExportRules.videoBitrate(capped.copy(quality = ExportQuality.SMALLER), anyEncoder), "below the cap, the table's")
+        assertEquals(15_000_000, ExportRules.videoBitrate(capped.copy(maxVideoBps = null), anyEncoder))
+        assertEquals(
+            2_000_000,
+            ExportRules.videoBitrate(capped.copy(maxVideoBps = 1_000_000), FakeCatalog(bitrates = 2_000_000..8_000_000)),
+            "never below what the encoder takes",
+        )
+    }
+
+    @Test
     fun bitrateIsTheTablesWhenTheEncoderGivesNoRange() {
         assertEquals(10_000_000, ExportRules.videoBitrate(P1080, 30, H264, ExportQuality.RECOMMENDED, FakeCatalog(bitrates = null)))
     }

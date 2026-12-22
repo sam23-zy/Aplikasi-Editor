@@ -17,7 +17,8 @@ import kotlin.math.roundToInt
 
 /**
  * What a person chose for a video export. [frameRate] is a maximum: faster footage is thinned to
- * it and slower footage keeps its own frames. [audioKbps] is the AAC bitrate.
+ * it and slower footage keeps its own frames. [audioKbps] is the AAC bitrate. [maxVideoBps], when
+ * set, caps the video bitrate: Compress sets it so a copy is never larger than its video.
  */
 data class VideoExportSettings(
     val resolution: ResolutionPreset,
@@ -25,6 +26,7 @@ data class VideoExportSettings(
     val codec: VideoCodec,
     val quality: ExportQuality,
     val audioKbps: Int,
+    val maxVideoBps: Int? = null,
 )
 
 /** The rules behind the export choices: what this device can make, at what bitrate, how big the file is, and its name. */
@@ -59,6 +61,16 @@ object ExportRules {
         if (codec == VideoCodec.H265) bitsPerSecond *= H265_FACTOR
         val wanted = (bitsPerSecond * quality.factor).roundToInt()
         return catalog.bitrateRange(codec)?.let(wanted::coerceIn) ?: wanted
+    }
+
+    /**
+     * The video bitrate in bit/s that [settings] ask for: the table's, no higher than their
+     * [VideoExportSettings.maxVideoBps], within what the codec's encoders take.
+     */
+    fun videoBitrate(settings: VideoExportSettings, catalog: EncoderCatalog): Int {
+        val wanted = videoBitrate(settings.resolution, settings.frameRate, settings.codec, settings.quality, catalog)
+        val capped = settings.maxVideoBps?.let { minOf(wanted, it) } ?: wanted
+        return catalog.bitrateRange(settings.codec)?.let(capped::coerceIn) ?: capped
     }
 
     /**

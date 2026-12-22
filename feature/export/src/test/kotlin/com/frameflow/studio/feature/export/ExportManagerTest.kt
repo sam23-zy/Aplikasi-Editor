@@ -248,6 +248,17 @@ class ExportManagerTest {
     }
 
     @Test
+    fun compressChecksSpaceForTheCappedCopy() = runTest {
+        // The probe's video runs 3 s, without sound; 720p asks for 5 Mbit/s, the cap allows 1.
+        val job = ExportJob.Compress("content://media/clip.mp4", "clip.mp4", SETTINGS.copy(resolution = ResolutionPreset.P720, maxVideoBps = 1_000_000))
+
+        manager.start(job)
+        engine.progress.close()
+
+        assertEquals(ExportRules.estimateBytes(3_000_000, 1_000_000, 0), engine.askedBytes)
+    }
+
+    @Test
     fun anUnreadableVideoToCompressFails() = runTest {
         probe.failing += "content://media/clip.mp4"
         val job = ExportJob.Compress("content://media/clip.mp4", "clip.mp4", SETTINGS)

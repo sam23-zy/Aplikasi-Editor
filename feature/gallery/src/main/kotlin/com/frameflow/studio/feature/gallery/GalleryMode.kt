@@ -20,6 +20,9 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
 
     /** Photos to put over a photo project's photo, one layer each. */
     ADD_LAYERS(setOf(MediaKind.IMAGE), 10),
+
+    /** Home's Compress: one video, handed back as it is; nothing is imported and no project is made. */
+    COMPRESS(setOf(MediaKind.VIDEO), 1),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

@@ -177,6 +177,23 @@ class GalleryViewModelTest {
     }
 
     @Test
+    fun compressReturnsThePickWithoutAProject() = runTest {
+        val video = deviceMedia(1)
+        library(video, deviceMedia(2, MediaKind.IMAGE))
+        val viewModel = viewModel(GalleryMode.COMPRESS)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertEquals(listOf(GalleryTab.VIDEO, GalleryTab.ALBUM), viewModel.uiState.value.tabs)
+
+        viewModel.toggle(video)
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Picked(video.uri), awaitItem())
+        }
+        assertTrue(repository.entries.value.isEmpty(), "no project is made")
+    }
+
+    @Test
     fun itemsThatCannotBeReadAreCountedForTheEditor() = runTest {
         val good = deviceMedia(1)
         val bad = deviceMedia(2)

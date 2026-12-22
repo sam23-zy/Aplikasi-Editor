@@ -17,7 +17,9 @@ import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
 import com.frameflow.studio.feature.editor.navigation.editorScreen
 import com.frameflow.studio.feature.editor.navigation.navigateToEditor
+import com.frameflow.studio.feature.export.navigation.compressScreen
 import com.frameflow.studio.feature.export.navigation.exportScreen
+import com.frameflow.studio.feature.export.navigation.navigateToCompress
 import com.frameflow.studio.feature.export.navigation.navigateToExport
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
@@ -104,6 +106,10 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.previousBackStackEntry?.savedStateHandle?.set(IMPORT_SKIPPED_RESULT, skipped)
                 navController.popBackStack()
             },
+            onPicked = { uri ->
+                // Back from Compress goes where the gallery was opened from.
+                navController.navigateToCompress(uri) { popUpTo<GalleryRoute> { inclusive = true } }
+            },
         )
         editorScreen(
             onBack = { navController.popBackStack() },
@@ -116,6 +122,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onExport = { projectId -> navController.navigateToExport(projectId) },
         )
         exportScreen(onBack = { navController.popBackStack() })
+        compressScreen(onBack = { navController.popBackStack() })
     }
 }
 
@@ -123,6 +130,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
 internal fun galleryModeFor(tool: HomeQuickTool): GalleryMode = when (tool) {
     HomeQuickTool.TRIM -> GalleryMode.QUICK_TRIM
     HomeQuickTool.SPEED -> GalleryMode.QUICK_SPEED
+    HomeQuickTool.COMPRESS -> GalleryMode.COMPRESS
 }
 
 /** How the editor opens a project the gallery made in [mode]: ready for the quick tool, or as usual. */

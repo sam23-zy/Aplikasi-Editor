@@ -38,11 +38,15 @@ class FakeMediaStoreSource(media: List<DeviceMedia> = emptyList()) : MediaStoreS
 class FakeMediaProbe : MediaProbe {
     val failing = mutableSetOf<String>()
     val probed = mutableListOf<String>()
+
+    /** What a uri reads as, returned as it is; any other uri reads as an asset made from the hint. */
+    val assets = mutableMapOf<String, MediaAsset>()
     private var nextId = 0
 
     override suspend fun probe(uri: String, hint: DeviceMedia?): Result<MediaAsset> {
         probed += uri
         if (uri in failing) return Result.failure(IOException("Cannot read $uri"))
+        assets[uri]?.let { return Result.success(it) }
         val kind = hint?.kind ?: MediaKind.VIDEO
         return Result.success(
             MediaAsset(

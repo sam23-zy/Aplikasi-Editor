@@ -175,7 +175,8 @@ internal fun HomeContent(
             HomeTool.TEMPLATES -> onOpenTemplates()
             HomeTool.TRIM -> onQuickTool(HomeQuickTool.TRIM)
             HomeTool.SPEED -> onQuickTool(HomeQuickTool.SPEED)
-            HomeTool.AUTO_EDIT, HomeTool.AI_VIDEO, HomeTool.AI_PHOTO, HomeTool.COMPRESS -> announceComing(tool)
+            HomeTool.COMPRESS -> onQuickTool(HomeQuickTool.COMPRESS)
+            HomeTool.AUTO_EDIT, HomeTool.AI_VIDEO, HomeTool.AI_PHOTO -> announceComing(tool)
         }
     }
 

@@ -57,9 +57,9 @@ internal object VideoChoices {
             catalog.has(codec) && choice.frameRate in ExportRules.frameRates(aspect, choice.resolution, codec, catalog)
         }
 
-    /** Each quality's video bitrate, in bit/s, at [choice]'s resolution, rate and codec. */
+    /** Each quality's video bitrate, in bit/s, at [choice]'s resolution, rate, codec and cap. */
     fun bitrates(choice: VideoExportSettings, catalog: EncoderCatalog): Map<ExportQuality, Int> =
-        ExportQuality.entries.associateWith { ExportRules.videoBitrate(choice.resolution, choice.frameRate, choice.codec, it, catalog) }
+        ExportQuality.entries.associateWith { ExportRules.videoBitrate(choice.copy(quality = it), catalog) }
 
     /** How long the file runs: the main track's clips that can be read, as the export leaves out the offline ones. */
     fun lengthUs(document: ProjectDocument, offlineAssetIds: Set<String>): Long =
@@ -67,7 +67,7 @@ internal object VideoChoices {
 
     /** The file's likely size in bytes for [settings]: sound counts only when the export has some. */
     fun estimateBytes(document: ProjectDocument, offlineAssetIds: Set<String>, settings: VideoExportSettings, catalog: EncoderCatalog): Long {
-        val videoBps = ExportRules.videoBitrate(settings.resolution, settings.frameRate, settings.codec, settings.quality, catalog)
+        val videoBps = ExportRules.videoBitrate(settings, catalog)
         val audioBps = if (ExportRules.hasSound(document, offlineAssetIds)) settings.audioKbps * BITS_PER_KILOBIT else 0
         return ExportRules.estimateBytes(lengthUs(document, offlineAssetIds), videoBps, audioBps)
     }

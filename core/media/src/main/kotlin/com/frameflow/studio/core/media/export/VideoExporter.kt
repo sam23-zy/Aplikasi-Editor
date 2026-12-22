@@ -101,7 +101,7 @@ class VideoExporter @Inject constructor(
 
     /** Encoders asked for the bitrates the settings call for; Media3 falls back to the nearest an encoder takes. */
     private fun encoders(settings: VideoExportSettings): DefaultEncoderFactory {
-        val videoBps = ExportRules.videoBitrate(settings.resolution, settings.frameRate, settings.codec, settings.quality, catalog)
+        val videoBps = ExportRules.videoBitrate(settings, catalog)
         return DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(videoBps).build())
             .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(settings.audioKbps * 1_000).build())

@@ -1,5 +1,7 @@
 package com.frameflow.studio
 
+import android.Manifest
+import android.provider.MediaStore
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -31,6 +33,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @HiltAndroidTest
@@ -120,6 +124,28 @@ class NavigationTest {
         compose.onNode(hasText("Speed") and isButton).performScrollTo().performClick()
 
         compose.onNode(hasText("Change a video's speed") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun compressGoesThroughTheGalleryToItsScreen() {
+        Robolectric.setupContentProvider(OneVideoMediaStore::class.java, MediaStore.AUTHORITY)
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+
+        compose.onNode(hasText("Compress") and isButton).performScrollTo().performClick()
+
+        compose.onNode(hasText("Compress a video") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Video") and isTab).assertIsDisplayed()
+        compose.onNode(hasText("Photo") and isTab).assertDoesNotExist()
+        val video = hasContentDescription("Video, ", substring = true)
+        compose.waitUntil(5_000) { compose.onAllNodes(video).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(video).performClick()
+        compose.onNode(hasText("Open") and isButton).performClick()
+
+        // Robolectric cannot decode the file, so the Compress screen says so.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("This video can't be read")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Compress") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Back") and isButton).performClick()
+        compose.onNode(hasText("Compress") and isButton).assertIsDisplayed()
     }
 
     @Test

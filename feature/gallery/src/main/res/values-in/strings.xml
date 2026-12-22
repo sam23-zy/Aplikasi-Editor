@@ -8,6 +8,7 @@
     <string name="gallery_title_quick_trim">Potong video</string>
     <string name="gallery_title_quick_speed">Ubah kecepatan video</string>
     <string name="gallery_title_add_layers">Tambahkan gambar sebagai lapisan</string>
+    <string name="gallery_title_compress">Kompres video</string>
 
     <string name="gallery_tab_video">Video</string>
     <string name="gallery_tab_photo">Foto</string>

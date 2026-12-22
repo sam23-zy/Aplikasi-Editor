@@ -77,6 +77,9 @@ sealed interface GalleryEffect {
     /** Added or relinked; [skipped] items could not be read. */
     data class Finished(val skipped: Int) : GalleryEffect
 
+    /** The video picked for Compress, at [uri]; Compress reads it itself. */
+    data class Picked(val uri: String) : GalleryEffect
+
     data class ShowMessage(val message: GalleryMessage) : GalleryEffect
 }
 
@@ -289,6 +292,7 @@ class GalleryViewModel @AssistedInject constructor(
                     GalleryEffect.Finished(result.skipped)
                 }
             }
+            GalleryMode.COMPRESS -> GalleryEffect.Picked(items.first().uri)
             GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> withProjectSession { session ->
                 val assetId = route.assetId ?: return@withProjectSession GalleryEffect.ShowMessage(GalleryMessage.ProjectUnavailable)
                 val result = importer.relink(session, assetId, items.first())

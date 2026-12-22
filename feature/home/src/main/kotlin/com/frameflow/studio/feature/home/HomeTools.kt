@@ -47,7 +47,7 @@ internal enum class HomeTool(@param:StringRes val label: Int, val icon: FfIcon, 
     TEMPLATES(R.string.home_tool_templates, FfIcons.Templates),
     TRIM(R.string.home_tool_trim, FfIcons.Trim),
     SPEED(R.string.home_tool_speed, FfIcons.Speed),
-    COMPRESS(R.string.home_tool_compress, FfIcons.Compress, arrivesInPhase = 3),
+    COMPRESS(R.string.home_tool_compress, FfIcons.Compress),
     ;
 
     val isAvailable: Boolean get() = arrivesInPhase == null
@@ -56,8 +56,8 @@ internal enum class HomeTool(@param:StringRes val label: Int, val icon: FfIcon, 
     val isAi: Boolean get() = this == AI_VIDEO || this == AI_PHOTO
 }
 
-/** The Home tools that open a picked video straight in the editor, ready for that tool. */
-enum class HomeQuickTool { TRIM, SPEED }
+/** The Home tools that start from one picked video: Trim and Speed open it in the editor, ready for that tool; Compress opens it in Compress. */
+enum class HomeQuickTool { TRIM, SPEED, COMPRESS }
 
 /** The narrowest a tool button gets, so its label fits. */
 private val MIN_TOOL_WIDTH = 80.dp

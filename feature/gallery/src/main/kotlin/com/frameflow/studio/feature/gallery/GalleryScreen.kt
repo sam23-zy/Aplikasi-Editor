@@ -75,6 +75,7 @@ internal fun GalleryScreen(
     onClose: () -> Unit,
     onOpenEditor: (projectId: String, skipped: Int) -> Unit,
     onFinished: (skipped: Int) -> Unit,
+    onPicked: (uri: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -107,16 +108,16 @@ internal fun GalleryScreen(
         onPauseOrDispose { }
     }
 
-    val onPicked: (List<Uri>) -> Unit = { uris ->
+    val onSystemPicked: (List<Uri>) -> Unit = { uris ->
         uris.forEach { MediaPermissions.keepAccess(context, it) }
         viewModel.onPickedWithSystemPicker(uris.map(Uri::toString))
     }
     val multiPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(MediaPermissions.systemPickerLimit(state.mode.maxSelection)),
-        onPicked,
+        onSystemPicked,
     )
     val singlePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        onPicked(listOfNotNull(uri))
+        onSystemPicked(listOfNotNull(uri))
     }
     val useSystemPicker = {
         val request = PickVisualMediaRequest(MediaPermissions.pickerMediaType(kinds))
@@ -125,6 +126,7 @@ internal fun GalleryScreen(
 
     val currentOnOpenEditor by rememberUpdatedState(onOpenEditor)
     val currentOnFinished by rememberUpdatedState(onFinished)
+    val currentOnPicked by rememberUpdatedState(onPicked)
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -132,6 +134,7 @@ internal fun GalleryScreen(
                 when (effect) {
                     is GalleryEffect.OpenEditor -> currentOnOpenEditor(effect.projectId, effect.skipped)
                     is GalleryEffect.Finished -> currentOnFinished(effect.skipped)
+                    is GalleryEffect.Picked -> currentOnPicked(effect.uri)
                     is GalleryEffect.ShowMessage -> {
                         snackbar.currentSnackbarData?.dismiss()
                         scope.launch { snackbar.showSnackbar(effect.message.text(resources)) }
@@ -426,12 +429,13 @@ private fun GalleryMode.titleRes(): Int = when (this) {
     GalleryMode.QUICK_TRIM -> R.string.gallery_title_quick_trim
     GalleryMode.QUICK_SPEED -> R.string.gallery_title_quick_speed
     GalleryMode.ADD_LAYERS -> R.string.gallery_title_add_layers
+    GalleryMode.COMPRESS -> R.string.gallery_title_compress
 }
 
 @StringRes
 internal fun GalleryMode.actionRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT -> R.string.gallery_action_create
-    GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED -> R.string.gallery_action_open
+    GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.COMPRESS -> R.string.gallery_action_open
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS -> R.string.gallery_action_add
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> R.string.gallery_action_replace
 }
@@ -440,7 +444,8 @@ internal fun GalleryMode.actionRes(): Int = when (this) {
 private fun GalleryMode.finishingRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED -> R.string.gallery_progress_creating
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS -> R.string.gallery_progress_adding
-    GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> R.string.gallery_progress_checking
+    // Compress takes the video as it is, at once.
+    GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.COMPRESS -> R.string.gallery_progress_checking
 }
 
 @StringRes

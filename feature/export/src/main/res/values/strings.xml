@@ -42,4 +42,15 @@
     <string name="export_cannot">This can\'t be exported</string>
     <string name="export_storage_needed">To save into your gallery, allow FRAMEFLOW to use storage.</string>
     <string name="export_no_app">No app here can open it.</string>
+    <string name="compress_title">Compress</string>
+    <string name="compress_start">Compress</string>
+    <string name="compress_new_size">New size</string>
+    <string name="compress_estimate">About %1$s (now %2$s)</string>
+    <string name="compress_estimate_alone">About %1$s</string>
+    <string name="compress_unreadable">This video can\'t be read</string>
+    <string name="compress_unreadable_message">It may have been moved or deleted, or its format isn\'t supported.</string>
+    <string name="compress_too_small">This video is already small</string>
+    <string name="compress_too_small_message">Compress makes videos as small as 480p, and this one is smaller.</string>
+    <string name="compress_cannot">This video can\'t be compressed</string>
+    <string name="compress_back">Back</string>
 </resources>

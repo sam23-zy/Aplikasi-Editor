@@ -103,9 +103,9 @@ internal fun ExportContent(
                 .weight(1f)
                 .fillMaxWidth()
             when (val export = state.export) {
-                is ExportState.Running -> Running(export, onCancel = actions::cancel, modifier = body)
-                is ExportState.Done -> Done(export, snackbar, modifier = body)
-                is ExportState.Failed -> Failed(export.reason, onRetry = actions::retry, modifier = body)
+                is ExportState.Running -> ExportRunning(export, onCancel = actions::cancel, modifier = body)
+                is ExportState.Done -> ExportDone(export, snackbar, modifier = body)
+                is ExportState.Failed -> ExportFailed(export.reason, onRetry = actions::retry, modifier = body)
                 ExportState.Idle -> Sheet(state, actions, onExport, modifier = body)
             }
         }
@@ -295,8 +295,9 @@ private fun sizeLabel(option: PhotoSizeOption): String {
     }
 }
 
+/** A titled row of chips that wraps; [note] under it in small type. */
 @Composable
-private fun ChoiceGroup(title: String, note: String? = null, content: @Composable FlowRowScope.() -> Unit) {
+internal fun ChoiceGroup(title: String, note: String? = null, content: @Composable FlowRowScope.() -> Unit) {
     val spacing = FrameflowTheme.spacing
     FfSectionHeader(title)
     FlowRow(
@@ -317,8 +318,9 @@ private fun ChoiceGroup(title: String, note: String? = null, content: @Composabl
     }
 }
 
+/** One quality, with its bitrate, picked like a radio button. */
 @Composable
-private fun QualityRow(name: String, bitrate: String, selected: Boolean, onClick: () -> Unit) {
+internal fun QualityRow(name: String, bitrate: String, selected: Boolean, onClick: () -> Unit) {
     val colors = FrameflowTheme.colors
     Row(
         Modifier
@@ -340,8 +342,9 @@ private fun QualityRow(name: String, bitrate: String, selected: Boolean, onClick
     }
 }
 
+/** The export at work: its title and percent (a moving bar for a photo), and Cancel. */
 @Composable
-private fun Running(export: ExportState.Running, onCancel: () -> Unit, modifier: Modifier) {
+internal fun ExportRunning(export: ExportState.Running, onCancel: () -> Unit, modifier: Modifier) {
     val spacing = FrameflowTheme.spacing
     val colors = FrameflowTheme.colors
     Column(
@@ -375,8 +378,9 @@ private fun Running(export: ExportState.Running, onCancel: () -> Unit, modifier:
     }
 }
 
+/** Where the file was saved, with Share and Open. */
 @Composable
-private fun Done(export: ExportState.Done, snackbar: SnackbarHostState, modifier: Modifier) {
+internal fun ExportDone(export: ExportState.Done, snackbar: SnackbarHostState, modifier: Modifier) {
     val spacing = FrameflowTheme.spacing
     val colors = FrameflowTheme.colors
     val context = LocalContext.current
@@ -420,8 +424,9 @@ private fun Done(export: ExportState.Done, snackbar: SnackbarHostState, modifier
     }
 }
 
+/** Why the export failed, with Try again. */
 @Composable
-private fun Failed(reason: ExportFailure.Reason, onRetry: () -> Unit, modifier: Modifier) {
+internal fun ExportFailed(reason: ExportFailure.Reason, onRetry: () -> Unit, modifier: Modifier) {
     val spacing = FrameflowTheme.spacing
     val colors = FrameflowTheme.colors
     Column(
@@ -456,7 +461,7 @@ private fun openIntent(export: ExportState.Done): Intent =
         .setDataAndType(export.uri.toUri(), export.mimeType)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
-private val VideoCodec.label: String
+internal val VideoCodec.label: String
     get() = when (this) {
         VideoCodec.H264 -> "H.264"
         VideoCodec.H265 -> "H.265"
@@ -469,14 +474,14 @@ private val PhotoFormat.label: String
         PhotoFormat.WEBP -> "WebP"
     }
 
-private val ExportQuality.label: Int
+internal val ExportQuality.label: Int
     get() = when (this) {
         ExportQuality.SMALLER -> R.string.export_quality_smaller
         ExportQuality.RECOMMENDED -> R.string.export_quality_recommended
         ExportQuality.HIGHER -> R.string.export_quality_higher
     }
 
-private const val BITS_PER_MEGABIT = 1_000_000f
+internal const val BITS_PER_MEGABIT = 1_000_000f
 private const val PERCENT = 100f
 private const val MIN_QUALITY = 50f
 private const val MAX_QUALITY = 100f

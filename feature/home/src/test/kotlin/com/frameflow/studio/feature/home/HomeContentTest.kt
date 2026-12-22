@@ -169,8 +169,8 @@ class HomeContentTest {
         compose.onNodeWithText("Auto Edit").performScrollTo().performClick()
         compose.onNodeWithText("Auto Edit is coming in Phase 5.").assertIsDisplayed()
 
-        compose.onNodeWithText("Compress").performScrollTo().performClick()
-        compose.onNodeWithText("Compress is coming in Phase 3.").assertIsDisplayed()
+        compose.onNodeWithText("AI photo").performScrollTo().performClick()
+        compose.onNodeWithText("AI photo is coming in Phase 6.").assertIsDisplayed()
         compose.onNodeWithText("Auto Edit is coming in Phase 5.").assertDoesNotExist()
 
         assertEquals(emptyList(), calls)
@@ -185,6 +185,16 @@ class HomeContentTest {
 
         assertEquals(listOf("quick:TRIM", "quick:SPEED"), calls)
         compose.onNodeWithText("Trim is coming in Phase 2.").assertDoesNotExist()
+    }
+
+    @Test
+    fun compressOpensItsQuickTool() {
+        show(withProjects)
+
+        compose.onNodeWithText("Compress").performScrollTo().performClick()
+
+        assertEquals(listOf("quick:COMPRESS"), calls)
+        compose.onNodeWithText("Compress is coming in Phase 3.").assertDoesNotExist()
     }
 
     @Test

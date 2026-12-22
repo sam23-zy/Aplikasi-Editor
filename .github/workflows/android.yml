@@ -168,16 +168,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           # On failure the device log goes into the job log, so nothing is uploaded as a zip.
-          script: |
-            adb logcat -c
-            ./gradlew :core:media:connectedDebugAndroidTest --stacktrace || (adb logcat -d '*:W' | tail -n 400; exit 1)
+          script: bash .github/scripts/media-tests.sh
 
       - name: Show failed device tests
         if: failure()
         run: |
           python3 -I - <<'PY'
           import glob, xml.etree.ElementTree as ET
-          for path in glob.glob("core/media/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+          for path in glob.glob("build/device-results/**/*.xml", recursive=True):
               for case in ET.parse(path).getroot().iter("testcase"):
                   for problem in list(case.findall("failure")) + list(case.findall("error")):
                       print(f"::error title={case.get('classname')}.{case.get('name')}::{(problem.get('message') or '')[:500]}")

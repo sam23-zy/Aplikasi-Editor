@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Runs the media device tests on the running emulator one class at a time, so that a class which
+# takes the emulator down is named in the log, and so that nothing waits forever on a device that
+# has gone. Every class's results are kept in build/device-results for the next step.
+set -u
+
+results=build/device-results
+mkdir -p "$results"
+timeout 30 adb logcat -c || true
+
+classes=$(grep -rl --include='*Test.kt' '@Test' core/media/src/androidTest/kotlin | sed 's#.*/kotlin/##; s#\.kt$##; s#/#.#g' | sort)
+status=0
+for class in $classes; do
+  name=${class##*.}
+  echo "::group::$name"
+  if timeout 1200 ./gradlew :core:media:connectedDebugAndroidTest --stacktrace \
+      "-Pandroid.testInstrumentationRunnerArguments.class=$class"; then
+    echo "$name passed"
+  else
+    status=1
+    echo "::error title=$name::Device tests failed"
+    timeout 60 adb logcat -d '*:W' | tail -n 300 || true
+  fi
+  cp -r core/media/build/outputs/androidTest-results/connected "$results/$name" 2>/dev/null || true
+  echo "::endgroup::"
+  if ! timeout 30 adb shell true > /dev/null 2>&1; then
+    echo "::error title=Emulator::The emulator stopped answering during $name"
+    exit 1
+  fi
+done
+exit $status

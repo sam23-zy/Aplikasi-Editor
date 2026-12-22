@@ -82,6 +82,8 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
         // Crop opens over the whole workspace (VideoWorkspace), so the tools stay as they are.
         EditorTool.CROP -> ToolRow(state, clip, actions, modifier)
         EditorTool.RATIO -> Unit
+        // Photo tools; a video project never opens them (OpenPanel.isValidIn).
+        EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.INFO -> ToolRow(state, clip, actions, modifier)
     }
 }
 

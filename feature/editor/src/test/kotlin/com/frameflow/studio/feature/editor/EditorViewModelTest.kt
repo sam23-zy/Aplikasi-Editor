@@ -4,21 +4,27 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.media3.transformer.Composition
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
 import com.frameflow.studio.core.data.project.RecoverySource
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewState
-import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.model.Adjustments
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
+import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.EditorState
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
@@ -26,6 +32,7 @@ import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeMediaAccess
+import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.FakeSettingsRepository
@@ -34,6 +41,7 @@ import com.frameflow.studio.core.testing.TestSessionTracker
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import java.io.IOException
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -66,6 +74,9 @@ class EditorViewModelTest {
     private var nextId = 0
     private val players = mutableListOf<FakePreviewPlayer>()
     private val player: FakePreviewPlayer get() = players.single()
+    private val photoPreviews = mutableListOf<FakePhotoPreview>()
+    private val covers = mutableListOf<PhotoSpec>()
+    private var coverJpeg: ByteArray? = byteArrayOf(1, 2, 3)
     private var sessions: TestSessionTracker? = null
 
     private fun TestScope.eagerScope() =
@@ -85,6 +96,11 @@ class EditorViewModelTest {
         access = access,
         compositions = CompositionFactory(BuiltInLutSource()),
         playerFactory = { FakePreviewPlayer().also(players::add) },
+        photoPreviews = { FakePhotoPreview().also(photoPreviews::add) },
+        covers = { spec ->
+            covers += spec
+            coverJpeg
+        },
         settings = settings,
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },
@@ -311,6 +327,166 @@ class EditorViewModelTest {
         assertEquals(3000 to 4000, state.photo?.let { it.width to it.height })
         assertFalse(state.isEmpty)
         assertTrue(players.isEmpty())
+    }
+
+    @Test
+    fun aPhotoProject_hasAPhotoPreview_releasedOnClose() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+
+        val preview = photoPreviews.single()
+        assertEquals(preview, viewModel.photoPreview.value)
+        viewModel.close()
+
+        assertTrue(preview.released)
+        assertNull(viewModel.photoPreview.value)
+    }
+
+    @Test
+    fun photoTransformIsOneUndoStep() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        val turned = ClipTransform(rotationDegrees = 90, flipHorizontal = true)
+
+        viewModel.setPhotoTransform(turned)
+
+        assertEquals(turned, viewModel.photoEdit().transform)
+        assertTrue(viewModel.uiState.value.canUndo)
+        viewModel.undo()
+        assertEquals(ClipTransform(), viewModel.photoEdit().transform)
+        assertFalse(viewModel.uiState.value.canUndo)
+        viewModel.onStop()
+        assertEquals(ClipTransform(), repository.document("p1")!!.photo.transform)
+    }
+
+    @Test
+    fun photoGradeIsOneUndoStep_andRedoes() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+        val grade = ColorGrade(adjustments = Adjustments(contrast = 0.4f))
+
+        viewModel.setPhotoGrade(grade)
+        viewModel.setPhotoGrade(ColorGrade(adjustments = Adjustments(exposure = 9f)))
+        viewModel.undo()
+
+        assertEquals(ColorGrade(), viewModel.photoEdit().grade, "the invalid grade was no step")
+        viewModel.redo()
+        assertEquals(grade, viewModel.photoEdit().grade)
+        assertFalse(viewModel.uiState.value.canRedo)
+        viewModel.onStop()
+        assertEquals(grade, repository.document("p1")!!.photo.grade)
+    }
+
+    @Test
+    fun undoRestoresThePhotoEdit() = runTest {
+        repository.put(photoProject(layer("l1", 2), layer("l2", 3), extra = listOf(photo(2), photo(3))))
+        val viewModel = viewModel()
+
+        viewModel.selectLayer("l1")
+        viewModel.updateLayer(layer("l1", 2).copy(opacity = 0.5f))
+        viewModel.moveLayer("l1", 1)
+        viewModel.removeLayer("l2")
+        assertEquals(listOf("l1"), viewModel.photoEdit().layers.map { it.id })
+        viewModel.onStop()
+        assertEquals(listOf("a1", "a2"), repository.document("p1")!!.assets.map { it.id })
+
+        viewModel.onStart()
+        viewModel.undo()
+        assertEquals(listOf("l2", "l1"), viewModel.photoEdit().layers.map { it.id })
+        viewModel.onStop()
+        assertEquals(listOf("a1", "a2", "a3"), repository.document("p1")!!.assets.map { it.id }, "its image is back")
+        viewModel.onStart()
+        viewModel.undo()
+        assertEquals(listOf("l1", "l2"), viewModel.photoEdit().layers.map { it.id })
+        assertEquals(0.5f, viewModel.photoEdit().layers.first().opacity)
+        viewModel.undo()
+        assertEquals(1f, viewModel.photoEdit().layers.first().opacity)
+        assertEquals("l1", viewModel.uiState.value.photoEditor!!.selectedLayerId, "selection is not an edit")
+    }
+
+    @Test
+    fun selectingALayerThatIsGone_clearsTheSelection() = runTest {
+        repository.put(photoProject(layer("l1", 2), extra = listOf(photo(2))))
+        val viewModel = viewModel()
+
+        viewModel.selectLayer("nope")
+        assertNull(viewModel.uiState.value.photoEditor!!.selectedLayerId)
+        viewModel.selectLayer("l1")
+        viewModel.removeLayer("l1")
+        assertNull(viewModel.uiState.value.photoEditor!!.selectedLayerId)
+    }
+
+    @Test
+    fun coverIsRenderedOnStopOnlyAfterAnEdit() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+
+        viewModel.onStop()
+        assertEquals(0, covers.size, "nothing changed")
+
+        viewModel.onStart()
+        val grade = ColorGrade(adjustments = Adjustments(saturation = -1f))
+        viewModel.setPhotoGrade(grade)
+        viewModel.onStop()
+        assertEquals(1, covers.size)
+        assertEquals(grade, covers.single().grade)
+        assertContentEquals(coverJpeg, repository.thumbnails["p1"])
+
+        viewModel.onStart()
+        viewModel.onStop()
+        assertEquals(1, covers.size, "nothing changed since the last cover")
+    }
+
+    @Test
+    fun aCoverThatCannotBeRendered_keepsTheOldOne() = runTest {
+        repository.put(photoProject())
+        coverJpeg = null
+        val viewModel = viewModel()
+
+        viewModel.setPhotoGrade(ColorGrade(adjustments = Adjustments(saturation = -1f)))
+        viewModel.onStop()
+
+        assertEquals(1, covers.size)
+        assertNull(repository.thumbnails["p1"])
+    }
+
+    @Test
+    fun photoSpecFollowsTheDocument() = runTest {
+        repository.put(photoProject(layer("l1", 2), extra = listOf(photo(2))))
+        val viewModel = viewModel()
+        assertEquals(PhotoSpec.of(repository.document("p1")!!), viewModel.uiState.value.photoEditor!!.spec)
+
+        viewModel.setPhotoTransform(ClipTransform(rotationDegrees = 180))
+        viewModel.onStop()
+
+        val spec = viewModel.uiState.value.photoEditor!!.spec!!
+        assertEquals(PhotoSpec.of(repository.document("p1")!!), spec)
+        assertEquals(180, spec.transform.rotationDegrees)
+        assertEquals(listOf("l1"), spec.layers.map { it.layer.id })
+    }
+
+    @Test
+    fun anOfflinePhoto_hasNoSpec_andCannotBeCropped() = runTest {
+        access.unreadable += photo(1).uri
+        repository.put(photoProject())
+        val viewModel = viewModel()
+
+        assertNull(viewModel.uiState.value.photoEditor!!.spec)
+        viewModel.openTool(EditorTool.CROP)
+        assertNull(viewModel.uiState.value.tool)
+        viewModel.openTool(EditorTool.INFO)
+        assertEquals(EditorTool.INFO, viewModel.uiState.value.tool)
+    }
+
+    @Test
+    fun photoToolsOpenWithoutAClip() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+
+        viewModel.openTool(EditorTool.CROP)
+        assertEquals(EditorTool.CROP, viewModel.uiState.value.tool)
+        viewModel.openTool(EditorTool.SPEED)
+        assertEquals(EditorTool.CROP, viewModel.uiState.value.tool, "a video tool does not open")
     }
 
     @Test
@@ -770,6 +946,13 @@ class EditorViewModelTest {
         width = 4000,
         height = 3000,
     )
+
+    private fun layer(id: String, asset: Int) = ImageLayer(id = id, assetId = "a$asset")
+
+    private fun photoProject(vararg layers: ImageLayer, extra: List<MediaAsset> = emptyList()) =
+        document(ProjectType.PHOTO).copy(assets = listOf(photo(1)) + extra, photo = PhotoEdit(layers = layers.toList()))
+
+    private fun EditorViewModel.photoEdit(): PhotoEdit = uiState.value.photoEditor!!.edit
 
     private fun EditorViewModel.clip(id: String): ClipUi = uiState.value.clips.single { it.id == id }
 

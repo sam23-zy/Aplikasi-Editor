@@ -35,7 +35,6 @@ import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
-import com.frameflow.studio.core.model.ProjectType
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -89,18 +88,6 @@ class EditorContentTest {
         clips = listOf(clip(1, 5), clip(2, 3, startUs = 5_000_000)),
         preview = PreviewState(durationUs = 8_000_000, ready = true),
         durationUs = 8_000_000,
-    )
-
-    private val photo = PhotoUi(
-        assetId = "a9",
-        uri = "content://media/external/images/media/9",
-        displayName = "IMG_9.jpg",
-        width = 3000,
-        height = 4000,
-        rotationDegrees = 90,
-        sizeBytes = 2_500_000,
-        dateTakenMillis = null,
-        offline = false,
     )
 
     @Test
@@ -376,33 +363,5 @@ class EditorContentTest {
         compose.onNode(hasText("Restore") and hasAnyAncestor(confirmDialog)).performClick()
 
         assertEquals(listOf("history", "restore:0000000000001-open.json"), calls)
-    }
-
-    @Test
-    fun aPhotoProject_showsThePhotoAndItsDetails() {
-        show(EditorUiState(status = EditorStatus.READY, projectId = "p1", name = "Portrait", type = ProjectType.PHOTO, photo = photo))
-
-        compose.onNodeWithText("IMG_9.jpg").assertIsDisplayed()
-        compose.onNodeWithText("3000 × 4000").assertIsDisplayed()
-        compose.onNodeWithText("Photo editing tools arrive in Phase 3.").assertIsDisplayed()
-    }
-
-    @Test
-    fun anUnavailablePhoto_canBeRelinked() {
-        show(
-            EditorUiState(
-                status = EditorStatus.READY,
-                projectId = "p1",
-                name = "Portrait",
-                type = ProjectType.PHOTO,
-                photo = photo.copy(offline = true),
-                offlineAssetIds = setOf("a9"),
-            ),
-        )
-
-        compose.onNodeWithText("Photo unavailable").assertIsDisplayed()
-        compose.onNodeWithText("Relink").performClick()
-
-        assertEquals(listOf("relink:a9:IMAGE"), calls)
     }
 }

@@ -102,3 +102,27 @@ rotate_right
 flip
 aspect_ratio
 timer
+
+# Photo editor and export (Phase 3)
+compare
+filter_vintage
+layers
+ssid_chart
+file_export
+bookmark_add
+flip_to_front
+flip_to_back
+opacity
+restart_alt
+exposure
+light_mode
+contrast
+brightness_7
+ev_shadow
+brightness_5
+brightness_4
+water_drop
+thermostat
+colorize
+details
+vignette

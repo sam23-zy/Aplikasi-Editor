@@ -56,12 +56,17 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.ClipTransform
-import com.frameflow.studio.feature.editor.crop.CropEditor
+import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.feature.editor.crop.CropEditor
+import com.frameflow.studio.feature.editor.photo.CompareButton
+import com.frameflow.studio.feature.editor.photo.PhotoEditor
 import com.frameflow.studio.feature.editor.timeline.TimelineView
 import kotlinx.coroutines.launch
 
@@ -75,6 +80,7 @@ internal fun EditorScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
+    val photoPreview by viewModel.photoPreview.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -112,7 +118,7 @@ internal fun EditorScreen(
     val actions = remember(viewModel) {
         ViewModelActions(viewModel, onBack = { back() }, onAddMedia = { addMedia() }, onRelink = { id, kind -> relink(id, kind) })
     }
-    EditorContent(state = state, player = preview?.player, snackbar = snackbar, actions = actions)
+    EditorContent(state = state, player = preview?.player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
 }
 
 /** Everything the workspace can ask for: edits go to the view model, Back and the gallery to navigation. */
@@ -147,6 +153,12 @@ internal interface EditorActions {
     fun relink(assetId: String, kind: MediaKind)
     fun openHistory()
     fun restoreVersion(fileName: String)
+    fun setPhotoTransform(transform: ClipTransform)
+    fun setPhotoGrade(grade: ColorGrade)
+    fun updateLayer(layer: ImageLayer)
+    fun moveLayer(layerId: String, toIndex: Int)
+    fun removeLayer(layerId: String)
+    fun selectLayer(layerId: String?)
 }
 
 private class ViewModelActions(
@@ -183,9 +195,18 @@ private class ViewModelActions(
     override fun relink(assetId: String, kind: MediaKind) = onRelink(assetId, kind)
     override fun openHistory() = viewModel.loadHistory()
     override fun restoreVersion(fileName: String) = viewModel.restoreVersion(fileName)
+    override fun setPhotoTransform(transform: ClipTransform) = viewModel.setPhotoTransform(transform)
+    override fun setPhotoGrade(grade: ColorGrade) = viewModel.setPhotoGrade(grade)
+    override fun updateLayer(layer: ImageLayer) = viewModel.updateLayer(layer)
+    override fun moveLayer(layerId: String, toIndex: Int) = viewModel.moveLayer(layerId, toIndex)
+    override fun removeLayer(layerId: String) = viewModel.removeLayer(layerId)
+    override fun selectLayer(layerId: String?) = viewModel.selectLayer(layerId)
 }
 
-/** The workspace for [state]; [player] is the preview's player, null where there is none. */
+/**
+ * The workspace for [state]; [player] is a video project's preview player and [photoPreview] a
+ * photo project's picture, null where there is none.
+ */
 @Composable
 internal fun EditorContent(
     state: EditorUiState,
@@ -193,6 +214,7 @@ internal fun EditorContent(
     snackbar: SnackbarHostState,
     actions: EditorActions,
     modifier: Modifier = Modifier,
+    photoPreview: PhotoPreview? = null,
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
@@ -203,6 +225,11 @@ internal fun EditorContent(
     // Leaving the picture behind (the project emptied, a version restored) leaves full screen too.
     LaunchedEffect(hasPicture) { if (!hasPicture) fullScreenAsked = false }
     val fullScreen = fullScreenAsked && hasPicture
+    // The original shows only while Compare is held, over a photo that can be drawn.
+    var comparingAsked by remember { mutableStateOf(false) }
+    val canCompare = ready && state.type == ProjectType.PHOTO && state.photo?.offline == false &&
+        state.photoEditor?.spec != null && state.tool != EditorTool.CROP
+    val comparing = comparingAsked && canCompare
     BackHandler(enabled = ready && !fullScreen && state.tool != null) { actions.openTool(null) }
 
     Box(
@@ -220,6 +247,11 @@ internal fun EditorContent(
                     onOpenHistory = { historyOpen = true },
                     onUndo = actions::undo,
                     onRedo = actions::redo,
+                    compare = if (canCompare) {
+                        { CompareButton(comparing = comparing, onCompare = { comparingAsked = it }) }
+                    } else {
+                        null
+                    },
                 )
             }
             when (state.status) {
@@ -235,9 +267,11 @@ internal fun EditorContent(
                 EditorStatus.READY -> {
                     if (state.recovered && !fullScreen) RecoveredNotice(actions::dismissRecovered)
                     if (state.type == ProjectType.PHOTO) {
-                        PhotoWorkspace(
-                            photo = state.photo,
-                            onRelink = actions::relink,
+                        PhotoEditor(
+                            state = state,
+                            preview = photoPreview,
+                            comparing = comparing,
+                            actions = actions,
                             modifier = Modifier
                                 .weight(1f)
                                 .navigationBarsPadding(),
@@ -307,6 +341,7 @@ private fun EditorTopBar(
     onOpenHistory: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    compare: (@Composable () -> Unit)?,
 ) {
     val ready = state.status == EditorStatus.READY
     FfTopBar(
@@ -332,7 +367,8 @@ private fun EditorTopBar(
             }
         },
         actions = {
-            if (ready && state.type == ProjectType.VIDEO) {
+            if (ready) {
+                compare?.invoke()
                 FfIconButton(FfIcons.Undo, stringResource(R.string.editor_undo), onClick = onUndo, enabled = state.canUndo)
                 FfIconButton(FfIcons.Redo, stringResource(R.string.editor_redo), onClick = onRedo, enabled = state.canRedo)
             }

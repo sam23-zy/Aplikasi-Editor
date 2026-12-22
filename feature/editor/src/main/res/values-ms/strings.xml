@@ -53,7 +53,6 @@
     <string name="editor_photo_dimensions_value">%1$d × %2$d</string>
     <string name="editor_photo_size">Saiz</string>
     <string name="editor_photo_taken">Diambil</string>
-    <string name="editor_photo_tools_soon">Alat suntingan foto hadir dalam Fasa 3.</string>
     <string name="editor_photo_description">Foto projek</string>
     <string name="editor_speed_value">%1$s×</string>
     <string name="editor_redo">Buat semula</string>
@@ -73,6 +72,9 @@
     <string name="editor_tool_delete">Padam</string>
     <string name="editor_tool_duration">Tempoh</string>
     <string name="editor_tool_ratio">Nisbah</string>
+    <string name="editor_tool_info">Maklumat</string>
+    <string name="editor_compare">Banding</string>
+    <string name="editor_compare_original">Asal</string>
     <string name="editor_reset">Set semula</string>
     <string name="editor_done">Selesai</string>
     <string name="editor_length">Panjang %1$s</string>

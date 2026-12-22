@@ -2,6 +2,8 @@ package com.frameflow.studio.feature.editor
 
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.TrimEdge
@@ -41,4 +43,10 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun relink(assetId: String, kind: MediaKind) { calls += "relink:$assetId:$kind" }
     override fun openHistory() { calls += "history" }
     override fun restoreVersion(fileName: String) { calls += "restore:$fileName" }
+    override fun setPhotoTransform(transform: ClipTransform) { calls += "photoTransform:$transform" }
+    override fun setPhotoGrade(grade: ColorGrade) { calls += "photoGrade:$grade" }
+    override fun updateLayer(layer: ImageLayer) { calls += "layer:$layer" }
+    override fun moveLayer(layerId: String, toIndex: Int) { calls += "moveLayer:$layerId:$toIndex" }
+    override fun removeLayer(layerId: String) { calls += "removeLayer:$layerId" }
+    override fun selectLayer(layerId: String?) { calls += "selectLayer:$layerId" }
 }

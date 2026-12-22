@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.util.GlUtil
 import androidx.media3.common.util.UnstableApi
 import java.util.concurrent.ExecutionException
@@ -84,6 +85,26 @@ class GlThread(name: String) : AutoCloseable {
     /** Makes the context current with no window, for drawing into textures. Call on the GL thread. */
     fun focusPlaceholder() {
         GlUtil.focusEglSurface(display, context, placeholder, 1, 1)
+    }
+
+    /** A window surface that draws into [surface], a `SurfaceTexture` or `Surface`. Call on the GL thread. */
+    fun createWindowSurface(surface: Any): EGLSurface =
+        GlUtil.createEglSurface(display, surface, C.COLOR_TRANSFER_SDR, false)
+
+    /** Makes the context current on [surface], with the viewport [width]×[height]. Call on the GL thread. */
+    fun focus(surface: EGLSurface, width: Int, height: Int) {
+        GlUtil.focusEglSurface(display, context, surface, width, height)
+    }
+
+    /** Shows what was drawn into [surface]. Call on the GL thread. */
+    fun swap(surface: EGLSurface) {
+        EGL14.eglSwapBuffers(display, surface)
+    }
+
+    /** Frees a surface from [createWindowSurface]; the context moves to the placeholder. Call on the GL thread. */
+    fun destroySurface(surface: EGLSurface) {
+        focusPlaceholder()
+        GlUtil.destroyEglSurface(display, surface)
     }
 
     override fun close() {

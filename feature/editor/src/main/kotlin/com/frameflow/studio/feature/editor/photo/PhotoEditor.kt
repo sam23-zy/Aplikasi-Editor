@@ -1,0 +1,221 @@
+package com.frameflow.studio.feature.editor.photo
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.frameflow.studio.core.designsystem.component.FfDivider
+import com.frameflow.studio.core.designsystem.component.FfEmptyState
+import com.frameflow.studio.core.designsystem.icon.FfIconImage
+import com.frameflow.studio.core.designsystem.icon.FfIcons
+import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.photo.PhotoPreview
+import com.frameflow.studio.core.media.photo.PhotoSpec
+import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.feature.editor.ClipUi
+import com.frameflow.studio.feature.editor.EditorActions
+import com.frameflow.studio.feature.editor.EditorTool
+import com.frameflow.studio.feature.editor.EditorUiState
+import com.frameflow.studio.feature.editor.PhotoUi
+import com.frameflow.studio.feature.editor.R
+import com.frameflow.studio.feature.editor.ToolButton
+import com.frameflow.studio.feature.editor.crop.CropEditor
+
+/**
+ * A photo project: the photo as edited, on its canvas, and its tools under it. Crop covers all of
+ * it with its own editor; the canvas stays in place under it (hidden from TalkBack), so its
+ * surface is not handed over again. An unavailable photo offers Relink.
+ */
+@Composable
+internal fun PhotoEditor(
+    state: EditorUiState,
+    preview: PhotoPreview?,
+    comparing: Boolean,
+    actions: EditorActions,
+    modifier: Modifier = Modifier,
+) {
+    val photo = state.photo
+    val spec = state.photoEditor?.spec?.takeIf { photo != null && !photo.offline }
+    val cropping = state.tool == EditorTool.CROP && spec != null && photo != null
+    Box(modifier) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .then(if (cropping) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (spec == null) {
+                    FfEmptyState(
+                        icon = FfIcons.Warning,
+                        title = stringResource(R.string.editor_photo_unavailable),
+                        message = stringResource(R.string.editor_photo_unavailable_message),
+                        actionLabel = photo?.let { stringResource(R.string.editor_relink) },
+                        onAction = photo?.let { { actions.relink(it.assetId, MediaKind.IMAGE) } },
+                    )
+                } else {
+                    PhotoCanvas(spec = spec, preview = preview, before = comparing, modifier = Modifier.fillMaxSize())
+                    if (comparing) {
+                        OriginalLabel(
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = FrameflowTheme.spacing.md),
+                        )
+                    }
+                }
+            }
+            if (photo != null && !cropping) {
+                FfDivider()
+                if (state.tool == EditorTool.INFO) {
+                    PhotoInfo(photo, onDone = { actions.openTool(null) })
+                } else {
+                    PhotoTools(canCrop = spec != null, onTool = actions::openTool)
+                }
+            }
+        }
+        if (cropping) {
+            CropEditor(
+                clip = photoClip(photo!!, spec!!),
+                playheadUs = 0,
+                onApply = actions::setPhotoTransform,
+                onClose = { actions.openTool(null) },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
+}
+
+/** The photo tools: Crop while the photo can be opened, and Info. Adjust, Filters and Layers join with their panels. */
+@Composable
+private fun PhotoTools(canCrop: Boolean, onTool: (EditorTool) -> Unit) {
+    val spacing = FrameflowTheme.spacing
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .widthIn(min = maxWidth)
+                .padding(horizontal = spacing.sm, vertical = spacing.xs),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            if (canCrop) {
+                ToolButton(
+                    icon = FfIcons.Crop,
+                    label = stringResource(R.string.editor_tool_crop),
+                    onClick = { onTool(EditorTool.CROP) },
+                    modifier = Modifier.testTag("tool_crop"),
+                )
+            }
+            ToolButton(
+                icon = FfIcons.Info,
+                label = stringResource(R.string.editor_tool_info),
+                onClick = { onTool(EditorTool.INFO) },
+                modifier = Modifier.testTag("tool_info"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OriginalLabel(modifier: Modifier = Modifier) {
+    val spacing = FrameflowTheme.spacing
+    Text(
+        text = stringResource(R.string.editor_compare_original),
+        modifier = modifier
+            .clip(CircleShape)
+            .background(FrameflowTheme.colors.surface2)
+            .padding(horizontal = spacing.md, vertical = spacing.xs),
+        style = FrameflowTheme.typography.caption,
+        color = FrameflowTheme.colors.textPrimary,
+    )
+}
+
+/**
+ * Shows the original while held. TalkBack cannot hold, so its double tap turns the original on,
+ * and the next one off.
+ */
+@Composable
+internal fun CompareButton(comparing: Boolean, onCompare: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.editor_compare)
+    val shown = stringResource(R.string.editor_compare_original)
+    val current by rememberUpdatedState(comparing)
+    val change by rememberUpdatedState(onCompare)
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    change(true)
+                    waitForUpOrCancellation()
+                    change(false)
+                }
+            }
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+                if (comparing) stateDescription = shown
+                onClick {
+                    change(!current)
+                    true
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        FfIconImage(
+            FfIcons.Compare,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = if (comparing) FrameflowTheme.colors.accent else FrameflowTheme.colors.textPrimary,
+        )
+    }
+}
+
+/** The photo as a clip, so the crop editor can work on it as on any clip. */
+private fun photoClip(photo: PhotoUi, spec: PhotoSpec) = ClipUi(
+    clip = Clip(id = photo.assetId, assetId = photo.assetId, startUs = 0, sourceStartUs = 0, sourceEndUs = 1, transform = spec.transform),
+    asset = MediaAsset(
+        id = photo.assetId,
+        uri = spec.base.uri,
+        kind = MediaKind.IMAGE,
+        displayName = photo.displayName,
+        width = spec.base.storedSize.width,
+        height = spec.base.storedSize.height,
+        rotationDegrees = spec.base.rotationDegrees,
+    ),
+    offline = false,
+)

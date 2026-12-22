@@ -196,7 +196,13 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         return id
     }
 
-    override suspend fun setThumbnail(id: String, jpeg: ByteArray) = modify(id) { it.copy(thumbnailPath = "/thumbnails/$id.jpg") }
+    /** The latest cover set for each project. */
+    val thumbnails = mutableMapOf<String, ByteArray>()
+
+    override suspend fun setThumbnail(id: String, jpeg: ByteArray) {
+        modify(id) { it.copy(thumbnailPath = "/thumbnails/$id.jpg") }
+        thumbnails[id] = jpeg
+    }
 
     private fun modify(id: String, change: (Entry) -> Entry) {
         entries.update { all ->

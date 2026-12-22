@@ -15,6 +15,9 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.data.session.SessionTracker
 import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.media.photo.PhotoPreview
+import com.frameflow.studio.core.media.photo.PhotoPreviewFactory
+import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayer
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
@@ -25,27 +28,37 @@ import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canSplit
 import com.frameflow.studio.core.model.duplicateClip
 import com.frameflow.studio.core.model.moveClip
+import com.frameflow.studio.core.model.moveImageLayer
 import com.frameflow.studio.core.model.removeClip
+import com.frameflow.studio.core.model.removeImageLayer
 import com.frameflow.studio.core.model.renamed
 import com.frameflow.studio.core.model.setCanvasAspect
 import com.frameflow.studio.core.model.setClipSpeed
 import com.frameflow.studio.core.model.setClipTransform
 import com.frameflow.studio.core.model.setClipVolume
+import com.frameflow.studio.core.model.setPhotoGrade
+import com.frameflow.studio.core.model.setPhotoTransform
 import com.frameflow.studio.core.model.splitClip
 import com.frameflow.studio.core.model.trimClip
+import com.frameflow.studio.core.model.updateImageLayer
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
+import com.frameflow.studio.feature.editor.photo.PhotoCoverRenderer
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -106,6 +119,21 @@ data class PhotoUi(
     val offline: Boolean,
 )
 
+/** A layer of a photo project with its image, as the Layers panel lists it. */
+data class LayerUi(val layer: ImageLayer, val asset: MediaAsset, val offline: Boolean) {
+    val id: String get() = layer.id
+}
+
+/** What the photo editor shows and edits. */
+data class PhotoEditorUi(
+    /** What the canvas draws; null while the photo cannot be opened. */
+    val spec: PhotoSpec?,
+    val edit: PhotoEdit,
+    val selectedLayerId: String?,
+    /** Bottom to top, each with its image. */
+    val layers: List<LayerUi>,
+)
+
 data class EditorUiState(
     val status: EditorStatus = EditorStatus.LOADING,
     val projectId: String = "",
@@ -121,6 +149,8 @@ data class EditorUiState(
     /** The project had to be recovered from a backup or an earlier version when it was opened. */
     val recovered: Boolean = false,
     val photo: PhotoUi? = null,
+    /** The photo editor of a photo project; null for video projects. */
+    val photoEditor: PhotoEditorUi? = null,
     /** Saved versions, newest first; null while they are being read. */
     val history: List<SnapshotInfo>? = null,
     val canUndo: Boolean = false,
@@ -180,6 +210,8 @@ class EditorViewModel @AssistedInject constructor(
     private val access: MediaAccess,
     private val compositions: CompositionFactory,
     private val playerFactory: PreviewPlayerFactory,
+    private val photoPreviews: PhotoPreviewFactory,
+    private val covers: PhotoCoverRenderer,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -201,6 +233,17 @@ class EditorViewModel @AssistedInject constructor(
 
     /** The preview of a video project; null for photo projects and once the editor has closed. */
     val previewPlayer: StateFlow<PreviewPlayer?> = _previewPlayer.asStateFlow()
+
+    private val _photoPreview = MutableStateFlow<PhotoPreview?>(null)
+
+    /** The picture of a photo project; null for video projects and once the editor has closed. */
+    val photoPreview: StateFlow<PhotoPreview?> = _photoPreview.asStateFlow()
+
+    /** The photo layer with a frame on the canvas; not part of the project. */
+    private val selectedLayer = MutableStateFlow<String?>(null)
+
+    /** What the project's cover shows: the photo as it was opened, then as last rendered. */
+    private var coverSpec: PhotoSpec? = null
 
     private var session: ProjectSession? = null
 
@@ -278,10 +321,14 @@ class EditorViewModel @AssistedInject constructor(
         session.updateEditorState { it.copy(selectedClipId = clipId) }
     }
 
-    /** Opens a panel for the selected clip ([EditorTool.RATIO]: for the project); null closes it. */
+    /**
+     * Opens a panel for the selected clip ([EditorTool.RATIO]: for the project; in a photo project:
+     * for the photo); null closes it.
+     */
     fun openTool(tool: EditorTool?) {
         val document = session?.document?.value ?: return
-        val opened = tool?.let { OpenPanel(it, clipId = if (it == EditorTool.RATIO) null else document.editorState.selectedClipId) }
+        val forProject = document.type == ProjectType.PHOTO || tool == EditorTool.RATIO
+        val opened = tool?.let { OpenPanel(it, clipId = if (forProject) null else document.editorState.selectedClipId) }
         if (opened != null && !opened.isValidIn(document, offlineIds(document, readable.value))) return
         panel = opened
         // Crop is edited on a still frame that covers the preview, so playback stops.
@@ -349,6 +396,36 @@ class EditorViewModel @AssistedInject constructor(
 
     fun removeClip(clipId: String) {
         if (applyEdit { it.removeClip(clipId, clock.nowMillis()) }) _effects.trySend(EditorEffect.ClipRemoved(clipId))
+    }
+
+    /** Turns, flips or crops a photo project's photo. */
+    fun setPhotoTransform(transform: ClipTransform) {
+        applyEdit { it.setPhotoTransform(transform, clock.nowMillis()) }
+    }
+
+    /** A photo project's colour. */
+    fun setPhotoGrade(grade: ColorGrade) {
+        applyEdit { it.setPhotoGrade(grade, clock.nowMillis()) }
+    }
+
+    /** Moves, sizes, turns or fades an image layer. */
+    fun updateLayer(layer: ImageLayer) {
+        applyEdit { it.updateImageLayer(layer, clock.nowMillis()) }
+    }
+
+    /** Puts a layer at [toIndex], 0 being the bottom. */
+    fun moveLayer(layerId: String, toIndex: Int) {
+        applyEdit { it.moveImageLayer(layerId, toIndex, clock.nowMillis()) }
+    }
+
+    fun removeLayer(layerId: String) {
+        if (applyEdit { it.removeImageLayer(layerId, clock.nowMillis()) } && selectedLayer.value == layerId) selectedLayer.value = null
+    }
+
+    /** Puts a frame around a layer on the canvas, or none with null. Not an edit. */
+    fun selectLayer(layerId: String?) {
+        val layers = session?.document?.value?.photo?.layers ?: return
+        selectedLayer.value = layerId?.takeIf { id -> layers.any { it.id == id } }
     }
 
     fun undo() = step { current -> history.undo(current) }
@@ -421,13 +498,14 @@ class EditorViewModel @AssistedInject constructor(
         viewModelScope.launch { check(session.document.value.assets.mapTo(mutableSetOf()) { it.uri }, recheck = true) }
     }
 
-    /** The workspace left the screen: pause and save now. */
+    /** The workspace left the screen: pause and save now; a photo whose edits changed gets a new cover. */
     fun onStop() {
         stopped = true
         val session = session ?: return
         _previewPlayer.value?.pause()
         keepPlayhead(session)
         viewModelScope.launch { session.flush() }
+        renderCover(session.document.value)
     }
 
     /** Leaves the project: everything is saved and the editor is no longer recorded as open. */
@@ -438,6 +516,8 @@ class EditorViewModel @AssistedInject constructor(
         if (session != null) keepPlayhead(session)
         _previewPlayer.value?.release()
         _previewPlayer.value = null
+        _photoPreview.value?.release()
+        _photoPreview.value = null
         if (session == null) return
         session.close()
         val opened = recordOpened
@@ -470,8 +550,13 @@ class EditorViewModel @AssistedInject constructor(
         }
         session = opened
         recordOpened = appScope.launch { tracker.onEditorOpened(route.projectId) }
-        val player = if (opened.document.value.type == ProjectType.VIDEO) playerFactory.create() else null
+        val type = opened.document.value.type
+        val player = if (type == ProjectType.VIDEO) playerFactory.create() else null
         _previewPlayer.value = player
+        if (type == ProjectType.PHOTO) {
+            _photoPreview.value = photoPreviews.create()
+            coverSpec = PhotoSpec.of(opened.document.value)
+        }
         _uiState.update { it.copy(recovered = opened.recovered != null) }
         reportImportSkipped()
         applyStartTool()
@@ -486,7 +571,9 @@ class EditorViewModel @AssistedInject constructor(
                 .collect { uris -> check(uris, recheck = false) }
         }
         viewModelScope.launch {
-            combine(opened.document, readable, ::Pair).collect { (document, readable) -> publish(document, readable) }
+            combine(opened.document, readable, selectedLayer, ::Triple).collect { (document, readable, layer) ->
+                publish(document, readable, layer)
+            }
         }
         if (player != null) {
             viewModelScope.launch { player.state.collect { onPreviewState(opened, it) } }
@@ -529,9 +616,12 @@ class EditorViewModel @AssistedInject constructor(
         readable.update { it + results }
     }
 
-    private fun publish(document: ProjectDocument, readable: Map<String, Boolean>) {
+    private fun publish(document: ProjectDocument, readable: Map<String, Boolean>, layerId: String?) {
         noticeOutsideEdit()
         val offline = offlineIds(document, readable)
+        // A layer taken away (by undo, say) takes its frame with it.
+        val selected = layerId?.takeIf { id -> document.photo.layers.any { it.id == id } }
+        if (selected != layerId) selectedLayer.value = selected
         val openPanel = panel?.takeIf { it.isValidIn(document, offline) }
         panel = openPanel
         val clips = document.timeline.mainTrack?.clips.orEmpty().mapNotNull { clip ->
@@ -539,10 +629,11 @@ class EditorViewModel @AssistedInject constructor(
             ClipUi(clip = clip, asset = asset, offline = asset.id in offline)
         }
         val photo = if (document.type == ProjectType.PHOTO) {
-            document.assets.firstOrNull { it.kind == MediaKind.IMAGE }?.let { it.toPhotoUi(offline = it.id in offline) }
+            document.basePhoto?.let { it.toPhotoUi(offline = it.id in offline) }
         } else {
             null
         }
+        val photoEditor = if (document.type == ProjectType.PHOTO) photoEditorOf(document, offline, selected) else null
         _uiState.update { state ->
             state.copy(
                 status = EditorStatus.READY,
@@ -555,6 +646,7 @@ class EditorViewModel @AssistedInject constructor(
                 selectedClipId = document.editorState.selectedClipId,
                 offlineAssetIds = if (offline == state.offlineAssetIds) state.offlineAssetIds else offline,
                 photo = photo,
+                photoEditor = photoEditor,
                 canUndo = history.canUndo,
                 canRedo = history.canRedo,
                 canSplit = splitTarget(document, offline) != null,
@@ -563,6 +655,25 @@ class EditorViewModel @AssistedInject constructor(
                 durationUs = document.durationUs,
                 timelineDpPerSecond = document.editorState.timelineDpPerSecond,
             )
+        }
+    }
+
+    /** Renders a photo project's cover once its photo looks different from the cover it has. */
+    private fun renderCover(document: ProjectDocument) {
+        if (document.type != ProjectType.PHOTO) return
+        val base = document.basePhoto ?: return
+        if (base.id in offlineIds(document, readable.value)) return
+        val spec = PhotoSpec.of(document) ?: return
+        if (spec == coverSpec) return
+        coverSpec = spec
+        appScope.launch {
+            val jpeg = covers.jpeg(spec) ?: return@launch
+            try {
+                repository.setThumbnail(route.projectId, jpeg)
+            } catch (_: IOException) {
+                // The cover stays as it was; the next stop after an edit tries again.
+            } catch (_: ProjectUnavailableException) {
+            }
         }
     }
 
@@ -657,9 +768,20 @@ class EditorViewModel @AssistedInject constructor(
 
     /** A panel open for [clipId] (null: for the project). */
     private data class OpenPanel(val tool: EditorTool, val clipId: String?) {
-        /** Still usable: its clip is the selected one, online, and of a kind the tool applies to. */
+        /**
+         * Still usable: in a photo project, a photo tool on a photo that can be opened (Info on any);
+         * otherwise its clip is the selected one, online, and of a kind the tool applies to.
+         */
         fun isValidIn(document: ProjectDocument, offline: Set<String>): Boolean {
-            if (tool == EditorTool.RATIO) return document.type == ProjectType.VIDEO
+            if (document.type == ProjectType.PHOTO) {
+                val photo = document.basePhoto ?: return false
+                return when (tool) {
+                    EditorTool.INFO -> true
+                    EditorTool.CROP -> photo.id !in offline
+                    else -> false
+                }
+            }
+            if (tool == EditorTool.RATIO) return true
             if (clipId == null || document.editorState.selectedClipId != clipId) return false
             val clip = document.timeline.clips.firstOrNull { it.id == clipId } ?: return false
             val asset = document.asset(clip.assetId) ?: return false
@@ -670,6 +792,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.CROP -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.RATIO -> true
+                EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.INFO -> false
             }
         }
     }
@@ -684,16 +807,16 @@ class EditorViewModel @AssistedInject constructor(
 }
 
 /** What undo and redo restore, and what counts as an edit: not the name, playhead or selection. */
-private data class Content(val timeline: Timeline, val assets: List<MediaAsset>, val canvas: Canvas)
+private data class Content(val timeline: Timeline, val assets: List<MediaAsset>, val canvas: Canvas, val photo: PhotoEdit)
 
-private val ProjectDocument.content: Content get() = Content(timeline, assets, canvas)
+private val ProjectDocument.content: Content get() = Content(timeline, assets, canvas, photo)
 
 /**
- * [target]'s timeline, media and canvas with this document's name, playhead and zoom. The
- * selection is [target]'s, when its clip exists there.
+ * [target]'s timeline, media, canvas and photo edits with this document's name, playhead and
+ * zoom. The selection is [target]'s, when its clip exists there.
  */
 private fun ProjectDocument.withContentOf(target: ProjectDocument): ProjectDocument {
-    val restored = copy(timeline = target.timeline, assets = target.assets, canvas = target.canvas)
+    val restored = copy(timeline = target.timeline, assets = target.assets, canvas = target.canvas, photo = target.photo)
     val selection = target.editorState.selectedClipId?.takeIf { id -> target.timeline.clips.any { it.id == id } }
     return restored.withEditorState(
         editorState.copy(selectedClipId = selection, playheadUs = editorState.playheadUs.coerceIn(0, restored.durationUs)),
@@ -746,6 +869,19 @@ internal fun timelineTimeOf(previewUs: Long, document: ProjectDocument, offline:
         endUs = clip.endUs
     }
     return endUs
+}
+
+/** The photo editor for [document], a photo project; the photo is drawn only while it can be opened. */
+private fun photoEditorOf(document: ProjectDocument, offline: Set<String>, selectedLayerId: String?): PhotoEditorUi {
+    val base = document.basePhoto
+    return PhotoEditorUi(
+        spec = if (base == null || base.id in offline) null else PhotoSpec.of(document),
+        edit = document.photo,
+        selectedLayerId = selectedLayerId,
+        layers = document.photo.layers.mapNotNull { layer ->
+            document.asset(layer.assetId)?.let { LayerUi(layer, it, offline = it.id in offline) }
+        },
+    )
 }
 
 private fun MediaAsset.toPhotoUi(offline: Boolean) = PhotoUi(

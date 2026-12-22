@@ -92,7 +92,9 @@ class PreviewDeviceTest {
             instrumentation.runOnMainSync { ended = preview.player.value?.playbackState == Player.STATE_ENDED }
             SystemClock.sleep(100)
         }
-        assertTrue("the layered preview did not reach its end: ${preview.state.value}", ended)
+        var inside = ""
+        instrumentation.runOnMainSync { inside = InternalPlayers.describe(preview.player.value) }
+        assertTrue("the layered preview did not reach its end: ${preview.state.value}, $inside", ended)
         assertFalse(preview.state.value.failed)
     }
 

@@ -23,6 +23,8 @@ for class in $classes; do
     status=1
     echo "::error title=$name::Device tests failed"
     tail -n 300 "$results/$name.log"
+    # Lines a test logged to explain itself.
+    grep -h "FfDiag" "$results/$name.log" | cut -c1-3500 || true
   fi
   kill "$logcat" 2>/dev/null || true
   cp -r core/media/build/outputs/androidTest-results/connected "$results/$name" 2>/dev/null || true

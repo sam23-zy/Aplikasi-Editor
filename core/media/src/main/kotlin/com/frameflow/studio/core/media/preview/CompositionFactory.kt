@@ -10,6 +10,8 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
+import com.frameflow.studio.core.media.color.LutSource
+import com.frameflow.studio.core.media.gl.ColorGradeEffect
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaAsset
@@ -25,7 +27,7 @@ import javax.inject.Inject
  */
 // SpeedParameters is marked experimental; its behaviour is pinned by the emulator export tests.
 @OptIn(UnstableApi::class, ExperimentalApi::class)
-class CompositionFactory @Inject constructor() {
+class CompositionFactory @Inject constructor(private val lutSource: LutSource) {
 
     /**
      * The composition for [document], leaving out clips whose asset is in [offlineAssetIds];
@@ -42,19 +44,23 @@ class CompositionFactory @Inject constructor() {
                 editedItem(clip, asset, document.canvas, fit)
             }
         if (items.isEmpty()) return null
-        return Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items)).build()
+        // Effects work on SDR pictures: HDR clips are tone-mapped first, on the GPU, which the
+        // preview player supports too.
+        return Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items))
+            .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+            .build()
     }
 
     /**
      * One clip: its trim, speed (pitch kept) and volume, then its own picture effects (rotate,
-     * flip, crop) followed by the fit into the canvas.
+     * flip, crop), its colour, and the fit into the canvas.
      */
     private fun editedItem(clip: Clip, asset: MediaAsset, canvas: Canvas, fit: Presentation): EditedMediaItem? {
         val mediaItem = MediaItem.Builder()
             .setUri(asset.uri)
             .setMediaId(clip.id)
             .apply { asset.mimeType?.let(::setMimeType) }
-        val videoEffects = clip.transform.videoEffects() + fit
+        val videoEffects = clip.transform.videoEffects() + gradeEffects(clip) + fit
         return when (asset.kind) {
             MediaKind.IMAGE -> EditedMediaItem.Builder(mediaItem.setImageDurationMs(clip.durationUs / 1_000).build())
                 .setFrameRate(canvas.frameRate)
@@ -76,6 +82,10 @@ class CompositionFactory @Inject constructor() {
             MediaKind.AUDIO -> null
         }
     }
+
+    /** The clip's colour grade, unless it changes nothing. A look missing from this device is left out. */
+    private fun gradeEffects(clip: Clip): List<ColorGradeEffect> =
+        if (clip.grade.isIdentity) emptyList() else listOf(ColorGradeEffect(clip.grade, clip.grade.filter?.let(lutSource::lut)))
 
     /** Letterboxes each clip into the canvas, at no more than [MAX_PREVIEW] to keep preview light. */
     private fun fitToCanvas(canvas: Canvas): Presentation {

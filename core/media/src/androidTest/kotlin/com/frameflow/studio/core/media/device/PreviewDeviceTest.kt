@@ -13,6 +13,7 @@ import androidx.media3.transformer.CompositionPlayer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.frameflow.studio.core.media.color.BuiltInLutSource
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.media.preview.ProjectPreviewPlayer
@@ -68,7 +69,7 @@ class PreviewDeviceTest {
     }
 
     private fun start(clip: Clip): ProjectPreviewPlayer {
-        val composition = checkNotNull(CompositionFactory().build(DeviceMedia.project(asset, listOf(clip)), emptySet()))
+        val composition = checkNotNull(CompositionFactory(BuiltInLutSource()).build(DeviceMedia.project(asset, listOf(clip)), emptySet()))
         lateinit var created: ProjectPreviewPlayer
         instrumentation.runOnMainSync {
             created = ProjectPreviewPlayer(context)

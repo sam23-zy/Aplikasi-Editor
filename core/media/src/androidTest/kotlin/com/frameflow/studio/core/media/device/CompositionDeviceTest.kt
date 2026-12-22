@@ -1,11 +1,15 @@
 package com.frameflow.studio.core.media.device
 
 import android.content.Context
+import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.media.device.DeviceMedia.colourAt
+import com.frameflow.studio.core.media.color.BuiltInLutSource
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.core.model.FilterChoice
+import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.CropRect
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.splitClip
@@ -87,11 +91,24 @@ class CompositionDeviceTest {
         assertTrue("normal clip was at $normal", normal > 0.1)
     }
 
+    @Test
+    fun monoLookExportsGrey() {
+        val mono = whole.copy(grade = ColorGrade(filter = FilterChoice.builtin("mono")))
+        val frame = DeviceMedia.frameAt(export(DeviceMedia.project(asset, listOf(mono))), 500_000)
+
+        assertEquals("the ungraded left half is red", "red", frameOf(ClipTransform()).colourAt(0.25f, 0.5f))
+        for (x in listOf(0.15f, 0.3f, 0.7f, 0.85f)) for (y in listOf(0.25f, 0.5f, 0.75f)) {
+            val pixel = frame.getPixel((x * frame.width).toInt(), (y * frame.height).toInt())
+            val channels = listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+            assertTrue("($x, $y) is $channels", channels.max() - channels.min() <= 12)
+        }
+    }
+
     private fun frameOf(transform: ClipTransform) =
         DeviceMedia.frameAt(export(DeviceMedia.project(asset, listOf(whole.copy(transform = transform)))), 500_000)
 
     private fun export(document: ProjectDocument): File =
-        DeviceMedia.export(context, checkNotNull(CompositionFactory().build(document, offlineAssetIds = emptySet())))
+        DeviceMedia.export(context, checkNotNull(CompositionFactory(BuiltInLutSource()).build(document, offlineAssetIds = emptySet())))
 
     private fun assertLength(expectedUs: Long, toleranceUs: Long, file: File) {
         val actualUs = DeviceMedia.durationUs(file)

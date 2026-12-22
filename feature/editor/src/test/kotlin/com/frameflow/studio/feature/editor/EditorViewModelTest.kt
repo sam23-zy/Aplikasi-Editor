@@ -9,6 +9,7 @@ import com.frameflow.studio.core.data.project.ProjectUnavailableException
 import com.frameflow.studio.core.data.project.RecoverySource
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
+import com.frameflow.studio.core.media.color.BuiltInLutSource
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.common.IdGenerator
@@ -82,7 +83,7 @@ class EditorViewModelTest {
         repository = repository,
         tracker = recorder().tracker,
         access = access,
-        compositions = CompositionFactory(),
+        compositions = CompositionFactory(BuiltInLutSource()),
         playerFactory = { FakePreviewPlayer().also(players::add) },
         settings = settings,
         ids = IdGenerator { "n${++nextId}" },

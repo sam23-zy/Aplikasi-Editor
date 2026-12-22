@@ -5,6 +5,14 @@ import androidx.media3.common.util.Size
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.EditedMediaItem
+import org.junit.Assert.assertSame
+import com.frameflow.studio.core.model.FilterChoice
+import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.Adjustments
+import com.frameflow.studio.core.media.gl.ColorGradeEffect
+import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.color.BuiltInLooks
+import androidx.media3.transformer.Composition
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
@@ -27,7 +35,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CompositionFactoryTest {
 
-    private val factory = CompositionFactory()
+    private val factory = CompositionFactory(BuiltInLutSource())
     private val video1 = video("v1", durationUs = 10_000_000)
     private val video2 = video("v2", durationUs = 8_000_000)
     private val photo = MediaAsset(
@@ -142,6 +150,50 @@ class CompositionFactoryTest {
         assertTrue(video.last() is Presentation)
         assertEquals(-1f, (still.first() as ScaleAndRotateTransformation).scaleX)
         assertTrue(still.last() is Presentation)
+    }
+
+    @Test
+    fun gradedClipGetsTheGradeAfterItsTransformAndBeforeTheFit() {
+        val grade = ColorGrade(adjustments = Adjustments(exposure = 0.3f), filter = FilterChoice.builtin("mono"))
+        val graded = clip("c1", video1, 0, 10_000_000).copy(transform = ClipTransform(rotationDegrees = 90), grade = grade)
+        val doc = document(assets = listOf(video1), clips = listOf(graded))
+
+        val effects = items(factory.build(doc, emptySet())!!).single().effects.videoEffects
+
+        assertEquals(3, effects.size)
+        assertTrue(effects[0] is ScaleAndRotateTransformation)
+        val effect = effects[1] as ColorGradeEffect
+        assertEquals(grade, effect.grade)
+        assertSame(BuiltInLooks.lut("mono"), effect.lut)
+        assertTrue(effects[2] is Presentation)
+    }
+
+    @Test
+    fun identityGradeAddsNoEffect() {
+        val doc = document(assets = listOf(video1, photo), clips = listOf(clip("c1", video1, 0, 10_000_000), clip("c2", photo, 0, 3_000_000)))
+
+        val effects = items(factory.build(doc, emptySet())!!).flatMap { it.effects.videoEffects }
+
+        assertTrue(effects.none { it is ColorGradeEffect })
+    }
+
+    @Test
+    fun missingLutStillGrades() {
+        val noLooks = CompositionFactory { null }
+        val grade = ColorGrade(adjustments = Adjustments(contrast = 0.4f), filter = FilterChoice.lut("gone"))
+        val doc = document(assets = listOf(photo), clips = listOf(clip("c1", photo, 0, 3_000_000).copy(grade = grade)))
+
+        val effect = items(noLooks.build(doc, emptySet())!!).single().effects.videoEffects.filterIsInstance<ColorGradeEffect>().single()
+
+        assertEquals(grade, effect.grade)
+        assertNull(effect.lut)
+    }
+
+    @Test
+    fun compositionToneMapsHdr() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+
+        assertEquals(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL, factory.build(doc, emptySet())!!.hdrMode)
     }
 
     private fun items(composition: androidx.media3.transformer.Composition): List<EditedMediaItem> =

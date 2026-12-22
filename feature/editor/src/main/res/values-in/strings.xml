@@ -59,4 +59,5 @@
     <string name="editor_photo_taken">Diambil</string>
     <string name="editor_photo_tools_soon">Alat edit foto hadir di Fase 3.</string>
     <string name="editor_photo_description">Foto proyek</string>
+    <string name="editor_speed_value">%1$s×</string>
 </resources>

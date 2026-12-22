@@ -60,4 +60,5 @@
     <string name="editor_photo_taken">Taken</string>
     <string name="editor_photo_tools_soon">Photo editing tools arrive in Phase 3.</string>
     <string name="editor_photo_description">Project photo</string>
+    <string name="editor_speed_value">%1$s×</string>
 </resources>

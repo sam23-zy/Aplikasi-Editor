@@ -1,12 +1,15 @@
 package com.frameflow.studio.core.media.preview
 
+import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.Size
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.EditedMediaItem
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
@@ -17,6 +20,7 @@ import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -90,6 +94,54 @@ class CompositionFactoryTest {
 
         // A 9:16 1080p canvas previews at 720×1280, whatever the clip's own size.
         assertEquals(Size(720, 1280), presentation.configure(1920, 1080))
+    }
+
+    @Test
+    fun build_appliesSpeedWithPitchKept() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000).copy(speed = 2f)))
+
+        val item = items(factory.build(doc, emptySet())!!).single()
+
+        assertEquals(2f, item.speedParameters.speedProvider.getSpeed(0))
+        assertTrue(item.speedParameters.shouldMaintainPitch)
+        assertEquals(5_000_000L, item.presentationDurationUs)
+    }
+
+    @Test
+    fun build_leavesNormalSpeedAlone() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+
+        val item = items(factory.build(doc, emptySet())!!).single()
+
+        assertEquals(1f, item.speedParameters.speedProvider.getSpeed(0))
+        assertEquals(10_000_000L, item.presentationDurationUs)
+    }
+
+    @Test
+    fun build_addsGainOnlyWhenVolumeIsNotOne() {
+        val doc = document(
+            assets = listOf(video1, video2),
+            clips = listOf(clip("c1", video1, 0, 10_000_000).copy(volume = 0.5f), clip("c2", video2, 0, 8_000_000)),
+        )
+
+        val (quiet, normal) = items(factory.build(doc, emptySet())!!)
+
+        assertTrue(quiet.effects.audioProcessors.single() is GainProcessor)
+        assertEquals(0, normal.effects.audioProcessors.size)
+    }
+
+    @Test
+    fun build_fitsIntoTheCanvasAfterTheClipEffects() {
+        val turned = clip("c1", video1, 0, 10_000_000).copy(transform = ClipTransform(rotationDegrees = 90))
+        val mirrored = clip("c2", photo, 0, 3_000_000).copy(transform = ClipTransform(flipHorizontal = true))
+        val doc = document(assets = listOf(video1, photo), clips = listOf(turned, mirrored))
+
+        val (video, still) = items(factory.build(doc, emptySet())!!).map { it.effects.videoEffects }
+
+        assertEquals(270f, (video.first() as ScaleAndRotateTransformation).rotationDegrees)
+        assertTrue(video.last() is Presentation)
+        assertEquals(-1f, (still.first() as ScaleAndRotateTransformation).scaleX)
+        assertTrue(still.last() is Presentation)
     }
 
     private fun items(composition: androidx.media3.transformer.Composition): List<EditedMediaItem> =

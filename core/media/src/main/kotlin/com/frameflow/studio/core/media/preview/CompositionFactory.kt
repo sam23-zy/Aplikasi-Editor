@@ -2,6 +2,8 @@ package com.frameflow.studio.core.media.preview
 
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.SpeedParameters
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
@@ -21,7 +23,8 @@ import javax.inject.Inject
  * export will render in a later phase). Clips keep their trims; photos last as long as their
  * clip; every clip is fitted into the project's canvas.
  */
-@OptIn(UnstableApi::class)
+// SpeedParameters is marked experimental; its behaviour is pinned by the emulator export tests.
+@OptIn(UnstableApi::class, ExperimentalApi::class)
 class CompositionFactory @Inject constructor() {
 
     /**
@@ -42,15 +45,20 @@ class CompositionFactory @Inject constructor() {
         return Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items)).build()
     }
 
-    private fun editedItem(clip: Clip, asset: MediaAsset, canvas: Canvas, fit: Effects): EditedMediaItem? {
+    /**
+     * One clip: its trim, speed (pitch kept) and volume, then its own picture effects (rotate,
+     * flip, crop) followed by the fit into the canvas.
+     */
+    private fun editedItem(clip: Clip, asset: MediaAsset, canvas: Canvas, fit: Presentation): EditedMediaItem? {
         val mediaItem = MediaItem.Builder()
             .setUri(asset.uri)
             .setMediaId(clip.id)
             .apply { asset.mimeType?.let(::setMimeType) }
+        val videoEffects = clip.transform.videoEffects() + fit
         return when (asset.kind) {
             MediaKind.IMAGE -> EditedMediaItem.Builder(mediaItem.setImageDurationMs(clip.durationUs / 1_000).build())
                 .setFrameRate(canvas.frameRate)
-                .setEffects(fit)
+                .setEffects(Effects(emptyList(), videoEffects))
                 .build()
             MediaKind.VIDEO -> {
                 val trim = MediaItem.ClippingConfiguration.Builder()
@@ -59,7 +67,10 @@ class CompositionFactory @Inject constructor() {
                     .build()
                 EditedMediaItem.Builder(mediaItem.setClippingConfiguration(trim).build())
                     .setDurationUs(asset.durationUs)
-                    .setEffects(fit)
+                    .setEffects(Effects(volumeProcessors(clip.volume), videoEffects))
+                    .apply {
+                        if (clip.speed != 1f) setSpeed(SpeedParameters(ConstantSpeedProvider(clip.speed), true))
+                    }
                     .build()
             }
             MediaKind.AUDIO -> null
@@ -67,14 +78,13 @@ class CompositionFactory @Inject constructor() {
     }
 
     /** Letterboxes each clip into the canvas, at no more than [MAX_PREVIEW] to keep preview light. */
-    private fun fitToCanvas(canvas: Canvas): Effects {
+    private fun fitToCanvas(canvas: Canvas): Presentation {
         val preview = canvas.copy(resolution = minOf(canvas.resolution, MAX_PREVIEW))
-        val presentation = Presentation.createForWidthAndHeight(
+        return Presentation.createForWidthAndHeight(
             preview.outputWidth,
             preview.outputHeight,
             Presentation.LAYOUT_SCALE_TO_FIT,
         )
-        return Effects(emptyList(), listOf(presentation))
     }
 
     private companion object {

@@ -46,7 +46,7 @@ jobs:
         run: ./gradlew :core:model:test :core:common:test testDebugUnitTest --stacktrace
 
       - name: Build preview APK
-        run: ./gradlew :app:assemblePreview -Pframeflow.versionCode=${{ github.run_number }} --stacktrace
+        run: ./gradlew :app:assemblePreview -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} --stacktrace
 
       - name: Name the APK
         id: apk

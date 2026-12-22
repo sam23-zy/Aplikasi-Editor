@@ -1,0 +1,100 @@
+package com.frameflow.studio.feature.settings
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** About, Privacy and Open-source licences. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w400dp-h860dp")
+class InfoPagesTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val calls = mutableListOf<String>()
+    private val appInfo = AppInfo(versionName = "0.1.0-preview", versionCode = 42, buildType = "preview", commit = "3f34619")
+
+    @Test
+    fun aboutShowsTheVersionAndBuild() {
+        compose.setContent {
+            FrameflowTheme { AboutContent(appInfo, onBack = { calls += "back" }, onOpenLicences = { calls += "licences" }) }
+        }
+
+        compose.onNode(hasText("Version") and hasText("0.1.0-preview")).assertIsDisplayed()
+        compose.onNode(hasText("Build") and hasText("42 · preview · 3f34619")).assertIsDisplayed()
+        compose.onNode(hasText("Open-source licences") and hasClickAction()).performClick()
+        compose.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
+
+        assertEquals(listOf("licences", "back"), calls)
+    }
+
+    @Test
+    fun privacySaysWhatIsKeptAndThatNothingIsSent() {
+        compose.setContent { FrameflowTheme { PrivacyContent(onBack = { calls += "back" }) } }
+
+        compose.onNodeWithText("Privacy").assertIsDisplayed()
+        compose.onNodeWithText("never uploaded, moved, copied or changed", substring = true).assertExists()
+        compose.onNodeWithText("no analytics, ads or tracking", substring = true).assertExists()
+        compose.onNodeWithText("never connects to the internet", substring = true).assertExists()
+    }
+
+    @Test
+    fun licencesNameEveryLicenceAndShowItsText() {
+        compose.setContent { FrameflowTheme { LicencesContent(onBack = { calls += "back" }) } }
+
+        val list = compose.onNode(hasScrollToNodeAction())
+        for (licence in listOf("Apache License 2.0", "MIT License", "BSD 3-Clause License")) {
+            list.performScrollToNode(hasText(licence) and isHeading())
+        }
+        compose.onNodeWithText("Checker Framework", substring = true).assertExists()
+        compose.onNodeWithText("Protocol Buffers", substring = true).assertExists()
+
+        list.performScrollToNode(hasText("Show the Apache License 2.0"))
+        compose.onNode(hasText("Show the Apache License 2.0") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        list.performScrollToNode(hasText("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION", substring = true))
+        compose.onNodeWithText("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theBundledFontAndIconsAreCreditedWithTheirLicences() {
+        compose.setContent { FrameflowTheme { LicencesContent(onBack = {}) } }
+
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Material Symbols icons", substring = true))
+        list.performScrollToNode(hasText("SIL Open Font License 1.1") and isHeading())
+        compose.onNodeWithText("Geist and Geist Mono fonts", substring = true).assertExists()
+
+        list.performScrollToNode(hasText("Show the SIL Open Font License 1.1"))
+        compose.onNode(hasText("Show the SIL Open Font License 1.1") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        list.performScrollToNode(hasText("Copyright (c) 2023 Vercel, in collaboration with basement.studio", substring = true))
+    }
+
+    @Test
+    fun licenceTextReadsAsParagraphsNotAsTheFilesShortLines() {
+        compose.setContent { FrameflowTheme { LicencesContent(onBack = {}) } }
+
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Show the MIT License"))
+        compose.onNode(hasText("Show the MIT License") and hasClickAction()).performClick()
+        compose.waitForIdle()
+
+        // The file breaks the line after "obtaining a copy".
+        list.performScrollToNode(hasText("obtaining a copy of this software", substring = true))
+    }
+}

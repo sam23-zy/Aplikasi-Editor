@@ -1,4 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Pengaturan</string>
+    <string name="settings_cancel">Batal</string>
+
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_dark">Gelap</string>
+    <string name="settings_theme_light">Terang</string>
+    <string name="settings_theme_system">Ikuti sistem</string>
+
+    <string name="settings_section_language">Bahasa</string>
+    <string name="settings_language">Bahasa aplikasi</string>
+    <string name="settings_language_system">Ikuti sistem</string>
+
+    <string name="settings_section_new_projects">Proyek baru</string>
+    <string name="settings_resolution">Resolusi</string>
+    <string name="settings_resolution_720">720p (HD)</string>
+    <string name="settings_resolution_1080">1080p (Full HD)</string>
+    <string name="settings_resolution_1440">1440p (2K)</string>
+    <string name="settings_resolution_2160">2160p (4K)</string>
+    <string name="settings_frame_rate">Kecepatan frame</string>
+    <string name="settings_frame_rate_value">%1$d fps</string>
+    <string name="settings_aspect">Rasio aspek</string>
+    <string name="settings_aspect_auto">Otomatis (sesuai klip pertama)</string>
+    <string name="settings_aspect_9_16">9:16 Potret</string>
+    <string name="settings_aspect_16_9">16:9 Lanskap</string>
+    <string name="settings_aspect_1_1">1:1 Persegi</string>
+    <string name="settings_aspect_4_5">4:5 Potret</string>
+    <string name="settings_aspect_21_9">21:9 Sinema</string>
+    <string name="settings_photo_duration">Durasi foto</string>
+    <plurals name="settings_photo_duration_value">
+        <item quantity="other">%1$d detik</item>
+    </plurals>
+    <string name="settings_new_projects_note">Berlaku untuk proyek yang Anda buat, dan foto yang Anda tambahkan, mulai sekarang. Hanya resolusi dan kecepatan frame yang dapat dihasilkan perangkat ini yang ditawarkan; resolusi dipakai saat ekspor, yang hadir di Fase 3.</string>
+
+    <string name="settings_section_storage_privacy">Penyimpanan &amp; privasi</string>
+    <string name="settings_storage">Penyimpanan</string>
+    <string name="settings_storage_summary">Ruang yang terpakai, dan cache yang bisa dibersihkan</string>
+
+    <string name="settings_section_about">Tentang</string>
+    <string name="settings_privacy">Privasi</string>
+    <string name="settings_privacy_summary">Apa yang disimpan FRAMEFLOW, dan di mana</string>
+    <string name="settings_help">Bantuan &amp; dukungan</string>
+    <string name="settings_help_summary">Laporkan masalah atau ajukan pertanyaan di GitHub</string>
+    <string name="settings_no_browser">Tidak ada aplikasi di perangkat ini yang bisa membuka tautan.</string>
+    <string name="settings_about">Tentang FRAMEFLOW Studio</string>
+    <string name="settings_about_summary">Versi %1$s</string>
+
+    <string name="storage_title">Penyimpanan</string>
+    <string name="storage_total">Proyek dan cache memakai %1$s</string>
+    <string name="storage_measuring">Mengukur…</string>
+    <string name="storage_unknown">Tidak diketahui</string>
+    <string name="storage_unmeasurable">Penyimpanan tidak dapat diukur</string>
+    <string name="storage_projects">Proyek</string>
+    <string name="storage_projects_summary">File proyek, riwayatnya, dan thumbnail</string>
+    <string name="storage_thumbnails">Cache thumbnail</string>
+    <string name="storage_thumbnails_summary">Pratinjau media Anda, dibuat ulang saat diperlukan</string>
+    <string name="storage_temporary">File sementara</string>
+    <string name="storage_temporary_summary">Sisa dari impor dan pratinjau</string>
+    <string name="storage_clear">Bersihkan</string>
+    <string name="storage_clear_item">Bersihkan %1$s</string>
+    <string name="storage_clearing">Membersihkan…</string>
+    <string name="storage_clearing_item">Membersihkan %1$s</string>
+    <string name="storage_media_note">Foto dan video Anda tidak dihitung di sini: FRAMEFLOW hanya menautkannya dan tidak pernah menyalinnya.</string>
+    <string name="storage_freed">%1$s dibersihkan</string>
+    <string name="storage_nothing_freed">Tidak ada yang perlu dibersihkan</string>
+    <string name="storage_cleared">Dibersihkan</string>
+    <string name="storage_clear_thumbnails_failed">Cache thumbnail tidak dapat dibersihkan. Coba lagi.</string>
+    <string name="storage_clear_temporary_failed">File sementara tidak dapat dibersihkan. Coba lagi.</string>
+
+    <string name="privacy_title">Privasi</string>
+    <string name="privacy_device_title">Di perangkat ini</string>
+    <string name="privacy_device_body">Proyek, thumbnail-nya, dan pengaturan Anda disimpan di penyimpanan pribadi FRAMEFLOW di perangkat ini. Tidak ada akun.</string>
+    <string name="privacy_media_title">Media Anda</string>
+    <string name="privacy_media_body">Foto dan video Anda tidak pernah diunggah, dipindahkan, disalin, atau diubah. Proyek hanya mengingat file yang Anda pilih. Anda bisa mencabut akses FRAMEFLOW ke file tersebut kapan saja di pengaturan Android.</string>
+    <string name="privacy_tracking_title">Tanpa pelacakan</string>
+    <string name="privacy_tracking_body">FRAMEFLOW tidak memiliki analitik, iklan, atau pelacakan, dan versi ini tidak pernah terhubung ke internet.</string>
+    <string name="privacy_backup_title">Cadangan</string>
+    <string name="privacy_backup_body">Jika cadangan Android aktif, proyek dan pengaturan Anda bisa ikut dalam cadangan perangkat. Cache tidak disertakan.</string>
+    <string name="privacy_ai_title">Fitur AI</string>
+    <string name="privacy_ai_body">Saat ini tidak ada yang dikirim ke mana pun. Fitur AI bertanda API cloud di Studio AI akan memerlukan layanan online; saat tersedia, fitur itu akan memberi tahu Anda sebelum apa pun keluar dari perangkat Anda.</string>
+
+    <string name="about_title">Tentang</string>
+    <string name="about_tagline">Editor video dan foto</string>
+    <string name="about_version">Versi</string>
+    <string name="about_build">Build</string>
+    <string name="about_licences">Lisensi open source</string>
+    <string name="about_licences_summary">Komponen yang dipakai untuk membangun FRAMEFLOW</string>
+
+    <string name="licences_title">Lisensi open source</string>
+    <string name="licences_intro">FRAMEFLOW Studio dibangun dengan komponen open source berikut, di bawah lisensi yang tercantum.</string>
+    <string name="licence_apache_components">AndroidX (Jetpack Compose, Media3, Room, DataStore, Navigation, Lifecycle, dan lainnya), library Kotlin dan kotlinx, runtime Compose Multiplatform, Dagger dan Hilt, Coil, Okio, Guava, Accompanist, anotasi Error Prone, anotasi J2ObjC, anotasi JSR 305, anotasi JetBrains, JSpecify, javax.inject, dan Jakarta Inject; serta ikon Material Symbols.</string>
+    <string name="licence_mit_components">Checker Framework qualifiers. Copyright 2004-present by the Checker Framework developers.</string>
+    <string name="licence_bsd_components">Protocol Buffers, bagian dari AndroidX DataStore. Copyright 2008 Google Inc. All rights reserved.</string>
+    <string name="licence_ofl_components">Font Geist dan Geist Mono, oleh Vercel bekerja sama dengan basement.studio.</string>
+    <string name="licence_show">Tampilkan %1$s</string>
+    <string name="licence_hide">Sembunyikan %1$s</string>
 </resources>

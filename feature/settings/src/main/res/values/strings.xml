@@ -1,4 +1,112 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
+    <string name="settings_cancel">Cancel</string>
+
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_system">System default</string>
+
+    <string name="settings_section_language">Language</string>
+    <string name="settings_language">App language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_malay" translatable="false">Bahasa Melayu</string>
+    <string name="settings_language_indonesian" translatable="false">Bahasa Indonesia</string>
+
+    <string name="settings_section_new_projects">New projects</string>
+    <string name="settings_resolution">Resolution</string>
+    <string name="settings_resolution_480" translatable="false">480p</string>
+    <string name="settings_resolution_720">720p (HD)</string>
+    <string name="settings_resolution_1080">1080p (Full HD)</string>
+    <string name="settings_resolution_1440">1440p (2K)</string>
+    <string name="settings_resolution_2160">2160p (4K)</string>
+    <string name="settings_frame_rate">Frame rate</string>
+    <string name="settings_frame_rate_value">%1$d fps</string>
+    <string name="settings_aspect">Aspect ratio</string>
+    <string name="settings_aspect_auto">Auto (matches the first clip)</string>
+    <string name="settings_aspect_9_16">9:16 Portrait</string>
+    <string name="settings_aspect_16_9">16:9 Landscape</string>
+    <string name="settings_aspect_1_1">1:1 Square</string>
+    <string name="settings_aspect_4_5">4:5 Portrait</string>
+    <string name="settings_aspect_21_9">21:9 Cinema</string>
+    <string name="settings_photo_duration">Photo length</string>
+    <plurals name="settings_photo_duration_value">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <string name="settings_new_projects_note">Applies to projects you create, and photos you add, from now on. Only resolutions and frame rates this device can produce are offered; the resolution is used for export, which arrives in Phase 3.</string>
+
+    <string name="settings_section_storage_privacy">Storage &amp; privacy</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_storage_summary">Space used, and caches you can clear</string>
+
+    <string name="settings_section_about">About</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_summary">What FRAMEFLOW keeps, and where</string>
+    <string name="settings_help">Help &amp; support</string>
+    <string name="settings_help_summary">Report a problem or ask a question on GitHub</string>
+    <string name="settings_support_url" translatable="false">https://github.com/sam23-zy/Aplikasi-Editor/issues</string>
+    <string name="settings_no_browser">No app on this device can open the link.</string>
+    <string name="settings_about">About FRAMEFLOW Studio</string>
+    <string name="settings_about_summary">Version %1$s</string>
+
+    <string name="storage_title">Storage</string>
+    <string name="storage_total">Projects and caches use %1$s</string>
+    <string name="storage_measuring">Measuring…</string>
+    <string name="storage_unknown">Unknown</string>
+    <string name="storage_unmeasurable">Storage couldn\'t be measured</string>
+    <string name="storage_projects">Projects</string>
+    <string name="storage_projects_summary">Project files, their history and thumbnails</string>
+    <string name="storage_thumbnails">Thumbnail cache</string>
+    <string name="storage_thumbnails_summary">Previews of your media, made again when needed</string>
+    <string name="storage_temporary">Temporary files</string>
+    <string name="storage_temporary_summary">Left over from imports and previews</string>
+    <string name="storage_clear">Clear</string>
+    <!-- Read aloud for a Clear button; %1$s is the row's name, such as "Thumbnail cache". -->
+    <string name="storage_clear_item">Clear %1$s</string>
+    <string name="storage_clearing">Clearing…</string>
+    <string name="storage_clearing_item">Clearing %1$s</string>
+    <string name="storage_media_note">Your photos and videos aren\'t counted here: FRAMEFLOW links to them and never copies them.</string>
+    <string name="storage_freed">Freed %1$s</string>
+    <string name="storage_nothing_freed">Nothing to clear</string>
+    <string name="storage_cleared">Cleared</string>
+    <string name="storage_clear_thumbnails_failed">Couldn\'t clear the thumbnail cache. Try again.</string>
+    <string name="storage_clear_temporary_failed">Couldn\'t clear temporary files. Try again.</string>
+
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_device_title">On this device</string>
+    <string name="privacy_device_body">Projects, their thumbnails and your settings are kept in FRAMEFLOW\'s private storage on this device. There is no account.</string>
+    <string name="privacy_media_title">Your media</string>
+    <string name="privacy_media_body">Your photos and videos are never uploaded, moved, copied or changed. A project only remembers which files you picked. You can take back FRAMEFLOW\'s access to them at any time in Android settings.</string>
+    <string name="privacy_tracking_title">No tracking</string>
+    <string name="privacy_tracking_body">FRAMEFLOW has no analytics, ads or tracking, and this version never connects to the internet.</string>
+    <string name="privacy_backup_title">Backups</string>
+    <string name="privacy_backup_body">If Android backup is on, your projects and settings can be part of your device backup. Caches are left out.</string>
+    <string name="privacy_ai_title">AI features</string>
+    <string name="privacy_ai_body">Nothing is sent anywhere today. AI features marked Cloud API in AI Studio will need an online service; when they arrive, they\'ll say so before anything leaves your device.</string>
+
+    <string name="about_title">About</string>
+    <string name="about_app_name" translatable="false">FRAMEFLOW Studio</string>
+    <string name="about_tagline">Video and photo editor</string>
+    <string name="about_version">Version</string>
+    <string name="about_build">Build</string>
+    <string name="about_build_value" translatable="false">%1$d · %2$s · %3$s</string>
+    <string name="about_licences">Open-source licences</string>
+    <string name="about_licences_summary">The components FRAMEFLOW is built with</string>
+
+    <string name="licences_title">Open-source licences</string>
+    <string name="licences_intro">FRAMEFLOW Studio is built with these open-source components, under the licences below.</string>
+    <string name="licence_apache_name" translatable="false">Apache License 2.0</string>
+    <string name="licence_apache_components">AndroidX (Jetpack Compose, Media3, Room, DataStore, Navigation, Lifecycle and others), Kotlin and kotlinx libraries, Compose Multiplatform runtime, Dagger and Hilt, Coil, Okio, Guava, Accompanist, Error Prone annotations, J2ObjC annotations, JSR 305 annotations, JetBrains annotations, JSpecify, javax.inject and Jakarta Inject; and the Material Symbols icons.</string>
+    <string name="licence_mit_name" translatable="false">MIT License</string>
+    <string name="licence_mit_components">Checker Framework qualifiers. Copyright 2004-present by the Checker Framework developers.</string>
+    <string name="licence_bsd_name" translatable="false">BSD 3-Clause License</string>
+    <string name="licence_bsd_components">Protocol Buffers, included in AndroidX DataStore. Copyright 2008 Google Inc. All rights reserved.</string>
+    <string name="licence_ofl_name" translatable="false">SIL Open Font License 1.1</string>
+    <string name="licence_ofl_components">Geist and Geist Mono fonts, by Vercel in collaboration with basement.studio.</string>
+    <string name="licence_show">Show the %1$s</string>
+    <string name="licence_hide">Hide the %1$s</string>
 </resources>

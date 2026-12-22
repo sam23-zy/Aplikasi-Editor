@@ -9,6 +9,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import com.frameflow.studio.BuildConfig
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
@@ -25,10 +26,26 @@ import com.frameflow.studio.feature.projects.navigation.ProjectsRoute
 import com.frameflow.studio.feature.projects.navigation.navigateToTrash
 import com.frameflow.studio.feature.projects.navigation.projectsScreen
 import com.frameflow.studio.feature.projects.navigation.trashScreen
+import com.frameflow.studio.feature.settings.AppInfo
+import com.frameflow.studio.feature.settings.navigation.aboutScreen
+import com.frameflow.studio.feature.settings.navigation.licencesScreen
+import com.frameflow.studio.feature.settings.navigation.navigateToAbout
+import com.frameflow.studio.feature.settings.navigation.navigateToLicences
+import com.frameflow.studio.feature.settings.navigation.navigateToPrivacy
+import com.frameflow.studio.feature.settings.navigation.navigateToStorage
+import com.frameflow.studio.feature.settings.navigation.privacyScreen
 import com.frameflow.studio.feature.settings.navigation.settingsScreen
+import com.frameflow.studio.feature.settings.navigation.storageScreen
 import com.frameflow.studio.feature.templates.navigation.templatesScreen
 
 private const val TRANSITION_MS = 180
+
+private val appInfo = AppInfo(
+    versionName = BuildConfig.VERSION_NAME,
+    versionCode = BuildConfig.VERSION_CODE.toLong(),
+    buildType = BuildConfig.BUILD_TYPE,
+    commit = BuildConfig.COMMIT,
+)
 
 @Composable
 fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -58,7 +75,20 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
         trashScreen(onBack = { navController.popBackStack() })
         aiStudioScreen()
         templatesScreen()
-        settingsScreen()
+        settingsScreen(
+            appInfo = appInfo,
+            onOpenStorage = { navController.navigateToStorage() },
+            onOpenPrivacy = { navController.navigateToPrivacy() },
+            onOpenAbout = { navController.navigateToAbout() },
+        )
+        storageScreen(onBack = { navController.popBackStack() })
+        privacyScreen(onBack = { navController.popBackStack() })
+        aboutScreen(
+            appInfo = appInfo,
+            onBack = { navController.popBackStack() },
+            onOpenLicences = { navController.navigateToLicences() },
+        )
+        licencesScreen(onBack = { navController.popBackStack() })
         galleryScreen(
             onClose = { navController.popBackStack() },
             onOpenEditor = { projectId, skipped ->

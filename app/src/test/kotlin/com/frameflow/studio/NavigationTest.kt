@@ -6,6 +6,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -112,6 +116,44 @@ class NavigationTest {
 
         compose.onNode(hasText("AI Studio") and isHeading()).assertIsDisplayed()
         compose.onNode(hasText("AI Studio") and isTab).assertIsSelected()
+    }
+
+    @Test
+    fun eachSettingsPageOpensWithoutTheTabsAndBackReturnsToSettings() {
+        compose.onNode(hasText("Settings") and isTab).performClick()
+        val pages = listOf("Storage" to "Storage", "Privacy" to "Privacy", "About FRAMEFLOW Studio" to "About")
+        for ((row, title) in pages) {
+            openSettingsRow(row)
+
+            compose.onNode(hasText(title) and isHeading()).assertIsDisplayed()
+            compose.onAllNodes(isTab).assertCountEquals(0)
+
+            compose.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
+            compose.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun aboutShowsThisBuildAndOpensTheLicences() {
+        compose.onNode(hasText("Settings") and isTab).performClick()
+        openSettingsRow("About FRAMEFLOW Studio")
+
+        compose.onNode(hasText(BuildConfig.VERSION_NAME)).assertIsDisplayed()
+        compose.onNode(hasText(BuildConfig.COMMIT, substring = true)).assertIsDisplayed()
+
+        compose.onNode(hasText("Open-source licences") and isButton).performClick()
+        compose.onNode(hasText("Open-source licences") and isHeading()).assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        compose.onNode(hasText("About") and isHeading()).assertIsDisplayed()
+    }
+
+    /** Settings is a lazy list: rows below the fold exist only once scrolled to. */
+    private fun openSettingsRow(title: String) {
+        val row = hasText(title) and isButton
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(row)
+        compose.onNode(row).performClick()
     }
 
     private val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)

@@ -62,16 +62,14 @@ internal object DeviceMedia {
     )
 
     /** The app's composition factory, with media the app owns found under this test's files. */
-    fun factory(context: Context): CompositionFactory = CompositionFactory(
-        BuiltInLutSource(),
-        MediaLocator(
-            MediaDirectories(
-                projects = File(context.filesDir, "projects"),
-                sounds = File(context.filesDir, "sounds"),
-                fonts = File(context.filesDir, "fonts"),
-                waveforms = File(context.cacheDir, "waveforms"),
-            ),
-        ),
+    fun factory(context: Context): CompositionFactory = CompositionFactory(BuiltInLutSource(), MediaLocator(directories(context)))
+
+    /** Where the app keeps the media it makes, as the app lays it out. */
+    fun directories(context: Context): MediaDirectories = MediaDirectories(
+        projects = File(context.filesDir, "projects"),
+        sounds = File(context.filesDir, "sounds"),
+        fonts = File(context.filesDir, "fonts"),
+        waveforms = File(context.cacheDir, "waveforms"),
     )
 
     /** The whole of [asset] as one clip. */

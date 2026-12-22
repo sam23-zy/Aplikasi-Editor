@@ -2,11 +2,10 @@ package com.frameflow.studio.core.media.export
 
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.preview.RenderTarget
+import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.ExportQuality
-import com.frameflow.studio.core.model.MediaKind
-import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.VideoCodec
 import java.time.Instant
@@ -117,12 +116,8 @@ object ExportRules {
         return "${safeName(base)} compressed.mp4"
     }
 
-    /** Whether any clip that will be exported has sound: a video with a sound track whose volume is above zero. */
-    fun hasSound(document: ProjectDocument, offlineAssetIds: Set<String> = emptySet()): Boolean =
-        document.timeline.mainTrack?.clips.orEmpty().any { clip ->
-            val asset = document.asset(clip.assetId)
-            asset != null && asset.id !in offlineAssetIds && asset.kind == MediaKind.VIDEO && asset.hasAudio && clip.volume > 0f
-        }
+    /** Whether anything [plan] renders is heard: a clip or sound with sound, at a volume above zero, on a track that is not muted. */
+    fun hasSound(plan: RenderPlan): Boolean = plan.hasSound
 
     private fun makes(aspect: AspectRatio, resolution: ResolutionPreset, frameRate: Int, codec: VideoCodec, catalog: EncoderCatalog): Boolean {
         val canvas = Canvas(aspect, resolution, frameRate)

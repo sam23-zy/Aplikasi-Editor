@@ -11,7 +11,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.frameflow.studio.core.media.capabilities.AndroidEncoderCatalog
-import com.frameflow.studio.core.media.color.BuiltInLutSource
 import com.frameflow.studio.core.media.device.DeviceMedia.colourAt
 import com.frameflow.studio.core.media.export.ExportFailure
 import com.frameflow.studio.core.media.export.ExportRules
@@ -19,7 +18,6 @@ import com.frameflow.studio.core.media.export.GallerySaver
 import com.frameflow.studio.core.media.export.SavedKind
 import com.frameflow.studio.core.media.export.VideoExportSettings
 import com.frameflow.studio.core.media.export.VideoExporter
-import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.ExportQuality
@@ -48,7 +46,7 @@ import org.junit.runner.RunWith
 class ExportDeviceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val catalog = AndroidEncoderCatalog()
-    private val exporter = VideoExporter(context, CompositionFactory(BuiltInLutSource()), catalog)
+    private val exporter = VideoExporter(context, DeviceMedia.factory(context), catalog)
     private val asset by lazy { TestMedia.twoColourVideo(context) }
 
     private fun settings(

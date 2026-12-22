@@ -148,6 +148,20 @@ class ExportScreenTest {
     }
 
     @Test
+    fun offlineItemsAreWarnedAbout() {
+        show(videoReady.copy(offlineItems = 2))
+
+        compose.onNodeWithText("2 items can't be found", substring = true).assertExists()
+    }
+
+    @Test
+    fun withEverythingOnlineThereIsNoWarning() {
+        show(videoReady)
+
+        compose.onNodeWithText("can't be found", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun silentVideoHasNoAudioChoice() {
         show(videoReady.copy(video = videoReady.video!!.copy(audioKbps = emptyList())))
 

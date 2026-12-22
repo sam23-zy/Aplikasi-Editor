@@ -23,6 +23,7 @@ import com.frameflow.studio.core.testing.FakeMediaAccess
 import com.frameflow.studio.core.testing.FakeMediaProbe
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
+import com.frameflow.studio.core.testing.testMediaLocator
 import java.io.File
 import java.time.ZoneId
 import kotlin.test.assertEquals
@@ -53,6 +54,7 @@ class ExportManagerTest {
         ExportManager(
             projects = repository,
             access = access,
+            locator = testMediaLocator(folder.root),
             probe = probe,
             catalog = catalog,
             engine = engine,
@@ -154,7 +156,7 @@ class ExportManagerTest {
     }
 
     @Test
-    fun offlineClipsAreLeftOut() = runTest {
+    fun offlineClipsKeepTheirPlaceAsBlackAndSilence() = runTest {
         val id = repository.createProject(ProjectType.VIDEO, listOf(video("v1"), video("v2")), AppSettings(), name = "Trip")
         access.unreadable += "content://media/v2"
 
@@ -162,7 +164,7 @@ class ExportManagerTest {
 
         assertEquals(setOf("v2"), engine.videos.single().offline)
         val videoBps = ExportRules.videoBitrate(ResolutionPreset.P1080, 30, VideoCodec.H264, ExportQuality.RECOMMENDED, catalog)
-        assertEquals(ExportRules.estimateBytes(10_000_000, videoBps, 192_000), engine.askedBytes, "the offline clip is not in the file")
+        assertEquals(ExportRules.estimateBytes(20_000_000, videoBps, 192_000), engine.askedBytes, "the offline clip's time is in the file")
     }
 
     @Test

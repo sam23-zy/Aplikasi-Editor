@@ -53,4 +53,7 @@
     <string name="compress_too_small_message">Kompres membuat video sekecil 480p, dan video ini lebih kecil.</string>
     <string name="compress_cannot">Video ini tidak dapat dikompres</string>
     <string name="compress_back">Kembali</string>
+    <plurals name="export_offline_items">
+        <item quantity="other">%d item tidak ditemukan, jadi video berisi gambar hitam dan hening di tempatnya. Tautkan ulang di editor untuk menyertakannya.</item>
+    </plurals>
 </resources>

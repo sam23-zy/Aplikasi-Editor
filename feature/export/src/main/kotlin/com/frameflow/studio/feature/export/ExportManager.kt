@@ -12,7 +12,10 @@ import com.frameflow.studio.core.media.export.VideoExportSettings
 import com.frameflow.studio.core.media.gl.PixelSize
 import com.frameflow.studio.core.media.photo.PhotoExportException
 import com.frameflow.studio.core.media.photo.PhotoSpec
+import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.probe.MediaAccess
+import com.frameflow.studio.core.media.probe.offlineAssetIds
+import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.CanvasRules
@@ -63,6 +66,7 @@ interface ExportController {
 class ExportManager @Inject constructor(
     private val projects: ProjectRepository,
     private val access: MediaAccess,
+    private val locator: MediaLocator,
     private val probe: MediaProbe,
     private val catalog: EncoderCatalog,
     private val engine: ExportEngine,
@@ -125,7 +129,7 @@ class ExportManager @Inject constructor(
     private suspend fun prepare(job: ExportJob): Work = when (job) {
         is ExportJob.Video -> {
             val document = projects.document(job.projectId)
-            val offline = document.assets.filterNot { access.isReadable(it.uri) }.mapTo(mutableSetOf()) { it.id }
+            val offline = access.offlineAssetIds(document, locator)
             videoWork(document, offline, job.settings, ExportRules.fileName(document.name, clock.nowMillis(), ZoneId.systemDefault(), VIDEO_EXTENSION))
         }
         is ExportJob.Compress -> {
@@ -149,7 +153,8 @@ class ExportManager @Inject constructor(
 
     private fun videoWork(document: ProjectDocument, offline: Set<String>, settings: VideoExportSettings, displayName: String): Work =
         Work(
-            bytes = VideoChoices.estimateBytes(document, offline, settings, catalog),
+            // Offline media stays in the file as black and silence, so the whole length counts.
+            bytes = VideoChoices.estimateBytes(RenderPlanner.plan(document, offline), settings, catalog),
             displayName = displayName,
             mimeType = VIDEO_MIME_TYPE,
             kind = SavedKind.VIDEO,

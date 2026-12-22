@@ -1,5 +1,7 @@
 package com.frameflow.studio.core.testing
 
+import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.probe.MediaAccess
 import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.media.store.DeviceMedia
@@ -7,6 +9,7 @@ import com.frameflow.studio.core.media.store.MediaStoreSource
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -101,4 +104,14 @@ fun deviceMedia(
     dateTakenMillis = dateTakenMillis,
     bucketId = bucketId,
     bucketName = bucketName,
+)
+
+/** The app's own locator, finding media the app owns in folders under [root]. */
+fun testMediaLocator(root: File): MediaLocator = MediaLocator(
+    MediaDirectories(
+        projects = File(root, "projects"),
+        sounds = File(root, "sounds"),
+        fonts = File(root, "fonts"),
+        waveforms = File(root, "waveforms"),
+    ),
 )

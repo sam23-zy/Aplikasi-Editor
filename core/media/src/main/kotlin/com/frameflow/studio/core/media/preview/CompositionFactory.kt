@@ -1,9 +1,11 @@
 package com.frameflow.studio.core.media.preview
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.SpeedParameters
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
@@ -11,77 +13,137 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
+import com.frameflow.studio.core.media.audio.ClipGainProcessor
+import com.frameflow.studio.core.media.audio.GainCurve
 import com.frameflow.studio.core.media.color.LutSource
+import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
+import com.frameflow.studio.core.media.render.GapPiece
+import com.frameflow.studio.core.media.render.LayerRole
+import com.frameflow.studio.core.media.render.MediaPiece
+import com.frameflow.studio.core.media.render.Piece
+import com.frameflow.studio.core.media.render.RenderPlan
+import com.frameflow.studio.core.media.render.RenderPlanner
+import com.frameflow.studio.core.media.render.endUs
+import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
-import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ResolutionPreset
 import javax.inject.Inject
+import kotlin.math.roundToLong
 
 /**
- * Turns a project's main track into the Media3 [Composition] the preview plays and export
- * renders. Clips keep their trims; photos last as long as their clip; every clip is fitted into
- * the project's shape, at the size of the [RenderTarget].
+ * Turns a project's [RenderPlan] into the Media3 [Composition] the preview plays and export
+ * renders, so both always agree. The main track is one sequence of sound and picture, with gaps
+ * where media is offline, so every later clip keeps its time; each sound lane is a sequence of its
+ * own, mixed under it. Every picture is fitted into the project's shape at the size of the
+ * [RenderTarget].
  */
 // SpeedParameters is marked experimental; its behaviour is pinned by the emulator export tests.
 @OptIn(UnstableApi::class, ExperimentalApi::class)
-class CompositionFactory @Inject constructor(private val lutSource: LutSource) {
+class CompositionFactory @Inject constructor(
+    private val lutSource: LutSource,
+    private val locator: MediaLocator,
+) {
 
     /**
-     * The composition of [document] for [target], leaving out clips whose asset is in
-     * [offlineAssetIds]; null when nothing is left, so nothing is handed an empty composition.
+     * The composition of [document] for [target]: media in [offlineAssetIds] leaves gaps of its
+     * length and items in [excludedIds] are left out. Null when the main track has nothing to
+     * show, so nothing is handed an empty composition.
      */
-    fun build(document: ProjectDocument, offlineAssetIds: Set<String>, target: RenderTarget = RenderTarget.Preview): Composition? {
-        val track = document.timeline.mainTrack ?: return null
-        val frame = frameFor(document, target)
-        val items = track.clips
-            .sortedBy { it.startUs }
-            .mapNotNull { clip ->
-                val asset = document.asset(clip.assetId) ?: return@mapNotNull null
-                if (asset.id in offlineAssetIds) return@mapNotNull null
-                editedItem(clip, asset, frame)
-            }
-        if (items.isEmpty()) return null
+    fun build(
+        document: ProjectDocument,
+        offlineAssetIds: Set<String>,
+        target: RenderTarget = RenderTarget.Preview,
+        excludedIds: Set<String> = emptySet(),
+    ): Composition? = build(RenderPlanner.plan(document, offlineAssetIds, excludedIds), document.canvas, document.id, target)
+
+    /** The composition of [plan], a plan of project [projectId] whose canvas is [canvas]; see the other [build]. */
+    fun build(plan: RenderPlan, canvas: Canvas, projectId: String, target: RenderTarget = RenderTarget.Preview): Composition? {
+        if (plan.isEmpty) return null
+        val frame = frameFor(canvas, target)
+        // Until layers are composited, the main layer is the picture: clips entering by a transition cut in.
+        val main = plan.layers.first { it.role == LayerRole.MAIN }
+        val sequences = buildList {
+            add(sequence(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), main.pieces) { pictureItem(it, frame, projectId) })
+            plan.audio.forEach { lane -> add(sequence(setOf(C.TRACK_TYPE_AUDIO), lane.pieces) { soundItem(it, projectId) }) }
+        }
         // Effects work on SDR pictures: HDR clips are tone-mapped first, on the GPU, which the
-        // preview player supports too.
-        return Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items))
+        // preview player supports too. The last fit sizes the frames of gaps, which have no effects.
+        return Composition.Builder(sequences)
+            .setEffects(Effects(emptyList(), listOf(frame.fit())))
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
             .build()
     }
 
+    private fun sequence(trackTypes: Set<Int>, pieces: List<Piece>, item: (MediaPiece) -> EditedMediaItem): EditedMediaItemSequence {
+        val builder = EditedMediaItemSequence.Builder(trackTypes)
+        for (piece in pieces) {
+            when (piece) {
+                is GapPiece -> builder.addGap(piece.durationUs)
+                is MediaPiece -> builder.addItem(item(piece))
+            }
+        }
+        return builder.build()
+    }
+
     /**
-     * One clip: its trim, speed (pitch kept) and volume; for an export, video is first thinned to
-     * the frame rate; then its own picture effects (rotate, flip, crop), its colour, and the fit
-     * into the frame.
+     * A piece of the main track: its trim, speed (pitch kept) and sound; for an export, video is
+     * first thinned to the frame rate; then its own picture effects (rotate, flip, crop), its colour,
+     * and the fit into the frame. A photo lasts until its end on the millisecond grid, so photos
+     * never pull later clips early.
      */
-    private fun editedItem(clip: Clip, asset: MediaAsset, frame: Frame): EditedMediaItem? {
-        val mediaItem = MediaItem.Builder()
-            .setUri(asset.uri)
-            .setMediaId(clip.id)
-            .apply { asset.mimeType?.let(::setMimeType) }
+    private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String): EditedMediaItem {
+        val clip = piece.clip
         val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + frame.fit()
-        return when (asset.kind) {
-            MediaKind.IMAGE -> EditedMediaItem.Builder(mediaItem.setImageDurationMs(clip.durationUs / 1_000).build())
-                .setFrameRate(frame.frameRate)
-                .setEffects(Effects(emptyList(), pictureEffects))
-                .build()
-            MediaKind.VIDEO -> {
-                val trim = MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionUs(clip.sourceStartUs)
-                    .setEndPositionUs(clip.sourceEndUs)
-                    .build()
-                EditedMediaItem.Builder(mediaItem.setClippingConfiguration(trim).build())
-                    .setDurationUs(asset.durationUs)
-                    .setEffects(Effects(volumeProcessors(clip.volume), frame.thinning() + pictureEffects))
-                    .apply {
-                        if (clip.speed != 1f) setSpeed(SpeedParameters(ConstantSpeedProvider(clip.speed), true))
-                    }
+        return when (piece.asset.kind) {
+            MediaKind.IMAGE -> {
+                val durationMs = (msOf(piece.endUs) - msOf(piece.startUs)).coerceAtLeast(1)
+                EditedMediaItem.Builder(mediaItem(piece, projectId).setImageDurationMs(durationMs).build())
+                    .setFrameRate(frame.frameRate)
+                    .setEffects(Effects(emptyList(), pictureEffects))
                     .build()
             }
-            MediaKind.AUDIO -> null
+            else -> timed(piece, projectId)
+                .setEffects(Effects(gainOf(piece), frame.thinning() + pictureEffects))
+                .build()
         }
+    }
+
+    /** A piece of a sound lane: a sound file, or a video's sound without its picture. */
+    private fun soundItem(piece: MediaPiece, projectId: String): EditedMediaItem =
+        timed(piece, projectId)
+            .setRemoveVideo(true)
+            .setEffects(Effects(gainOf(piece), emptyList()))
+            .build()
+
+    /** [piece]'s media from its source start to its source end, at its clip's speed. */
+    private fun timed(piece: MediaPiece, projectId: String): EditedMediaItem.Builder {
+        val trim = MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionUs(piece.sourceStartUs)
+            .setEndPositionUs(piece.sourceEndUs)
+            .build()
+        return EditedMediaItem.Builder(mediaItem(piece, projectId).setClippingConfiguration(trim).build())
+            .setDurationUs(piece.asset.durationUs)
+            .apply {
+                val speed = piece.clip.speed
+                if (speed != 1f) setSpeed(SpeedParameters(ConstantSpeedProvider(speed), true))
+            }
+    }
+
+    private fun mediaItem(piece: MediaPiece, projectId: String): MediaItem.Builder =
+        MediaItem.Builder()
+            .setUri(locator.uriOf(piece.asset, projectId))
+            .setMediaId(piece.clip.id)
+            .apply { piece.asset.mimeType?.let(::setMimeType) }
+
+    /** The volume and fades of a piece with sound; silence when it is not heard. A piece with no sound has none. */
+    private fun gainOf(piece: MediaPiece): List<AudioProcessor> {
+        val asset = piece.asset
+        val hasSound = asset.kind == MediaKind.AUDIO || asset.kind == MediaKind.VIDEO && asset.hasAudio
+        if (!hasSound) return emptyList()
+        return listOf(ClipGainProcessor(GainCurve(if (piece.audible) piece.clip.volume else 0f, piece.gain)))
     }
 
     /** The clip's colour grade, unless it changes nothing. A look missing from this device is left out. */
@@ -89,10 +151,10 @@ class CompositionFactory @Inject constructor(private val lutSource: LutSource) {
         if (clip.grade.isIdentity) emptyList() else listOf(ColorGradeEffect(clip.grade, clip.grade.filter?.let(lutSource::lut)))
 
     /** The frame every clip is letterboxed into: the preview's at no more than [MAX_PREVIEW], or the export's. */
-    private fun frameFor(document: ProjectDocument, target: RenderTarget): Frame = when (target) {
+    private fun frameFor(canvas: Canvas, target: RenderTarget): Frame = when (target) {
         RenderTarget.Preview -> {
-            val preview = document.canvas.copy(resolution = minOf(document.canvas.resolution, MAX_PREVIEW))
-            Frame(preview.outputWidth, preview.outputHeight, document.canvas.frameRate, thins = false)
+            val preview = canvas.copy(resolution = minOf(canvas.resolution, MAX_PREVIEW))
+            Frame(preview.outputWidth, preview.outputHeight, canvas.frameRate, thins = false)
         }
         is RenderTarget.Export -> Frame(target.width, target.height, target.frameRate, thins = true)
     }
@@ -108,5 +170,8 @@ class CompositionFactory @Inject constructor(private val lutSource: LutSource) {
 
     private companion object {
         val MAX_PREVIEW = ResolutionPreset.P720
+
+        /** The nearest millisecond to [timeUs]. */
+        fun msOf(timeUs: Long): Long = (timeUs / 1_000.0).roundToLong()
     }
 }

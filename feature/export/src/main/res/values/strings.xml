@@ -53,4 +53,8 @@
     <string name="compress_too_small_message">Compress makes videos as small as 480p, and this one is smaller.</string>
     <string name="compress_cannot">This video can\'t be compressed</string>
     <string name="compress_back">Back</string>
+    <plurals name="export_offline_items">
+        <item quantity="one">%d item can\'t be found, so the video has black and silence in its place. Relink it in the editor to include it.</item>
+        <item quantity="other">%d items can\'t be found, so the video has black and silence in their place. Relink them in the editor to include them.</item>
+    </plurals>
 </resources>

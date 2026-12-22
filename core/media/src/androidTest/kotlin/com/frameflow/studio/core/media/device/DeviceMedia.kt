@@ -34,6 +34,12 @@ import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.files.MediaLocator
+import com.frameflow.studio.core.media.preview.CompositionFactory
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sqrt
 
 /** Renders compositions for real, as export will, and reads back what came out. */
@@ -55,6 +61,19 @@ internal object DeviceMedia {
         updatedAtMillis = 1,
     )
 
+    /** The app's composition factory, with media the app owns found under this test's files. */
+    fun factory(context: Context): CompositionFactory = CompositionFactory(
+        BuiltInLutSource(),
+        MediaLocator(
+            MediaDirectories(
+                projects = File(context.filesDir, "projects"),
+                sounds = File(context.filesDir, "sounds"),
+                fonts = File(context.filesDir, "fonts"),
+                waveforms = File(context.cacheDir, "waveforms"),
+            ),
+        ),
+    )
+
     /** The whole of [asset] as one clip. */
     fun wholeClip(asset: MediaAsset, id: String = "c1"): Clip =
         Clip(id = id, assetId = asset.id, startUs = 0, sourceStartUs = 0, sourceEndUs = asset.durationUs)
@@ -65,8 +84,7 @@ internal object DeviceMedia {
         return output
     }
 
-    /** Writes [composition] to [output] as H.264 video and AAC sound, on the main thread's looper. */
-    /** Renders [composition] into [output] as H.264 and AAC, at [videoBps] when given. */
+    /** Renders [composition] into [output] as H.264 and AAC, at [videoBps] when given, on the main thread's looper. */
     fun render(context: Context, composition: Composition, output: File, videoBps: Int? = null) {
         output.delete()
         val done = CountDownLatch(1)
@@ -173,6 +191,13 @@ internal object DeviceMedia {
 
     /** Loudness of the whole sound track: the root mean square of its samples, 0..1. */
     fun audioRms(file: File): Double {
+        val pcm = decodePcm(file)
+        check(pcm.mono.isNotEmpty()) { "The sound track decoded to nothing" }
+        return sqrt(pcm.squares / pcm.values)
+    }
+
+    /** The decoded sound of [file], its channels averaged into one, from the time of its first sample. */
+    fun decodePcm(file: File): Pcm {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -188,6 +213,10 @@ internal object DeviceMedia {
             decoder.start()
 
             val info = MediaCodec.BufferInfo()
+            var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var startUs: Long? = null
+            val mono = FloatList()
             var sumOfSquares = 0.0
             var count = 0L
             var inputDone = false
@@ -208,21 +237,30 @@ internal object DeviceMedia {
                     }
                 }
                 val index = decoder.dequeueOutputBuffer(info, 10_000)
+                if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    sampleRate = decoder.outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    channels = decoder.outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                }
                 if (index < 0) continue
                 val pcm = decoder.getOutputBuffer(index)!!
                 pcm.position(info.offset)
                 pcm.limit(info.offset + info.size)
                 val samples = pcm.slice().order(ByteOrder.nativeOrder()).asShortBuffer()
-                while (samples.hasRemaining()) {
-                    val sample = samples.get() / 32_768.0
-                    sumOfSquares += sample * sample
-                    count++
+                if (samples.hasRemaining() && startUs == null) startUs = info.presentationTimeUs
+                while (samples.remaining() >= channels) {
+                    var frame = 0.0
+                    repeat(channels) {
+                        val sample = samples.get() / 32_768.0
+                        sumOfSquares += sample * sample
+                        count++
+                        frame += sample
+                    }
+                    mono.add((frame / channels).toFloat())
                 }
                 decoder.releaseOutputBuffer(index, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }
-            check(count > 0) { "The sound track decoded to nothing" }
-            return sqrt(sumOfSquares / count)
+            return Pcm(sampleRate, startUs ?: 0L, mono.toArray(), sumOfSquares, count)
         } finally {
             codec?.let {
                 runCatching { it.stop() }
@@ -230,6 +268,44 @@ internal object DeviceMedia {
             }
             extractor.release()
         }
+    }
+
+    /**
+     * Sound decoded to one channel at [sampleRate], starting at [startUs]. [squares] and [values]
+     * sum over every channel before averaging, for loudness.
+     */
+    class Pcm(val sampleRate: Int, val startUs: Long, val mono: FloatArray, val squares: Double, val values: Long) {
+        /** The level of a tone at [hz] from [fromUs] until [toUs], 0..1 of full scale (Goertzel). */
+        fun toneLevel(hz: Double, fromUs: Long, toUs: Long): Double {
+            fun index(timeUs: Long) = ((timeUs - startUs) * sampleRate / 1_000_000).toInt().coerceIn(0, mono.size)
+            val from = index(fromUs)
+            val to = index(toUs).coerceAtLeast(from)
+            val n = to - from
+            if (n == 0) return 0.0
+            val k = 2 * cos(2 * PI * hz / sampleRate)
+            var s1 = 0.0
+            var s2 = 0.0
+            for (i in from until to) {
+                val s0 = mono[i] + k * s1 - s2
+                s2 = s1
+                s1 = s0
+            }
+            val power = (s1 * s1 + s2 * s2 - k * s1 * s2).coerceAtLeast(0.0)
+            return (2 * sqrt(power) / n).coerceIn(0.0, 1.0)
+        }
+    }
+
+    /** A growing list of floats, kept unboxed. */
+    private class FloatList {
+        private var values = FloatArray(1 shl 16)
+        private var size = 0
+
+        fun add(value: Float) {
+            if (size == values.size) values = values.copyOf(size * 2)
+            values[size++] = value
+        }
+
+        fun toArray(): FloatArray = values.copyOf(size)
     }
 
     /** Colour names for the test picture, loose enough for video compression. */

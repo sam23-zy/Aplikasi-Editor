@@ -3,6 +3,8 @@ package com.frameflow.studio.core.media.probe
 import android.content.Context
 import androidx.core.net.toUri
 import com.frameflow.studio.core.common.IoDispatcher
+import com.frameflow.studio.core.media.files.MediaLocator
+import com.frameflow.studio.core.model.ProjectDocument
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -14,6 +16,13 @@ import kotlinx.coroutines.withContext
 interface MediaAccess {
     suspend fun isReadable(uri: String): Boolean
 }
+
+/**
+ * The ids of [document]'s media that cannot be opened now, looked for where [locator] finds it:
+ * media the app owns lives in the app's own folders.
+ */
+suspend fun MediaAccess.offlineAssetIds(document: ProjectDocument, locator: MediaLocator): Set<String> =
+    document.assets.filterNot { isReadable(locator.uriOf(it, document.id)) }.mapTo(mutableSetOf()) { it.id }
 
 class AndroidMediaAccess @Inject constructor(
     @param:ApplicationContext private val context: Context,

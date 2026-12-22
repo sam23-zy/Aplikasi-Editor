@@ -13,10 +13,13 @@ class MediaLocator @Inject constructor(private val dirs: MediaDirectories) {
      * The URI a player or decoder opens for [asset] of project [projectId]: a `file://` URI for a
      * project file or a built-in sound, else the asset's own URI.
      */
-    fun uriOf(asset: MediaAsset, projectId: String): String {
-        OwnedMedia.projectFileName(asset.uri)?.let { return Uri.fromFile(File(mediaDir(projectId), it)).toString() }
-        OwnedMedia.soundId(asset.uri)?.let { return Uri.fromFile(SoundFiles.file(dirs.sounds, it)).toString() }
-        return asset.uri
+    fun uriOf(asset: MediaAsset, projectId: String): String = uriOf(asset.uri, projectId)
+
+    /** The URI to open for media stored in project [projectId] as [uri]; see the other [uriOf]. */
+    fun uriOf(uri: String, projectId: String): String {
+        OwnedMedia.projectFileName(uri)?.let { return Uri.fromFile(File(mediaDir(projectId), it)).toString() }
+        OwnedMedia.soundId(uri)?.let { return Uri.fromFile(SoundFiles.file(dirs.sounds, it)).toString() }
+        return uri
     }
 
     /** The folder of project [projectId]'s own media, made when missing. */

@@ -63,6 +63,9 @@ internal object TestMedia {
     @Volatile
     private var texture: MediaAsset? = null
 
+    private val solids = mutableMapOf<String, MediaAsset>()
+    private val tones = mutableMapOf<String, MediaAsset>()
+
     fun twoColourVideo(context: Context): MediaAsset = twoColours ?: synchronized(this) {
         twoColours ?: make(context, "two-colours", WIDTH, HEIGHT, ::writePicture, emptyList(), sourceBps = null).also { twoColours = it }
     }
@@ -74,6 +77,26 @@ internal object TestMedia {
     fun textureVideo(context: Context): MediaAsset = texture ?: synchronized(this) {
         texture ?: make(context, "texture", TEXTURE_WIDTH, TEXTURE_HEIGHT, ::writeTexture, listOf(turning()), TEXTURE_SOURCE_BPS)
             .also { texture = it }
+    }
+
+    /** A 320×240, 30 fps, 2 s video of one colour, [argb], with a half-scale tone at [toneHz]. */
+    fun solidVideo(context: Context, argb: Int, name: String, toneHz: Double = TONE_HZ): MediaAsset = synchronized(this) {
+        solids.getOrPut("$name-$toneHz") {
+            make(context, "solid-$name-${toneHz.roundToInt()}", WIDTH, HEIGHT, { writeSolid(it, argb) }, emptyList(), sourceBps = null, toneHz)
+        }
+    }
+
+    /** A sound file alone: a tone at [hz] for [seconds], at [amplitude] of full scale, read by the app's probe. */
+    fun toneAudio(context: Context, hz: Double, seconds: Double, amplitude: Double): MediaAsset = synchronized(this) {
+        val name = "tone-${hz.roundToInt()}-${(seconds * 1_000).roundToInt()}-${(amplitude * 100).roundToInt()}"
+        tones.getOrPut(name) {
+            val file = File(context.cacheDir, "device-test-$name.wav")
+            writeTone(file, hz, seconds, amplitude)
+            val probe = AndroidMediaProbe(context, IdGenerator { name }, Clock.System, Dispatchers.IO)
+            val asset = runBlocking { probe.probe(Uri.fromFile(file).toString()) }.getOrThrow()
+            check(asset.kind == MediaKind.AUDIO && asset.durationUs > 0) { "The test sound came out wrong: $asset" }
+            asset
+        }
     }
 
     /** The two-colour picture itself, as a photo for a photo clip. */
@@ -107,13 +130,14 @@ internal object TestMedia {
         draw: (File) -> Unit,
         effects: List<Effect>,
         sourceBps: Int?,
+        toneHz: Double = TONE_HZ,
     ): MediaAsset {
         val dir = File(context.cacheDir, "device-test-$name").apply {
             deleteRecursively()
             mkdirs()
         }
         val picture = File(dir, "$name.png").also(draw)
-        val tone = File(dir, "tone.wav").also(::writeTone)
+        val tone = File(dir, "tone.wav").also { writeTone(it, toneHz) }
         val video = File(dir, "$name.mp4")
 
         val image = EditedMediaItem.Builder(
@@ -138,6 +162,13 @@ internal object TestMedia {
             "The test video came out wrong: $asset"
         }
         return asset
+    }
+
+    private fun writeSolid(file: File, argb: Int) {
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(argb)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
     }
 
     private fun writePicture(file: File) {
@@ -165,13 +196,12 @@ internal object TestMedia {
         bitmap.recycle()
     }
 
-    /** 16-bit mono PCM in a WAV container. */
-    /** A 2 s, 1 kHz tone at half scale as a 16-bit mono WAV file. */
-    fun writeTone(file: File) {
-        val samples = (SAMPLE_RATE * DURATION_US / 1_000_000).toInt()
+    /** A tone as a 16-bit mono WAV file: by default 2 s at 1 kHz and half scale. */
+    fun writeTone(file: File, hz: Double = TONE_HZ, seconds: Double = DURATION_US / 1_000_000.0, amplitude: Double = 0.5) {
+        val samples = (SAMPLE_RATE * seconds).roundToInt()
         val pcm = ByteBuffer.allocate(samples * 2).order(ByteOrder.LITTLE_ENDIAN)
         repeat(samples) { i ->
-            pcm.putShort((0.5 * Short.MAX_VALUE * sin(2 * PI * TONE_HZ * i / SAMPLE_RATE)).roundToInt().toShort())
+            pcm.putShort((amplitude * Short.MAX_VALUE * sin(2 * PI * hz * i / SAMPLE_RATE)).roundToInt().toShort())
         }
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray()); putInt(36 + samples * 2); put("WAVE".toByteArray())

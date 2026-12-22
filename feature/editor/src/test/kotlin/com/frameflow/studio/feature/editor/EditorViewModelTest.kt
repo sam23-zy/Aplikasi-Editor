@@ -43,6 +43,7 @@ import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeLookLibrary
 import com.frameflow.studio.core.testing.FakeLookPictures
 import com.frameflow.studio.core.testing.FakeMediaAccess
+import com.frameflow.studio.core.testing.testMediaLocator
 import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
@@ -108,7 +109,8 @@ class EditorViewModelTest {
         repository = repository,
         tracker = recorder().tracker,
         access = access,
-        compositions = CompositionFactory(BuiltInLutSource()),
+        locator = testMediaLocator(tmp.root),
+        compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root)),
         playerFactory = { FakePreviewPlayer().also(players::add) },
         compute = main.dispatcher,
         photoPreviews = { FakePhotoPreview().also(photoPreviews::add) },
@@ -165,7 +167,7 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun unreadableMedia_isOfflineAndLeftOutOfThePreview() = runTest {
+    fun unreadableMedia_isOfflineAndAGapInThePreview() = runTest {
         access.unreadable += videoUri(2)
         repository.put(threeClips())
         val viewModel = viewModel()
@@ -173,12 +175,25 @@ class EditorViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(setOf("a2"), state.offlineAssetIds)
         assertEquals(listOf(false, true, false), state.clips.map { it.offline })
+        val items = player.compositions.last()!!.sequences.first().editedMediaItems
         assertEquals(listOf("c1", "c3"), player.compositions.last()!!.clipIds())
+        assertEquals(3_000_000L, items[1].durationUs, "the offline clip's gap")
+    }
 
-        viewModel.seekTo(8_000_000)
-        // The preview skips the offline clip, so c3 starts right after c1 there.
-        assertEquals(5_000_000L, player.seeks.last())
-        assertEquals(8_000_000L, viewModel.uiState.value.playheadUs)
+    @Test
+    fun onlyContentChangesRebuildThePreview() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+        val built = player.compositions.size
+
+        viewModel.seekTo(3_000_000)
+        viewModel.selectClip("c2")
+        viewModel.setTimelineZoom(120f)
+        viewModel.rename("Holiday")
+        assertEquals(built, player.compositions.size, "nothing that is heard or seen changed")
+
+        viewModel.setVolume("c2", 0.5f)
+        assertEquals(built + 1, player.compositions.size)
     }
 
     @Test
@@ -1207,23 +1222,22 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun offlineClips_keepTimelineTimeOnTheTimeline() = runTest {
+    fun playheadAndPlayerShareTimeWithOfflineClips() = runTest {
         access.unreadable += videoUri(2)
         repository.put(threeClips())
         val viewModel = viewModel()
 
         viewModel.seekTo(8_500_000)
-        assertEquals(5_500_000L, player.seeks.last())
+        assertEquals(8_500_000L, player.seeks.last())
         assertEquals(8_500_000L, viewModel.uiState.value.playheadUs)
 
-        // Playing on in the preview moves the playhead along c3.
+        // Playing on moves the playhead with the player, through the offline clip's gap too.
         player.state.value = player.state.value.copy(positionUs = 6_000_000)
-        assertEquals(9_000_000L, viewModel.uiState.value.playheadUs)
-
-        // Inside the offline clip the preview waits at the next clip; the playhead stays put.
-        viewModel.seekTo(6_000_000)
-        assertEquals(5_000_000L, player.seeks.last())
         assertEquals(6_000_000L, viewModel.uiState.value.playheadUs)
+
+        viewModel.seekTo(6_500_000)
+        assertEquals(6_500_000L, player.seeks.last())
+        assertEquals(6_500_000L, viewModel.uiState.value.playheadUs)
         assertEquals(10_000_000L, viewModel.uiState.value.durationUs)
     }
 
@@ -1294,7 +1308,9 @@ class EditorViewModelTest {
     private fun threeClips(editorState: EditorState = EditorState()) =
         project(video(1, seconds = 5), video(2, seconds = 3), video(3, seconds = 2), editorState = editorState)
 
-    private fun Composition.clipIds(): List<String> = sequences.single().editedMediaItems.map { it.mediaItem.mediaId }
+    /** The main track's clips the preview plays; gaps have no media. */
+    private fun Composition.clipIds(): List<String> =
+        sequences.first().editedMediaItems.filter { it.mediaItem.localConfiguration != null }.map { it.mediaItem.mediaId }
 
     private fun Composition.gradeEffectsOf(clipId: String): Int = sequences.single().editedMediaItems
         .single { it.mediaItem.mediaId == clipId }

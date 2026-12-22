@@ -1,7 +1,6 @@
 package com.frameflow.studio.core.media.preview
 
 import androidx.media3.common.C
-import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.Size
 import androidx.media3.effect.Crop
 import androidx.media3.effect.ScaleAndRotateTransformation
@@ -52,11 +51,5 @@ class ClipEffectsTest {
         assertEquals(2f, provider.getSpeed(0))
         assertEquals(2f, provider.getSpeed(5_000_000))
         assertEquals(C.TIME_UNSET, provider.getNextSpeedChangeTimeUs(0))
-    }
-
-    @Test
-    fun volumeProcessors_onlyWhenTheLevelChanges() {
-        assertEquals(emptyList<Any>(), volumeProcessors(1f))
-        assertTrue(volumeProcessors(0.5f).single() is GainProcessor)
     }
 }

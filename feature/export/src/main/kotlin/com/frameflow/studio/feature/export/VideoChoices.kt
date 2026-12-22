@@ -3,6 +3,8 @@ package com.frameflow.studio.feature.export
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.export.ExportRules
 import com.frameflow.studio.core.media.export.VideoExportSettings
+import com.frameflow.studio.core.media.render.RenderPlan
+import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
@@ -61,15 +63,19 @@ internal object VideoChoices {
     fun bitrates(choice: VideoExportSettings, catalog: EncoderCatalog): Map<ExportQuality, Int> =
         ExportQuality.entries.associateWith { ExportRules.videoBitrate(choice.copy(quality = it), catalog) }
 
-    /** How long the file runs: the main track's clips that can be read, as the export leaves out the offline ones. */
-    fun lengthUs(document: ProjectDocument, offlineAssetIds: Set<String>): Long =
-        document.timeline.mainTrack?.clips.orEmpty().filter { it.assetId !in offlineAssetIds }.sumOf { it.durationUs }
+    /**
+     * How long the file runs: the whole project, an offline clip kept as black and silence so later
+     * clips keep their time; 0 when no clip of the main track can be shown.
+     */
+    fun lengthUs(document: ProjectDocument, offlineAssetIds: Set<String>): Long = lengthUs(RenderPlanner.plan(document, offlineAssetIds))
+
+    fun lengthUs(plan: RenderPlan): Long = if (plan.isEmpty) 0 else plan.lengthUs
 
     /** The file's likely size in bytes for [settings]: sound counts only when the export has some. */
-    fun estimateBytes(document: ProjectDocument, offlineAssetIds: Set<String>, settings: VideoExportSettings, catalog: EncoderCatalog): Long {
+    fun estimateBytes(plan: RenderPlan, settings: VideoExportSettings, catalog: EncoderCatalog): Long {
         val videoBps = ExportRules.videoBitrate(settings, catalog)
-        val audioBps = if (ExportRules.hasSound(document, offlineAssetIds)) settings.audioKbps * BITS_PER_KILOBIT else 0
-        return ExportRules.estimateBytes(lengthUs(document, offlineAssetIds), videoBps, audioBps)
+        val audioBps = if (ExportRules.hasSound(plan)) settings.audioKbps * BITS_PER_KILOBIT else 0
+        return ExportRules.estimateBytes(lengthUs(plan), videoBps, audioBps)
     }
 
     /** [rate] first, then the lower rates from the highest, then the higher ones from the lowest. */

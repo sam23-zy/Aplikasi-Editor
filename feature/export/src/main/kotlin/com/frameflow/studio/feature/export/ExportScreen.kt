@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -178,6 +179,7 @@ private fun Sheet(state: ExportUiState, actions: ExportActions, onExport: () -> 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (state.offlineItems > 0) OfflineNote(state.offlineItems)
                 state.video?.let { VideoSheet(it, actions) }
                 state.photo?.let { PhotoSheet(it, actions) }
             }
@@ -191,6 +193,23 @@ private fun Sheet(state: ExportUiState, actions: ExportActions, onExport: () -> 
                 icon = FfIcons.Export,
             )
         }
+    }
+}
+
+/** Media that cannot be read is exported as black and silence, so everything after it keeps its time. */
+@Composable
+private fun OfflineNote(count: Int) {
+    Row(
+        modifier = Modifier.padding(horizontal = FrameflowTheme.spacing.screen, vertical = FrameflowTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm),
+        verticalAlignment = Alignment.Top,
+    ) {
+        FfIconImage(FfIcons.Warning, contentDescription = null, modifier = Modifier.size(18.dp), tint = FrameflowTheme.colors.textSecondary)
+        Text(
+            text = pluralStringResource(R.plurals.export_offline_items, count, count),
+            style = FrameflowTheme.typography.bodySmall,
+            color = FrameflowTheme.colors.textSecondary,
+        )
     }
 }
 

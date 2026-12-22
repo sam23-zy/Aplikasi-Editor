@@ -30,6 +30,8 @@ import kotlin.math.min
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.frameflow.studio.core.media.render.RenderPlanner
+import com.frameflow.studio.core.model.addAudio
 import org.junit.Test
 
 class ExportRulesTest {
@@ -202,16 +204,19 @@ class ExportRulesTest {
     }
 
     @Test
-    fun soundComesFromVideoClipsThatAreNotSilenced() {
+    fun soundComesFromAnythingThatIsHeard() {
         val loud = video("v1", hasAudio = true)
         val mute = video("v2", hasAudio = false)
         val photo = MediaAsset(id = "p1", uri = "content://p1", kind = MediaKind.IMAGE, displayName = "p1.jpg", width = 10, height = 10)
+        val song = MediaAsset(id = "s1", uri = "content://s1", kind = MediaKind.AUDIO, displayName = "s1.m4a", durationUs = 1_000_000, hasAudio = true)
+        fun heard(document: ProjectDocument, offline: Set<String> = emptySet()) = ExportRules.hasSound(RenderPlanner.plan(document, offline))
 
-        assertTrue(ExportRules.hasSound(document(loud to 1f)))
-        assertFalse(ExportRules.hasSound(document(loud to 0f)))
-        assertFalse(ExportRules.hasSound(document(mute to 1f, photo to 1f)))
-        assertTrue(ExportRules.hasSound(document(photo to 1f, loud to 0.2f)))
-        assertFalse(ExportRules.hasSound(document(loud to 1f), offlineAssetIds = setOf("v1")))
+        assertTrue(heard(document(loud to 1f)))
+        assertFalse(heard(document(loud to 0f)))
+        assertFalse(heard(document(mute to 1f, photo to 1f)))
+        assertTrue(heard(document(photo to 1f, loud to 0.2f)))
+        assertFalse(heard(document(loud to 1f), offline = setOf("v1")))
+        assertTrue(heard(document(photo to 1f).addAudio(song, atUs = 0, newId = "m1", newTrackId = { "a1" }, nowMillis = 2)), "music under a photo")
     }
 
     private fun at(iso: String) = Instant.parse(iso).toEpochMilli()

@@ -6,7 +6,11 @@ import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
 import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.probe.MediaAccess
+import com.frameflow.studio.core.media.probe.offlineAssetIds
+import com.frameflow.studio.core.media.render.RenderPlan
+import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.export.ExportRules
 import com.frameflow.studio.core.media.export.VideoExportSettings
@@ -47,6 +51,8 @@ internal data class ExportUiState(
     val photo: PhotoOptions? = null,
     /** Shown over the sheet: the export running, whatever it is, or this project's own result. */
     val export: ExportState = ExportState.Idle,
+    /** Clips and sounds whose media cannot be read: the file has black and silence in their place. */
+    val offlineItems: Int = 0,
 ) {
     enum class Status {
         LOADING,
@@ -106,6 +112,7 @@ internal class ExportViewModel @AssistedInject constructor(
     @Assisted private val projectId: String,
     private val projects: ProjectRepository,
     private val access: MediaAccess,
+    private val locator: MediaLocator,
     private val settings: SettingsRepository,
     private val catalog: EncoderCatalog,
     private val engine: ExportEngine,
@@ -118,8 +125,8 @@ internal class ExportViewModel @AssistedInject constructor(
         fun create(projectId: String): ExportViewModel
     }
 
-    /** The loaded project, with what cannot be read, for the video estimate. */
-    private class Source(val document: ProjectDocument, val offline: Set<String>)
+    /** The loaded project and what it renders, its offline media left as gaps, for the video estimate. */
+    private class Source(val document: ProjectDocument, val plan: RenderPlan)
 
     private var source: Source? = null
     private val sheet = MutableStateFlow(ExportUiState())
@@ -188,9 +195,11 @@ internal class ExportViewModel @AssistedInject constructor(
     }
 
     private suspend fun loadVideo(document: ProjectDocument, defaults: AppSettings) {
-        val offline = withContext(io) { document.assets.filterNot { access.isReadable(it.uri) }.mapTo(mutableSetOf()) { it.id } }
-        val loaded = Source(document, offline).also { source = it }
-        if (VideoChoices.lengthUs(document, offline) <= 0) {
+        val offline = withContext(io) { access.offlineAssetIds(document, locator) }
+        val loaded = Source(document, RenderPlanner.plan(document, offline)).also { source = it }
+        val offlineItems = document.timeline.clips.count { it.assetId in offline }
+        sheet.update { it.copy(offlineItems = offlineItems) }
+        if (VideoChoices.lengthUs(loaded.plan) <= 0) {
             sheet.update { it.copy(status = ExportUiState.Status.NOTHING_TO_EXPORT) }
             return
         }
@@ -228,9 +237,9 @@ internal class ExportViewModel @AssistedInject constructor(
             resolutions = VideoChoices.resolutions(aspect, choice, catalog),
             frameRates = VideoChoices.frameRates(aspect, choice, catalog),
             codecs = VideoChoices.codecs(aspect, choice, catalog),
-            audioKbps = if (ExportRules.hasSound(source.document, source.offline)) ExportRules.AUDIO_KBPS else emptyList(),
+            audioKbps = if (ExportRules.hasSound(source.plan)) ExportRules.AUDIO_KBPS else emptyList(),
             bitrates = VideoChoices.bitrates(choice, catalog),
-            estimatedBytes = VideoChoices.estimateBytes(source.document, source.offline, choice, catalog),
+            estimatedBytes = VideoChoices.estimateBytes(source.plan, choice, catalog),
         )
     }
 

@@ -1,6 +1,6 @@
 package com.frameflow.studio.core.media.preview
 
-import androidx.media3.common.audio.GainProcessor
+import androidx.media3.common.C
 import androidx.media3.common.util.Size
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
@@ -27,15 +27,35 @@ import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
 import org.junit.Assert.assertEquals
+import com.frameflow.studio.core.media.audio.ClipGainProcessor
+import com.frameflow.studio.core.media.audio.GainCurve
+import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.files.MediaLocator
+import com.frameflow.studio.core.media.render.GainRamp
+import com.frameflow.studio.core.model.addAudio
+import com.frameflow.studio.core.model.extractAudio
+import com.frameflow.studio.core.model.setClipFades
+import com.frameflow.studio.core.model.setTrackOff
+import java.io.File
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CompositionFactoryTest {
 
-    private val factory = CompositionFactory(BuiltInLutSource())
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val locator by lazy {
+        val root = folder.root
+        MediaLocator(MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms")))
+    }
+    private val factory by lazy { CompositionFactory(BuiltInLutSource(), locator) }
     private val video1 = video("v1", durationUs = 10_000_000)
     private val video2 = video("v2", durationUs = 8_000_000)
     private val photo = MediaAsset(
@@ -53,22 +73,101 @@ class CompositionFactoryTest {
     }
 
     @Test
-    fun offlineAssetsAreLeftOutOfThePreview() {
+    fun offlineClipsBecomeGapsSoLaterClipsKeepTheirTime() {
         val doc = document(
             assets = listOf(video1, video2),
             clips = listOf(clip("c1", video1, 0, 10_000_000), clip("c2", video2, 0, 8_000_000)),
         )
 
-        val composition = factory.build(doc, offlineAssetIds = setOf("v1"))!!
+        val (gap, later) = items(factory.build(doc, offlineAssetIds = setOf("v1"))!!)
 
-        assertEquals(listOf(video2.uri), items(composition).map { it.mediaItem.localConfiguration!!.uri.toString() })
+        assertTrue(gap.isGap)
+        assertEquals(10_000_000L, gap.durationUs)
+        assertEquals(video2.uri, later.uri)
     }
 
     @Test
-    fun documentWhoseClipsAreAllOfflineGivesNoComposition() {
+    fun allMainClipsOfflineGivesNoComposition() {
         val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+            .addAudio(music, atUs = 0, newId = "m1", newTrackId = { "a1" }, nowMillis = 2)
 
         assertNull(factory.build(doc, offlineAssetIds = setOf("v1")))
+    }
+
+    @Test
+    fun mainTrackIsOneSequenceWithSoundAndPicture_fittedAgainAtTheEndForGaps() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+
+        val composition = factory.build(doc, emptySet())!!
+
+        assertEquals(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), composition.sequences.single().trackTypes)
+        val fit = composition.effects.videoEffects.single() as Presentation
+        assertEquals(Size(720, 1280), fit.configure(16, 16))
+    }
+
+    @Test
+    fun musicLaneIsAnAudioOnlySequence() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+            .addAudio(music, atUs = 2_000_000, newId = "m1", newTrackId = { "a1" }, nowMillis = 2)
+
+        val composition = factory.build(doc, emptySet())!!
+
+        assertEquals(2, composition.sequences.size)
+        val lane = composition.sequences[1]
+        assertEquals(setOf(C.TRACK_TYPE_AUDIO), lane.trackTypes)
+        val (gap, song) = lane.editedMediaItems
+        assertTrue(gap.isGap)
+        assertEquals(2_000_000L, gap.durationUs)
+        assertEquals(music.uri, song.uri)
+        assertEquals(0L, song.mediaItem.clippingConfiguration.startPositionUs)
+        assertEquals(8_000_000L, song.mediaItem.clippingConfiguration.endPositionUs)
+        assertEquals(20_000_000L, song.durationUs)
+    }
+
+    @Test
+    fun extractedSoundRemovesTheVideo() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+            .extractAudio("c1", newId = "s1", newTrackId = { "a1" }, nowMillis = 2)
+
+        val composition = factory.build(doc, emptySet())!!
+
+        val picture = items(composition).single()
+        assertEquals(0f, picture.gain().volume)
+        val sound = composition.sequences[1].editedMediaItems.single()
+        assertEquals(video1.uri, sound.uri)
+        assertTrue(sound.removeVideo)
+        assertFalse(sound.removeAudio)
+        assertEquals(1f, sound.gain().volume)
+    }
+
+    @Test
+    fun mutedMainTrackGetsZeroGain() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+            .let { it.setTrackOff(it.timeline.mainTrack!!.id, off = true, nowMillis = 2) }
+
+        assertEquals(0f, items(factory.build(doc, emptySet())!!).single().gain().volume)
+    }
+
+    @Test
+    fun fadesBecomeAGainCurve() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000).copy(volume = 0.8f)))
+            .setClipFades("c1", fadeInUs = 1_000_000, fadeOutUs = 2_000_000, nowMillis = 2)
+
+        val curve = items(factory.build(doc, emptySet())!!).single().gain()
+
+        assertEquals(0.8f, curve.volume)
+        assertEquals(listOf(GainRamp(0, 1_000_000, rising = true), GainRamp(8_000_000, 2_000_000, rising = false)), curve.ramps)
+    }
+
+    @Test
+    fun ownedMediaPlaysFromItsFile() {
+        val recording = music.copy(id = "r1", uri = "ff-project:rec-1.m4a")
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+            .addAudio(recording, atUs = 0, newId = "m1", newTrackId = { "a1" }, nowMillis = 2)
+
+        val sound = factory.build(doc, emptySet())!!.sequences[1].editedMediaItems.first()
+
+        assertEquals(File(folder.root, "projects/p/media/rec-1.m4a").toURI().path, sound.mediaItem.localConfiguration!!.uri.path)
     }
 
     @Test
@@ -126,16 +225,24 @@ class CompositionFactoryTest {
     }
 
     @Test
-    fun build_addsGainOnlyWhenVolumeIsNotOne() {
+    fun everyPieceWithSoundGetsItsGain_andSilentOnesNone() {
+        val silent = video("v3", durationUs = 4_000_000).copy(hasAudio = false)
         val doc = document(
-            assets = listOf(video1, video2),
-            clips = listOf(clip("c1", video1, 0, 10_000_000).copy(volume = 0.5f), clip("c2", video2, 0, 8_000_000)),
+            assets = listOf(video1, video2, silent, photo),
+            clips = listOf(
+                clip("c1", video1, 0, 10_000_000).copy(volume = 0.5f),
+                clip("c2", video2, 0, 8_000_000),
+                clip("c3", silent, 0, 4_000_000),
+                clip("c4", photo, 0, 3_000_000),
+            ),
         )
 
-        val (quiet, normal) = items(factory.build(doc, emptySet())!!)
+        val (quiet, normal, mute, still) = items(factory.build(doc, emptySet())!!)
 
-        assertTrue(quiet.effects.audioProcessors.single() is GainProcessor)
-        assertEquals(0, normal.effects.audioProcessors.size)
+        assertEquals(0.5f, quiet.gain().volume)
+        assertEquals(GainCurve(1f, emptyList()), normal.gain())
+        assertTrue(mute.effects.audioProcessors.isEmpty())
+        assertTrue(still.effects.audioProcessors.isEmpty())
     }
 
     @Test
@@ -179,7 +286,7 @@ class CompositionFactoryTest {
 
     @Test
     fun missingLutStillGrades() {
-        val noLooks = CompositionFactory { null }
+        val noLooks = CompositionFactory({ null }, locator)
         val grade = ColorGrade(adjustments = Adjustments(contrast = 0.4f), filter = FilterChoice.lut("gone"))
         val doc = document(assets = listOf(photo), clips = listOf(clip("c1", photo, 0, 3_000_000).copy(grade = grade)))
 
@@ -245,7 +352,22 @@ class CompositionFactoryTest {
     }
 
     private fun items(composition: androidx.media3.transformer.Composition): List<EditedMediaItem> =
-        composition.sequences.single().editedMediaItems
+        composition.sequences.first().editedMediaItems
+
+    private val EditedMediaItem.isGap: Boolean get() = mediaItem.localConfiguration == null
+
+    private val EditedMediaItem.uri: String get() = mediaItem.localConfiguration!!.uri.toString()
+
+    private fun EditedMediaItem.gain() = (effects.audioProcessors.single() as ClipGainProcessor).curve
+
+    private val music = MediaAsset(
+        id = "s1",
+        uri = "content://media/external/audio/media/1",
+        kind = MediaKind.AUDIO,
+        displayName = "song.m4a",
+        durationUs = 20_000_000,
+        hasAudio = true,
+    )
 
     private fun video(id: String, durationUs: Long) = MediaAsset(
         id = id,

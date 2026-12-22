@@ -28,6 +28,7 @@ import com.frameflow.studio.core.model.VideoCodec
 import com.frameflow.studio.core.model.VideoCodec.H264
 import com.frameflow.studio.core.model.VideoCodec.H265
 import com.frameflow.studio.core.testing.FakeMediaAccess
+import com.frameflow.studio.core.testing.testMediaLocator
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
@@ -95,9 +96,9 @@ class ExportViewModelTest {
         val catalog = FakeCatalog()
         val viewModel = viewModel(id, catalog)
 
-        // 10 s: the offline clip is left out of the file.
+        // 15 s: the offline clip stays in the file as black and silence, so later clips keep their time.
         fun expected(quality: ExportQuality, audioKbps: Int) =
-            ExportRules.estimateBytes(10_000_000, ExportRules.videoBitrate(P1080, 30, H264, quality, catalog), audioKbps * 1000)
+            ExportRules.estimateBytes(15_000_000, ExportRules.videoBitrate(P1080, 30, H264, quality, catalog), audioKbps * 1000)
 
         assertEquals(expected(ExportQuality.RECOMMENDED, 192), viewModel.uiState.value.video!!.estimatedBytes)
 
@@ -107,6 +108,17 @@ class ExportViewModelTest {
         val video = viewModel.uiState.value.video!!
         assertEquals(expected(ExportQuality.SMALLER, 320), video.estimatedBytes)
         assertEquals(ExportQuality.entries.associateWith { ExportRules.videoBitrate(P1080, 30, H264, it, catalog) }, video.bitrates)
+    }
+
+    @Test
+    fun offlineItemsAreCountedForTheWarning() = runTest {
+        val id = projects.createProject(ProjectType.VIDEO, listOf(video("v1"), video("v2"), video("v3")), PROJECT, name = "Trip")
+        assertEquals(0, viewModel(id).uiState.value.offlineItems)
+
+        access.unreadable += "content://media/v2"
+        access.unreadable += "content://media/v3"
+
+        assertEquals(2, viewModel(id).uiState.value.offlineItems)
     }
 
     @Test
@@ -212,6 +224,7 @@ class ExportViewModelTest {
         projectId = id,
         projects = projects,
         access = access,
+        locator = testMediaLocator(folder.root),
         settings = settings,
         catalog = catalog,
         engine = engine,

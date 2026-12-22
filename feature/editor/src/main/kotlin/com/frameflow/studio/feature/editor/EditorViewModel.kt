@@ -29,7 +29,10 @@ import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayer
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
 import com.frameflow.studio.core.media.preview.PreviewState
+import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.probe.MediaAccess
+import com.frameflow.studio.core.media.render.RenderPlan
+import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
@@ -235,8 +238,8 @@ sealed interface EditorMessage {
  * undo step, and then through the project's [ProjectSession], which saves it; the playhead, the
  * selected clip and the timeline zoom are saved with the project so it reopens where it was left.
  *
- * The playhead is in timeline time. The preview leaves out clips whose media is offline, so the
- * player's own position is converted both ways ([previewTimeOf], [timelineTimeOf]).
+ * The preview plays the timeline as it is, media that is offline leaving gaps of its length, so
+ * the player's position is the playhead's. It is rebuilt only when what it renders changes.
  */
 @HiltViewModel(assistedFactory = EditorViewModel.Factory::class)
 class EditorViewModel @AssistedInject constructor(
@@ -245,6 +248,7 @@ class EditorViewModel @AssistedInject constructor(
     private val repository: ProjectRepository,
     private val tracker: SessionTracker,
     private val access: MediaAccess,
+    private val locator: MediaLocator,
     private val compositions: CompositionFactory,
     private val playerFactory: PreviewPlayerFactory,
     @param:DefaultDispatcher private val compute: CoroutineDispatcher,
@@ -328,7 +332,7 @@ class EditorViewModel @AssistedInject constructor(
         val document = session.document.value
         val target = positionUs.coerceIn(0, document.durationUs)
         session.updateEditorState { it.copy(playheadUs = target) }
-        _previewPlayer.value?.seekTo(previewTimeOf(target, document, offlineIds(document, readable.value)))
+        _previewPlayer.value?.seekTo(target)
     }
 
     /** The timeline is being dragged: playback pauses and the preview follows the finger. */
@@ -646,11 +650,13 @@ class EditorViewModel @AssistedInject constructor(
         if (player != null) {
             viewModelScope.launch { player.state.collect { onPreviewState(opened, it) } }
             viewModelScope.launch {
-                combine(opened.document, readable, ::playable)
+                combine(opened.document, readable, ::renderInputs)
                     .filterNotNull()
                     .distinctUntilChanged()
+                    .map { it.playable() }
+                    .distinctUntilChanged()
                     // A newer project state replaces a composition still being built.
-                    .collectLatest { load(player, opened, it.offline) }
+                    .collectLatest { load(player, opened, it) }
             }
         }
     }
@@ -680,7 +686,7 @@ class EditorViewModel @AssistedInject constructor(
         val pending = if (recheck) uris else uris - readable.value.keys
         if (pending.isEmpty()) return
         val results = coroutineScope {
-            pending.map { uri -> async { uri to access.isReadable(uri) } }.awaitAll()
+            pending.map { uri -> async { uri to access.isReadable(locator.uriOf(uri, route.projectId)) } }.awaitAll()
         }
         readable.update { it + results }
     }
@@ -879,12 +885,10 @@ class EditorViewModel @AssistedInject constructor(
         // Only a ready player knows where it is; before that it reports zero.
         if (!preview.ready) return
         val document = session.document.value
-        val offline = offlineIds(document, readable.value)
-        val playheadUs = document.editorState.playheadUs
         // The player counts whole milliseconds, so a playhead on an exact frame is left alone.
-        if (abs(preview.positionUs - previewTimeOf(playheadUs, document, offline)) < PLAYER_STEP_US) return
-        val timelineUs = timelineTimeOf(preview.positionUs, document, offline)
-        session.updateEditorState { it.copy(playheadUs = timelineUs) }
+        if (abs(preview.positionUs - document.editorState.playheadUs) < PLAYER_STEP_US) return
+        val playheadUs = preview.positionUs.coerceIn(0, document.durationUs)
+        session.updateEditorState { it.copy(playheadUs = playheadUs) }
     }
 
     private fun keepPlayhead(session: ProjectSession) {
@@ -897,26 +901,31 @@ class EditorViewModel @AssistedInject constructor(
      * built off the main thread (its looks may be read from files) and handed over on it.
      */
     @OptIn(UnstableApi::class)
-    private suspend fun load(player: PreviewPlayer, session: ProjectSession, offline: Set<String>) {
-        val document = session.document.value
-        val composition = withContext(compute) { compositions.build(document, offline) }
-        // The playhead may have moved while it was built; the clips have not, or this load would be cancelled.
-        val startUs = previewTimeOf(session.document.value.editorState.playheadUs, document, offline)
-        player.setComposition(composition, if (composition == null) 0 else startUs)
+    private suspend fun load(player: PreviewPlayer, session: ProjectSession, playable: Playable) {
+        val composition = withContext(compute) { compositions.build(playable.plan, playable.canvas, route.projectId) }
+        // The playhead may have moved while it was built; what it renders has not, or this load would be cancelled.
+        player.setComposition(composition, if (composition == null) 0 else session.document.value.editorState.playheadUs)
     }
 
-    /** What the preview depends on; null until every asset's availability is known. */
-    private fun playable(document: ProjectDocument, readable: Map<String, Boolean>): Playable? {
+    /** What the preview is worked out from; null until every asset's availability is known. */
+    private fun renderInputs(document: ProjectDocument, readable: Map<String, Boolean>): RenderInputs? {
         if (document.assets.any { it.uri !in readable }) return null
-        return Playable(document.timeline, document.assets, document.canvas, offlineIds(document, readable))
+        return RenderInputs(document, offlineIds(document, readable))
     }
 
-    private data class Playable(
-        val timeline: Timeline,
-        val assets: List<MediaAsset>,
-        val canvas: Canvas,
-        val offline: Set<String>,
-    )
+    /** Compared by its content only, so a new playhead, selection, zoom or name is not a new preview. */
+    private class RenderInputs(val document: ProjectDocument, val offline: Set<String>) {
+        private val key = listOf(document.timeline, document.assets, document.canvas, offline)
+
+        fun playable() = Playable(RenderPlanner.plan(document, offline), document.canvas)
+
+        override fun equals(other: Any?): Boolean = other is RenderInputs && other.key == key
+
+        override fun hashCode(): Int = key.hashCode()
+    }
+
+    /** What the preview shows and plays: equal plans need no new composition. */
+    private data class Playable(val plan: RenderPlan, val canvas: Canvas)
 
     /** A panel open for [clipId] (null: for the project). */
     private data class OpenPanel(val tool: EditorTool, val clipId: String?, val frameUs: Long = 0) {
@@ -994,38 +1003,6 @@ private fun splitTarget(document: ProjectDocument, offline: Set<String>): String
         ?: document.timeline.mainTrack?.clips?.firstOrNull { playheadUs >= it.startUs && playheadUs < it.endUs }
         ?: return null
     return clip.id.takeIf { clip.assetId !in offline && document.canSplit(clip.id, playheadUs) }
-}
-
-/** Main-track clips in timeline order, with whether the preview plays them (offline media and missing assets are left out). */
-private fun timelineClips(document: ProjectDocument, offline: Set<String>): List<Pair<Clip, Boolean>> =
-    document.timeline.mainTrack?.clips.orEmpty()
-        .sortedBy { it.startUs }
-        .map { clip ->
-            val asset = document.asset(clip.assetId)
-            clip to (asset != null && asset.isVisual && asset.id !in offline)
-        }
-
-/** Where timeline time [timelineUs] is in the preview; inside a clip the preview leaves out, where the next played clip starts. */
-internal fun previewTimeOf(timelineUs: Long, document: ProjectDocument, offline: Set<String>): Long {
-    var playedUs = 0L
-    for ((clip, plays) in timelineClips(document, offline)) {
-        if (timelineUs < clip.endUs) return if (plays) playedUs + (timelineUs - clip.startUs).coerceAtLeast(0) else playedUs
-        if (plays) playedUs += clip.durationUs
-    }
-    return playedUs
-}
-
-/** Where preview time [previewUs] is on the timeline. */
-internal fun timelineTimeOf(previewUs: Long, document: ProjectDocument, offline: Set<String>): Long {
-    var playedUs = 0L
-    var endUs = 0L
-    for ((clip, plays) in timelineClips(document, offline)) {
-        if (!plays) continue
-        if (previewUs < playedUs + clip.durationUs) return clip.startUs + (previewUs - playedUs).coerceAtLeast(0)
-        playedUs += clip.durationUs
-        endUs = clip.endUs
-    }
-    return endUs
 }
 
 /** The photo editor for [document], a photo project; the photo is drawn only while it can be opened. */

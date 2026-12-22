@@ -5,8 +5,6 @@ import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.media.device.DeviceMedia.colourAt
-import com.frameflow.studio.core.media.color.BuiltInLutSource
-import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ColorGrade
@@ -108,7 +106,7 @@ class CompositionDeviceTest {
         DeviceMedia.frameAt(export(DeviceMedia.project(asset, listOf(whole.copy(transform = transform)))), 500_000)
 
     private fun export(document: ProjectDocument): File =
-        DeviceMedia.export(context, checkNotNull(CompositionFactory(BuiltInLutSource()).build(document, offlineAssetIds = emptySet())))
+        DeviceMedia.export(context, checkNotNull(DeviceMedia.factory(context).build(document, offlineAssetIds = emptySet())))
 
     private fun assertLength(expectedUs: Long, toleranceUs: Long, file: File) {
         val actualUs = DeviceMedia.durationUs(file)

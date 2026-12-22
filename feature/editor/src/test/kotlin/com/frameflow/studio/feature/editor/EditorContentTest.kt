@@ -189,6 +189,20 @@ class EditorContentTest {
     }
 
     @Test
+    fun aPreviewThatCannotPlayItsLayers_saysTheExportStillHasThem() {
+        show(ready.copy(clips = listOf(clip(1, 5)), preview = PreviewState(failed = true, layered = true)))
+
+        compose.onNodeWithText("This phone can't preview these layers together. The export still includes them.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPreviewThatFailsWithOneLayer_saysTheMediaCannotPlay() {
+        show(ready.copy(clips = listOf(clip(1, 5)), preview = PreviewState(failed = true)))
+
+        compose.onNodeWithText("This media can't be played").assertIsDisplayed()
+    }
+
+    @Test
     fun theTimelinePlayhead_canBeSetWithoutDragging() {
         show(ready)
 

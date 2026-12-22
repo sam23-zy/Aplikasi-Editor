@@ -39,6 +39,12 @@ object TransitionMotion {
         return ((timeUs - window.startUs).toDouble() / window.durationUs).toFloat().coerceIn(0f, 1f)
     }
 
+    /** How a piece taking part in [window] looks at timeline time [timeUs]; before the window it is untouched. */
+    fun look(window: TransitionWindow, timeUs: Long): LayerLook {
+        val p = progress(window, timeUs)
+        return if (window.incoming) incoming(window.kind, p) else outgoing(window.kind, p)
+    }
+
     /** The clip coming in, [p] of the way through; fully in at 1. */
     fun incoming(kind: TransitionKind, p: Float): LayerLook {
         val e = ease(p)

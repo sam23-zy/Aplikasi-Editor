@@ -21,6 +21,7 @@
     <string name="editor_media_offline">Media offline</string>
     <string name="editor_media_offline_message">Ganti klip yang hilang untuk memutarnya.</string>
     <string name="editor_cannot_play">Media ini tidak dapat diputar</string>
+    <string name="editor_cannot_play_layers">Ponsel ini tidak dapat menampilkan lapisan ini bersamaan. Ekspor tetap menyertakannya.</string>
     <string name="editor_clip_description">Klip %1$d, %2$s</string>
     <string name="editor_clip_description_offline">Klip %1$d, %2$s, offline</string>
     <string name="editor_relink">Ganti</string>

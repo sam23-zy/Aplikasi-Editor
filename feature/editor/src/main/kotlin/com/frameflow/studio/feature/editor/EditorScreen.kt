@@ -51,6 +51,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import com.frameflow.studio.core.data.looks.LookLibrary
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.designsystem.component.FfButton
@@ -94,6 +96,8 @@ internal fun EditorScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
+    // The preview makes a new player when the picture layers change; the surface follows it.
+    val player by (preview?.player ?: NoPlayer).collectAsStateWithLifecycle()
     val photoPreview by viewModel.photoPreview.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -157,8 +161,11 @@ internal fun EditorScreen(
             onExport = { exportProject() },
         )
     }
-    EditorContent(state = state, player = preview?.player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
+    EditorContent(state = state, player = player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
 }
+
+/** What the surface shows before there is a preview: nothing. */
+private val NoPlayer: StateFlow<Player?> = MutableStateFlow(null)
 
 /** Everything the workspace can ask for: edits go to the view model, Back and the gallery to navigation. */
 internal interface EditorActions {

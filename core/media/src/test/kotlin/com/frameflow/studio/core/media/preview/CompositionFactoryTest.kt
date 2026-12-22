@@ -36,6 +36,15 @@ import com.frameflow.studio.core.model.addAudio
 import com.frameflow.studio.core.model.extractAudio
 import com.frameflow.studio.core.model.setClipFades
 import com.frameflow.studio.core.model.setTrackOff
+import com.frameflow.studio.core.model.setTransition
+import com.frameflow.studio.core.model.Transition
+import com.frameflow.studio.core.model.TransitionKind
+import com.frameflow.studio.core.media.render.GlitchEffect
+import com.frameflow.studio.core.media.render.LayerCompositorSettings
+import com.frameflow.studio.core.media.render.LayerFinishEffect
+import com.frameflow.studio.core.media.render.TransitionBlurEffect
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.VideoCompositorSettings
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -103,6 +112,69 @@ class CompositionFactoryTest {
         assertEquals(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), composition.sequences.single().trackTypes)
         val fit = composition.effects.videoEffects.single() as Presentation
         assertEquals(Size(720, 1280), fit.configure(16, 16))
+    }
+
+    @Test
+    fun transitionGivesClockThenLayersThenAudio() {
+        val doc = joined(TransitionKind.DISSOLVE).addAudio(music, atUs = 0, newId = "m1", newTrackId = { "a1" }, nowMillis = 2)
+
+        val composition = factory.build(doc, emptySet())!!
+
+        val audioAndVideo = setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO)
+        assertEquals(
+            listOf(setOf(C.TRACK_TYPE_VIDEO), audioAndVideo, audioAndVideo, setOf(C.TRACK_TYPE_AUDIO)),
+            composition.sequences.map { it.trackTypes },
+        )
+        val clock = composition.sequences[0].editedMediaItems.single()
+        val picture = clock.mediaItem.localConfiguration!!
+        assertTrue(picture.uri.toString().startsWith("data:image/png;base64,"))
+        assertEquals(MimeTypes.IMAGE_PNG, picture.mimeType)
+        assertEquals(17_000L, picture.imageDurationMs)
+        assertEquals(30, clock.frameRate)
+        // The transition layer holds the head of c2 between gaps; the main track both clips.
+        assertEquals(listOf("c2"), composition.sequences[1].editedMediaItems.filterNot { it.isGap }.map { it.mediaItem.mediaId })
+        assertEquals(listOf("c1", "c2"), composition.sequences[2].editedMediaItems.filterNot { it.isGap }.map { it.mediaItem.mediaId })
+        assertTrue(composition.videoCompositorSettings is LayerCompositorSettings)
+    }
+
+    @Test
+    fun oneLayerHasNoClock() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+            .addAudio(music, atUs = 0, newId = "m1", newTrackId = { "a1" }, nowMillis = 2)
+
+        val composition = factory.build(doc, emptySet())!!
+
+        assertEquals(listOf(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), setOf(C.TRACK_TYPE_AUDIO)), composition.sequences.map { it.trackTypes })
+        assertSame(VideoCompositorSettings.DEFAULT, composition.videoCompositorSettings)
+    }
+
+    @Test
+    fun transitionPartsAreFinishedAfterTheFit() {
+        val composition = factory.build(joined(TransitionKind.BLUR), emptySet())!!
+
+        val head = composition.sequences[1].editedMediaItems.single { !it.isGap }
+        val (outgoing, rest) = composition.sequences[2].editedMediaItems
+        assertEquals(
+            listOf(Presentation::class, TransitionBlurEffect::class, LayerFinishEffect::class),
+            head.effects.videoEffects.takeLast(3).map { it::class },
+        )
+        assertEquals(
+            listOf(Presentation::class, TransitionBlurEffect::class, LayerFinishEffect::class),
+            outgoing.effects.videoEffects.takeLast(3).map { it::class },
+        )
+        // After its transition in, the rest of c2 is an ordinary clip.
+        assertTrue(rest.effects.videoEffects.last() is Presentation)
+    }
+
+    @Test
+    fun glitchIsDrawnBeforeTheFinish() {
+        val composition = factory.build(joined(TransitionKind.GLITCH), emptySet())!!
+
+        val head = composition.sequences[1].editedMediaItems.single { !it.isGap }
+        assertEquals(
+            listOf(Presentation::class, GlitchEffect::class, LayerFinishEffect::class),
+            head.effects.videoEffects.takeLast(3).map { it::class },
+        )
     }
 
     @Test
@@ -350,6 +422,11 @@ class CompositionFactoryTest {
         assertEquals(Size(720, 1280), effects.filterIsInstance<Presentation>().single().configure(1920, 1080))
         assertEquals(effects.size, items(factory.build(doc, emptySet(), RenderTarget.Preview)!!).single().effects.videoEffects.size)
     }
+
+    /** c1 (10 s) then c2 (8 s), joined by a 1 s transition of [kind]: 17 s in all. */
+    private fun joined(kind: TransitionKind): ProjectDocument =
+        document(assets = listOf(video1, video2), clips = listOf(clip("c1", video1, 0, 10_000_000), clip("c2", video2, 0, 8_000_000)))
+            .setTransition("c2", Transition(kind, 1_000_000), nowMillis = 2)
 
     private fun items(composition: androidx.media3.transformer.Composition): List<EditedMediaItem> =
         composition.sequences.first().editedMediaItems

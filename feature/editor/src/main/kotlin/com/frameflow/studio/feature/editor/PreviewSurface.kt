@@ -113,6 +113,8 @@ internal fun PreviewSurface(
                         title = stringResource(R.string.editor_media_offline),
                         message = stringResource(R.string.editor_media_offline_message),
                     )
+                    // Some phones cannot decode and stack several layers at once; the export renders them apart.
+                    preview.failed && preview.layered -> StageMessage(title = stringResource(R.string.editor_cannot_play_layers), message = null)
                     preview.failed -> StageMessage(title = stringResource(R.string.editor_cannot_play), message = null)
                 }
                 if (!fullScreen && canPlay) {

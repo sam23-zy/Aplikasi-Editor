@@ -1,12 +1,14 @@
 package com.frameflow.studio.core.media.device
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.media3.common.Player
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.CompositionPlayer
@@ -16,6 +18,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.media.preview.ProjectPreviewPlayer
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.ProjectDocument
+import com.frameflow.studio.core.model.Transition
+import com.frameflow.studio.core.model.TransitionKind
+import com.frameflow.studio.core.model.setTransition
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -66,14 +72,40 @@ class PreviewDeviceTest {
         assertTrue("2x lasted ${state.durationUs} µs", abs(state.durationUs - asset.durationUs / 2) <= 100_000)
     }
 
-    private fun start(clip: Clip): ProjectPreviewPlayer {
-        val composition = checkNotNull(DeviceMedia.factory(context).build(DeviceMedia.project(asset, listOf(clip)), emptySet()))
+    @Test
+    fun layeredCompositionPlaysToTheEnd() {
+        val red = TestMedia.solidVideo(context, Color.RED, "red")
+        val blue = TestMedia.solidVideo(context, Color.BLUE, "blue", toneHz = 440.0)
+        val clips = listOf(DeviceMedia.wholeClip(red, "c1"), DeviceMedia.wholeClip(blue, "c2"))
+        val document = DeviceMedia.project(red, clips).let { it.copy(assets = listOf(red, blue)) }
+            .setTransition("c2", Transition(TransitionKind.DISSOLVE, 500_000), nowMillis = 2)
+
+        val preview = start(document)
+        awaitState(preview, "ready") { it.ready }
+        assertTrue("a transition is played as layers", preview.state.value.layered)
+        instrumentation.runOnMainSync { preview.play() }
+
+        val deadline = SystemClock.elapsedRealtime() + 30_000
+        var ended = false
+        while (!ended && SystemClock.elapsedRealtime() < deadline) {
+            check(!preview.state.value.failed) { "The layered preview failed" }
+            instrumentation.runOnMainSync { ended = preview.player.value?.playbackState == Player.STATE_ENDED }
+            SystemClock.sleep(100)
+        }
+        assertTrue("the layered preview did not reach its end: ${preview.state.value}", ended)
+        assertFalse(preview.state.value.failed)
+    }
+
+    private fun start(clip: Clip): ProjectPreviewPlayer = start(DeviceMedia.project(asset, listOf(clip)))
+
+    private fun start(document: ProjectDocument): ProjectPreviewPlayer {
+        val composition = checkNotNull(DeviceMedia.factory(context).build(document, emptySet()))
         lateinit var created: ProjectPreviewPlayer
         instrumentation.runOnMainSync {
             created = ProjectPreviewPlayer(context)
-            // The composition player needs the surface's size with a plain Surface (the app uses a SurfaceView).
-            (created.player as CompositionPlayer).setVideoSurface(frames.surface, Size(FRAME_WIDTH, FRAME_HEIGHT))
             created.setComposition(composition)
+            // The composition player needs the surface's size with a plain Surface (the app uses a SurfaceView).
+            (checkNotNull(created.player.value) as CompositionPlayer).setVideoSurface(frames.surface, Size(FRAME_WIDTH, FRAME_HEIGHT))
         }
         player = created
         return created

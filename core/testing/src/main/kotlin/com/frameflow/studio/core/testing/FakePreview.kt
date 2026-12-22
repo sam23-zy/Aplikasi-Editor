@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.update
 
 /**
  * Records what a screen asks of its preview. [state] can be set to act as the player
- * reporting progress. There is no Media3 [player] behind it.
+ * reporting progress. There is no Media3 [player] behind it: it stays null.
  */
 @OptIn(UnstableApi::class)
 class FakePreviewPlayer : PreviewPlayer {
@@ -26,8 +26,11 @@ class FakePreviewPlayer : PreviewPlayer {
 
     override val state = MutableStateFlow(PreviewState())
 
-    override val player: Player
-        get() = throw UnsupportedOperationException("FakePreviewPlayer has no Media3 player")
+    override val player = MutableStateFlow<Player?>(null)
+
+    /** Whether the preview was last asked to be silent. */
+    var muted = false
+        private set
 
     private val hasComposition: Boolean get() = compositions.lastOrNull() != null
 
@@ -35,6 +38,10 @@ class FakePreviewPlayer : PreviewPlayer {
         compositions += composition
         startPositions += startUs
         state.value = if (composition == null) PreviewState() else PreviewState(positionUs = startUs, ready = true)
+    }
+
+    override fun setMuted(muted: Boolean) {
+        this.muted = muted
     }
 
     override fun play() {

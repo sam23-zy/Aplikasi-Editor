@@ -7,6 +7,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.MultipleInputVideoGraph
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.CompositionPlayer
 import kotlinx.coroutines.CoroutineScope
@@ -21,13 +22,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** What the preview is doing. [failed] is true when the media could not be played. */
+/**
+ * What the preview is doing. [failed] is true when the media could not be played; [layered] when
+ * the composition stacks several picture layers (a transition), which some phones cannot play.
+ */
 data class PreviewState(
     val isPlaying: Boolean = false,
     val positionUs: Long = 0,
     val durationUs: Long = 0,
     val ready: Boolean = false,
     val failed: Boolean = false,
+    val layered: Boolean = false,
 )
 
 /** Plays a project's composition. Use from the main thread. */
@@ -35,11 +40,17 @@ data class PreviewState(
 interface PreviewPlayer {
     val state: StateFlow<PreviewState>
 
-    /** The player to show on a surface. */
-    val player: Player
+    /**
+     * The player to show on a surface, null until there is something to play. It is replaced by a
+     * new one when a composition needs a different video graph, so a surface follows this flow.
+     */
+    val player: StateFlow<Player?>
 
     /** Plays [composition] from [startUs]; null clears the preview (nothing left to play). */
     fun setComposition(composition: Composition?, startUs: Long = 0)
+
+    /** Silences the preview, or gives it its sound back; a new player keeps the choice. */
+    fun setMuted(muted: Boolean)
 
     fun play()
 
@@ -55,19 +66,29 @@ fun interface PreviewPlayerFactory {
     fun create(): PreviewPlayer
 }
 
-/** [PreviewPlayer] on Media3's [CompositionPlayer]. Create it on the main thread. */
+/**
+ * [PreviewPlayer] on Media3's [CompositionPlayer]. Create it on the main thread.
+ *
+ * A composition player keeps the video graph it was built with, and cannot take a sequence away
+ * from it, so a new one is made whenever the sequences change shape (their track types, in
+ * order): one input's graph for a single picture layer, Media3's multiple-input graph for layers.
+ */
 @OptIn(UnstableApi::class, ExperimentalApi::class)
 class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
 
-    private val compositionPlayer = CompositionPlayer.Builder(context.applicationContext).build()
+    private val context = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PreviewState())
+    private val _player = MutableStateFlow<CompositionPlayer?>(null)
+    private var shape: List<Set<Int>>? = null
     private var ticker: Job? = null
     private var hasComposition = false
+    private var layered = false
+    private var muted = false
 
     override val state: StateFlow<PreviewState> = _state.asStateFlow()
 
-    override val player: Player get() = compositionPlayer
+    override val player: StateFlow<Player?> = _player.asStateFlow()
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -80,58 +101,87 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
         }
     }
 
-    init {
-        compositionPlayer.addListener(listener)
-    }
-
     override fun setComposition(composition: Composition?, startUs: Long) {
+        val current = _player.value
         if (composition == null) {
             hasComposition = false
-            compositionPlayer.pause()
-            compositionPlayer.stop()
+            current?.pause()
+            current?.stop()
             stopTicker()
             _state.value = PreviewState()
             return
         }
+        val newShape = composition.sequences.map { it.trackTypes }
+        layered = composition.sequences.count { C.TRACK_TYPE_VIDEO in it.trackTypes } > 1
+        val target = if (current != null && newShape == shape) current else replace(current, layered)
+        shape = newShape
         hasComposition = true
-        compositionPlayer.setComposition(composition, startUs / 1_000)
-        compositionPlayer.prepare()
+        target.setComposition(composition, startUs / 1_000)
+        target.prepare()
         publish()
     }
 
+    override fun setMuted(muted: Boolean) {
+        this.muted = muted
+        _player.value?.volume = volume()
+    }
+
     override fun play() {
+        val current = _player.value ?: return
         if (!hasComposition) return
-        if (compositionPlayer.playbackState == Player.STATE_ENDED) compositionPlayer.seekTo(0)
-        compositionPlayer.play()
+        if (current.playbackState == Player.STATE_ENDED) current.seekTo(0)
+        current.play()
     }
 
     override fun pause() {
-        compositionPlayer.pause()
+        _player.value?.pause()
     }
 
     override fun seekTo(positionUs: Long) {
+        val current = _player.value ?: return
         if (!hasComposition) return
-        compositionPlayer.seekTo(positionUs.coerceAtLeast(0) / 1_000)
+        current.seekTo(positionUs.coerceAtLeast(0) / 1_000)
         publish()
     }
 
     override fun release() {
         stopTicker()
         scope.cancel()
-        compositionPlayer.removeListener(listener)
-        compositionPlayer.release()
+        _player.value?.let(::dispose)
+        _player.value = null
     }
 
+    /** A new player for compositions of one shape, published before [old] goes. */
+    private fun replace(old: CompositionPlayer?, layered: Boolean): CompositionPlayer {
+        stopTicker()
+        val created = CompositionPlayer.Builder(context)
+            .apply { if (layered) setVideoGraphFactory(MultipleInputVideoGraph.Factory()) }
+            .build()
+        created.addListener(listener)
+        created.volume = volume()
+        _player.value = created
+        old?.let(::dispose)
+        return created
+    }
+
+    private fun dispose(player: CompositionPlayer) {
+        player.removeListener(listener)
+        player.release()
+    }
+
+    private fun volume(): Float = if (muted) 0f else 1f
+
     private fun publish() {
+        val current = _player.value ?: return
         if (!hasComposition) return
-        val duration = compositionPlayer.duration
+        val duration = current.duration
         _state.value = PreviewState(
-            isPlaying = compositionPlayer.isPlaying,
-            positionUs = compositionPlayer.currentPosition * 1_000,
+            isPlaying = current.isPlaying,
+            positionUs = current.currentPosition * 1_000,
             durationUs = if (duration == C.TIME_UNSET) 0 else duration * 1_000,
-            ready = compositionPlayer.playbackState == Player.STATE_READY ||
-                compositionPlayer.playbackState == Player.STATE_ENDED,
-            failed = compositionPlayer.playerError != null,
+            ready = current.playbackState == Player.STATE_READY || current.playbackState == Player.STATE_ENDED,
+            failed = current.playerError != null,
+            layered = layered,
         )
     }
 

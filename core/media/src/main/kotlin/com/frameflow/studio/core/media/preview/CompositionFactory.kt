@@ -18,27 +18,38 @@ import com.frameflow.studio.core.media.audio.GainCurve
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
+import com.frameflow.studio.core.media.render.ClockSequence
 import com.frameflow.studio.core.media.render.GapPiece
+import com.frameflow.studio.core.media.render.GlitchEffect
+import com.frameflow.studio.core.media.render.LayerCompositorSettings
+import com.frameflow.studio.core.media.render.LayerFinishEffect
 import com.frameflow.studio.core.media.render.LayerRole
 import com.frameflow.studio.core.media.render.MediaPiece
 import com.frameflow.studio.core.media.render.Piece
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
+import com.frameflow.studio.core.media.render.TransitionBlurEffect
 import com.frameflow.studio.core.media.render.endUs
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.model.TransitionKind
 import javax.inject.Inject
 import kotlin.math.roundToLong
 
 /**
  * Turns a project's [RenderPlan] into the Media3 [Composition] the preview plays and export
- * renders, so both always agree. The main track is one sequence of sound and picture, with gaps
- * where media is offline, so every later clip keeps its time; each sound lane is a sequence of its
- * own, mixed under it. Every picture is fitted into the project's shape at the size of the
- * [RenderTarget].
+ * renders, so both always agree. Each picture layer is one sequence of sound and picture, with gaps
+ * where it shows nothing or media is offline, so every later clip keeps its time; each sound lane
+ * is a sequence of its own, mixed under them. Every picture is fitted into the project's shape at
+ * the size of the [RenderTarget].
+ *
+ * With one layer the main track is the picture. With more (a transition puts the clip coming in
+ * on a layer over the main track), a [ClockSequence] comes first to set the output's frame times,
+ * then the layers top to bottom, and [LayerCompositorSettings] stacks them; a piece taking part in
+ * a transition is blurred or glitched and then finished ([LayerFinishEffect]) after its fit.
  */
 // SpeedParameters is marked experimental; its behaviour is pinned by the emulator export tests.
 @OptIn(UnstableApi::class, ExperimentalApi::class)
@@ -63,10 +74,17 @@ class CompositionFactory @Inject constructor(
     fun build(plan: RenderPlan, canvas: Canvas, projectId: String, target: RenderTarget = RenderTarget.Preview): Composition? {
         if (plan.isEmpty) return null
         val frame = frameFor(canvas, target)
-        // Until layers are composited, the main layer is the picture: clips entering by a transition cut in.
-        val main = plan.layers.first { it.role == LayerRole.MAIN }
+        val layered = plan.isLayered
+        val layers = if (layered) plan.layers else plan.layers.filter { it.role == LayerRole.MAIN }
         val sequences = buildList {
-            add(sequence(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), main.pieces) { pictureItem(it, frame, projectId) })
+            if (layered) add(ClockSequence.of(plan.lengthUs, frame.frameRate))
+            for (layer in layers) {
+                add(
+                    sequence(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), layer.pieces) {
+                        pictureItem(it, frame, projectId, finish = if (layered) layerEffects(it, frame) else emptyList())
+                    },
+                )
+            }
             plan.audio.forEach { lane -> add(sequence(setOf(C.TRACK_TYPE_AUDIO), lane.pieces) { soundItem(it, projectId) }) }
         }
         // Effects work on SDR pictures: HDR clips are tone-mapped first, on the GPU, which the
@@ -74,7 +92,24 @@ class CompositionFactory @Inject constructor(
         return Composition.Builder(sequences)
             .setEffects(Effects(emptyList(), listOf(frame.fit())))
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+            .apply { if (layered) setVideoCompositorSettings(LayerCompositorSettings(plan.layers, frame.width, frame.height)) }
             .build()
+    }
+
+    /**
+     * What a piece taking part in a transition gets after its fit, in a layered composition: the
+     * blur or glitch of its kind, then the finish. Anything else is drawn as it is.
+     */
+    private fun layerEffects(piece: MediaPiece, frame: Frame): List<Effect> {
+        val window = piece.motion ?: return emptyList()
+        return buildList {
+            when (window.kind) {
+                TransitionKind.BLUR -> add(TransitionBlurEffect(window, shortSidePx = minOf(frame.width, frame.height)))
+                TransitionKind.GLITCH -> add(GlitchEffect(window))
+                else -> Unit
+            }
+            add(LayerFinishEffect(window, opaque = true))
+        }
     }
 
     private fun sequence(trackTypes: Set<Int>, pieces: List<Piece>, item: (MediaPiece) -> EditedMediaItem): EditedMediaItemSequence {
@@ -89,14 +124,14 @@ class CompositionFactory @Inject constructor(
     }
 
     /**
-     * A piece of the main track: its trim, speed (pitch kept) and sound; for an export, video is
+     * A piece of a picture layer: its trim, speed (pitch kept) and sound; for an export, video is
      * first thinned to the frame rate; then its own picture effects (rotate, flip, crop), its colour,
-     * and the fit into the frame. A photo lasts until its end on the millisecond grid, so photos
-     * never pull later clips early.
+     * the fit into the frame and [finish]. A photo lasts until its end on the millisecond grid, so
+     * photos never pull later clips early.
      */
-    private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String): EditedMediaItem {
+    private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String, finish: List<Effect>): EditedMediaItem {
         val clip = piece.clip
-        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + frame.fit()
+        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + frame.fit() + finish
         return when (piece.asset.kind) {
             MediaKind.IMAGE -> {
                 val durationMs = (msOf(piece.endUs) - msOf(piece.startUs)).coerceAtLeast(1)

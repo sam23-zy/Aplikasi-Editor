@@ -79,12 +79,14 @@ internal object TestMedia {
             .also { texture = it }
     }
 
-    /** A 320×240, 30 fps, 2 s video of one colour, [argb], with a half-scale tone at [toneHz]. */
-    fun solidVideo(context: Context, argb: Int, name: String, toneHz: Double = TONE_HZ): MediaAsset = synchronized(this) {
-        solids.getOrPut("$name-$toneHz") {
-            make(context, "solid-$name-${toneHz.roundToInt()}", WIDTH, HEIGHT, { writeSolid(it, argb) }, emptyList(), sourceBps = null, toneHz)
+    /** A 320×240, 30 fps video of one colour, [argb], lasting [durationUs] (2 s), with a half-scale tone at [toneHz]. */
+    fun solidVideo(context: Context, argb: Int, name: String, toneHz: Double = TONE_HZ, durationUs: Long = DURATION_US): MediaAsset =
+        synchronized(this) {
+            solids.getOrPut("$name-$toneHz-$durationUs") {
+                val file = "solid-$name-${toneHz.roundToInt()}-${durationUs / 1_000}"
+                make(context, file, WIDTH, HEIGHT, { writeSolid(it, argb) }, emptyList(), sourceBps = null, toneHz, durationUs)
+            }
         }
-    }
 
     /** A sound file alone: a tone at [hz] for [seconds], at [amplitude] of full scale, read by the app's probe. */
     fun toneAudio(context: Context, hz: Double, seconds: Double, amplitude: Double): MediaAsset = synchronized(this) {
@@ -131,20 +133,21 @@ internal object TestMedia {
         effects: List<Effect>,
         sourceBps: Int?,
         toneHz: Double = TONE_HZ,
+        durationUs: Long = DURATION_US,
     ): MediaAsset {
         val dir = File(context.cacheDir, "device-test-$name").apply {
             deleteRecursively()
             mkdirs()
         }
         val picture = File(dir, "$name.png").also(draw)
-        val tone = File(dir, "tone.wav").also { writeTone(it, toneHz) }
+        val tone = File(dir, "tone.wav").also { writeTone(it, toneHz, seconds = durationUs / 1_000_000.0) }
         val video = File(dir, "$name.mp4")
 
         val image = EditedMediaItem.Builder(
             MediaItem.Builder()
                 .setUri(Uri.fromFile(picture))
                 .setMimeType(MimeTypes.IMAGE_PNG)
-                .setImageDurationMs(DURATION_US / 1_000)
+                .setImageDurationMs(durationUs / 1_000)
                 .build(),
         ).setFrameRate(FRAME_RATE).setEffects(Effects(emptyList(), effects)).build()
         val sound = EditedMediaItem.Builder(

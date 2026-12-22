@@ -21,6 +21,7 @@
     <string name="editor_media_offline">Media offline</string>
     <string name="editor_media_offline_message">Relink the clips to play them.</string>
     <string name="editor_cannot_play">This media can\'t be played</string>
+    <string name="editor_cannot_play_layers">This phone can\'t preview these layers together. The export still includes them.</string>
     <string name="editor_clip_description">Clip %1$d, %2$s</string>
     <string name="editor_clip_description_offline">Clip %1$d, %2$s, offline</string>
     <string name="editor_relink">Relink</string>

@@ -1,9 +1,11 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 and 2**: the
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 3**: the
 foundation every later phase builds on — projects you can create, keep and resume, a custom
-gallery, and an honest view of what is still to come — and the core video editor: a zoomable
-timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip, undo and redo.
+gallery, and an honest view of what is still to come — the core video editor: a zoomable timeline
+under a large preview, with trim, split, speed, volume, crop, rotate, flip, undo and redo — and the
+photo editor, colour for photos and clips, and export: videos and photos saved to the gallery,
+shared, and compressed.
 
 ## Install the preview APK
 
@@ -14,7 +16,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (for example `FRAMEFLOW-Studio-0.2.0-build21.apk`).
+   download its `.apk` (for example `FRAMEFLOW-Studio-0.3.0-build30.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -30,6 +32,41 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 3 contains
+
+- **Photo editor** — a photo project opens on the photo, drawn by the GPU at screen resolution:
+  pinch or double-tap to zoom up to 5×, and hold **Compare** to see it without colour and layers.
+  Crop (free or a shape, rotate, flip), Adjust, Filters, Layers and Info, with undo and redo for
+  every edit.
+- **Adjust** — exposure, brightness, contrast, highlights, shadows, whites, blacks, saturation,
+  temperature, tint, sharpness and vignette, each from −100 to +100 (sharpness 0–100) with a live
+  preview; **HSL** for eight colours (hue, saturation, luminance) and **Curves** for RGB, red, green
+  and blue.
+- **Filters** — twelve looks made for FRAMEFLOW, each shown on your own picture, with an intensity
+  slider. Import your own `.cube` LUTs, save the whole colour as a preset, and rename or delete
+  them; a project whose LUT is not on this phone opens without it and says so.
+- **Layers** — put up to 20 photos over a photo: drag, pinch and twist them, set their opacity, and
+  bring them forward or send them back. TalkBack can move, size and turn them too.
+- **Colour on clips** — a selected clip in a video project gets the same Adjust and Filters, and
+  the preview shows them.
+- **Export** — the editor's Export button opens choices that are only what this phone can make.
+  Videos: resolution (480p to 2160p), frame rate (never above the footage's), H.264 or H.265,
+  quality with each bitrate, and AAC sound when there is some, with the estimated size. Photos:
+  JPEG, PNG or WebP, quality, and the original size or smaller ones, never enlarged. Exports show
+  their real progress, keep going in the background with a notification and Cancel, are saved in
+  Movies/FRAMEFLOW or Pictures/FRAMEFLOW, and can be shared or opened. A failure says why, leaves no
+  partial file, and offers Try again.
+- **Compress** — Home's Compress picks one video and makes a smaller copy, "<name>
+  compressed.mp4": never above the video's own resolution or bitrate, with every frame kept, and
+  the video itself left as it was.
+- **Settings** — the export defaults: video codec and quality, photo format and quality.
+- **Checked on real media** — on the emulator in CI, the GPU's colour is held within 3/255 of the
+  reference maths for every step, and photos and videos are exported and read back: size, format,
+  codec, frame rate, bitrate and pixels.
+
+Not yet: audio, text, subtitles and transitions (Phase 4); Auto Edit and template content (Phase 5);
+AI processing (Phase 6).
 
 ## What Phase 2 contains
 
@@ -52,9 +89,7 @@ menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggan
   CI: trimmed, split, sped-up, cropped, flipped, rotated and muted videos are made, exported and
   measured, and the preview player is played.
 
-Not yet: exporting videos and photos, and the photo editor (Phase 3); audio, text, subtitles and
-transitions (Phase 4); Auto Edit and template content (Phase 5); AI processing (Phase 6). The
-editor shows what it will export: preview and export share one composition.
+The editor shows what it will export: preview and export share one composition.
 
 ## What Phase 1 contains
 
@@ -106,12 +141,12 @@ number and commit, which Settings › About shows.
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
 | `core:data` | Project storage, autosave, recovery and storage usage |
-| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the editing composition (preview now, export in Phase 3), encoder capabilities |
+| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the editing composition, colour (GPU shader, LUTs, looks), the photo renderer, video and photo export, saving to the gallery, encoder capabilities |
 | `core:testing` | Fakes and rules for tests |
-| `feature:*` | Screens: `home`, `gallery`, `projects`, `editor` (timeline, tools, crop), `aistudio`, `templates`, `settings` |
+| `feature:*` | Screens: `home`, `gallery`, `projects`, `editor` (timeline, photo editor, tools, crop, colour, layers), `export` (export choices, progress, Compress, the background export), `aistudio`, `templates`, `settings` |
 
 Each phase has a design, an implementation plan and a record of the decisions taken while building
 it, in [`docs/superpowers/specs`](docs/superpowers/specs) and
 [`docs/superpowers/plans`](docs/superpowers/plans): Phase 1 in the `2026-12-21-frameflow-phase1*`
-files, Phase 2 in the `2026-12-22-frameflow-phase2*` files. The owner's product brief is
+files, Phase 2 in the `2026-12-22-frameflow-phase2*` files, Phase 3 in the `2026-12-22-frameflow-phase3*` files. The owner's product brief is
 [`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

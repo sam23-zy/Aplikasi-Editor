@@ -135,7 +135,7 @@ Per pixel, on gamma-encoded RGB in 0..1, in this order:
 
 ```
 ┌─────────────────────────────────────────┐
-│ ←  Beach day        ↶  ↷        Export  │
+│ ←  Beach day       ◐  ↶  ↷  ⇪  ⋮        │
 ├─────────────────────────────────────────┤
 │                                         │
 │          PHOTO (pinch to zoom)          │  hold: before
@@ -145,21 +145,25 @@ Per pixel, on gamma-encoded RGB in 0..1, in this order:
 └─────────────────────────────────────────┘
 ```
 
-- **Preview:** drawn by the GPU at screen resolution; pinch or double-tap zoom up to 5× (see
-  section 11 for how sharp it stays).
-- **Before/after:** holding the picture shows it with the same framing but without colour and layers.
+- **Top bar (as built):** Back, the name, Compare (◐), Undo, Redo, Export (⇪, an accent-tinted icon,
+  shown when there is something to export) and More.
+- **Preview:** drawn by the GPU at screen resolution; pinch or double-tap zoom up to 5× (a double
+  tap zooms to 2.5× about the tap; see section 11 for how sharp it stays).
+- **Before/after:** holding Compare in the top bar shows the photo with the same framing but without
+  colour and layers. (As built: a hold on the picture would fight pinch-zoom and the layer gestures,
+  and a button can be found and used with TalkBack.)
 - **Crop:** Phase 2's crop editor on the photo (free and shapes, rotate, flips, reset).
 - **Adjust:** the twelve adjustments as a scrolling row of labelled icons; the chosen one gets a
   −100..+100 slider with a live preview; double-tapping the slider or Reset returns it to 0; Reset
-  all. HSL and Curves are in the same row and open their own panels: eight colour swatches with hue,
+  all (it keeps the look, which belongs to Filters). HSL and Curves are in the same row and open their own panels: eight colour swatches with hue,
   saturation and luminance sliders; a curve editor with RGB, red, green and blue (tap adds a point,
   drag moves it, dragging it off the curve or double-tapping removes it).
 - **Filters:** the photo shown with each look (see section 11), None first; tapping applies it at
   100% and shows an intensity slider. Import LUT reads a `.cube` file through the system file picker.
   Save preset keeps the whole current colour under a name; saved presets come first. Long-pressing
   an imported look or a preset offers Rename and Delete.
-- **Layers:** Add image opens the gallery for photos (up to 10 at once); a new layer is centred at
-  40% of the width. The selected layer has a frame: drag to move, pinch to scale, twist to rotate.
+- **Layers:** Add image opens the gallery for photos (up to 10 at once, 20 layers in all); a new
+  layer is centred at 40% of the width. The selected layer has a frame: drag to move, pinch to scale, twist to rotate.
   The panel lists layers (top first) with opacity, Bring forward, Send backward and Delete.
 - **Info:** Phase 1's details (file, size, date taken).
 - Undo and redo appear in photo projects and cover every edit; a slider drag is one step.
@@ -170,7 +174,8 @@ Per pixel, on gamma-encoded RGB in 0..1, in this order:
 - A selected clip (video or photo) gains **Adjust** and **Filters**, the same panels as the photo
   editor; they commit on release and the preview rebuilds. Filter thumbnails use the clip's frame at
   the playhead.
-- An **Export** button in the top bar.
+- An **Export** button in the top bar: an accent-tinted icon before More, shown when a clip (or
+  the photo) is there to export.
 
 ## 7. Export Center (feature/export; engines in core/media)
 
@@ -182,10 +187,15 @@ Per pixel, on gamma-encoded RGB in 0..1, in this order:
   the sheet says so.
 - Codec: H.264, and H.265 when an HEVC encoder supports the size and rate. Container: MP4.
 - Quality: Smaller file, Recommended, Higher quality — bitrates from a table by resolution, frame
-  rate and codec, shown in Mbps.
-- Audio: AAC at 128, 192, 256 or 320 kb/s within the encoder's range; hidden when nothing has sound.
-- Estimated size: (video + audio bitrate) × length. Free space is checked before starting (the
-  render and the gallery copy need about twice the size).
+  rate and codec, shown in Mbps, as three rows each with its bitrate.
+- Audio: AAC at 128, 192, 256 or 320 kb/s within the encoder's range, starting at 192; hidden when
+  nothing has sound.
+- Every value shown makes a valid export with the rest of the choice, so a pick never needs undoing.
+  The sheet starts at the project's resolution and rate (a lower rate before a lower resolution),
+  in the codec and quality from Settings.
+- Estimated size: (video + audio bitrate) × the length of the clips that can be read (offline clips
+  are left out of the file). Free space is checked before starting (the render and the gallery copy
+  need about twice the size).
 
 **Photo export sheet**
 - Format: JPEG, PNG, WebP; quality 50–100 for JPEG and WebP (default 92).
@@ -193,15 +203,17 @@ Per pixel, on gamma-encoded RGB in 0..1, in this order:
   Never enlarged; the largest size is limited by the GPU's texture size and the memory available.
 
 **Running an export**
-- Progress screen with the real percentage and Cancel. The export continues in a foreground service
-  when the person leaves; its notification shows progress and Cancel. One export at a time: Export
-  while one is running opens it.
+- Progress screen with the real percentage and Cancel (a photo shows a moving bar: its render
+  reports no percentage). The export continues in a foreground service when the person leaves; its
+  notification shows progress and Cancel. One export at a time: Export while one is running opens
+  it. A result shows on its own project's screen, and leaving the screen dismisses it.
 - Done: "Saved to Movies/FRAMEFLOW" (videos) or "Pictures/FRAMEFLOW" (photos), with Share and Open.
 - Failure: a reason (no space, media missing, the encoder failed) and Try again; partial files are
   deleted.
 - Names: "<project name> <date> <time>.mp4" (or .jpg, .png, .webp).
-- Permissions: Android 8–9 ask for storage write access before saving; Android 13 and higher ask for
-  notifications when the first export starts — exports run either way.
+- Permissions: Android 8–9 ask for storage write access before saving (refused: nothing starts, and
+  the screen says why); Android 13 and higher ask for notifications at each Export while they are not
+  allowed (Android itself stops asking after two refusals) — exports run either way.
 
 ## 8. Compress (Home)
 
@@ -210,10 +222,23 @@ bitrate; choices of resolution (not above the video's own), quality and codec; t
 size; Compress runs the same export. No project is created; the result is saved as
 "<name> compressed.mp4" and the original stays as it was.
 
+As built:
+- The gallery hands the video back without importing it; the Compress screen reads it. Back goes
+  where the gallery was opened from (Home).
+- The frame rate is not a choice: the copy uses the lowest export rate at or above the video's own
+  (29.97 → 30, 15 → 24; faster than 60 → 60), so every frame is kept.
+- The video bitrate is capped at the video's average bitrate less the new sound, so the copy is
+  not made larger than the video (an encoder can still overshoot its target a little); the
+  estimate reads "About 45 MB (now 120 MB)". Sound is AAC at 128 kb/s.
+- It starts at the largest size made no larger than the video, in the codec and quality from
+  Settings (H.264 when it makes a larger size).
+- A video that cannot be read, one already below 480p, or one no encoder makes says so, with Back.
+
 ## 9. Settings
 
 An Export section with the defaults the sheets start from: video codec, video quality, photo format
-and photo quality (only codecs the device has are offered).
+and photo quality (only codecs the device has are offered; a saved H.265 reads as H.264 on a device
+without it, and photo quality is hidden while the format is PNG).
 
 ## 10. Testing
 

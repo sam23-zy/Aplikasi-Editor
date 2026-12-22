@@ -27,6 +27,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.feature.editor.color.AdjustPanel
 
 /** A tool in the row under the timeline; its test tag is `tool_<tag>`. */
 internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label: Int) {
@@ -35,6 +36,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     VOLUME("volume", FfIcons.VolumeOn, R.string.editor_tool_volume),
     DURATION("duration", FfIcons.Timer, R.string.editor_tool_duration),
     CROP("crop", FfIcons.Crop, R.string.editor_tool_crop),
+    ADJUST("adjust", FfIcons.Adjust, R.string.editor_tool_adjust),
     DUPLICATE("duplicate", FfIcons.Duplicate, R.string.editor_tool_duplicate),
     DELETE("delete", FfIcons.Delete, R.string.editor_tool_delete),
     RELINK("relink", FfIcons.Link, R.string.editor_relink),
@@ -50,9 +52,9 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
 internal fun toolsFor(clip: ClipUi?): List<Tool> = when {
     clip == null -> listOf(Tool.SPLIT, Tool.ADD, Tool.RATIO)
     clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
-    clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.DURATION, Tool.CROP, Tool.DUPLICATE, Tool.DELETE)
-    clip.hasSound -> listOf(Tool.SPLIT, Tool.SPEED, Tool.VOLUME, Tool.CROP, Tool.DUPLICATE, Tool.DELETE)
-    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.CROP, Tool.DUPLICATE, Tool.DELETE)
+    clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.DURATION, Tool.CROP, Tool.ADJUST, Tool.DUPLICATE, Tool.DELETE)
+    clip.hasSound -> listOf(Tool.SPLIT, Tool.SPEED, Tool.VOLUME, Tool.CROP, Tool.ADJUST, Tool.DUPLICATE, Tool.DELETE)
+    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.CROP, Tool.ADJUST, Tool.DUPLICATE, Tool.DELETE)
 }
 
 /** The tool row for what is selected, or the open tool's panel in its place. */
@@ -82,8 +84,16 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
         // Crop opens over the whole workspace (VideoWorkspace), so the tools stay as they are.
         EditorTool.CROP -> ToolRow(state, clip, actions, modifier)
         EditorTool.RATIO -> Unit
+        // Video clips change colour on release: the preview is rebuilt with each step.
+        EditorTool.ADJUST -> AdjustPanel(
+            grade = clip.clip.grade,
+            onPreview = {},
+            onCommit = { actions.setClipGrade(clip.id, it) },
+            onClose = close,
+            modifier = modifier,
+        )
         // Photo tools; a video project never opens them (OpenPanel.isValidIn).
-        EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.INFO -> ToolRow(state, clip, actions, modifier)
+        EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.INFO -> ToolRow(state, clip, actions, modifier)
     }
 }
 
@@ -113,6 +123,7 @@ private fun use(tool: Tool, clip: ClipUi?, actions: EditorActions) {
         Tool.VOLUME -> actions.openTool(EditorTool.VOLUME)
         Tool.DURATION -> actions.openTool(EditorTool.DURATION)
         Tool.CROP -> actions.openTool(EditorTool.CROP)
+        Tool.ADJUST -> actions.openTool(EditorTool.ADJUST)
         Tool.RATIO -> actions.openTool(EditorTool.RATIO)
         Tool.ADD -> actions.addMedia()
         Tool.DUPLICATE -> clip?.let { actions.duplicate(it.id) }

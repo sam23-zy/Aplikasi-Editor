@@ -15,7 +15,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectRatio
@@ -86,13 +89,13 @@ class ToolPanelsTest {
     @Test
     fun toolsMatchTheSelectedClip() {
         show(editing(video(1, 10)))
-        assertEquals(listOf("split", "speed", "volume", "crop", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "volume", "crop", "adjust", "duplicate", "delete"), tools())
 
         state = editing(photo(2, 3_000_000))
-        assertEquals(listOf("split", "duration", "crop", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "duration", "crop", "adjust", "duplicate", "delete"), tools())
 
         state = editing(video(3, 10, sound = false))
-        assertEquals(listOf("split", "speed", "crop", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "crop", "adjust", "duplicate", "delete"), tools())
 
         state = editing(video(4, 10, offline = true))
         assertEquals(listOf("relink", "delete"), tools())
@@ -102,9 +105,22 @@ class ToolPanelsTest {
     }
 
     @Test
+    fun clipAdjustCommitsOnRelease() {
+        show(editing(video(1, 10), tool = EditorTool.ADJUST))
+        compose.onNodeWithText("Contrast").performScrollTo().performClick()
+
+        compose.onNodeWithContentDescription("Contrast").performTouchInput { swipeRight(startX = centerX, endX = right) }
+
+        // The preview is rebuilt once, on release, not for every step of the drag.
+        assertEquals(1, calls.count { it.startsWith("clipGrade:c1:") }, "$calls")
+        compose.onNodeWithContentDescription("Done").performClick()
+        assertEquals("tool:null", calls.last())
+    }
+
+    @Test
     fun theToolsDoWhatTheySay() {
         show(editing(video(1, 10)))
-        for (tool in listOf("split", "speed", "volume", "crop", "duplicate", "delete")) compose.onNodeWithTag("tool_$tool").performClick()
+        for (tool in listOf("split", "speed", "volume", "crop", "adjust", "duplicate", "delete")) compose.onNodeWithTag("tool_$tool").performClick()
 
         state = editing(video(4, 10, offline = true))
         compose.onNodeWithTag("tool_relink").performClick()
@@ -114,7 +130,7 @@ class ToolPanelsTest {
         compose.onNodeWithTag("tool_ratio").performClick()
 
         assertEquals(
-            listOf("split", "tool:SPEED", "tool:VOLUME", "tool:CROP", "duplicate:c1", "remove:c1", "relink:a4:VIDEO", "add", "tool:RATIO"),
+            listOf("split", "tool:SPEED", "tool:VOLUME", "tool:CROP", "tool:ADJUST", "duplicate:c1", "remove:c1", "relink:a4:VIDEO", "add", "tool:RATIO"),
             calls,
         )
     }

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.photo.PhotoSpec
@@ -120,17 +121,33 @@ class PhotoEditorTest {
     }
 
     @Test
-    fun photoToolsAreCropAndInfo() {
+    fun photoToolsAreCropAdjustAndInfo() {
         show(ready())
 
         compose.onNodeWithText("Crop").assertIsDisplayed()
+        compose.onNodeWithText("Adjust").assertIsDisplayed()
         compose.onNodeWithText("Info").assertIsDisplayed()
-        // Adjust, Filters and Layers arrive with their panels; until then they are not shown at all.
-        for (later in listOf("Adjust", "Filters", "Layers")) compose.onAllNodesWithText(later).assertCountEquals(0)
+        // Filters and Layers arrive with their panels; until then they are not shown at all.
+        for (later in listOf("Filters", "Layers")) compose.onAllNodesWithText(later).assertCountEquals(0)
         compose.onNodeWithText("Crop").performClick()
+        compose.onNodeWithText("Adjust").performClick()
         compose.onNodeWithText("Info").performClick()
 
-        assertEquals(listOf("tool:CROP", "tool:INFO"), calls)
+        assertEquals(listOf("tool:CROP", "tool:ADJUST", "tool:INFO"), calls)
+    }
+
+    @Test
+    fun adjustPreviewsLiveOnTheCanvas_andCommitsOnRelease() {
+        show(ready().copy(tool = EditorTool.ADJUST))
+        compose.onNodeWithText("Contrast").performClick()
+        val drawn = preview.renders.size
+
+        compose.onNodeWithContentDescription("Contrast").performTouchInput { swipeRight(startX = centerX, endX = right) }
+
+        val live = preview.renders.drop(drawn).mapNotNull { it.spec?.grade?.adjustments?.contrast }
+        assertTrue(live.any { it > 0f }, "the canvas showed the drag: $live")
+        val committed = calls.filter { it.startsWith("photoGrade:") }
+        assertEquals(1, committed.size, "one step on release: $calls")
     }
 
     @Test

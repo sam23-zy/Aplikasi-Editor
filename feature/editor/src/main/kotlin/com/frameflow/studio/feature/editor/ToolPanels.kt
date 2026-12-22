@@ -229,7 +229,7 @@ internal fun RatioPanel(
     }
 }
 
-/** Title, Reset and Done above the panel's controls. */
+/** Title, Reset ([resetLabel] when it resets more) and Done above the panel's controls. */
 @Composable
 internal fun ToolPanel(
     title: String,
@@ -237,6 +237,7 @@ internal fun ToolPanel(
     modifier: Modifier = Modifier,
     onReset: (() -> Unit)? = null,
     canReset: Boolean = false,
+    resetLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = FrameflowTheme.spacing
@@ -256,7 +257,7 @@ internal fun ToolPanel(
             )
             if (onReset != null) {
                 FfButton(
-                    text = stringResource(R.string.editor_reset),
+                    text = resetLabel ?: stringResource(R.string.editor_reset),
                     onClick = onReset,
                     style = FfButtonStyle.Ghost,
                     enabled = canReset,

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
+import com.frameflow.studio.core.common.DefaultDispatcher
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.project.ProjectSession
@@ -47,6 +48,7 @@ import com.frameflow.studio.core.model.removeClip
 import com.frameflow.studio.core.model.removeImageLayer
 import com.frameflow.studio.core.model.renamed
 import com.frameflow.studio.core.model.setCanvasAspect
+import com.frameflow.studio.core.model.setClipGrade
 import com.frameflow.studio.core.model.setClipSpeed
 import com.frameflow.studio.core.model.setClipTransform
 import com.frameflow.studio.core.model.setClipVolume
@@ -66,6 +68,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.sign
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -76,6 +79,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -83,6 +87,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class EditorStatus { LOADING, READY, UNAVAILABLE }
 
@@ -210,6 +215,7 @@ class EditorViewModel @AssistedInject constructor(
     private val access: MediaAccess,
     private val compositions: CompositionFactory,
     private val playerFactory: PreviewPlayerFactory,
+    @param:DefaultDispatcher private val compute: CoroutineDispatcher,
     private val photoPreviews: PhotoPreviewFactory,
     private val covers: PhotoCoverRenderer,
     private val settings: SettingsRepository,
@@ -375,6 +381,12 @@ class EditorViewModel @AssistedInject constructor(
     fun setTransform(clipId: String, transform: ClipTransform) {
         if (isOffline(clipId)) return
         applyEdit { it.setClipTransform(clipId, transform, clock.nowMillis()) }
+    }
+
+    /** A video or photo clip's colour, as one undo step; the preview is rebuilt with it. */
+    fun setClipGrade(clipId: String, grade: ColorGrade) {
+        if (isOffline(clipId)) return
+        applyEdit { it.setClipGrade(clipId, grade, clock.nowMillis()) }
     }
 
     /** How long a photo clip is shown; other clips are left alone. */
@@ -581,7 +593,8 @@ class EditorViewModel @AssistedInject constructor(
                 combine(opened.document, readable, ::playable)
                     .filterNotNull()
                     .distinctUntilChanged()
-                    .collect { load(player, opened, it.offline) }
+                    // A newer project state replaces a composition still being built.
+                    .collectLatest { load(player, opened, it.offline) }
             }
         }
     }
@@ -744,12 +757,16 @@ class EditorViewModel @AssistedInject constructor(
         followPlayer(session, preview)
     }
 
-    /** Hands the player the project as it is now, starting from the playhead. */
+    /**
+     * Hands the player the project as it is now, starting from the playhead. The composition is
+     * built off the main thread (its looks may be read from files) and handed over on it.
+     */
     @OptIn(UnstableApi::class)
-    private fun load(player: PreviewPlayer, session: ProjectSession, offline: Set<String>) {
+    private suspend fun load(player: PreviewPlayer, session: ProjectSession, offline: Set<String>) {
         val document = session.document.value
-        val composition = compositions.build(document, offline)
-        val startUs = previewTimeOf(document.editorState.playheadUs, document, offline)
+        val composition = withContext(compute) { compositions.build(document, offline) }
+        // The playhead may have moved while it was built; the clips have not, or this load would be cancelled.
+        val startUs = previewTimeOf(session.document.value.editorState.playheadUs, document, offline)
         player.setComposition(composition, if (composition == null) 0 else startUs)
     }
 
@@ -777,7 +794,7 @@ class EditorViewModel @AssistedInject constructor(
                 val photo = document.basePhoto ?: return false
                 return when (tool) {
                     EditorTool.INFO -> true
-                    EditorTool.CROP -> photo.id !in offline
+                    EditorTool.CROP, EditorTool.ADJUST -> photo.id !in offline
                     else -> false
                 }
             }
@@ -789,10 +806,10 @@ class EditorViewModel @AssistedInject constructor(
             return when (tool) {
                 EditorTool.SPEED -> asset.kind == MediaKind.VIDEO
                 EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
-                EditorTool.CROP -> asset.isVisual
+                EditorTool.CROP, EditorTool.ADJUST -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.RATIO -> true
-                EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.INFO -> false
+                EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.INFO -> false
             }
         }
     }

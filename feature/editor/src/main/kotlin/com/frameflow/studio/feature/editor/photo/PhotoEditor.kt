@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +44,7 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.feature.editor.ClipUi
@@ -50,6 +54,7 @@ import com.frameflow.studio.feature.editor.EditorUiState
 import com.frameflow.studio.feature.editor.PhotoUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolButton
+import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.crop.CropEditor
 
 /**
@@ -66,7 +71,10 @@ internal fun PhotoEditor(
     modifier: Modifier = Modifier,
 ) {
     val photo = state.photo
-    val spec = state.photoEditor?.spec?.takeIf { photo != null && !photo.offline }
+    val committed = state.photoEditor?.spec?.takeIf { photo != null && !photo.offline }
+    // A colour being dragged in Adjust; the canvas shows it live, and it goes when the edit arrives.
+    var draftGrade by remember(committed?.grade) { mutableStateOf<ColorGrade?>(null) }
+    val spec = committed?.let { spec -> draftGrade?.let { spec.copy(grade = it) } ?: spec }
     val cropping = state.tool == EditorTool.CROP && spec != null && photo != null
     Box(modifier) {
         Column(
@@ -101,10 +109,15 @@ internal fun PhotoEditor(
             }
             if (photo != null && !cropping) {
                 FfDivider()
-                if (state.tool == EditorTool.INFO) {
-                    PhotoInfo(photo, onDone = { actions.openTool(null) })
-                } else {
-                    PhotoTools(canCrop = spec != null, onTool = actions::openTool)
+                when {
+                    state.tool == EditorTool.INFO -> PhotoInfo(photo, onDone = { actions.openTool(null) })
+                    state.tool == EditorTool.ADJUST && committed != null -> AdjustPanel(
+                        grade = committed.grade,
+                        onPreview = { draftGrade = it },
+                        onCommit = actions::setPhotoGrade,
+                        onClose = { actions.openTool(null) },
+                    )
+                    else -> PhotoTools(canEdit = spec != null, onTool = actions::openTool)
                 }
             }
         }
@@ -120,9 +133,9 @@ internal fun PhotoEditor(
     }
 }
 
-/** The photo tools: Crop while the photo can be opened, and Info. Adjust, Filters and Layers join with their panels. */
+/** The photo tools: Crop and Adjust while the photo can be opened, and Info. Filters and Layers join with their panels. */
 @Composable
-private fun PhotoTools(canCrop: Boolean, onTool: (EditorTool) -> Unit) {
+private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit) {
     val spacing = FrameflowTheme.spacing
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         Row(
@@ -131,12 +144,18 @@ private fun PhotoTools(canCrop: Boolean, onTool: (EditorTool) -> Unit) {
                 .padding(horizontal = spacing.sm, vertical = spacing.xs),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            if (canCrop) {
+            if (canEdit) {
                 ToolButton(
                     icon = FfIcons.Crop,
                     label = stringResource(R.string.editor_tool_crop),
                     onClick = { onTool(EditorTool.CROP) },
                     modifier = Modifier.testTag("tool_crop"),
+                )
+                ToolButton(
+                    icon = FfIcons.Adjust,
+                    label = stringResource(R.string.editor_tool_adjust),
+                    onClick = { onTool(EditorTool.ADJUST) },
+                    modifier = Modifier.testTag("tool_adjust"),
                 )
             }
             ToolButton(

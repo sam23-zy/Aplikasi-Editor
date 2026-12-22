@@ -45,6 +45,7 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun restoreVersion(fileName: String) { calls += "restore:$fileName" }
     override fun setPhotoTransform(transform: ClipTransform) { calls += "photoTransform:$transform" }
     override fun setPhotoGrade(grade: ColorGrade) { calls += "photoGrade:$grade" }
+    override fun setClipGrade(clipId: String, grade: ColorGrade) { calls += "clipGrade:$clipId:$grade" }
     override fun updateLayer(layer: ImageLayer) { calls += "layer:$layer" }
     override fun moveLayer(layerId: String, toIndex: Int) { calls += "moveLayer:$layerId:$toIndex" }
     override fun removeLayer(layerId: String) { calls += "removeLayer:$layerId" }

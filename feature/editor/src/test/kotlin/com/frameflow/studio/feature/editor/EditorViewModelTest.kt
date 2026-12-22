@@ -11,6 +11,7 @@ import com.frameflow.studio.core.data.project.RecoverySource
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.gl.ColorGradeEffect
 import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewState
@@ -96,6 +97,7 @@ class EditorViewModelTest {
         access = access,
         compositions = CompositionFactory(BuiltInLutSource()),
         playerFactory = { FakePreviewPlayer().also(players::add) },
+        compute = main.dispatcher,
         photoPreviews = { FakePhotoPreview().also(photoPreviews::add) },
         covers = { spec ->
             covers += spec
@@ -327,6 +329,67 @@ class EditorViewModelTest {
         assertEquals(3000 to 4000, state.photo?.let { it.width to it.height })
         assertFalse(state.isEmpty)
         assertTrue(players.isEmpty())
+    }
+
+    @Test
+    fun setClipGrade_isOneUndoStepAndRebuildsThePreview() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+        val loads = player.compositions.size
+        val grade = ColorGrade(adjustments = Adjustments(contrast = 0.3f))
+
+        viewModel.setClipGrade("c2", grade)
+
+        assertEquals(grade, viewModel.clip("c2").clip.grade)
+        assertEquals(loads + 1, player.compositions.size)
+        assertEquals(1, player.compositions.last()!!.gradeEffectsOf("c2"))
+        assertEquals(0, player.compositions.last()!!.gradeEffectsOf("c1"))
+
+        viewModel.undo()
+        assertEquals(ColorGrade(), viewModel.clip("c2").clip.grade)
+        assertFalse(viewModel.uiState.value.canUndo)
+        assertEquals(0, player.compositions.last()!!.gradeEffectsOf("c2"))
+        viewModel.onStop()
+        assertEquals(ColorGrade(), repository.document("p1")!!.timeline.clips.single { it.id == "c2" }.grade)
+    }
+
+    @Test
+    fun adjustIsOfferedForVisualClipsOnly() = runTest {
+        access.unreadable += videoUri(2)
+        repository.put(project(video(1, seconds = 5), video(2, seconds = 3), photo(3)))
+        val viewModel = viewModel()
+
+        viewModel.openTool(EditorTool.ADJUST)
+        assertNull(viewModel.uiState.value.tool, "nothing is selected")
+
+        viewModel.selectClip("c1")
+        viewModel.openTool(EditorTool.ADJUST)
+        assertEquals(EditorTool.ADJUST, viewModel.uiState.value.tool, "a video clip")
+        viewModel.selectClip("c3")
+        viewModel.openTool(EditorTool.ADJUST)
+        assertEquals(EditorTool.ADJUST, viewModel.uiState.value.tool, "a photo clip")
+        viewModel.selectClip("c2")
+        viewModel.openTool(EditorTool.ADJUST)
+        assertNull(viewModel.uiState.value.tool, "an offline clip")
+
+        viewModel.setClipGrade("c2", ColorGrade(adjustments = Adjustments(contrast = 0.3f)))
+        assertEquals(ColorGrade(), viewModel.clip("c2").clip.grade, "an offline clip keeps its colour")
+    }
+
+    @Test
+    fun aPhotoProjectOpensAdjust_unlessItsPhotoIsOffline() = runTest {
+        repository.put(photoProject())
+        val viewModel = viewModel()
+
+        viewModel.openTool(EditorTool.ADJUST)
+        assertEquals(EditorTool.ADJUST, viewModel.uiState.value.tool)
+        viewModel.openTool(null)
+        access.unreadable += photo(1).uri
+        // Coming back to the editor checks the media again.
+        viewModel.onStop()
+        viewModel.onStart()
+        viewModel.openTool(EditorTool.ADJUST)
+        assertNull(viewModel.uiState.value.tool)
     }
 
     @Test
@@ -978,4 +1041,8 @@ class EditorViewModelTest {
         project(video(1, seconds = 5), video(2, seconds = 3), video(3, seconds = 2), editorState = editorState)
 
     private fun Composition.clipIds(): List<String> = sequences.single().editedMediaItems.map { it.mediaItem.mediaId }
+
+    private fun Composition.gradeEffectsOf(clipId: String): Int = sequences.single().editedMediaItems
+        .single { it.mediaItem.mediaId == clipId }
+        .effects.videoEffects.count { it is ColorGradeEffect }
 }

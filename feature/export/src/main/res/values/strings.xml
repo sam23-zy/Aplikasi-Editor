@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_channel">Exports</string>
+    <string name="export_notification_progress">Exporting · %1$d%%</string>
+    <string name="export_notification_cancel">Cancel</string>
+    <string name="export_notification_saved">Saved to %1$s</string>
+    <string name="export_notification_failed">Export failed. %1$s</string>
+    <string name="export_failed_no_space">There isn\'t enough free space.</string>
+    <string name="export_failed_media_missing">A file it uses is missing or can\'t be read.</string>
+    <string name="export_failed_encoder">This device couldn\'t encode the video.</string>
+    <string name="export_failed_unknown">Something went wrong.</string>
+</resources>

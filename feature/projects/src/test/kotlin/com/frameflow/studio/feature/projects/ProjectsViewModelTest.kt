@@ -311,7 +311,7 @@ class ProjectsViewModelTest {
     fun importingAProjectFileAddsItAndOpensIt() = runTest {
         put("p1", "Trip")
         documents.files["content://docs/in.ffproj"] =
-            ProjectFileCodec.encode(repository.document("p1")!!.copy(name = "From another phone"), 5).toByteArray()
+            ProjectFileCodec.encode(repository.stored("p1")!!.copy(name = "From another phone"), 5).toByteArray()
         val viewModel = viewModel()
 
         viewModel.effects.test {
@@ -321,7 +321,7 @@ class ProjectsViewModelTest {
             viewModel.onImportSource("content://docs/in.ffproj")
 
             val opened = assertIs<ProjectsEffect.OpenEditor>(awaitItem())
-            assertEquals("From another phone", repository.document(opened.projectId)!!.name)
+            assertEquals("From another phone", repository.stored(opened.projectId)!!.name)
         }
         assertTrue("From another phone" in viewModel.names())
     }

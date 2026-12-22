@@ -163,7 +163,7 @@ class HomeViewModelTest {
 
             val effect = assertIs<HomeEffect.OpenEditor>(awaitItem())
             assertEquals(0, effect.skipped)
-            val document = repository.document(effect.projectId)!!
+            val document = repository.stored(effect.projectId)!!
             assertEquals(ProjectType.VIDEO, document.type)
             assertEquals(listOf("content://docs/a.mp4", "content://docs/b.jpg"), document.assets.map { it.uri })
         }
@@ -180,7 +180,7 @@ class HomeViewModelTest {
 
             val effect = assertIs<HomeEffect.OpenEditor>(awaitItem())
             assertEquals(1, effect.skipped)
-            assertEquals(listOf("content://docs/a.mp4"), repository.document(effect.projectId)!!.assets.map { it.uri })
+            assertEquals(listOf("content://docs/a.mp4"), repository.stored(effect.projectId)!!.assets.map { it.uri })
         }
     }
 

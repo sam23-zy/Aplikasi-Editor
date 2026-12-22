@@ -200,6 +200,8 @@ class DefaultProjectRepository @Inject constructor(
 
     override fun activeSession(id: String): ProjectSession? = sessions[id]?.takeIf { it.isOpen }
 
+    override suspend fun document(id: String): ProjectDocument = activeSession(id)?.document?.value ?: readDocument(id)
+
     override suspend fun markOpened(id: String) = dao.markOpened(id, clock.nowMillis())
 
     override suspend fun history(id: String): List<SnapshotInfo> = withContext(io) { store.listSnapshots(id) }

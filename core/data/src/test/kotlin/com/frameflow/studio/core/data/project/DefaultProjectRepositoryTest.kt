@@ -184,6 +184,24 @@ class DefaultProjectRepositoryTest {
     }
 
     @Test
+    fun documentPrefersTheOpenSession() = runTest {
+        val repository = repository()
+        val id = repository.createProject(ProjectType.VIDEO, listOf(testVideo("v1")), settings, name = "Trip")
+        assertEquals("Trip", repository.document(id).name)
+
+        val session = repository.openSession(id, backgroundScope)
+        session.edit { doc -> doc.copy(name = "Edited") }
+
+        // The open session's edits count before they are written.
+        assertEquals("Edited", repository.document(id).name)
+        session.close()
+        session.awaitClosed()
+        assertNull(repository.activeSession(id))
+        assertEquals("Edited", repository.document(id).name)
+        assertFailsWith<ProjectUnavailableException> { repository.document("missing") }
+    }
+
+    @Test
     fun photoProject_keepsThePhotoWithoutATimeline() = runTest {
         val repository = repository()
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_channel">Eksport</string>
+    <string name="export_notification_progress">Mengeksport · %1$d%%</string>
+    <string name="export_notification_cancel">Batal</string>
+    <string name="export_notification_saved">Disimpan ke %1$s</string>
+    <string name="export_notification_failed">Eksport gagal. %1$s</string>
+    <string name="export_failed_no_space">Ruang kosong tidak mencukupi.</string>
+    <string name="export_failed_media_missing">Fail yang digunakannya hilang atau tidak boleh dibaca.</string>
+    <string name="export_failed_encoder">Peranti ini tidak dapat mengekod video itu.</string>
+    <string name="export_failed_unknown">Ada sesuatu yang tidak kena.</string>
+</resources>

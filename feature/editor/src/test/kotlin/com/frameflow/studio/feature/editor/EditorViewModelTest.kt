@@ -139,7 +139,7 @@ class EditorViewModelTest {
         assertEquals("p1", recorder().recordedProjectId())
 
         viewModel.onStop()
-        assertEquals(4_000_000L, repository.document("p1")!!.editorState.playheadUs)
+        assertEquals(4_000_000L, repository.stored("p1")!!.editorState.playheadUs)
     }
 
     @Test
@@ -158,7 +158,7 @@ class EditorViewModelTest {
         viewModel.onStop()
 
         assertEquals(listOf("c1", "c2", "c3"), viewModel.uiState.value.clips.map { it.id })
-        val saved = repository.document("p1")!!.timeline.clips
+        val saved = repository.stored("p1")!!.timeline.clips
         assertEquals(listOf("c1", "c2", "c3"), saved.map { it.id })
         assertEquals(listOf(0L, 5_000_000L, 8_000_000L), saved.map { it.startUs })
         assertEquals(listOf("c1", "c2", "c3"), player.compositions.last()!!.clipIds())
@@ -200,12 +200,12 @@ class EditorViewModelTest {
 
         player.state.value = PreviewState(positionUs = 2_500_000, durationUs = 10_000_000, ready = true)
         advanceTimeBy(ProjectSession.EDITOR_STATE_DELAY_MS + 1)
-        assertEquals(2_500_000L, repository.document("p1")!!.editorState.playheadUs)
+        assertEquals(2_500_000L, repository.stored("p1")!!.editorState.playheadUs)
 
         viewModel.seekTo(7_000_000)
         viewModel.onStop()
         assertEquals(7_000_000L, player.seeks.last())
-        assertEquals(7_000_000L, repository.document("p1")!!.editorState.playheadUs)
+        assertEquals(7_000_000L, repository.stored("p1")!!.editorState.playheadUs)
     }
 
     @Test
@@ -218,7 +218,7 @@ class EditorViewModelTest {
 
         assertEquals("c3", viewModel.uiState.value.selectedClipId)
         assertTrue(player.seeks.isEmpty())
-        assertEquals(EditorState(playheadUs = 6_000_000, selectedClipId = "c3"), repository.document("p1")!!.editorState)
+        assertEquals(EditorState(playheadUs = 6_000_000, selectedClipId = "c3"), repository.stored("p1")!!.editorState)
 
         viewModel.selectClip(null)
         assertNull(viewModel.uiState.value.selectedClipId)
@@ -245,7 +245,7 @@ class EditorViewModelTest {
         advanceTimeBy(ProjectSession.STRUCTURAL_DELAY_MS + 1)
 
         assertEquals("Holiday", viewModel.uiState.value.name)
-        assertEquals("Holiday", repository.document("p1")!!.name)
+        assertEquals("Holiday", repository.stored("p1")!!.name)
     }
 
     @Test
@@ -261,7 +261,7 @@ class EditorViewModelTest {
         repository.saveFailure = null
         viewModel.retrySave()
         assertEquals(SaveState.Saved, viewModel.uiState.value.saveState)
-        assertEquals("Holiday", repository.document("p1")!!.name)
+        assertEquals("Holiday", repository.stored("p1")!!.name)
     }
 
     @Test
@@ -305,7 +305,7 @@ class EditorViewModelTest {
 
         viewModel.close()
 
-        assertEquals(3_000_000L, repository.document("p1")!!.editorState.playheadUs)
+        assertEquals(3_000_000L, repository.stored("p1")!!.editorState.playheadUs)
         assertNull(recorder().recordedProjectId())
         assertTrue(player.released)
     }
@@ -365,7 +365,7 @@ class EditorViewModelTest {
         assertFalse(viewModel.uiState.value.canUndo)
         assertEquals(0, player.compositions.last()!!.gradeEffectsOf("c2"))
         viewModel.onStop()
-        assertEquals(ColorGrade(), repository.document("p1")!!.timeline.clips.single { it.id == "c2" }.grade)
+        assertEquals(ColorGrade(), repository.stored("p1")!!.timeline.clips.single { it.id == "c2" }.grade)
     }
 
     @Test
@@ -593,7 +593,7 @@ class EditorViewModelTest {
         assertEquals(ClipTransform(), viewModel.photoEdit().transform)
         assertFalse(viewModel.uiState.value.canUndo)
         viewModel.onStop()
-        assertEquals(ClipTransform(), repository.document("p1")!!.photo.transform)
+        assertEquals(ClipTransform(), repository.stored("p1")!!.photo.transform)
     }
 
     @Test
@@ -611,7 +611,7 @@ class EditorViewModelTest {
         assertEquals(grade, viewModel.photoEdit().grade)
         assertFalse(viewModel.uiState.value.canRedo)
         viewModel.onStop()
-        assertEquals(grade, repository.document("p1")!!.photo.grade)
+        assertEquals(grade, repository.stored("p1")!!.photo.grade)
     }
 
     @Test
@@ -625,13 +625,13 @@ class EditorViewModelTest {
         viewModel.removeLayer("l2")
         assertEquals(listOf("l1"), viewModel.photoEdit().layers.map { it.id })
         viewModel.onStop()
-        assertEquals(listOf("a1", "a2"), repository.document("p1")!!.assets.map { it.id })
+        assertEquals(listOf("a1", "a2"), repository.stored("p1")!!.assets.map { it.id })
 
         viewModel.onStart()
         viewModel.undo()
         assertEquals(listOf("l2", "l1"), viewModel.photoEdit().layers.map { it.id })
         viewModel.onStop()
-        assertEquals(listOf("a1", "a2", "a3"), repository.document("p1")!!.assets.map { it.id }, "its image is back")
+        assertEquals(listOf("a1", "a2", "a3"), repository.stored("p1")!!.assets.map { it.id }, "its image is back")
         viewModel.onStart()
         viewModel.undo()
         assertEquals(listOf("l1", "l2"), viewModel.photoEdit().layers.map { it.id })
@@ -680,7 +680,7 @@ class EditorViewModelTest {
         viewModel.removeLayer("l1")
         viewModel.onStop()
 
-        val saved = repository.document("p1")!!
+        val saved = repository.stored("p1")!!
         assertEquals(listOf("l2"), saved.photo.layers.map { it.id })
         assertEquals(listOf("a1", "a2"), saved.assets.map { it.id })
     }
@@ -769,13 +769,13 @@ class EditorViewModelTest {
     fun photoSpecFollowsTheDocument() = runTest {
         repository.put(photoProject(layer("l1", 2), extra = listOf(photo(2))))
         val viewModel = viewModel()
-        assertEquals(PhotoSpec.of(repository.document("p1")!!), viewModel.uiState.value.photoEditor!!.spec)
+        assertEquals(PhotoSpec.of(repository.stored("p1")!!), viewModel.uiState.value.photoEditor!!.spec)
 
         viewModel.setPhotoTransform(ClipTransform(rotationDegrees = 180))
         viewModel.onStop()
 
         val spec = viewModel.uiState.value.photoEditor!!.spec!!
-        assertEquals(PhotoSpec.of(repository.document("p1")!!), spec)
+        assertEquals(PhotoSpec.of(repository.stored("p1")!!), spec)
         assertEquals(180, spec.transform.rotationDegrees)
         assertEquals(listOf("l1"), spec.layers.map { it.layer.id })
     }
@@ -935,7 +935,7 @@ class EditorViewModelTest {
         assertEquals(listOf("c1", "n1", "c2", "c3"), viewModel.clipIds())
         assertEquals(2f, viewModel.clip("c2").clip.speed)
         assertFalse(viewModel.uiState.value.canRedo)
-        assertEquals(2f, repository.document("p1")!!.timeline.clips.single { it.id == "c2" }.speed)
+        assertEquals(2f, repository.stored("p1")!!.timeline.clips.single { it.id == "c2" }.speed)
     }
 
     @Test
@@ -1148,7 +1148,7 @@ class EditorViewModelTest {
         viewModel.onStop()
 
         assertEquals(48f, viewModel.uiState.value.timelineDpPerSecond)
-        assertEquals(48f, repository.document("p1")!!.editorState.timelineDpPerSecond)
+        assertEquals(48f, repository.stored("p1")!!.editorState.timelineDpPerSecond)
         assertFalse(viewModel.uiState.value.canUndo)
     }
 

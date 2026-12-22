@@ -75,7 +75,8 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         entries.update { it + (document.id to Entry(document, deletedAt = deletedAt, exportedAt = exportedAt)) }
     }
 
-    fun document(id: String): ProjectDocument? = entries.value[id]?.document
+    /** The document as stored, whatever an open session holds. */
+    fun stored(id: String): ProjectDocument? = entries.value[id]?.document
 
     override fun observeProjects(): Flow<List<ProjectSummary>> = entries.map { all ->
         all.values.filter { it.deletedAt == null }
@@ -178,6 +179,10 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
 
     override fun activeSession(id: String): ProjectSession? =
         openedSessions.lastOrNull { it.first == id }?.second?.takeIf { it.isOpen }
+
+    override suspend fun document(id: String): ProjectDocument = activeSession(id)?.document?.value
+        ?: stored(id)
+        ?: throw ProjectUnavailableException(id, ProjectUnavailableException.Reason.MISSING)
 
     override suspend fun markOpened(id: String) = modifyIfPresent(id) { it.copy(lastOpenedAt = now) }
 

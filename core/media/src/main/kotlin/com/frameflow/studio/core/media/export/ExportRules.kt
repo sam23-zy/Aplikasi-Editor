@@ -95,6 +95,16 @@ object ExportRules {
     fun fileName(name: String, nowMillis: Long, zone: ZoneId, extension: String): String =
         "${safeName(name)} ${STAMP.format(Instant.ofEpochMilli(nowMillis).atZone(zone))}.$extension"
 
+    /**
+     * "<name> compressed.mp4" for a compressed copy of the video called [name], whose own extension
+     * is dropped. The name is made safe as in [fileName].
+     */
+    fun compressedName(name: String): String {
+        val dot = name.lastIndexOf('.')
+        val base = if (dot > 0) name.substring(0, dot) else name
+        return "${safeName(base)} compressed.mp4"
+    }
+
     /** Whether any clip that will be exported has sound: a video with a sound track whose volume is above zero. */
     fun hasSound(document: ProjectDocument, offlineAssetIds: Set<String> = emptySet()): Boolean =
         document.timeline.mainTrack?.clips.orEmpty().any { clip ->

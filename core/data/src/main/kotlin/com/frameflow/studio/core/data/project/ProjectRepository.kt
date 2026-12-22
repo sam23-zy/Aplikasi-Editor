@@ -2,6 +2,7 @@ package com.frameflow.studio.core.data.project
 
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectSummary
 import com.frameflow.studio.core.model.ProjectType
 import java.io.InputStream
@@ -60,6 +61,12 @@ interface ProjectRepository {
      * screen editing it sees the change and nothing is written behind its back.
      */
     fun activeSession(id: String): ProjectSession?
+
+    /**
+     * The project as it is now: the open session's document, edits not yet written included, or
+     * else the stored one. Throws [ProjectUnavailableException] if it cannot be read.
+     */
+    suspend fun document(id: String): ProjectDocument
 
     suspend fun markOpened(id: String)
 

@@ -72,6 +72,7 @@ dependencies {
     implementation(project(":feature:aistudio"))
     implementation(project(":feature:templates"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:export"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

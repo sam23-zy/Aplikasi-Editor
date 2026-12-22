@@ -178,6 +178,16 @@ class ExportRulesTest {
     }
 
     @Test
+    fun compressedNameKeepsTheVideosNameWithoutItsExtension() {
+        assertEquals("Holiday compressed.mp4", ExportRules.compressedName("Holiday.MOV"))
+        assertEquals("my.trip compressed.mp4", ExportRules.compressedName("my.trip.mp4"))
+        assertEquals("Holiday compressed.mp4", ExportRules.compressedName("Holiday"))
+        assertEquals("a_b_c compressed.mp4", ExportRules.compressedName("a/b:c.mp4"))
+        assertEquals("FRAMEFLOW compressed.mp4", ExportRules.compressedName("  "))
+        assertEquals("a".repeat(80) + " compressed.mp4", ExportRules.compressedName("a".repeat(300) + ".mp4"))
+    }
+
+    @Test
     fun soundComesFromVideoClipsThatAreNotSilenced() {
         val loud = video("v1", hasAudio = true)
         val mute = video("v2", hasAudio = false)

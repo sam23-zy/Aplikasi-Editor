@@ -143,7 +143,7 @@ class GalleryViewModelTest {
 
             val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
             assertEquals(0, effect.skipped)
-            val document = repository.document(effect.projectId)!!
+            val document = repository.stored(effect.projectId)!!
             assertEquals(ProjectType.VIDEO, document.type)
             assertEquals(listOf(second.uri, first.uri), document.assets.map { it.uri })
         }
@@ -169,7 +169,7 @@ class GalleryViewModelTest {
                 viewModel.confirm()
 
                 val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
-                val document = repository.document(effect.projectId)!!
+                val document = repository.stored(effect.projectId)!!
                 assertEquals(ProjectType.VIDEO, document.type)
                 assertEquals(listOf(second.uri), document.assets.map { it.uri })
             }
@@ -322,7 +322,7 @@ class GalleryViewModelTest {
             viewModel.onPickedWithSystemPicker(listOf("content://picker/7"))
 
             val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
-            assertEquals(listOf("content://picker/7"), repository.document(effect.projectId)!!.assets.map { it.uri })
+            assertEquals(listOf("content://picker/7"), repository.stored(effect.projectId)!!.assets.map { it.uri })
         }
         assertEquals(0, source.queries)
     }

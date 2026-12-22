@@ -1,5 +1,6 @@
 package com.frameflow.studio.core.data.project
 
+import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectJson
 import kotlinx.serialization.json.JsonObject
@@ -26,6 +27,15 @@ object ProjectFileCodec {
 
     private const val FORMAT = "frameflow-project"
     private const val FORMAT_VERSION = 1
+
+    /** The highest frame rate a project file may ask for. */
+    private const val MAX_FRAME_RATE = 240
+
+    /** The player cannot show a clip for less than a millisecond. */
+    private const val MIN_CLIP_US = 1_000L
+
+    /** No clip may last longer, or start later, than a week, which keeps sums of times far from overflowing. */
+    private const val MAX_TIME_US = 7L * 24 * 60 * 60 * 1_000_000
     private val INVALID_CHARS = setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|')
 
     fun encode(document: ProjectDocument, exportedAtMillis: Long): String {
@@ -48,11 +58,32 @@ object ProjectFileCodec {
         }
         if (root["format"]?.jsonPrimitive?.contentOrNull != FORMAT) throw InvalidProjectFileException()
         val document = root["document"] ?: throw InvalidProjectFileException()
-        return try {
+        val decoded = try {
             ProjectJson.decode(document.toString())
         } catch (error: Exception) {
             throw InvalidProjectFileException(error)
         }
+        if (!decoded.canBeOpened()) throw InvalidProjectFileException()
+        return decoded
+    }
+
+    /**
+     * Whether the editor can open [this]. The app never writes anything else, but a damaged or
+     * hand-edited file can hold values that the player and the clip strip reject by crashing.
+     */
+    private fun ProjectDocument.canBeOpened(): Boolean {
+        val assetIds = assets.mapTo(HashSet()) { it.id }
+        val clips = timeline.clips
+        return canvas.frameRate in 1..MAX_FRAME_RATE &&
+            assetIds.size == assets.size &&
+            clips.distinctBy { it.id }.size == clips.size &&
+            assets.none { it.kind == MediaKind.VIDEO && it.durationUs <= 0 } &&
+            clips.all { clip ->
+                clip.assetId in assetIds &&
+                    clip.startUs in 0..MAX_TIME_US &&
+                    clip.sourceStartUs >= 0 &&
+                    clip.durationUs in MIN_CLIP_US..MAX_TIME_US
+            }
     }
 
     /** A safe file name for [projectName]: characters file systems reject become `_`. */

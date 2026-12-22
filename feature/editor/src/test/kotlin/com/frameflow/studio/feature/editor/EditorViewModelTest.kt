@@ -11,6 +11,8 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewState
+import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.EditorState
@@ -19,11 +21,13 @@ import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeMediaAccess
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
+import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.TestSessionTracker
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
@@ -56,6 +60,8 @@ class EditorViewModelTest {
 
     private val repository = FakeProjectRepository()
     private val access = FakeMediaAccess()
+    private val settings = FakeSettingsRepository()
+    private var nextId = 0
     private val players = mutableListOf<FakePreviewPlayer>()
     private val player: FakePreviewPlayer get() = players.single()
     private var sessions: TestSessionTracker? = null
@@ -77,6 +83,8 @@ class EditorViewModelTest {
         access = access,
         compositions = CompositionFactory(),
         playerFactory = { FakePreviewPlayer().also(players::add) },
+        settings = settings,
+        ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },
         appScope = eagerScope(),
     )
@@ -111,7 +119,7 @@ class EditorViewModelTest {
         assertEquals(listOf("c1", "c3"), viewModel.uiState.value.clips.map { it.id })
         assertEquals(listOf("c1", "c3"), player.compositions.last()!!.clipIds())
 
-        viewModel.undoRemove()
+        viewModel.undo()
         viewModel.onStop()
 
         assertEquals(listOf("c1", "c2", "c3"), viewModel.uiState.value.clips.map { it.id })
@@ -132,9 +140,10 @@ class EditorViewModelTest {
         assertEquals(listOf(false, true, false), state.clips.map { it.offline })
         assertEquals(listOf("c1", "c3"), player.compositions.last()!!.clipIds())
 
-        viewModel.selectClip("c3")
-        // The preview skips the offline clip, so c3 starts right after c1.
+        viewModel.seekTo(8_000_000)
+        // The preview skips the offline clip, so c3 starts right after c1 there.
         assertEquals(5_000_000L, player.seeks.last())
+        assertEquals(8_000_000L, viewModel.uiState.value.playheadUs)
     }
 
     @Test
@@ -165,16 +174,16 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun selectingAClip_seeksToItsStart_andIsSaved() = runTest {
-        repository.put(threeClips())
+    fun selectingAClip_keepsThePlayhead_andIsSaved() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 6_000_000)))
         val viewModel = viewModel()
 
         viewModel.selectClip("c3")
         viewModel.onStop()
 
         assertEquals("c3", viewModel.uiState.value.selectedClipId)
-        assertEquals(8_000_000L, player.seeks.last())
-        assertEquals(EditorState(playheadUs = 8_000_000, selectedClipId = "c3"), repository.document("p1")!!.editorState)
+        assertTrue(player.seeks.isEmpty())
+        assertEquals(EditorState(playheadUs = 6_000_000, selectedClipId = "c3"), repository.document("p1")!!.editorState)
 
         viewModel.selectClip(null)
         assertNull(viewModel.uiState.value.selectedClipId)
@@ -339,6 +348,358 @@ class EditorViewModelTest {
         viewModel(EditorRoute("p1", importSkipped = 2), savedState).effects.test { expectNoEvents() }
     }
 
+    @Test
+    fun split_cutsTheSelectedClipAtThePlayhead() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 2_000_000, selectedClipId = "c1")))
+        val viewModel = viewModel()
+        assertTrue(viewModel.uiState.value.canSplit)
+
+        viewModel.split()
+
+        assertEquals(listOf("c1", "n1", "c2", "c3"), viewModel.clipIds())
+        assertEquals(listOf(2_000_000L, 3_000_000L), viewModel.uiState.value.clips.take(2).map { it.durationUs })
+        assertEquals("n1", viewModel.uiState.value.selectedClipId)
+        assertEquals(listOf("c1", "n1", "c2", "c3"), player.compositions.last()!!.clipIds())
+    }
+
+    @Test
+    fun split_withoutSelection_cutsTheClipUnderThePlayhead() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 6_000_000)))
+        val viewModel = viewModel()
+
+        viewModel.split()
+
+        assertEquals(listOf("c1", "c2", "n1", "c3"), viewModel.clipIds())
+        assertEquals(listOf(1_000_000L, 2_000_000L), viewModel.uiState.value.clips.subList(1, 3).map { it.durationUs })
+    }
+
+    @Test
+    fun canSplit_isFalseNearAnEdge() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 5_050_000)))
+        val viewModel = viewModel()
+
+        assertFalse(viewModel.uiState.value.canSplit)
+        viewModel.split()
+        assertEquals(3, viewModel.uiState.value.clips.size)
+
+        viewModel.seekTo(5_100_000)
+        assertTrue(viewModel.uiState.value.canSplit)
+        viewModel.seekTo(10_000_000)
+        assertFalse(viewModel.uiState.value.canSplit)
+    }
+
+    @Test
+    fun undoAndRedo_walkThroughEdits() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 2_000_000)))
+        val viewModel = viewModel()
+        assertFalse(viewModel.uiState.value.canUndo)
+
+        viewModel.split()
+        viewModel.setSpeed("c2", 2f)
+        viewModel.undo()
+        assertEquals(1f, viewModel.clip("c2").clip.speed)
+        assertEquals(4, viewModel.uiState.value.clips.size)
+        viewModel.undo()
+        assertEquals(listOf("c1", "c2", "c3"), viewModel.clipIds())
+        assertFalse(viewModel.uiState.value.canUndo)
+        assertTrue(viewModel.uiState.value.canRedo)
+
+        viewModel.redo()
+        viewModel.redo()
+        viewModel.onStop()
+
+        assertEquals(listOf("c1", "n1", "c2", "c3"), viewModel.clipIds())
+        assertEquals(2f, viewModel.clip("c2").clip.speed)
+        assertFalse(viewModel.uiState.value.canRedo)
+        assertEquals(2f, repository.document("p1")!!.timeline.clips.single { it.id == "c2" }.speed)
+    }
+
+    @Test
+    fun aNewEditClearsRedo() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        viewModel.setSpeed("c1", 2f)
+        viewModel.undo()
+        assertTrue(viewModel.uiState.value.canRedo)
+        viewModel.setSpeed("c2", 0.5f)
+
+        assertFalse(viewModel.uiState.value.canRedo)
+    }
+
+    @Test
+    fun trim_isOneUndoStep() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        viewModel.trim("c1", TrimEdge.END, -2_000_000)
+
+        assertEquals(3_000_000L, viewModel.clip("c1").durationUs)
+        assertEquals(listOf(0L, 3_000_000L, 6_000_000L), viewModel.uiState.value.clips.map { it.startUs })
+        viewModel.undo()
+        assertEquals(5_000_000L, viewModel.clip("c1").durationUs)
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun speedAndVolume_applyToTheClip() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        viewModel.setSpeed("c1", 2f)
+        viewModel.setVolume("c1", 0.5f)
+
+        val clip = viewModel.clip("c1")
+        assertEquals(2f to 0.5f, clip.clip.speed to clip.clip.volume)
+        assertEquals(2_500_000L, clip.durationUs)
+        val item = player.compositions.last()!!.sequences.single().editedMediaItems.first()
+        assertEquals(2f, item.speedParameters.speedProvider.getSpeed(0))
+        assertEquals(1, item.effects.audioProcessors.size)
+    }
+
+    @Test
+    fun speedOnAPhoto_isIgnored() = runTest {
+        repository.put(project(video(1, seconds = 5), photo(2)))
+        val viewModel = viewModel()
+
+        viewModel.setSpeed("c2", 2f)
+        viewModel.setVolume("c2", 0.5f)
+        assertEquals(1f to 1f, viewModel.clip("c2").clip.let { it.speed to it.volume })
+        assertFalse(viewModel.uiState.value.canUndo)
+
+        viewModel.selectClip("c2")
+        viewModel.openTool(EditorTool.SPEED)
+        assertNull(viewModel.uiState.value.tool)
+        viewModel.openTool(EditorTool.VOLUME)
+        assertNull(viewModel.uiState.value.tool)
+        viewModel.openTool(EditorTool.DURATION)
+        assertEquals(EditorTool.DURATION, viewModel.uiState.value.tool)
+    }
+
+    @Test
+    fun undoThatRemovesTheEditedClipClosesItsPanel() = runTest {
+        repository.put(threeClips(EditorState(selectedClipId = "c1")))
+        val viewModel = viewModel()
+        viewModel.duplicate("c1")
+        assertEquals("n1", viewModel.uiState.value.selectedClipId)
+        viewModel.openTool(EditorTool.SPEED)
+        assertEquals(EditorTool.SPEED, viewModel.uiState.value.tool)
+
+        viewModel.undo()
+
+        assertNull(viewModel.uiState.value.tool)
+        assertEquals(listOf("c1", "c2", "c3"), viewModel.clipIds())
+        // What a panel that was still open would send changes nothing.
+        viewModel.setSpeed("n1", 2f)
+        assertEquals(listOf(1f, 1f, 1f), viewModel.uiState.value.clips.map { it.clip.speed })
+        assertTrue(viewModel.uiState.value.canRedo)
+    }
+
+    @Test
+    fun selectingAnotherClip_closesThePanel() = runTest {
+        repository.put(threeClips(EditorState(selectedClipId = "c1")))
+        val viewModel = viewModel()
+        viewModel.openTool(EditorTool.VOLUME)
+
+        viewModel.selectClip("c2")
+
+        assertNull(viewModel.uiState.value.tool)
+        viewModel.openTool(EditorTool.RATIO)
+        viewModel.selectClip(null)
+        assertEquals(EditorTool.RATIO, viewModel.uiState.value.tool)
+    }
+
+    @Test
+    fun stepFrame_movesOneFrameAtTheProjectRate() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 1_000_000)))
+        val viewModel = viewModel()
+        viewModel.togglePlay()
+
+        viewModel.stepFrame(+1)
+        assertFalse(viewModel.uiState.value.preview.isPlaying)
+        assertEquals(1_033_333L, viewModel.uiState.value.playheadUs)
+        assertEquals(1_033_333L, player.seeks.last())
+
+        viewModel.stepFrame(-1)
+        viewModel.stepFrame(-1)
+        assertEquals(966_667L, viewModel.uiState.value.playheadUs)
+
+        // The player reports whole milliseconds; that does not pull the playhead off the frame.
+        player.state.value = player.state.value.copy(positionUs = 966_000)
+        assertEquals(966_667L, viewModel.uiState.value.playheadUs)
+    }
+
+    @Test
+    fun goTo_seeksToTheParsedFrame() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        assertTrue(viewModel.goTo("00:02:15"))
+        assertEquals(2_500_000L, viewModel.uiState.value.playheadUs)
+        assertEquals(2_500_000L, player.seeks.last())
+
+        val seeks = player.seeks.size
+        assertFalse(viewModel.goTo("00:01:30"))
+        assertFalse(viewModel.goTo("soon"))
+        assertEquals(seeks, player.seeks.size)
+
+        assertTrue(viewModel.goTo("99:00"))
+        assertEquals(10_000_000L, viewModel.uiState.value.playheadUs)
+    }
+
+    @Test
+    fun rapidEdits_leaveThePreviewOnTheLatestDocument() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 2_000_000)))
+        val viewModel = viewModel()
+
+        viewModel.split()
+        viewModel.undo()
+        viewModel.redo()
+        viewModel.setSpeed("c3", 2f)
+        viewModel.undo()
+        viewModel.duplicate("c2")
+
+        val latest = viewModel.clipIds()
+        assertEquals(listOf("c1", "n1", "c2", "n2", "c3"), latest)
+        assertEquals(latest, player.compositions.last()!!.clipIds())
+        val speeds = player.compositions.last()!!.sequences.single().editedMediaItems
+            .map { it.speedParameters.speedProvider.getSpeed(0) }
+        assertEquals(List(5) { 1f }, speeds)
+    }
+
+    @Test
+    fun duplicateAndMove_reorderTheTimeline() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        viewModel.duplicate("c3")
+        assertEquals(listOf("c1", "c2", "c3", "n1"), viewModel.clipIds())
+        assertEquals("n1", viewModel.uiState.value.selectedClipId)
+
+        viewModel.move("n1", 0)
+        assertEquals(listOf("n1", "c1", "c2", "c3"), viewModel.clipIds())
+        assertEquals(listOf(0L, 2_000_000L, 7_000_000L, 10_000_000L), viewModel.uiState.value.clips.map { it.startUs })
+        assertEquals(12_000_000L, viewModel.uiState.value.durationUs)
+    }
+
+    @Test
+    fun photoDurationAndRatio_areEdits() = runTest {
+        repository.put(project(video(1, seconds = 5), photo(2)))
+        val viewModel = viewModel()
+        assertEquals(AppSettings().photoDurationUs, viewModel.uiState.value.defaultPhotoDurationUs)
+
+        viewModel.setPhotoDuration("c2", 5_000_000)
+        viewModel.setPhotoDuration("c1", 1_000_000)
+        viewModel.setAspect(AspectRatio.Square)
+
+        assertEquals(listOf(5_000_000L, 5_000_000L), viewModel.uiState.value.clips.map { it.durationUs })
+        assertEquals(AspectRatio.Square, viewModel.uiState.value.aspect)
+        viewModel.undo()
+        viewModel.undo()
+        assertEquals(3_000_000L, viewModel.clip("c2").durationUs)
+        assertEquals(AspectRatio.Portrait9x16, viewModel.uiState.value.aspect)
+    }
+
+    @Test
+    fun zoom_isSavedWithTheProject() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        viewModel.setTimelineZoom(48f)
+        viewModel.onStop()
+
+        assertEquals(48f, viewModel.uiState.value.timelineDpPerSecond)
+        assertEquals(48f, repository.document("p1")!!.editorState.timelineDpPerSecond)
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun restoringAVersion_clearsHistory() = runTest {
+        repository.put(threeClips())
+        val info = SnapshotInfo("0000000000001-autosave.json", createdAtMillis = 1, reason = "autosave", sizeBytes = 10)
+        repository.snapshots["p1"] = mutableListOf(info to project(video(1, seconds = 5), name = "First cut"))
+        val viewModel = viewModel()
+        viewModel.setSpeed("c1", 2f)
+        viewModel.setSpeed("c2", 2f)
+        viewModel.undo()
+
+        viewModel.restoreVersion(info.fileName)
+
+        assertEquals(listOf("c1"), viewModel.clipIds())
+        assertFalse(viewModel.uiState.value.canUndo)
+        assertFalse(viewModel.uiState.value.canRedo)
+    }
+
+    @Test
+    fun mediaAddedFromTheGallery_canBeUndone() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        repository.activeSession("p1")!!.edit {
+            it.appendAssets(listOf(video(4, seconds = 4)), photoDurationUs = 3_000_000, newId = { "c4" }, nowMillis = 2)
+        }
+        assertEquals(listOf("c1", "c2", "c3", "c4"), viewModel.clipIds())
+        assertTrue(viewModel.uiState.value.canUndo)
+
+        viewModel.undo()
+
+        assertEquals(listOf("c1", "c2", "c3"), viewModel.clipIds())
+        assertEquals(3, repository.activeSession("p1")!!.document.value.assets.size)
+    }
+
+    @Test
+    fun scrubbing_pausesAndIgnoresThePlayerUntilItEnds() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+        viewModel.togglePlay()
+
+        viewModel.scrubTo(4_000_000)
+        assertFalse(viewModel.uiState.value.preview.isPlaying)
+        assertEquals(4_000_000L, viewModel.uiState.value.playheadUs)
+        assertEquals(4_000_000L, player.seeks.last())
+
+        // A report the player sent before it caught up.
+        player.state.value = player.state.value.copy(positionUs = 1_000_000)
+        assertEquals(4_000_000L, viewModel.uiState.value.playheadUs)
+
+        viewModel.endScrub()
+        player.state.value = player.state.value.copy(positionUs = 4_500_000)
+        assertEquals(4_500_000L, viewModel.uiState.value.playheadUs)
+    }
+
+    @Test
+    fun offlineClips_keepTimelineTimeOnTheTimeline() = runTest {
+        access.unreadable += videoUri(2)
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        viewModel.seekTo(8_500_000)
+        assertEquals(5_500_000L, player.seeks.last())
+        assertEquals(8_500_000L, viewModel.uiState.value.playheadUs)
+
+        // Playing on in the preview moves the playhead along c3.
+        player.state.value = player.state.value.copy(positionUs = 6_000_000)
+        assertEquals(9_000_000L, viewModel.uiState.value.playheadUs)
+
+        // Inside the offline clip the preview waits at the next clip; the playhead stays put.
+        viewModel.seekTo(6_000_000)
+        assertEquals(5_000_000L, player.seeks.last())
+        assertEquals(6_000_000L, viewModel.uiState.value.playheadUs)
+        assertEquals(10_000_000L, viewModel.uiState.value.durationUs)
+    }
+
+    @Test
+    fun offlineClips_offerNoEditingTools() = runTest {
+        access.unreadable += videoUri(2)
+        repository.put(threeClips(EditorState(selectedClipId = "c2")))
+        val viewModel = viewModel()
+
+        EditorTool.entries.filter { it != EditorTool.RATIO }.forEach { tool ->
+            viewModel.openTool(tool)
+            assertNull(viewModel.uiState.value.tool, tool.name)
+        }
+    }
+
     private fun videoUri(n: Int) = "content://media/external/video/media/$n"
 
     private fun video(n: Int, seconds: Int) = MediaAsset(
@@ -350,7 +711,21 @@ class EditorViewModelTest {
         durationUs = seconds * 1_000_000L,
         width = 1920,
         height = 1080,
+        hasAudio = true,
     )
+
+    private fun photo(n: Int) = MediaAsset(
+        id = "a$n",
+        uri = "content://media/external/images/media/$n",
+        kind = MediaKind.IMAGE,
+        displayName = "IMG_$n.jpg",
+        width = 4000,
+        height = 3000,
+    )
+
+    private fun EditorViewModel.clip(id: String): ClipUi = uiState.value.clips.single { it.id == id }
+
+    private fun EditorViewModel.clipIds(): List<String> = uiState.value.clips.map { it.id }
 
     private fun document(type: ProjectType = ProjectType.VIDEO, name: String = "Trip") = ProjectDocument(
         id = "p1",

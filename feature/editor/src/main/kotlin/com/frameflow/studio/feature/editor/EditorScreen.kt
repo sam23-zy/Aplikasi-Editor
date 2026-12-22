@@ -89,7 +89,7 @@ internal fun EditorScreen(
                                 actionLabel = resources.getString(R.string.editor_undo),
                                 duration = SnackbarDuration.Short,
                             )
-                            if (result == SnackbarResult.ActionPerformed) viewModel.undoRemove()
+                            if (result == SnackbarResult.ActionPerformed) viewModel.undo()
                         }
                         is EditorEffect.ShowMessage -> snackbar.showSnackbar(effect.message.text(resources))
                     }

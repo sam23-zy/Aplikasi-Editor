@@ -22,6 +22,8 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.preview.PreviewState
+import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
 import kotlin.test.assertEquals
@@ -62,12 +64,15 @@ class EditorContentTest {
         }
     }
 
-    private fun clip(n: Int, seconds: Int, offline: Boolean = false) = ClipUi(
-        id = "c$n",
-        assetId = "a$n",
-        uri = "content://media/external/video/media/$n",
-        kind = MediaKind.VIDEO,
-        durationUs = seconds * 1_000_000L,
+    private fun clip(n: Int, seconds: Int, offline: Boolean = false, startUs: Long = 0) = ClipUi(
+        clip = Clip("c$n", "a$n", startUs = startUs, sourceStartUs = 0, sourceEndUs = seconds * 1_000_000L),
+        asset = MediaAsset(
+            id = "a$n",
+            uri = "content://media/external/video/media/$n",
+            kind = MediaKind.VIDEO,
+            displayName = "VID_$n.mp4",
+            durationUs = seconds * 1_000_000L,
+        ),
         offline = offline,
     )
 

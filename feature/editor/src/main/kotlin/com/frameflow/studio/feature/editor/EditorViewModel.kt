@@ -7,28 +7,42 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
+import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.data.session.SessionTracker
+import com.frameflow.studio.core.data.settings.SettingsRepository
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayer
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.media.probe.MediaAccess
+import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.Timeline
-import com.frameflow.studio.core.model.insertClip
+import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.core.model.canSplit
+import com.frameflow.studio.core.model.duplicateClip
+import com.frameflow.studio.core.model.moveClip
 import com.frameflow.studio.core.model.removeClip
 import com.frameflow.studio.core.model.renamed
+import com.frameflow.studio.core.model.setCanvasAspect
+import com.frameflow.studio.core.model.setClipSpeed
+import com.frameflow.studio.core.model.setClipTransform
+import com.frameflow.studio.core.model.setClipVolume
+import com.frameflow.studio.core.model.splitClip
+import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import dagger.assisted.Assisted
@@ -36,6 +50,8 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -56,17 +72,24 @@ import kotlinx.coroutines.launch
 
 enum class EditorStatus { LOADING, READY, UNAVAILABLE }
 
-/** A clip of the main track, as the clip strip shows it. */
+/** A clip of the main track with its media, as the timeline shows it. */
 data class ClipUi(
-    val id: String,
-    val assetId: String,
-    val uri: String,
-    val kind: MediaKind,
-    val durationUs: Long,
+    val clip: Clip,
+    val asset: MediaAsset,
     /** Its media can no longer be opened; the preview leaves it out until it is relinked. */
     val offline: Boolean,
-    val rotationDegrees: Int = 0,
-)
+) {
+    val id: String get() = clip.id
+    val assetId: String get() = asset.id
+    val uri: String get() = asset.uri
+    val kind: MediaKind get() = asset.kind
+    val startUs: Long get() = clip.startUs
+    val durationUs: Long get() = clip.durationUs
+    val rotationDegrees: Int get() = asset.rotationDegrees
+
+    /** A video with a sound track: the only clips whose volume can change. */
+    val hasSound: Boolean get() = asset.kind == MediaKind.VIDEO && asset.hasAudio
+}
 
 /** The photo of a photo project and the details the workspace lists. */
 data class PhotoUi(
@@ -99,6 +122,20 @@ data class EditorUiState(
     val photo: PhotoUi? = null,
     /** Saved versions, newest first; null while they are being read. */
     val history: List<SnapshotInfo>? = null,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    /** Split can cut the selected clip, or else the clip under the playhead, at the playhead. */
+    val canSplit: Boolean = false,
+    /** The open panel; null shows the tools. */
+    val tool: EditorTool? = null,
+    /** Where the playhead is on the timeline, offline clips included. */
+    val playheadUs: Long = 0,
+    /** Length of the timeline. */
+    val durationUs: Long = 0,
+    /** Saved timeline zoom; 0 until the person zooms, and the timeline then fits the project. */
+    val timelineDpPerSecond: Float = 0f,
+    /** The photo length set in Settings, for the Duration panel's Reset. */
+    val defaultPhotoDurationUs: Long = AppSettings().photoDurationUs,
 ) {
     /** A video project with nothing on its timeline. */
     val isEmpty: Boolean get() = status == EditorStatus.READY && type == ProjectType.VIDEO && clips.isEmpty()
@@ -126,9 +163,12 @@ sealed interface EditorMessage {
 }
 
 /**
- * The Phase 1 project workspace. Every change goes through the project's [ProjectSession],
- * which saves it; the playhead and the selected clip are saved with the project so it
- * reopens where it was left.
+ * The project workspace. Every content change goes through [applyEdit], which keeps it as an
+ * undo step, and then through the project's [ProjectSession], which saves it; the playhead, the
+ * selected clip and the timeline zoom are saved with the project so it reopens where it was left.
+ *
+ * The playhead is in timeline time. The preview leaves out clips whose media is offline, so the
+ * player's own position is converted both ways ([previewTimeOf], [timelineTimeOf]).
  */
 @HiltViewModel(assistedFactory = EditorViewModel.Factory::class)
 class EditorViewModel @AssistedInject constructor(
@@ -139,6 +179,8 @@ class EditorViewModel @AssistedInject constructor(
     private val access: MediaAccess,
     private val compositions: CompositionFactory,
     private val playerFactory: PreviewPlayerFactory,
+    private val settings: SettingsRepository,
+    private val ids: IdGenerator,
     private val clock: Clock,
     @param:ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
@@ -163,13 +205,26 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Whether each media URI checked so far can be opened. */
     private val readable = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    private var pendingUndo: RemovedClip? = null
+    private val history = EditHistory()
+
+    /**
+     * The document whose content [history] accounts for. A document arriving with other content
+     * was changed elsewhere (media added or relinked from the gallery), which becomes an undo step.
+     */
+    private var seen: ProjectDocument? = null
+    private var panel: OpenPanel? = null
+    private var scrubbing = false
     private var recordOpened: Job? = null
     private var stopped = false
     private var closed = false
 
     init {
         viewModelScope.launch { open() }
+        viewModelScope.launch {
+            settings.settings.map { it.photoDurationUs }.distinctUntilChanged().collect { durationUs ->
+                _uiState.update { it.copy(defaultPhotoDurationUs = durationUs) }
+            }
+        }
     }
 
     fun togglePlay() {
@@ -177,48 +232,130 @@ class EditorViewModel @AssistedInject constructor(
         if (player.state.value.isPlaying) player.pause() else player.play()
     }
 
+    /** Moves the playhead to [positionUs] on the timeline and shows that point in the preview. */
     fun seekTo(positionUs: Long) {
         val session = session ?: return
-        val player = _previewPlayer.value ?: return
         val document = session.document.value
-        val target = positionUs.coerceIn(0, previewLengthUs(document, offlineIds(document, readable.value)))
-        player.seekTo(target)
+        val target = positionUs.coerceIn(0, document.durationUs)
         session.updateEditorState { it.copy(playheadUs = target) }
+        _previewPlayer.value?.seekTo(previewTimeOf(target, document, offlineIds(document, readable.value)))
     }
 
-    /** Selects a clip and moves the preview to its start; null clears the selection. */
+    /** The timeline is being dragged: playback pauses and the preview follows the finger. */
+    fun scrubTo(positionUs: Long) {
+        scrubbing = true
+        _previewPlayer.value?.let { player -> if (player.state.value.isPlaying) player.pause() }
+        seekTo(positionUs)
+    }
+
+    /** The drag ended; the playhead follows the player again. */
+    fun endScrub() {
+        scrubbing = false
+    }
+
+    /** Pauses and moves exactly one frame at the project's frame rate; [direction] is +1 or -1. */
+    fun stepFrame(direction: Int) {
+        val document = session?.document?.value ?: return
+        val fps = document.canvas.frameRate
+        _previewPlayer.value?.pause()
+        val frame = TimeFormat.frameIndex(document.editorState.playheadUs, fps) + direction.sign
+        seekTo(TimeFormat.frameStartUs(frame, fps))
+    }
+
+    /** Goes to a typed time ([TimeFormat.parse]); false, and nothing moves, when it is not a time. */
+    fun goTo(text: String): Boolean {
+        val document = session?.document?.value ?: return false
+        val target = TimeFormat.parse(text, document.canvas.frameRate) ?: return false
+        seekTo(target)
+        return true
+    }
+
+    /** Selects a clip, or clears the selection with null. The playhead stays where it is. */
     fun selectClip(clipId: String?) {
         val session = session ?: return
-        val document = session.document.value
-        if (clipId != null && document.timeline.clips.none { it.id == clipId }) return
+        if (clipId != null && session.document.value.timeline.clips.none { it.id == clipId }) return
         session.updateEditorState { it.copy(selectedClipId = clipId) }
-        if (clipId == null) return
-        previewStartUs(document, offlineIds(document, readable.value), clipId)?.let(::seekTo)
+    }
+
+    /** Opens a panel for the selected clip ([EditorTool.RATIO]: for the project); null closes it. */
+    fun openTool(tool: EditorTool?) {
+        val document = session?.document?.value ?: return
+        val opened = tool?.let { OpenPanel(it, clipId = if (it == EditorTool.RATIO) null else document.editorState.selectedClipId) }
+        if (opened != null && !opened.isValidIn(document, offlineIds(document, readable.value))) return
+        panel = opened
+        _uiState.update { it.copy(tool = opened?.tool) }
+    }
+
+    /** Cuts the selected clip, or else the clip under the playhead, at the playhead; the right part is selected. */
+    fun split() {
+        val document = session?.document?.value ?: return
+        val clipId = splitTarget(document, offlineIds(document, readable.value)) ?: return
+        val newId = ids.newId()
+        applyEdit { current ->
+            current.splitClip(clipId, current.editorState.playheadUs, newId, clock.nowMillis()).selecting(newId)
+        }
+    }
+
+    fun trim(clipId: String, edge: TrimEdge, deltaUs: Long) {
+        if (isOffline(clipId)) return
+        applyEdit { it.trimClip(clipId, edge, deltaUs, clock.nowMillis()) }
+    }
+
+    /** Puts a copy right after the clip and selects it. */
+    fun duplicate(clipId: String) {
+        if (isOffline(clipId)) return
+        val newId = ids.newId()
+        applyEdit { it.duplicateClip(clipId, newId, clock.nowMillis()).selecting(newId) }
+    }
+
+    fun move(clipId: String, toIndex: Int) {
+        applyEdit { it.moveClip(clipId, toIndex, clock.nowMillis()) }
+    }
+
+    fun setSpeed(clipId: String, speed: Float) {
+        if (isOffline(clipId)) return
+        applyEdit { it.setClipSpeed(clipId, speed, clock.nowMillis()) }
+    }
+
+    fun setVolume(clipId: String, volume: Float) {
+        if (isOffline(clipId)) return
+        applyEdit { it.setClipVolume(clipId, volume, clock.nowMillis()) }
+    }
+
+    fun setTransform(clipId: String, transform: ClipTransform) {
+        if (isOffline(clipId)) return
+        applyEdit { it.setClipTransform(clipId, transform, clock.nowMillis()) }
+    }
+
+    /** How long a photo clip is shown; other clips are left alone. */
+    fun setPhotoDuration(clipId: String, durationUs: Long) {
+        if (isOffline(clipId)) return
+        applyEdit { document ->
+            val clip = document.timeline.clips.firstOrNull { it.id == clipId }
+            if (clip == null || document.asset(clip.assetId)?.kind != MediaKind.IMAGE) {
+                document
+            } else {
+                document.trimClip(clipId, TrimEdge.END, durationUs - clip.durationUs, clock.nowMillis())
+            }
+        }
+    }
+
+    fun setAspect(ratio: AspectRatio) {
+        applyEdit { it.setCanvasAspect(ratio, clock.nowMillis()) }
     }
 
     fun removeClip(clipId: String) {
-        val session = session ?: return
-        val document = session.document.value
-        val clips = document.timeline.mainTrack?.clips.orEmpty()
-        val index = clips.indexOfFirst { it.id == clipId }
-        if (index < 0) return
-        pendingUndo = RemovedClip(clips[index], index, wasSelected = document.editorState.selectedClipId == clipId)
-        session.edit { it.removeClip(clipId, clock.nowMillis()) }
-        _effects.trySend(EditorEffect.ClipRemoved(clipId))
+        if (applyEdit { it.removeClip(clipId, clock.nowMillis()) }) _effects.trySend(EditorEffect.ClipRemoved(clipId))
     }
 
-    /** Puts the last removed clip back where it was. */
-    fun undoRemove() {
-        val removed = pendingUndo ?: return
-        pendingUndo = null
-        session?.edit { document ->
-            val restored = document.insertClip(removed.clip, removed.index, clock.nowMillis())
-            if (removed.wasSelected) {
-                restored.withEditorState(restored.editorState.copy(selectedClipId = removed.clip.id))
-            } else {
-                restored
-            }
-        }
+    fun undo() = step { current -> history.undo(current) }
+
+    fun redo() = step { current -> history.redo(current) }
+
+    /** Keeps the timeline zoom with the project; not an edit. */
+    fun setTimelineZoom(dpPerSecond: Float) {
+        if (!dpPerSecond.isFinite() || dpPerSecond <= 0f) return
+        session?.updateEditorState { it.copy(timelineDpPerSecond = dpPerSecond) }
     }
 
     fun rename(name: String) {
@@ -246,6 +383,9 @@ class EditorViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val message = try {
                 session.restoreSnapshot(fileName)
+                history.clear()
+                seen = session.document.value
+                _uiState.update { it.copy(canUndo = false, canRedo = false) }
                 EditorMessage.VersionRestored
             } catch (_: IOException) {
                 EditorMessage.RestoreFailed
@@ -372,18 +512,13 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     private fun publish(document: ProjectDocument, readable: Map<String, Boolean>) {
+        noticeOutsideEdit()
         val offline = offlineIds(document, readable)
+        val openPanel = panel?.takeIf { it.isValidIn(document, offline) }
+        panel = openPanel
         val clips = document.timeline.mainTrack?.clips.orEmpty().mapNotNull { clip ->
             val asset = document.asset(clip.assetId) ?: return@mapNotNull null
-            ClipUi(
-                id = clip.id,
-                assetId = asset.id,
-                uri = asset.uri,
-                kind = asset.kind,
-                durationUs = clip.durationUs,
-                offline = asset.id in offline,
-                rotationDegrees = asset.rotationDegrees,
-            )
+            ClipUi(clip = clip, asset = asset, offline = asset.id in offline)
         }
         val photo = if (document.type == ProjectType.PHOTO) {
             document.assets.firstOrNull { it.kind == MediaKind.IMAGE }?.let { it.toPhotoUi(offline = it.id in offline) }
@@ -402,29 +537,90 @@ class EditorViewModel @AssistedInject constructor(
                 selectedClipId = document.editorState.selectedClipId,
                 offlineAssetIds = if (offline == state.offlineAssetIds) state.offlineAssetIds else offline,
                 photo = photo,
+                canUndo = history.canUndo,
+                canRedo = history.canRedo,
+                canSplit = splitTarget(document, offline) != null,
+                tool = openPanel?.tool,
+                playheadUs = document.editorState.playheadUs,
+                durationUs = document.durationUs,
+                timelineDpPerSecond = document.editorState.timelineDpPerSecond,
             )
         }
     }
 
+    /**
+     * Applies a content edit as one undo step. False when it changed nothing: an unknown clip, an
+     * edit that does not apply, or a value already set.
+     */
+    private fun applyEdit(edit: (ProjectDocument) -> ProjectDocument): Boolean {
+        val session = session ?: return false
+        noticeOutsideEdit()
+        val before = session.document.value
+        val after = edit(before)
+        if (after.content == before.content) return false
+        history.record(before)
+        seen = after
+        session.edit { after }
+        return true
+    }
+
+    /** Undo or redo: [take] gives the document to go to, whose content replaces the current one. */
+    private fun step(take: (ProjectDocument) -> ProjectDocument?) {
+        val session = session ?: return
+        noticeOutsideEdit()
+        val current = session.document.value
+        val target = take(current) ?: return
+        val restored = current.withContentOf(target)
+        seen = restored
+        session.edit { restored }
+    }
+
+    /**
+     * Keeps a change made elsewhere as an undo step, so undo goes back past it rather than losing
+     * it. Reads the session's document as it is now: an emission the collector gets late is not a change.
+     */
+    private fun noticeOutsideEdit() {
+        val current = session?.document?.value ?: return
+        val previous = seen
+        if (previous != null && previous.content != current.content) history.record(previous)
+        seen = current
+    }
+
+    private fun isOffline(clipId: String): Boolean {
+        val document = session?.document?.value ?: return true
+        val clip = document.timeline.clips.firstOrNull { it.id == clipId } ?: return false
+        return clip.assetId in offlineIds(document, readable.value)
+    }
+
     private fun onPreviewState(session: ProjectSession, preview: PreviewState) {
         _uiState.update { it.copy(preview = preview) }
+        if (!scrubbing) followPlayer(session, preview)
+    }
+
+    /** Moves the playhead to where the player is, unless the player is where the playhead put it. */
+    private fun followPlayer(session: ProjectSession, preview: PreviewState) {
         // Only a ready player knows where it is; before that it reports zero.
-        if (preview.ready && preview.positionUs != session.document.value.editorState.playheadUs) {
-            session.updateEditorState { it.copy(playheadUs = preview.positionUs) }
-        }
+        if (!preview.ready) return
+        val document = session.document.value
+        val offline = offlineIds(document, readable.value)
+        val playheadUs = document.editorState.playheadUs
+        // The player counts whole milliseconds, so a playhead on an exact frame is left alone.
+        if (abs(preview.positionUs - previewTimeOf(playheadUs, document, offline)) < PLAYER_STEP_US) return
+        val timelineUs = timelineTimeOf(preview.positionUs, document, offline)
+        session.updateEditorState { it.copy(playheadUs = timelineUs) }
     }
 
     private fun keepPlayhead(session: ProjectSession) {
         val preview = _previewPlayer.value?.state?.value ?: return
-        if (preview.ready) session.updateEditorState { it.copy(playheadUs = preview.positionUs) }
+        followPlayer(session, preview)
     }
 
-    /** Hands the player the project as it is now, starting from the saved playhead. */
+    /** Hands the player the project as it is now, starting from the playhead. */
     @OptIn(UnstableApi::class)
     private fun load(player: PreviewPlayer, session: ProjectSession, offline: Set<String>) {
         val document = session.document.value
         val composition = compositions.build(document, offline)
-        val startUs = document.editorState.playheadUs.coerceIn(0, previewLengthUs(document, offline))
+        val startUs = previewTimeOf(document.editorState.playheadUs, document, offline)
         player.setComposition(composition, if (composition == null) 0 else startUs)
     }
 
@@ -441,36 +637,96 @@ class EditorViewModel @AssistedInject constructor(
         val offline: Set<String>,
     )
 
-    private data class RemovedClip(val clip: Clip, val index: Int, val wasSelected: Boolean)
+    /** A panel open for [clipId] (null: for the project). */
+    private data class OpenPanel(val tool: EditorTool, val clipId: String?) {
+        /** Still usable: its clip is the selected one, online, and of a kind the tool applies to. */
+        fun isValidIn(document: ProjectDocument, offline: Set<String>): Boolean {
+            if (tool == EditorTool.RATIO) return document.type == ProjectType.VIDEO
+            if (clipId == null || document.editorState.selectedClipId != clipId) return false
+            val clip = document.timeline.clips.firstOrNull { it.id == clipId } ?: return false
+            val asset = document.asset(clip.assetId) ?: return false
+            if (asset.id in offline) return false
+            return when (tool) {
+                EditorTool.SPEED -> asset.kind == MediaKind.VIDEO
+                EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
+                EditorTool.CROP -> asset.isVisual
+                EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
+                EditorTool.RATIO -> true
+            }
+        }
+    }
 
     private companion object {
         const val KEY_SKIPPED_REPORTED = "import_skipped_reported"
+
+        /** The player reports its position in whole milliseconds. */
+        const val PLAYER_STEP_US = 1_000L
     }
 }
+
+/** What undo and redo restore, and what counts as an edit: not the name, playhead or selection. */
+private data class Content(val timeline: Timeline, val assets: List<MediaAsset>, val canvas: Canvas)
+
+private val ProjectDocument.content: Content get() = Content(timeline, assets, canvas)
+
+/**
+ * [target]'s timeline, media and canvas with this document's name, playhead and zoom. The
+ * selection is [target]'s, when its clip exists there.
+ */
+private fun ProjectDocument.withContentOf(target: ProjectDocument): ProjectDocument {
+    val restored = copy(timeline = target.timeline, assets = target.assets, canvas = target.canvas)
+    val selection = target.editorState.selectedClipId?.takeIf { id -> target.timeline.clips.any { it.id == id } }
+    return restored.withEditorState(
+        editorState.copy(selectedClipId = selection, playheadUs = editorState.playheadUs.coerceIn(0, restored.durationUs)),
+    )
+}
+
+/** This document with [clipId] selected, or this same document when nothing was edited. */
+private fun ProjectDocument.selecting(clipId: String): ProjectDocument =
+    if (timeline.clips.none { it.id == clipId }) this else withEditorState(editorState.copy(selectedClipId = clipId))
 
 private fun offlineIds(document: ProjectDocument, readable: Map<String, Boolean>): Set<String> =
     document.assets.filter { readable[it.uri] == false }.mapTo(mutableSetOf()) { it.id }
 
-/** The clips the preview plays, in order: offline media and missing assets are left out. */
-private fun playedClips(document: ProjectDocument, offline: Set<String>): List<Clip> =
+/** The clip Split cuts: the selected one, else the one under the playhead, if it is online and can be cut there. */
+private fun splitTarget(document: ProjectDocument, offline: Set<String>): String? {
+    val playheadUs = document.editorState.playheadUs
+    val clip = document.editorState.selectedClipId?.let { id -> document.timeline.clips.firstOrNull { it.id == id } }
+        ?: document.timeline.mainTrack?.clips?.firstOrNull { playheadUs >= it.startUs && playheadUs < it.endUs }
+        ?: return null
+    return clip.id.takeIf { clip.assetId !in offline && document.canSplit(clip.id, playheadUs) }
+}
+
+/** Main-track clips in timeline order, with whether the preview plays them (offline media and missing assets are left out). */
+private fun timelineClips(document: ProjectDocument, offline: Set<String>): List<Pair<Clip, Boolean>> =
     document.timeline.mainTrack?.clips.orEmpty()
         .sortedBy { it.startUs }
-        .filter { clip ->
+        .map { clip ->
             val asset = document.asset(clip.assetId)
-            asset != null && asset.isVisual && asset.id !in offline
+            clip to (asset != null && asset.isVisual && asset.id !in offline)
         }
 
-private fun previewLengthUs(document: ProjectDocument, offline: Set<String>): Long =
-    playedClips(document, offline).sumOf { it.durationUs }
-
-/** Where [clipId] starts in the preview; null when the preview leaves it out. */
-private fun previewStartUs(document: ProjectDocument, offline: Set<String>, clipId: String): Long? {
-    var start = 0L
-    for (clip in playedClips(document, offline)) {
-        if (clip.id == clipId) return start
-        start += clip.durationUs
+/** Where timeline time [timelineUs] is in the preview; inside a clip the preview leaves out, where the next played clip starts. */
+internal fun previewTimeOf(timelineUs: Long, document: ProjectDocument, offline: Set<String>): Long {
+    var playedUs = 0L
+    for ((clip, plays) in timelineClips(document, offline)) {
+        if (timelineUs < clip.endUs) return if (plays) playedUs + (timelineUs - clip.startUs).coerceAtLeast(0) else playedUs
+        if (plays) playedUs += clip.durationUs
     }
-    return null
+    return playedUs
+}
+
+/** Where preview time [previewUs] is on the timeline. */
+internal fun timelineTimeOf(previewUs: Long, document: ProjectDocument, offline: Set<String>): Long {
+    var playedUs = 0L
+    var endUs = 0L
+    for ((clip, plays) in timelineClips(document, offline)) {
+        if (!plays) continue
+        if (previewUs < playedUs + clip.durationUs) return clip.startUs + (previewUs - playedUs).coerceAtLeast(0)
+        playedUs += clip.durationUs
+        endUs = clip.endUs
+    }
+    return endUs
 }
 
 private fun MediaAsset.toPhotoUi(offline: Boolean) = PhotoUi(

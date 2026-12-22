@@ -7,4 +7,6 @@ import kotlinx.serialization.Serializable
 data class EditorState(
     val playheadUs: Long = 0,
     val selectedClipId: String? = null,
+    /** Timeline zoom; 0 shows the whole project. */
+    val timelineDpPerSecond: Float = 0f,
 )

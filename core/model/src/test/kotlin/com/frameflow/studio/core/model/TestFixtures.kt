@@ -6,6 +6,7 @@ internal fun video(
     width: Int = 1920,
     height: Int = 1080,
     rotation: Int = 0,
+    hasAudio: Boolean = false,
 ) = MediaAsset(
     id = id,
     uri = "content://media/external/video/media/$id",
@@ -16,6 +17,7 @@ internal fun video(
     width = width,
     height = height,
     rotationDegrees = rotation,
+    hasAudio = hasAudio,
 )
 
 internal fun image(id: String, width: Int = 3000, height: Int = 4000) = MediaAsset(

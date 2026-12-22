@@ -4,6 +4,8 @@ import com.frameflow.studio.core.data.testDocument
 import com.frameflow.studio.core.data.testImage
 import com.frameflow.studio.core.data.testVideo
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.core.model.CropRect
 import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.appendAssets
 import kotlin.test.assertEquals
@@ -58,6 +60,14 @@ class ProjectFileCodecTest {
             "a clip played at no speed" to changed({ it.copy(speed = 0f) }),
             "a clip played backwards" to changed({ it.copy(speed = -1f) }),
             "a clip longer than a week" to changed({ it.copy(sourceEndUs = week + 1) }),
+            "a clip turned by 45 degrees" to changed({ it.copy(transform = ClipTransform(rotationDegrees = 45)) }),
+            "a crop whose left is past its right" to changed({ it.copy(transform = ClipTransform(crop = CropRect(0.6f, 0f, 0.5f, 1f))) }),
+            "a crop thinner than 5%" to changed({ it.copy(transform = ClipTransform(crop = CropRect(0f, 0f, 0.04f, 1f))) }),
+            "a crop outside the picture" to changed({ it.copy(transform = ClipTransform(crop = CropRect(-0.5f, 0f, 1f, 1f))) }),
+            "a clip slower than a quarter speed" to changed({ it.copy(speed = 0.2f) }),
+            "a clip faster than four times" to changed({ it.copy(speed = 5f) }),
+            "a clip louder than 200%" to changed({ it.copy(volume = 2.5f) }),
+            "a clip with a negative volume" to changed({ it.copy(volume = -0.1f) }),
         )
 
         for ((damage, document) in damaged) {
@@ -65,6 +75,23 @@ class ProjectFileCodecTest {
                 ProjectFileCodec.decode(ProjectFileCodec.encode(document, exportedAtMillis = 9_000))
             }
         }
+    }
+
+    @Test
+    fun decode_acceptsTransformedClips() {
+        val ids = listOf("c1", "c2").iterator()
+        val doc = testDocument().appendAssets(listOf(testVideo("v1"), testVideo("v2")), 3_000_000, { ids.next() }, 2_000)
+        val track = doc.timeline.mainTrack!!
+        val turned = ClipTransform(270, flipHorizontal = true, flipVertical = true, crop = CropRect(0.25f, 0.25f, 0.75f, 0.75f))
+        val edited = track.copy(
+            clips = listOf(
+                track.clips[0].copy(speed = 0.25f, volume = 0f, transform = turned),
+                track.clips[1].copy(speed = 4f, volume = 2f),
+            ),
+        ).packed()
+        val transformed = doc.copy(timeline = Timeline(listOf(edited)))
+
+        assertEquals(transformed, ProjectFileCodec.decode(ProjectFileCodec.encode(transformed, exportedAtMillis = 9_000)))
     }
 
     @Test

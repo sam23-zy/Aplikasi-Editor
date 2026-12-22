@@ -1,6 +1,9 @@
 package com.frameflow.studio.core.data.project
 
+import com.frameflow.studio.core.model.MAX_SPEED
+import com.frameflow.studio.core.model.MAX_VOLUME
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.MIN_SPEED
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectJson
 import kotlinx.serialization.json.JsonObject
@@ -82,7 +85,10 @@ object ProjectFileCodec {
                 clip.assetId in assetIds &&
                     clip.startUs in 0..MAX_TIME_US &&
                     clip.sourceStartUs >= 0 &&
-                    clip.durationUs in MIN_CLIP_US..MAX_TIME_US
+                    clip.durationUs in MIN_CLIP_US..MAX_TIME_US &&
+                    clip.speed in MIN_SPEED..MAX_SPEED &&
+                    clip.volume in 0f..MAX_VOLUME &&
+                    clip.transform.isValid
             }
     }
 

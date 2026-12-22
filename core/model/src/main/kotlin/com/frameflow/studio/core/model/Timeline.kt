@@ -18,8 +18,10 @@ data class Clip(
     val sourceEndUs: Long,
     val speed: Float = 1f,
     val volume: Float = 1f,
+    val transform: ClipTransform = ClipTransform(),
 ) {
-    val durationUs: Long get() = ((sourceEndUs - sourceStartUs) / speed).toLong()
+    // In double precision, so hours of media keep microsecond accuracy.
+    val durationUs: Long get() = ((sourceEndUs - sourceStartUs) / speed.toDouble()).toLong()
     val endUs: Long get() = startUs + durationUs
 }
 

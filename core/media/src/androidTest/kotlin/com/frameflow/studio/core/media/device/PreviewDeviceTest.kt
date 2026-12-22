@@ -6,6 +6,10 @@ import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.util.Size
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.CompositionPlayer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,13 +25,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /** The editor's preview player on real media, drawing into an off-screen surface. */
+@OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
 class PreviewDeviceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val asset by lazy { TestMedia.twoColourVideo(context) }
     private val frameThread = HandlerThread("preview-frames").apply { start() }
-    private val frames = ImageReader.newInstance(640, 480, PixelFormat.RGBA_8888, 3).apply {
+    private val frames = ImageReader.newInstance(FRAME_WIDTH, FRAME_HEIGHT, PixelFormat.RGBA_8888, 3).apply {
         // Take every frame so the player never waits for the surface.
         setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(frameThread.looper))
     }
@@ -67,7 +72,8 @@ class PreviewDeviceTest {
         lateinit var created: ProjectPreviewPlayer
         instrumentation.runOnMainSync {
             created = ProjectPreviewPlayer(context)
-            created.player.setVideoSurface(frames.surface)
+            // The composition player needs the surface's size with a plain Surface (the app uses a SurfaceView).
+            (created.player as CompositionPlayer).setVideoSurface(frames.surface, Size(FRAME_WIDTH, FRAME_HEIGHT))
             created.setComposition(composition)
         }
         player = created
@@ -83,5 +89,10 @@ class PreviewDeviceTest {
             SystemClock.sleep(50)
         }
         throw AssertionError("The preview was not $what within 10 s: ${preview.state.value}")
+    }
+
+    private companion object {
+        const val FRAME_WIDTH = 640
+        const val FRAME_HEIGHT = 480
     }
 }

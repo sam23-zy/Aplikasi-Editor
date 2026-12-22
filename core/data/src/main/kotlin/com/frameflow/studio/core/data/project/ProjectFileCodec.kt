@@ -2,6 +2,7 @@ package com.frameflow.studio.core.data.project
 
 import com.frameflow.studio.core.model.MAX_SPEED
 import com.frameflow.studio.core.model.MAX_VOLUME
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.MIN_SPEED
 import com.frameflow.studio.core.model.ProjectDocument
@@ -88,8 +89,21 @@ object ProjectFileCodec {
                     clip.durationUs in MIN_CLIP_US..MAX_TIME_US &&
                     clip.speed in MIN_SPEED..MAX_SPEED &&
                     clip.volume in 0f..MAX_VOLUME &&
-                    clip.transform.isValid
-            }
+                    clip.transform.isValid &&
+                    clip.grade.isValid
+            } &&
+            photoCanBeOpened()
+    }
+
+    /** The photo's turn, crop and colour are valid, and every layer shows one of the project's images. */
+    private fun ProjectDocument.photoCanBeOpened(): Boolean {
+        val images = assets.filter { it.kind == MediaKind.IMAGE }.mapTo(HashSet()) { it.id }
+        val layers = photo.layers
+        return photo.transform.isValid &&
+            photo.grade.isValid &&
+            layers.size <= ImageLayer.MAX_LAYERS &&
+            layers.distinctBy { it.id }.size == layers.size &&
+            layers.all { it.isValid && it.assetId in images }
     }
 
     /** A safe file name for [projectName]: characters file systems reject become `_`. */

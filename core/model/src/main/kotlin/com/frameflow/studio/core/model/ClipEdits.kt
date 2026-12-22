@@ -98,6 +98,12 @@ fun ProjectDocument.setClipTransform(clipId: String, transform: ClipTransform, n
     return editClip(clipId, nowMillis) { clip, asset -> if (asset.isVisual) clip.copy(transform = transform) else clip }
 }
 
+/** Photos and videos; a grade that is not [ColorGrade.isValid] is refused. */
+fun ProjectDocument.setClipGrade(clipId: String, grade: ColorGrade, nowMillis: Long): ProjectDocument {
+    if (!grade.isValid) return this
+    return editClip(clipId, nowMillis) { clip, asset -> if (asset.isVisual) clip.copy(grade = grade) else clip }
+}
+
 /** The project's frame shape; resolution and frame rate stay. */
 fun ProjectDocument.setCanvasAspect(ratio: AspectRatio, nowMillis: Long): ProjectDocument =
     if (ratio == canvas.aspectRatio) this else copy(canvas = canvas.copy(aspectRatio = ratio), updatedAtMillis = nowMillis)

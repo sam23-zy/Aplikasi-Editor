@@ -19,6 +19,7 @@ data class Clip(
     val speed: Float = 1f,
     val volume: Float = 1f,
     val transform: ClipTransform = ClipTransform(),
+    val grade: ColorGrade = ColorGrade(),
 ) {
     // In double precision, so hours of media keep microsecond accuracy.
     val durationUs: Long get() = ((sourceEndUs - sourceStartUs) / speed.toDouble()).toLong()

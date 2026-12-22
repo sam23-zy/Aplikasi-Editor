@@ -7,9 +7,21 @@ import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.CropRect
 import com.frameflow.studio.core.model.Timeline
+import com.frameflow.studio.core.model.setClipGrade
+import com.frameflow.studio.core.model.ToneCurves
+import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.PhotoEdit
+import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.HslShift
+import com.frameflow.studio.core.model.HslBand
+import com.frameflow.studio.core.model.FilterChoice
+import com.frameflow.studio.core.model.CurvePoint
+import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.Adjustments
 import com.frameflow.studio.core.model.appendAssets
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import org.junit.Test
 
 class ProjectFileCodecTest {
@@ -68,9 +80,27 @@ class ProjectFileCodecTest {
             "a clip faster than four times" to changed({ it.copy(speed = 5f) }),
             "a clip louder than 200%" to changed({ it.copy(volume = 2.5f) }),
             "a clip with a negative volume" to changed({ it.copy(volume = -0.1f) }),
+            "an exposure beyond its range" to changed({ it.copy(grade = ColorGrade(adjustments = Adjustments(exposure = 2f))) }),
+            "an HSL shift beyond 100%" to changed({ it.copy(grade = ColorGrade(hsl = mapOf(HslBand.RED to HslShift(hue = 2f)))) }),
+            "an unsorted curve" to changed({
+                it.copy(grade = ColorGrade(curves = ToneCurves(master = listOf(CurvePoint(0f, 0f), CurvePoint(0.7f, 0.5f), CurvePoint(0.3f, 0.5f), CurvePoint(1f, 1f)))))
+            }),
+            "a look of an unknown kind" to changed({ it.copy(grade = ColorGrade(filter = FilterChoice("evil:x"))) }),
+        )
+        val photoProject = testDocument(type = ProjectType.PHOTO).copy(assets = listOf(testImage("base"), testImage("logo"), testVideo("clip")))
+        val layer = ImageLayer(id = "L1", assetId = "logo")
+        fun layered(vararg layers: ImageLayer) = photoProject.copy(photo = PhotoEdit(layers = layers.toList()))
+        val damagedPhotos = mapOf(
+            "a layer of media the project does not hold" to layered(layer.copy(assetId = "gone")),
+            "a layer showing a video" to layered(layer.copy(assetId = "clip")),
+            "two layers with one id" to layered(layer, layer.copy(centerX = 0.2f)),
+            "more than twenty layers" to layered(*Array(21) { layer.copy(id = "L$it") }),
+            "a layer more than opaque" to layered(layer.copy(opacity = 1.5f)),
+            "a photo turned by 45 degrees" to photoProject.copy(photo = PhotoEdit(transform = ClipTransform(rotationDegrees = 45))),
+            "a photo with a broken grade" to photoProject.copy(photo = PhotoEdit(grade = ColorGrade(adjustments = Adjustments(sharpness = -1f)))),
         )
 
-        for ((damage, document) in damaged) {
+        for ((damage, document) in damaged + damagedPhotos) {
             assertFailsWith<InvalidProjectFileException>(damage) {
                 ProjectFileCodec.decode(ProjectFileCodec.encode(document, exportedAtMillis = 9_000))
             }
@@ -92,6 +122,42 @@ class ProjectFileCodecTest {
         val transformed = doc.copy(timeline = Timeline(listOf(edited)))
 
         assertEquals(transformed, ProjectFileCodec.decode(ProjectFileCodec.encode(transformed, exportedAtMillis = 9_000)))
+    }
+
+    @Test
+    fun decode_acceptsGradedClipsAndEditedPhotos() {
+        val ids = listOf("c1", "c2").iterator()
+        val doc = testDocument().appendAssets(listOf(testVideo("v1"), testImage("i1")), 3_000_000, { ids.next() }, 2_000)
+        val grade = ColorGrade(
+            adjustments = Adjustments(exposure = -1f, sharpness = 1f, vignette = 1f),
+            hsl = mapOf(HslBand.MAGENTA to HslShift(-1f, 1f, -1f)),
+            curves = ToneCurves(blue = listOf(CurvePoint(0f, 1f), CurvePoint(1f, 0f))),
+            filter = FilterChoice.lut("x_1-Y", intensity = 0f),
+        )
+        val graded = doc.setClipGrade("c1", grade, 3_000).setClipGrade("c2", grade, 3_000)
+        assertEquals(graded, ProjectFileCodec.decode(ProjectFileCodec.encode(graded, exportedAtMillis = 9_000)))
+
+        val photo = testDocument(type = ProjectType.PHOTO).copy(assets = listOf(testImage("base"), testImage("logo")))
+            .copy(
+                photo = PhotoEdit(
+                    transform = ClipTransform(rotationDegrees = 180, flipHorizontal = true),
+                    grade = grade,
+                    layers = listOf(ImageLayer(id = "L1", assetId = "logo", centerX = -0.5f, centerY = 1.5f, width = 4f, rotationDegrees = 180f, opacity = 0f)),
+                ),
+            )
+        assertEquals(photo, ProjectFileCodec.decode(ProjectFileCodec.encode(photo, exportedAtMillis = 9_000)))
+    }
+
+    @Test
+    fun decode_rejectsAnHslValueThatIsNotANumber() {
+        val photo = testDocument(type = ProjectType.PHOTO).copy(assets = listOf(testImage("base")))
+            .copy(photo = PhotoEdit(grade = ColorGrade(hsl = mapOf(HslBand.GREEN to HslShift(hue = 0.25f)))))
+        val text = ProjectFileCodec.encode(photo, exportedAtMillis = 9_000)
+        assertEquals(photo, ProjectFileCodec.decode(text))
+
+        val damaged = text.replace("\"hue\":0.25", "\"hue\":NaN")
+        assertNotEquals(text, damaged)
+        assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode(damaged) }
     }
 
     @Test

@@ -12,6 +12,8 @@ data class ProjectDocument(
     val canvas: Canvas,
     val assets: List<MediaAsset> = emptyList(),
     val timeline: Timeline = Timeline(),
+    /** A photo project's edits; empty for video projects. */
+    val photo: PhotoEdit = PhotoEdit(),
     val editorState: EditorState = EditorState(),
     val createdAtMillis: Long,
     val updatedAtMillis: Long,

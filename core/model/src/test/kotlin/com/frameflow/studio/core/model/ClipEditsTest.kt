@@ -165,6 +165,26 @@ class ClipEditsTest {
     }
 
     @Test
+    fun setClipGrade_appliesToVisualClipsOnly() {
+        val doc = project(video("v1", 5_000_000), image("i1"))
+        val grade = ColorGrade(adjustments = Adjustments(saturation = -1f), filter = FilterChoice.builtin("film"))
+
+        assertEquals(grade, doc.setClipGrade("c1", grade, now).main()[0].grade)
+        assertEquals(grade, doc.setClipGrade("c2", grade, now).main()[1].grade)
+        assertEquals(now, doc.setClipGrade("c1", grade, now).updatedAtMillis)
+        assertSame(doc, doc.setClipGrade("c1", ColorGrade(), now), "unchanged")
+        assertSame(doc, doc.setClipGrade("c1", ColorGrade(adjustments = Adjustments(tint = 2f)), now), "invalid")
+
+        val sound = MediaAsset(id = "a1", uri = "content://audio/1", kind = MediaKind.AUDIO, displayName = "a.m4a", durationUs = 5_000_000)
+        val audioClip = Clip(id = "c9", assetId = "a1", startUs = 0, sourceStartUs = 0, sourceEndUs = 5_000_000)
+        val withAudio = emptyDocument().copy(
+            assets = listOf(sound),
+            timeline = Timeline(listOf(Track(id = "t1", kind = TrackKind.MAIN, clips = listOf(audioClip)))),
+        )
+        assertSame(withAudio, withAudio.setClipGrade("c9", grade, now))
+    }
+
+    @Test
     fun setCanvasAspect_changesOnlyTheAspect() {
         val doc = project(video("v1", 5_000_000))
 
@@ -188,6 +208,7 @@ class ClipEditsTest {
             { it.setClipSpeed("missing", 2f, now) },
             { it.setClipVolume("missing", 0.5f, now) },
             { it.setClipTransform("missing", ClipTransform(rotationDegrees = 90), now) },
+            { it.setClipGrade("missing", ColorGrade(adjustments = Adjustments(exposure = 0.1f)), now) },
         )
         edits.forEach { edit -> assertSame(doc, edit(doc)) }
     }

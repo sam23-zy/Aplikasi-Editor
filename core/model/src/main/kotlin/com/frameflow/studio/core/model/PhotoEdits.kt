@@ -1,0 +1,68 @@
+package com.frameflow.studio.core.model
+
+/** The photo a photo project edits: its first image. */
+val ProjectDocument.basePhoto: MediaAsset? get() = assets.firstOrNull { it.kind == MediaKind.IMAGE }
+
+/** Turns, flips or crops the photo; a transform that is not valid is refused. */
+fun ProjectDocument.setPhotoTransform(transform: ClipTransform, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || !transform.isValid || transform == photo.transform) return this
+    return copy(photo = photo.copy(transform = transform), updatedAtMillis = nowMillis)
+}
+
+/** The photo's colour; a grade that is not valid is refused. */
+fun ProjectDocument.setPhotoGrade(grade: ColorGrade, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || !grade.isValid || grade == photo.grade) return this
+    return copy(photo = photo.copy(grade = grade), updatedAtMillis = nowMillis)
+}
+
+/**
+ * Adds a layer for each image in [assets], centred on top of the others, and the images to the
+ * project's media; other kinds are left out, as are images past [ImageLayer.MAX_LAYERS].
+ */
+fun ProjectDocument.addImageLayers(assets: List<MediaAsset>, newId: () -> String, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO) return this
+    val room = (ImageLayer.MAX_LAYERS - photo.layers.size).coerceAtLeast(0)
+    val images = assets.filter { it.kind == MediaKind.IMAGE }.take(room)
+    if (images.isEmpty()) return this
+    val added = images.map { ImageLayer(id = newId(), assetId = it.id) }
+    return copy(
+        assets = this.assets + images,
+        photo = photo.copy(layers = photo.layers + added),
+        updatedAtMillis = nowMillis,
+    )
+}
+
+/** Moves, sizes, turns or fades a layer; it keeps its image. The values are put in range first. */
+fun ProjectDocument.updateImageLayer(layer: ImageLayer, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO) return this
+    val current = photo.layers.firstOrNull { it.id == layer.id } ?: return this
+    if (layer.assetId != current.assetId) return this
+    val normalized = layer.normalized()
+    if (!normalized.isValid || normalized == current) return this
+    return copy(
+        photo = photo.copy(layers = photo.layers.map { if (it.id == layer.id) normalized else it }),
+        updatedAtMillis = nowMillis,
+    )
+}
+
+/** Puts a layer at [toIndex] (0 is the bottom), clamped to the list. */
+fun ProjectDocument.moveImageLayer(layerId: String, toIndex: Int, nowMillis: Long): ProjectDocument {
+    val from = photo.layers.indexOfFirst { it.id == layerId }
+    if (from < 0) return this
+    val target = toIndex.coerceIn(0, photo.layers.lastIndex)
+    if (target == from) return this
+    val reordered = photo.layers.toMutableList().apply { add(target, removeAt(from)) }
+    return copy(photo = photo.copy(layers = reordered), updatedAtMillis = nowMillis)
+}
+
+/** Removes a layer, and its image when nothing else shows it; the photo itself always stays. */
+fun ProjectDocument.removeImageLayer(layerId: String, nowMillis: Long): ProjectDocument {
+    val layer = photo.layers.firstOrNull { it.id == layerId } ?: return this
+    val remaining = photo.layers.filterNot { it.id == layerId }
+    val keepImage = layer.assetId == basePhoto?.id || remaining.any { it.assetId == layer.assetId }
+    return copy(
+        assets = if (keepImage) assets else assets.filterNot { it.id == layer.assetId },
+        photo = photo.copy(layers = remaining),
+        updatedAtMillis = nowMillis,
+    )
+}

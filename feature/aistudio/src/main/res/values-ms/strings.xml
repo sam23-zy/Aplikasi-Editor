@@ -28,7 +28,7 @@
     <string name="ai_feature_auto_edit_description">Menjadikan klip anda suntingan siap, dipotong mengikut muzik.</string>
     <string name="ai_feature_scene_detection">Pengesanan babak</string>
     <string name="ai_feature_scene_detection_description">Mencari potongan dan pertukaran babak dalam video yang panjang.</string>
-    <string name="ai_feature_smart_crop">Potong pintar</string>
+    <string name="ai_feature_smart_crop">Pangkas pintar</string>
     <string name="ai_feature_smart_crop_description">Mengekalkan subjek dalam bingkai apabila nisbah aspek ditukar.</string>
     <string name="ai_feature_captions">Kapsyen automatik</string>
     <string name="ai_feature_captions_description">Menulis kapsyen daripada pertuturan dalam video anda.</string>

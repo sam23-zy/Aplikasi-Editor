@@ -1,8 +1,9 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phase 1**: the
+An Android video and photo editor, built in phases. This repository holds **Phases 1 and 2**: the
 foundation every later phase builds on — projects you can create, keep and resume, a custom
-gallery, and an honest view of what is still to come.
+gallery, and an honest view of what is still to come — and the core video editor: a zoomable
+timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip, undo and redo.
 
 ## Install the preview APK
 
@@ -13,7 +14,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (for example `FRAMEFLOW-Studio-0.1.0-build17.apk`).
+   download its `.apk` (for example `FRAMEFLOW-Studio-0.2.0-build21.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -30,18 +31,43 @@ apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap bui
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
 
+## What Phase 2 contains
+
+- **Timeline** — the project's clips as filmstrips under a large preview, with a time ruler. The
+  playhead stays in the middle: drag to scrub, fling, and pinch to zoom from the whole project down
+  to single frames. Tap a clip to select it, drag its edges to trim (they snap to the playhead), and
+  long-press a clip to lift it and drop it somewhere else.
+- **Playback** — tap the picture to play or pause, step one frame back or forward, tap the time to
+  go to an exact time (`mm:ss:ff`, `m:ss` or seconds such as `12.5`), and watch full screen.
+- **Clip tools** — Split at the playhead, Speed (0.25×–4×, pitch kept), Volume (0–200%, mute),
+  Crop (free or 9:16, 16:9, 1:1, 4:5, with Rotate 90° and Flip), Duplicate and Delete; Duration for
+  photos (0.5–30 s). Ratio sets the project's shape (9:16, 16:9, 1:1, 4:5, 21:9, or the first
+  clip's own). A tool is only offered where it applies: no Speed on a photo, no Volume on a clip
+  without sound.
+- **Undo and redo** — up to 100 steps while the project is open. Every edit is still saved as you
+  go, and your original files are never changed.
+- **Home quick tools** — Trim and Speed pick one video and open it in the editor, ready for that
+  tool.
+- **Checked on real media** — every push also runs the editing engine on an Android emulator in
+  CI: trimmed, split, sped-up, cropped, flipped, rotated and muted videos are made, exported and
+  measured, and the preview player is played.
+
+Not yet: exporting videos and photos, and the photo editor (Phase 3); audio, text, subtitles and
+transitions (Phase 4); Auto Edit and template content (Phase 5); AI processing (Phase 6). The
+editor shows what it will export: preview and export share one composition.
+
 ## What Phase 1 contains
 
 - **Home** — new video or photo project, import media, and continue recent projects and drafts.
-  Tools that later phases bring (quick tools, Auto Edit, AI tools, templates) are shown dimmed and
-  say which phase brings them.
+  Tools that later phases bring (Compress, Auto Edit, AI tools) are shown dimmed and say which
+  phase brings them.
 - **Gallery** — Video · Photo · Album tabs with thumbnails and durations, ordered multi-select of
   up to 100 items, Android 14 partial photo access, and the system Photo Picker as a fallback.
 - **Projects from your media** — each item is probed for duration, resolution, rotation, frame
   rate and audio, and the project gets a thumbnail. Your original files are never changed, moved or
   copied: projects store links and metadata only.
 - **Project workspace** — real playback of the project's clips, add media, remove a clip, relink
-  media that went missing, rename. The timeline editor arrives in Phase 2.
+  media that went missing, rename. Phase 2 turned it into the editor above.
 - **Projects** — search, sort, filter (all, video, photo, drafts), rename, duplicate, delete to
   Recently deleted (restorable for 30 days), and export or import a `.ffproj` project file.
 - **Autosave and resume** — every change is saved automatically, including where you were in a
@@ -52,10 +78,6 @@ menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggan
   projects (only the resolutions and frame rates the device can encode are offered), storage usage
   and cleanup, privacy, help, and about with the open-source licences.
 
-Not in Phase 1: timeline editing (Phase 2); exporting videos and photos, and the photo editor
-(Phase 3); audio, text, subtitles and transitions (Phase 4); Auto Edit and template content
-(Phase 5); AI processing (Phase 6).
-
 ## Build it yourself
 
 You need JDK 21 (what CI uses) and the Android SDK with `platforms;android-37.2` and
@@ -64,6 +86,7 @@ You need JDK 21 (what CI uses) and the Android SDK with `platforms;android-37.2`
 ```bash
 ./gradlew :core:model:test :core:common:test testDebugUnitTest   # unit tests, as CI runs them
 ./gradlew :app:assemblePreview    # optimised preview APK in app/build/outputs/apk/preview/
+./gradlew :core:media:connectedDebugAndroidTest   # real media tests; needs a device or emulator
 ./gradlew :app:assembleDebug      # debug APK
 ./gradlew lintDebug               # Android lint
 ```
@@ -83,11 +106,12 @@ number and commit, which Settings › About shows.
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
 | `core:data` | Project storage, autosave, recovery and storage usage |
-| `core:media` | MediaStore, media probing, thumbnails, preview playback, encoder capabilities |
+| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the editing composition (preview now, export in Phase 3), encoder capabilities |
 | `core:testing` | Fakes and rules for tests |
-| `feature:*` | Screens: `home`, `gallery`, `projects`, `editor` (project workspace), `aistudio`, `templates`, `settings` |
+| `feature:*` | Screens: `home`, `gallery`, `projects`, `editor` (timeline, tools, crop), `aistudio`, `templates`, `settings` |
 
-The Phase 1 design is in
-[`docs/superpowers/specs/2026-12-21-frameflow-phase1-design.md`](docs/superpowers/specs/2026-12-21-frameflow-phase1-design.md)
-and its implementation plan in
-[`docs/superpowers/plans/2026-12-21-frameflow-phase1.md`](docs/superpowers/plans/2026-12-21-frameflow-phase1.md).
+Each phase has a design, an implementation plan and a record of the decisions taken while building
+it, in [`docs/superpowers/specs`](docs/superpowers/specs) and
+[`docs/superpowers/plans`](docs/superpowers/plans): Phase 1 in the `2026-12-21-frameflow-phase1*`
+files, Phase 2 in the `2026-12-22-frameflow-phase2*` files. The owner's product brief is
+[`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

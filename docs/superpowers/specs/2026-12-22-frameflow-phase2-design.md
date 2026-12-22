@@ -143,20 +143,24 @@ reuse frames. Photos use the existing thumbnail request.
   continues, pinch zooms between 8 and 2000 px per second (at 30 fps a frame is ~66 px at the top).
   Tap selects or deselects a clip. The selected clip shows trim handles; a dragged edge snaps to the
   playhead within 8 dp (with a haptic tick). Long-press lifts a clip; dropping it reorders. The ＋ at
-  the end adds media (Phase 1 gallery). The component is drawn for several tracks, but Phase 2
+  the timeline's right edge adds media (Phase 1 gallery); it stays there however long the project. The component is drawn for several tracks, but Phase 2
   projects only have the main track.
 - **Tools** (a clip selected): Split (at the playhead), Speed, Volume, Crop (crop + rotate + flip),
   Duplicate, Delete; Duration instead of Speed/Volume for photos; offline clips keep Phase 1's
-  Relink and Delete only. **No clip selected:** Add media, Ratio (project aspect ratio).
+  Relink and Delete only. **No clip selected:** Split (the clip under the playhead), Add media, Ratio (project aspect ratio).
+  Undo and redo show in video projects (photo editing is Phase 3).
 - **Panels** replace the tool row: Speed (0.25×–4× slider and presets, shows the new length, Reset),
   Volume (0–200%, Mute, Reset), Duration (0.5–30 s, Reset to the Settings default), Ratio (Original,
-  9:16, 16:9, 1:1, 4:5, 21:9). Crop opens over the preview: a still frame of the clip at the
-  playhead, with the clip's rotation and flips, a movable and resizable crop box, aspect presets
-  (Free, Original, 9:16, 16:9, 1:1, 4:5), Rotate 90°, Flip horizontal, Flip vertical, Reset, Done.
+  9:16, 16:9, 1:1, 4:5, 21:9). Crop opens over the whole workspace (preview, timeline and
+  tools): a still frame of the clip at the playhead (its nearest key frame), with the clip's
+  rotation and flips, a movable and resizable crop box, aspect presets (Free, Original, 9:16, 16:9,
+  1:1, 4:5), Rotate 90°, Flip horizontal, Flip vertical, Reset, Done. Done applies it as one edit;
+  Back leaves without applying.
 - **Time:** the Phase 1 timecode, `mm:ss:ff` (minutes, seconds, frames at the project frame rate).
   Frame step moves exactly one frame. Tapping the time opens "Go to time" (`mm:ss:ff`, `m:ss` or
   seconds such as `12.5`), snapped to the nearest frame.
-- **Full screen:** the same player on a black overlay, with play/pause, scrubber and time; Back exits.
+- **Full screen:** the same picture grows to fill the screen (top bar, timeline and tools hidden), with
+  play/pause, scrubber and time; Back exits. The preview's surface is never handed to another view.
 - **Home quick tools:** Trim and Speed open the gallery for one video, create a video project and open
   the editor with that clip selected and the Trim handles or the Speed panel ready.
 

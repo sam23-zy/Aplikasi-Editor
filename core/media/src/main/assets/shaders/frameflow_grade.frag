@@ -91,18 +91,6 @@ vec3 brightness(vec3 c) {
     return pow(max(c, 0.0), vec3(uBrightnessExp));
 }
 
-float bandCentre(int i) {
-    if (i == 0) return 0.0;
-    if (i == 1) return 30.0;
-    if (i == 2) return 60.0;
-    if (i == 3) return 120.0;
-    if (i == 4) return 180.0;
-    if (i == 5) return 240.0;
-    if (i == 6) return 270.0;
-    if (i == 7) return 300.0;
-    return 360.0;
-}
-
 vec3 rgbToHsl(vec3 c) {
     float maxC = max(c.r, max(c.g, c.b));
     float minC = min(c.r, min(c.g, c.b));
@@ -124,24 +112,28 @@ vec3 rgbToHsl(vec3 c) {
     return vec3(h, s, l);
 }
 
-// 8. The shift of the two band centres around the hue, blended by where it lies between them.
+// Band i's hue, saturation and luminance shift. Always indexed by a constant: some GPU compilers
+// (SwiftShader among them) crash on uniform arrays indexed by a loop counter.
+#define BAND(i) vec3(uHsl[(i) * 3], uHsl[(i) * 3 + 1], uHsl[(i) * 3 + 2])
+
+// The shift at hue h: the two band centres around it (0, 30, 60, 120, 180, 240, 270 and 300
+// degrees, the last wrapping to the first), blended by where h lies between them.
+vec3 bandShift(float h) {
+    if (h < 30.0) return mix(BAND(0), BAND(1), h / 30.0);
+    if (h < 60.0) return mix(BAND(1), BAND(2), (h - 30.0) / 30.0);
+    if (h < 120.0) return mix(BAND(2), BAND(3), (h - 60.0) / 60.0);
+    if (h < 180.0) return mix(BAND(3), BAND(4), (h - 120.0) / 60.0);
+    if (h < 240.0) return mix(BAND(4), BAND(5), (h - 180.0) / 60.0);
+    if (h < 270.0) return mix(BAND(5), BAND(6), (h - 240.0) / 30.0);
+    if (h < 300.0) return mix(BAND(6), BAND(7), (h - 270.0) / 30.0);
+    if (h < 360.0) return mix(BAND(7), BAND(0), (h - 300.0) / 60.0);
+    return vec3(0.0);
+}
+
+// 8.
 vec3 shiftHsl(vec3 c) {
     vec3 hsl = rgbToHsl(clamp(c, 0.0, 1.0));
-    vec3 shift = vec3(0.0);
-    for (int i = 0; i < 8; i++) {
-        float from = bandCentre(i);
-        float to = bandCentre(i + 1);
-        if (hsl.x >= from && hsl.x < to) {
-            float f = (hsl.x - from) / (to - from);
-            vec3 a = vec3(uHsl[i * 3], uHsl[i * 3 + 1], uHsl[i * 3 + 2]);
-            // The band after the last is the first: (i + 1) wrapped to 0 when i is 7.
-            vec3 b = vec3(
-                uHsl[(i + 1 - 8 * (i / 7)) * 3],
-                uHsl[(i + 1 - 8 * (i / 7)) * 3 + 1],
-                uHsl[(i + 1 - 8 * (i / 7)) * 3 + 2]);
-            shift = mix(a, b, f);
-        }
-    }
+    vec3 shift = bandShift(hsl.x);
     float hue = hsl.x + 30.0 * shift.x;
     float sat = clamp(hsl.y * (1.0 + shift.y), 0.0, 1.0);
     float lum = clamp(hsl.z + 0.25 * shift.z * hsl.y, 0.0, 1.0);

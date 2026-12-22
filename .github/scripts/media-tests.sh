@@ -13,14 +13,18 @@ status=0
 for class in $classes; do
   name=${class##*.}
   echo "::group::$name"
+  # The device log is streamed to a file while the class runs, so it survives an emulator crash.
+  timeout 1300 adb logcat -v time '*:W' > "$results/$name.log" 2>&1 &
+  logcat=$!
   if timeout 1200 ./gradlew :core:media:connectedDebugAndroidTest --stacktrace \
       "-Pandroid.testInstrumentationRunnerArguments.class=$class"; then
     echo "$name passed"
   else
     status=1
     echo "::error title=$name::Device tests failed"
-    timeout 60 adb logcat -d '*:W' | tail -n 300 || true
+    tail -n 300 "$results/$name.log"
   fi
+  kill "$logcat" 2>/dev/null || true
   cp -r core/media/build/outputs/androidTest-results/connected "$results/$name" 2>/dev/null || true
   echo "::endgroup::"
   if ! timeout 30 adb shell true > /dev/null 2>&1; then

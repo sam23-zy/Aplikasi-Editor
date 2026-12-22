@@ -180,6 +180,8 @@ changing the code these decisions touch.
 - CI also publishes each build under the fixed pre-release tag preview-latest, replaced only by a higher run number — the live Releases page listed preview-build-10 last, below preview-build-2, although it was the newest (GitHub otherwise orders by date; build 10's release record looks like its neighbours, so the cause is GitHub's), which hid the newest build from the owner, who asked to download and test every version; preview-latest gives a link that always holds the newest APK; numbered preview-build-<n> releases stay and the newest 30 are still kept; the first CI commit's message wrongly blamed tag-name sorting and was corrected in the next commit — cost: one more release (31 at most); two runs finishing in the same seconds can fail that step.
 - the commit is split into fix(ci) and docs(readme) instead of the plan's "feat: malay and indonesian translations, readme" — no translation changes in T17 — cost: none.
 
+- After Phase 1, at the owner's request ("keep only one"): CI publishes only preview-latest, removes every numbered preview-build-<n> release and, after a successful build, removes older workflow runs, so one APK and one run remain. This replaces the numbered releases of the ruling above.
+
 ## Final review
 
 A review of the whole branch by its author (no independent reviewer was used), which is weaker than a

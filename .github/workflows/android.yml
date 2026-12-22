@@ -15,7 +15,10 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  # Publishing the APK as a release.
   contents: write
+  # Removing older runs, so the Actions list keeps only the newest.
+  actions: write
 
 jobs:
   build:
@@ -58,8 +61,10 @@ jobs:
           echo "version=$version_name" >> "$GITHUB_OUTPUT"
 
       # The APK is attached to a GitHub release so it downloads as a plain
-      # .apk file (workflow artifacts are always zipped).
-      - name: Publish preview release
+      # .apk file (workflow artifacts are always zipped). Only one release is
+      # kept: preview-latest holds the newest build at a link that never
+      # changes, and each push replaces it.
+      - name: Publish the APK
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,8 +74,14 @@ jobs:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
+          # An older run that finishes late must not replace a newer build.
+          current=$(gh release view preview-latest --json name --jq .name 2>/dev/null | grep -oP 'build \K[0-9]+$' || echo 0)
+          if [ "$RUN_NUMBER" -le "$current" ]; then
+            echo "preview-latest already holds build $current"
+            exit 0
+          fi
           {
-            echo "Preview build ${RUN_NUMBER} of FRAMEFLOW Studio ${VERSION_NAME}."
+            echo "Newest preview of FRAMEFLOW Studio ${VERSION_NAME}: build ${RUN_NUMBER}."
             echo
             echo "Branch: ${BRANCH}  "
             echo "Commit: ${GITHUB_SHA::7}"
@@ -78,45 +89,41 @@ jobs:
             echo "${COMMIT_MESSAGE}" | head -n 1
             echo
             echo "Install: download the .apk below on your Android phone and open it."
-            echo "This build installs as \"FRAMEFLOW Preview\" and updates the previous preview build."
+            echo "It installs as \"FRAMEFLOW Preview\" and updates the previous preview build."
+            echo "Only the newest build is kept here; the next push replaces it."
           } > release-notes.md
-          gh release create "preview-build-${RUN_NUMBER}" "$APK_FILE" \
+          gh release delete preview-latest --cleanup-tag --yes 2>/dev/null || true
+          gh release create preview-latest "$APK_FILE" \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "FRAMEFLOW Studio ${VERSION_NAME} · build ${RUN_NUMBER}" \
             --notes-file release-notes.md
 
-      # GitHub does not always list the newest release first (preview-build-10
-      # is listed below preview-build-2), so the newest build is also published
-      # under the fixed tag preview-latest, whose link never changes.
-      - name: Publish as the newest preview
+      # Earlier builds were also kept as preview-build-<n>; none are kept now.
+      # Cleanup never fails the build: the APK is already published.
+      - name: Remove numbered preview releases
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_FILE: ${{ steps.apk.outputs.file }}
-          VERSION_NAME: ${{ steps.apk.outputs.version }}
+        run: |
+          gh release list --limit 300 --json tagName \
+            --jq '.[] | select(.tagName | startswith("preview-build-")) | .tagName' |
+          while read -r tag; do
+            gh release delete "$tag" --cleanup-tag --yes || echo "::warning::Could not remove release $tag"
+          done
+
+      # The Actions list keeps only the newest run. Only older runs are removed,
+      # so a run that finishes late never removes a newer one; a failed run
+      # stops before this step, so it stays and its log can be read.
+      - name: Remove older runs
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          # An older run that finishes late must not replace a newer build.
-          current=$(gh release view preview-latest --json name --jq .name 2>/dev/null | grep -oP 'build \K[0-9]+$' || echo 0)
-          if [ "$RUN_NUMBER" -le "$current" ]; then
-            echo "preview-latest already holds build $current"
-            exit 0
-          fi
-          gh release delete preview-latest --cleanup-tag --yes 2>/dev/null || true
-          gh release create preview-latest "$APK_FILE" \
-            --prerelease \
-            --target "$GITHUB_SHA" \
-            --title "FRAMEFLOW Studio ${VERSION_NAME} · newest preview, build ${RUN_NUMBER}" \
-            --notes-file release-notes.md
-
-      - name: Keep only the newest 30 preview releases
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release list --limit 300 --json tagName,isPrerelease,createdAt \
-            --jq '[.[] | select(.isPrerelease and (.tagName | startswith("preview-build-")))] | sort_by(.createdAt) | reverse | .[30:] | .[].tagName' |
-          while read -r tag; do
-            gh release delete "$tag" --cleanup-tag --yes
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/android.yml/runs?per_page=100" \
+            --jq ".workflow_runs[] | select(.run_number < ${RUN_NUMBER} and .status == \"completed\") | .id" |
+          while read -r id; do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${id}" --silent ||
+              echo "::warning::Could not remove run ${id}"
           done

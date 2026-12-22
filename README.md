@@ -6,17 +6,14 @@ gallery, and an honest view of what is still to come.
 
 ## Install the preview APK
 
-Every push builds the app and publishes the APK, as a plain `.apk` file, on the
-[Releases page](https://github.com/sam23-zy/Aplikasi-Editor/releases):
-
-- **[preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest)**
-  always holds the newest build, at a link that never changes.
-- Every build is also kept as `preview-build-<n>` (the newest 30). GitHub does not always list
-  them in order, so go by the build number in the title.
+Every push builds the app and publishes the APK, as a plain `.apk` file, in a single release:
+**[preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest)**,
+which always holds the newest build at a link that never changes. Each push replaces it, older
+builds are not kept, and each successful build removes the older runs from the Actions list.
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (for example `FRAMEFLOW-Studio-0.1.0-build12.apk`).
+   download its `.apk` (for example `FRAMEFLOW-Studio-0.1.0-build17.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -30,8 +27,8 @@ Di telefon Android (8.0 ke atas), buka keluaran
 [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest), yang
 sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, benarkan pemasangan
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
-menggantikan build sebelumnya. Build lama disimpan sebagai `preview-build-<n>`; GitHub
-tidak selalu menyusunnya mengikut urutan, jadi rujuk nombor build pada tajuknya.
+menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
+`preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
 
 ## What Phase 1 contains
 

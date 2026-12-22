@@ -268,8 +268,9 @@ small radii. Motion is short and functional. Light theme exists but dark is the 
   used for Play), so each new APK installs over the previous one; `versionCode` = CI run
   number.
 * On push (not pull requests) the APK is attached to a GitHub pre-release named after the
-  version and build number — a direct `.apk` download, no zip. Older preview releases beyond
-  the newest 30 are pruned.
+  version and build number — a direct `.apk` download, no zip. Only the newest build is kept,
+  under the fixed tag `preview-latest`, and each successful build removes the older workflow
+  runs (owner's request after Phase 1: keep only one).
 
 ### 8.7 Testing
 

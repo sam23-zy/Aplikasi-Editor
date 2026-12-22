@@ -80,4 +80,9 @@
     <string name="editor_mute">Senyapkan</string>
     <string name="editor_unmute">Nyahsenyap</string>
     <string name="editor_ratio_original">Asal</string>
+    <string name="editor_crop_free">Bebas</string>
+    <string name="editor_rotate">Putar</string>
+    <string name="editor_flip_horizontal">Balik mendatar</string>
+    <string name="editor_flip_vertical">Balik menegak</string>
+    <string name="editor_crop_area">Kawasan pangkas</string>
 </resources>

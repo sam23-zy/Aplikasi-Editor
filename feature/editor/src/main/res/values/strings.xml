@@ -81,4 +81,9 @@
     <string name="editor_mute">Mute</string>
     <string name="editor_unmute">Unmute</string>
     <string name="editor_ratio_original">Original</string>
+    <string name="editor_crop_free">Free</string>
+    <string name="editor_rotate">Rotate</string>
+    <string name="editor_flip_horizontal">Flip horizontal</string>
+    <string name="editor_flip_vertical">Flip vertical</string>
+    <string name="editor_crop_area">Crop area</string>
 </resources>

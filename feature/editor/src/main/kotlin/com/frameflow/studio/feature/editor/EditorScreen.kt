@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -56,6 +57,8 @@ import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.feature.editor.crop.CropEditor
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.TrimEdge
@@ -135,6 +138,7 @@ internal interface EditorActions {
     fun setVolume(clipId: String, volume: Float)
     fun setPhotoDuration(clipId: String, durationUs: Long)
     fun setAspect(ratio: AspectRatio)
+    fun setTransform(clipId: String, transform: ClipTransform)
     fun removeClip(clipId: String)
     fun undo()
     fun redo()
@@ -170,6 +174,7 @@ private class ViewModelActions(
     override fun setVolume(clipId: String, volume: Float) = viewModel.setVolume(clipId, volume)
     override fun setPhotoDuration(clipId: String, durationUs: Long) = viewModel.setPhotoDuration(clipId, durationUs)
     override fun setAspect(ratio: AspectRatio) = viewModel.setAspect(ratio)
+    override fun setTransform(clipId: String, transform: ClipTransform) = viewModel.setTransform(clipId, transform)
     override fun removeClip(clipId: String) = viewModel.removeClip(clipId)
     override fun undo() = viewModel.undo()
     override fun redo() = viewModel.redo()
@@ -444,6 +449,43 @@ private fun VideoWorkspace(
                     .fillMaxWidth(),
             )
         } else {
+            VideoStage(
+                state = state,
+                player = player,
+                actions = actions,
+                fullScreen = fullScreen,
+                onFullScreen = onFullScreen,
+                onGoToTime = onGoToTime,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/**
+ * The preview with the timeline and tools under it. Crop covers all of it with its own editor; the
+ * preview stays in place under it (hidden from TalkBack), so its picture is not handed to a new
+ * surface.
+ */
+@Composable
+private fun VideoStage(
+    state: EditorUiState,
+    player: Player?,
+    actions: EditorActions,
+    fullScreen: Boolean,
+    onFullScreen: (Boolean) -> Unit,
+    onGoToTime: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cropped = state.selectedClip.takeIf { state.tool == EditorTool.CROP }
+    Box(modifier) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .then(if (cropped != null) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
             PreviewSurface(
                 player = player,
                 aspect = state.aspect,
@@ -463,7 +505,7 @@ private fun VideoWorkspace(
                     .weight(1f)
                     .fillMaxWidth(),
             )
-            if (!fullScreen) {
+            if (!fullScreen && cropped == null) {
                 FfDivider()
                 TimelineView(
                     clips = state.clips,
@@ -482,6 +524,15 @@ private fun VideoWorkspace(
                 FfDivider()
                 EditorTools(state = state, actions = actions)
             }
+        }
+        if (cropped != null) {
+            CropEditor(
+                clip = cropped,
+                playheadUs = state.playheadUs,
+                onApply = { actions.setTransform(cropped.id, it) },
+                onClose = { actions.openTool(null) },
+                modifier = Modifier.matchParentSize(),
+            )
         }
     }
 }

@@ -80,4 +80,9 @@
     <string name="editor_mute">Bisukan</string>
     <string name="editor_unmute">Bunyikan</string>
     <string name="editor_ratio_original">Asli</string>
+    <string name="editor_crop_free">Bebas</string>
+    <string name="editor_rotate">Putar</string>
+    <string name="editor_flip_horizontal">Balik horizontal</string>
+    <string name="editor_flip_vertical">Balik vertikal</string>
+    <string name="editor_crop_area">Area pangkas</string>
 </resources>

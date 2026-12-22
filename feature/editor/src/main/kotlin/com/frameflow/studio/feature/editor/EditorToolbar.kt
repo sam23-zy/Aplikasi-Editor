@@ -79,7 +79,8 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             onDone = close,
             modifier = modifier,
         )
-        EditorTool.CROP -> ToolPanel(title = stringResource(R.string.editor_tool_crop), onDone = close, modifier = modifier) {}
+        // Crop opens over the whole workspace (VideoWorkspace), so the tools stay as they are.
+        EditorTool.CROP -> ToolRow(state, clip, actions, modifier)
         EditorTool.RATIO -> Unit
     }
 }
@@ -120,12 +121,30 @@ private fun use(tool: Tool, clip: ClipUi?, actions: EditorActions) {
 
 @Composable
 private fun ToolItem(tool: Tool, enabled: Boolean, onClick: () -> Unit) {
+    ToolButton(
+        icon = tool.icon,
+        label = stringResource(tool.label),
+        onClick = onClick,
+        modifier = Modifier.testTag("tool_${tool.tag}"),
+        enabled = enabled,
+    )
+}
+
+/** An icon over its caption, as in the tool row. */
+@Composable
+internal fun ToolButton(
+    icon: FfIcon,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    iconModifier: Modifier = Modifier,
+) {
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
     val tint = if (enabled) colors.textPrimary else colors.textTertiary
     Column(
-        modifier = Modifier
-            .testTag("tool_${tool.tag}")
+        modifier = modifier
             .widthIn(min = 64.dp)
             .clip(FrameflowTheme.shapes.small)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -133,9 +152,9 @@ private fun ToolItem(tool: Tool, enabled: Boolean, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        FfIconImage(tool.icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint)
+        FfIconImage(icon, contentDescription = null, modifier = iconModifier.size(22.dp), tint = tint)
         Text(
-            text = stringResource(tool.label),
+            text = label,
             style = FrameflowTheme.typography.caption,
             color = tint,
             maxLines = 1,

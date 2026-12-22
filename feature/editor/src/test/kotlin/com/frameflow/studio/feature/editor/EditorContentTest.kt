@@ -6,10 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
@@ -23,12 +25,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
@@ -266,6 +270,40 @@ class EditorContentTest {
     @Test
     fun back_closesAnOpenPanelFirst() {
         show(ready.copy(selectedClipId = "c1", tool = EditorTool.SPEED))
+
+        pressBack()
+
+        assertEquals(listOf("tool:null"), calls)
+    }
+
+    @Test
+    fun crop_opensOverThePreview_andDoneAppliesOnce() {
+        show(ready.copy(selectedClipId = "c1", tool = EditorTool.CROP))
+
+        compose.onNodeWithTag("crop_stage").assertIsDisplayed()
+        compose.onNodeWithTag("timeline").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Play").assertDoesNotExist()
+        compose.onNodeWithText("Rotate").performClick()
+        compose.onNodeWithContentDescription("Done").performClick()
+
+        assertEquals(listOf("transform:c1:${ClipTransform(rotationDegrees = 90)}", "tool:null"), calls)
+    }
+
+    @Test
+    fun touchesOnTheCropEditor_doNotReachThePreviewUnderIt() {
+        show(ready.copy(selectedClipId = "c1", tool = EditorTool.CROP))
+
+        // Its heading and its stage lie over the preview's time and picture.
+        compose.onNodeWithText("Crop").performClick()
+        compose.onNodeWithTag("crop_stage").performTouchInput { click(Offset(width / 2f, 4f)) }
+
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun back_leavesTheCropWithoutApplyingIt() {
+        show(ready.copy(selectedClipId = "c1", tool = EditorTool.CROP))
+        compose.onNodeWithText("Flip horizontal").performClick()
 
         pressBack()
 

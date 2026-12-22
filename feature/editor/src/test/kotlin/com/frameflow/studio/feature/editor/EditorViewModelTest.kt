@@ -496,6 +496,21 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun openingCrop_pausesPlayback_otherPanelsDoNot() = runTest {
+        repository.put(threeClips(EditorState(selectedClipId = "c1")))
+        val viewModel = viewModel()
+        viewModel.togglePlay()
+
+        viewModel.openTool(EditorTool.SPEED)
+        assertTrue(viewModel.uiState.value.preview.isPlaying)
+        viewModel.openTool(EditorTool.CROP)
+
+        assertEquals(EditorTool.CROP, viewModel.uiState.value.tool)
+        // Crop is edited on a still frame that covers the preview.
+        assertFalse(viewModel.uiState.value.preview.isPlaying)
+    }
+
+    @Test
     fun selectingAnotherClip_closesThePanel() = runTest {
         repository.put(threeClips(EditorState(selectedClipId = "c1")))
         val viewModel = viewModel()

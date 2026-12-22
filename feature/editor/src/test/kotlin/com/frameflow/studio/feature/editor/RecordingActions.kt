@@ -1,6 +1,7 @@
 package com.frameflow.studio.feature.editor
 
 import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.TrimEdge
@@ -31,6 +32,7 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun setVolume(clipId: String, volume: Float) { calls += "volume:$clipId:$volume" }
     override fun setPhotoDuration(clipId: String, durationUs: Long) { calls += "duration:$clipId:$durationUs" }
     override fun setAspect(ratio: AspectRatio) { calls += "aspect:$ratio" }
+    override fun setTransform(clipId: String, transform: ClipTransform) { calls += "transform:$clipId:$transform" }
     override fun removeClip(clipId: String) { calls += "remove:$clipId" }
     override fun undo() { calls += "undo" }
     override fun redo() { calls += "redo" }

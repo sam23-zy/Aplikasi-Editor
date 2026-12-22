@@ -283,6 +283,8 @@ class EditorViewModel @AssistedInject constructor(
         val opened = tool?.let { OpenPanel(it, clipId = if (it == EditorTool.RATIO) null else document.editorState.selectedClipId) }
         if (opened != null && !opened.isValidIn(document, offlineIds(document, readable.value))) return
         panel = opened
+        // Crop is edited on a still frame that covers the preview, so playback stops.
+        if (opened?.tool == EditorTool.CROP) _previewPlayer.value?.pause()
         _uiState.update { it.copy(tool = opened?.tool) }
     }
 

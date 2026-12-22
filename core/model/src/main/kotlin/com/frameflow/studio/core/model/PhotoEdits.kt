@@ -17,7 +17,8 @@ fun ProjectDocument.setPhotoGrade(grade: ColorGrade, nowMillis: Long): ProjectDo
 
 /**
  * Adds a layer for each image in [assets], centred on top of the others, and the images to the
- * project's media; other kinds are left out, as are images past [ImageLayer.MAX_LAYERS].
+ * project's media unless they are there already; other kinds are left out, as are images past
+ * [ImageLayer.MAX_LAYERS].
  */
 fun ProjectDocument.addImageLayers(assets: List<MediaAsset>, newId: () -> String, nowMillis: Long): ProjectDocument {
     if (type != ProjectType.PHOTO) return this
@@ -25,8 +26,9 @@ fun ProjectDocument.addImageLayers(assets: List<MediaAsset>, newId: () -> String
     val images = assets.filter { it.kind == MediaKind.IMAGE }.take(room)
     if (images.isEmpty()) return this
     val added = images.map { ImageLayer(id = newId(), assetId = it.id) }
+    val known = this.assets.mapTo(HashSet()) { it.id }
     return copy(
-        assets = this.assets + images,
+        assets = this.assets + images.filter { known.add(it.id) },
         photo = photo.copy(layers = photo.layers + added),
         updatedAtMillis = nowMillis,
     )

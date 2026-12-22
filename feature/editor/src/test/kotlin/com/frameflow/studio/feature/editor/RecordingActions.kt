@@ -50,6 +50,7 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun moveLayer(layerId: String, toIndex: Int) { calls += "moveLayer:$layerId:$toIndex" }
     override fun removeLayer(layerId: String) { calls += "removeLayer:$layerId" }
     override fun selectLayer(layerId: String?) { calls += "selectLayer:$layerId" }
+    override fun addLayers() { calls += "addLayers" }
     override fun importLut() { calls += "importLut" }
     override fun savePreset(name: String) { calls += "savePreset:$name" }
     override fun renameLut(id: String, name: String) { calls += "renameLut:$id:$name" }

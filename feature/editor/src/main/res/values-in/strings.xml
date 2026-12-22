@@ -146,6 +146,25 @@
     </plurals>
     <string name="editor_lut_unreadable">File tidak dapat dibaca.</string>
     <string name="editor_not_a_lut">Pilih file .cube.</string>
+    <string name="editor_tool_layers">Lapisan</string>
+    <string name="editor_layers_empty">Letakkan foto, stiker, atau logo di atas foto Anda.</string>
+    <string name="editor_layers_add">Tambahkan gambar</string>
+    <string name="editor_layer_forward">Bawa ke depan</string>
+    <string name="editor_layer_backward">Kirim ke belakang</string>
+    <string name="editor_layer_opacity">Opasitas %1$s</string>
+    <string name="editor_layer_offline">Tidak ada di perangkat ini</string>
+    <string name="editor_layer_description">Lapisan %1$s</string>
+    <string name="editor_layer_move_left">Geser ke kiri</string>
+    <string name="editor_layer_move_right">Geser ke kanan</string>
+    <string name="editor_layer_move_up">Geser ke atas</string>
+    <string name="editor_layer_move_down">Geser ke bawah</string>
+    <string name="editor_layer_bigger">Perbesar</string>
+    <string name="editor_layer_smaller">Perkecil</string>
+    <string name="editor_layer_turn_left">Putar ke kiri</string>
+    <string name="editor_layer_turn_right">Putar ke kanan</string>
+    <plurals name="editor_layers_full">
+        <item quantity="other">Hingga %d lapisan</item>
+    </plurals>
     <plurals name="editor_presets_full">
         <item quantity="other">Anda punya %1$d preset. Hapus satu untuk menyimpan yang lain.</item>
     </plurals>

@@ -8,9 +8,11 @@ import com.frameflow.studio.core.data.settings.SettingsRepository
 import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.addImageLayers
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.relinkAsset
 import java.io.IOException
@@ -76,6 +78,31 @@ class ImportMediaUseCase @Inject constructor(
             }
         }
         return ImportResult(session.projectId, imported = readable.size, skipped = items.size - readable.size)
+    }
+
+    /**
+     * Puts each readable photo in [items] over the photo of the photo project open in [session], as
+     * a layer, in the order given. Videos, photos that cannot be read and photos past
+     * [ImageLayer.MAX_LAYERS] are skipped.
+     */
+    suspend fun addLayers(
+        session: ProjectSession,
+        items: List<ImportItem>,
+        onProgress: (done: Int, total: Int) -> Unit = NO_PROGRESS,
+    ): ImportResult {
+        val images = probeAll(items, onProgress).filter { it.kind == MediaKind.IMAGE }
+        var added = 0
+        if (images.isNotEmpty()) {
+            session.edit { document ->
+                // A photo already in the project keeps its asset, as when adding clips.
+                val known = document.assets.associateBy { it.uri }
+                val assets = images.map { image -> known[image.uri] ?: image }
+                document.addImageLayers(assets, ids::newId, clock.nowMillis()).also { edited ->
+                    added = edited.photo.layers.size - document.photo.layers.size
+                }
+            }
+        }
+        return ImportResult(session.projectId, imported = added, skipped = items.size - added)
     }
 
     /** Points [assetId] at the media in [item]; rejected when it cannot be read or is a different kind. */

@@ -45,6 +45,7 @@ import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.feature.editor.ClipUi
@@ -61,7 +62,8 @@ import com.frameflow.studio.feature.editor.crop.CropEditor
 /**
  * A photo project: the photo as edited, on its canvas, and its tools under it. Crop covers all of
  * it with its own editor; the canvas stays in place under it (hidden from TalkBack), so its
- * surface is not handed over again. An unavailable photo offers Relink.
+ * surface is not handed over again. In Layers the canvas's gestures pick and move layers. An
+ * unavailable photo offers Relink.
  */
 @Composable
 internal fun PhotoEditor(
@@ -72,11 +74,19 @@ internal fun PhotoEditor(
     modifier: Modifier = Modifier,
 ) {
     val photo = state.photo
-    val committed = state.photoEditor?.spec?.takeIf { photo != null && !photo.offline }
-    // A colour being dragged in Adjust; the canvas shows it live, and it goes when the edit arrives.
+    val editor = state.photoEditor
+    val committed = editor?.spec?.takeIf { photo != null && !photo.offline }
+    // A colour being dragged in Adjust, or a layer being moved or faded; the canvas shows them
+    // live, and each goes when its edit arrives.
     var draftGrade by remember(committed?.grade) { mutableStateOf<ColorGrade?>(null) }
-    val spec = committed?.let { spec -> draftGrade?.let { spec.copy(grade = it) } ?: spec }
+    var draftLayer by remember(committed?.layers) { mutableStateOf<ImageLayer?>(null) }
+    val spec = committed?.let { spec ->
+        val graded = draftGrade?.let { spec.copy(grade = it) } ?: spec
+        draftLayer?.let { draft -> graded.copy(layers = graded.layers.map { if (it.layer.id == draft.id) it.copy(layer = draft) else it }) }
+            ?: graded
+    }
     val cropping = state.tool == EditorTool.CROP && spec != null && photo != null
+    val layering = state.tool == EditorTool.LAYERS && spec != null && editor != null && !comparing
     Box(modifier) {
         Column(
             Modifier
@@ -98,7 +108,32 @@ internal fun PhotoEditor(
                         onAction = photo?.let { { actions.relink(it.assetId, MediaKind.IMAGE) } },
                     )
                 } else {
-                    PhotoCanvas(spec = spec, preview = preview, before = comparing, modifier = Modifier.fillMaxSize())
+                    val layerUis = editor?.layers.orEmpty()
+                    val aspects = remember(layerUis) { aspectsOf(layerUis) }
+                    PhotoCanvas(
+                        spec = spec,
+                        preview = preview,
+                        before = comparing,
+                        modifier = Modifier.fillMaxSize(),
+                        overlay = { frame ->
+                            if (layering) {
+                                val selectedId = editor?.selectedLayerId
+                                LayerOverlay(
+                                    frame = frame,
+                                    layers = spec.layers.map { it.layer },
+                                    aspects = aspects,
+                                    selectedId = selectedId,
+                                    selectedName = layerUis.firstOrNull { it.id == selectedId }?.asset?.displayName,
+                                    onSelect = actions::selectLayer,
+                                    onMove = { draftLayer = it },
+                                    onMoved = {
+                                        draftLayer = it
+                                        actions.updateLayer(it)
+                                    },
+                                )
+                            }
+                        },
+                    )
                     if (comparing) {
                         OriginalLabel(
                             Modifier
@@ -130,6 +165,18 @@ internal fun PhotoEditor(
                         onDeletePreset = actions::deletePreset,
                         onClose = { actions.openTool(null) },
                     )
+                    state.tool == EditorTool.LAYERS && committed != null && editor != null -> LayersPanel(
+                        layers = editor.layers,
+                        selectedId = editor.selectedLayerId,
+                        onSelect = actions::selectLayer,
+                        onUpdate = actions::updateLayer,
+                        onMove = actions::moveLayer,
+                        onRemove = actions::removeLayer,
+                        onAdd = actions::addLayers,
+                        onRelink = { actions.relink(it, MediaKind.IMAGE) },
+                        onClose = { actions.openTool(null) },
+                        onPreview = { draftLayer = it },
+                    )
                     else -> PhotoTools(canEdit = spec != null, onTool = actions::openTool)
                 }
             }
@@ -146,7 +193,7 @@ internal fun PhotoEditor(
     }
 }
 
-/** The photo tools: Crop and Adjust while the photo can be opened, and Info. Filters and Layers join with their panels. */
+/** The photo tools: Crop, Adjust, Filters and Layers while the photo can be opened, and Info. */
 @Composable
 private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit) {
     val spacing = FrameflowTheme.spacing
@@ -175,6 +222,12 @@ private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit) {
                     label = stringResource(R.string.editor_tool_filters),
                     onClick = { onTool(EditorTool.FILTERS) },
                     modifier = Modifier.testTag("tool_filters"),
+                )
+                ToolButton(
+                    icon = FfIcons.Layers,
+                    label = stringResource(R.string.editor_tool_layers),
+                    onClick = { onTool(EditorTool.LAYERS) },
+                    modifier = Modifier.testTag("tool_layers"),
                 )
             }
             ToolButton(

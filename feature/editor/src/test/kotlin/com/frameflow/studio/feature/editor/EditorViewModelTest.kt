@@ -1,5 +1,7 @@
 package com.frameflow.studio.feature.editor
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.transformer.Composition
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,6 +37,7 @@ import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.core.model.addImageLayers
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeLookLibrary
@@ -67,8 +70,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
-import android.graphics.Bitmap
-import android.graphics.Color
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -638,6 +639,84 @@ class EditorViewModelTest {
         viewModel.undo()
         assertEquals(1f, viewModel.photoEdit().layers.first().opacity)
         assertEquals("l1", viewModel.uiState.value.photoEditor!!.selectedLayerId, "selection is not an edit")
+    }
+
+    @Test
+    fun layersOpenOnlyWhileThePhotoCanBeOpened() = runTest {
+        repository.put(photoProject(layer("l1", 2), extra = listOf(photo(2))))
+        val viewModel = viewModel()
+
+        viewModel.openTool(EditorTool.LAYERS)
+        assertEquals(EditorTool.LAYERS, viewModel.uiState.value.tool)
+        access.unreadable += photo(1).uri
+        viewModel.onStop()
+        viewModel.onStart()
+
+        assertNull(viewModel.uiState.value.tool, "the panel closes with the photo gone")
+        viewModel.openTool(EditorTool.LAYERS)
+        assertNull(viewModel.uiState.value.tool)
+    }
+
+    @Test
+    fun layerMoveIsOneUndoStep() = runTest {
+        repository.put(photoProject(layer("l1", 2), extra = listOf(photo(2))))
+        val viewModel = viewModel()
+        val moved = layer("l1", 2).copy(centerX = 0.7f, centerY = 0.2f, width = 0.6f, rotationDegrees = 30f)
+
+        viewModel.updateLayer(moved)
+        assertEquals(moved, viewModel.photoEdit().layers.single())
+        viewModel.undo()
+
+        assertEquals(layer("l1", 2), viewModel.photoEdit().layers.single())
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun deletingALayerRemovesItsPhoto_unlessAnotherLayerShowsIt() = runTest {
+        repository.put(photoProject(layer("l1", 2), layer("l2", 2), layer("l3", 3), extra = listOf(photo(2), photo(3))))
+        val viewModel = viewModel()
+
+        viewModel.removeLayer("l3")
+        viewModel.removeLayer("l1")
+        viewModel.onStop()
+
+        val saved = repository.document("p1")!!
+        assertEquals(listOf("l2"), saved.photo.layers.map { it.id })
+        assertEquals(listOf("a1", "a2"), saved.assets.map { it.id })
+    }
+
+    @Test
+    fun layersAddedFromTheGalleryArriveSelected() = runTest {
+        repository.put(photoProject(layer("l1", 2), extra = listOf(photo(2))))
+        val viewModel = viewModel()
+        viewModel.openTool(EditorTool.LAYERS)
+        var next = 0
+
+        viewModel.onAddLayers()
+        repository.activeSession("p1")!!.edit {
+            it.addImageLayers(listOf(photo(3), photo(4)), newId = { "n${++next}" }, nowMillis = 2)
+        }
+        viewModel.onMediaAdded(skipped = 0)
+
+        assertEquals("n2", viewModel.uiState.value.photoEditor!!.selectedLayerId, "the top new layer")
+        assertEquals(EditorTool.LAYERS, viewModel.uiState.value.tool)
+        // Back from replacing a missing picture: no layer was asked for, so the pick stays.
+        viewModel.selectLayer("l1")
+        viewModel.onMediaAdded(skipped = 0)
+        assertEquals("l1", viewModel.uiState.value.photoEditor!!.selectedLayerId)
+        viewModel.undo()
+        assertEquals(listOf("l1"), viewModel.photoEdit().layers.map { it.id }, "adding them is one step")
+    }
+
+    @Test
+    fun aGalleryThatAddedNoLayerPicksNone() = runTest {
+        repository.put(photoProject(layer("l1", 2), extra = listOf(photo(2))))
+        val viewModel = viewModel()
+
+        viewModel.onAddLayers()
+        viewModel.onMediaAdded(skipped = 1)
+
+        assertNull(viewModel.uiState.value.photoEditor!!.selectedLayerId, "l1 was there before")
     }
 
     @Test

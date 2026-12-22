@@ -275,6 +275,9 @@ class EditorViewModel @AssistedInject constructor(
     /** The photo layer with a frame on the canvas; not part of the project. */
     private val selectedLayer = MutableStateFlow<String?>(null)
 
+    /** The layers there were as the gallery opened to add more; kept only until it returns. */
+    private var layersBeforeAdding: Set<String>? = null
+
     /** What the project's cover shows: the photo as it was opened, then as last rendered. */
     private var coverSpec: PhotoSpec? = null
 
@@ -527,6 +530,16 @@ class EditorViewModel @AssistedInject constructor(
     /** Media was added from the gallery; [skipped] items could not be. */
     fun onMediaAdded(skipped: Int) {
         if (skipped > 0) _effects.trySend(EditorEffect.ShowMessage(EditorMessage.ItemsSkipped(skipped)))
+        // Layers just added come back picked, ready to be moved: the top new one, the last added.
+        val before = layersBeforeAdding ?: return
+        layersBeforeAdding = null
+        val added = session?.document?.value?.photo?.layers?.lastOrNull { it.id !in before } ?: return
+        selectedLayer.value = added.id
+    }
+
+    /** The gallery is opening for layers: the ones it adds will be those not here now. */
+    fun onAddLayers() {
+        layersBeforeAdding = session?.document?.value?.photo?.layers?.mapTo(HashSet()) { it.id }
     }
 
     fun retrySave() {
@@ -909,7 +922,7 @@ class EditorViewModel @AssistedInject constructor(
                 val photo = document.basePhoto ?: return false
                 return when (tool) {
                     EditorTool.INFO -> true
-                    EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> photo.id !in offline
+                    EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.LAYERS -> photo.id !in offline
                     else -> false
                 }
             }

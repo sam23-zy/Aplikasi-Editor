@@ -52,6 +52,7 @@ fun NavGraphBuilder.editorScreen(
     onBack: () -> Unit,
     onAddMedia: (projectId: String) -> Unit,
     onRelink: (projectId: String, assetId: String, kind: MediaKind) -> Unit,
+    onAddLayers: (projectId: String) -> Unit,
 ) {
     composable<EditorRoute> { entry ->
         val route = entry.toRoute<EditorRoute>()
@@ -71,6 +72,7 @@ fun NavGraphBuilder.editorScreen(
             onBack = onBack,
             onAddMedia = { onAddMedia(route.projectId) },
             onRelink = { assetId, kind -> onRelink(route.projectId, assetId, kind) },
+            onAddLayers = { onAddLayers(route.projectId) },
         )
     }
 }

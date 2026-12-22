@@ -89,6 +89,7 @@ internal fun EditorScreen(
     onBack: () -> Unit,
     onAddMedia: () -> Unit,
     onRelink: (assetId: String, kind: MediaKind) -> Unit,
+    onAddLayers: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
@@ -141,6 +142,7 @@ internal fun EditorScreen(
     val back by rememberUpdatedState(onBack)
     val addMedia by rememberUpdatedState(onAddMedia)
     val relink by rememberUpdatedState(onRelink)
+    val addLayers by rememberUpdatedState(onAddLayers)
     val pick by rememberUpdatedState(pickLut)
     val actions = remember(viewModel) {
         ViewModelActions(
@@ -148,6 +150,7 @@ internal fun EditorScreen(
             onBack = { back() },
             onAddMedia = { addMedia() },
             onRelink = { id, kind -> relink(id, kind) },
+            onAddLayers = { addLayers() },
             onPickLut = { pick() },
         )
     }
@@ -194,6 +197,9 @@ internal interface EditorActions {
     fun removeLayer(layerId: String)
     fun selectLayer(layerId: String?)
 
+    /** Asks the gallery for photos to put over a photo project's photo. */
+    fun addLayers()
+
     /** Asks for a `.cube` file to import as a look. */
     fun importLut()
     fun savePreset(name: String)
@@ -208,8 +214,13 @@ private class ViewModelActions(
     private val onBack: () -> Unit,
     private val onAddMedia: () -> Unit,
     private val onRelink: (assetId: String, kind: MediaKind) -> Unit,
+    private val onAddLayers: () -> Unit,
     private val onPickLut: () -> Unit,
 ) : EditorActions {
+    override fun addLayers() {
+        viewModel.onAddLayers()
+        onAddLayers()
+    }
     override fun importLut() = onPickLut()
     override fun savePreset(name: String) = viewModel.savePreset(name)
     override fun renameLut(id: String, name: String) = viewModel.renameLut(id, name)

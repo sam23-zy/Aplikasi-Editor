@@ -425,20 +425,21 @@ private fun GalleryMode.titleRes(): Int = when (this) {
     GalleryMode.RELINK_IMAGE -> R.string.gallery_title_relink_photo
     GalleryMode.QUICK_TRIM -> R.string.gallery_title_quick_trim
     GalleryMode.QUICK_SPEED -> R.string.gallery_title_quick_speed
+    GalleryMode.ADD_LAYERS -> R.string.gallery_title_add_layers
 }
 
 @StringRes
 internal fun GalleryMode.actionRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT -> R.string.gallery_action_create
     GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED -> R.string.gallery_action_open
-    GalleryMode.ADD_TO_PROJECT -> R.string.gallery_action_add
+    GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS -> R.string.gallery_action_add
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> R.string.gallery_action_replace
 }
 
 @StringRes
 private fun GalleryMode.finishingRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED -> R.string.gallery_progress_creating
-    GalleryMode.ADD_TO_PROJECT -> R.string.gallery_progress_adding
+    GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS -> R.string.gallery_progress_adding
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> R.string.gallery_progress_checking
 }
 

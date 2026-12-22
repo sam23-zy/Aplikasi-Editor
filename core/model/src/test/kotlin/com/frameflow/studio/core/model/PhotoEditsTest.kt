@@ -147,4 +147,12 @@ class PhotoEditsTest {
         assertEquals(true, layer.copy(rotationDegrees = 200f).normalized().isValid)
         assertEquals(1.5f, layer.copy(centerY = 3f).normalized().centerY)
     }
+
+    @Test
+    fun addImageLayers_reusesAnImageAlreadyInTheProject() {
+        val doc = photoProject().addImageLayers(listOf(image("base"), image("logo"), image("logo")), SequentialIds("L")::newId, now)
+
+        assertEquals(listOf("base", "logo"), doc.assets.map { it.id })
+        assertEquals(listOf("base", "logo", "logo"), doc.photo.layers.map { it.assetId })
+    }
 }

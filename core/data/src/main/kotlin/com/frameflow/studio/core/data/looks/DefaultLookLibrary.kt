@@ -13,8 +13,10 @@ import com.frameflow.studio.core.media.color.Lut3d
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.ColorPreset
 import com.frameflow.studio.core.model.FilterChoice
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -80,7 +82,7 @@ class DefaultLookLibrary @Inject constructor(
     override suspend fun importLut(uri: String, fallbackName: String): LutImport = withContext(io) {
         val text = try {
             streams.openForReading(uri).use { input ->
-                val bytes = input.readNBytes(CubeLutParser.MAX_BYTES + 1)
+                val bytes = input.readAtMost(CubeLutParser.MAX_BYTES + 1)
                 if (bytes.size > CubeLutParser.MAX_BYTES) return@withContext LutImport.Refused(InvalidLutException.Reason.TOO_LARGE)
                 bytes.decodeToString()
             }
@@ -210,3 +212,19 @@ class DefaultLookLibrary @Inject constructor(
         }
     }
 }
+
+/** Up to [limit] bytes from here on; InputStream.readNBytes does this only from Android 13. */
+private fun InputStream.readAtMost(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream(minOf(limit, READ_BUFFER_BYTES))
+    val buffer = ByteArray(READ_BUFFER_BYTES)
+    var total = 0
+    while (total < limit) {
+        val count = read(buffer, 0, minOf(buffer.size, limit - total))
+        if (count < 0) break
+        out.write(buffer, 0, count)
+        total += count
+    }
+    return out.toByteArray()
+}
+
+private const val READ_BUFFER_BYTES = 64 * 1024

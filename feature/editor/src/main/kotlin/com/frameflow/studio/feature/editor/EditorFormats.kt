@@ -34,5 +34,10 @@ internal fun lengthLabel(us: Long): String {
 /** A volume as "150%", in the person's number format. */
 @Composable
 @ReadOnlyComposable
-internal fun volumeLabel(volume: Float): String =
-    NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format(volume.toDouble())
+internal fun volumeLabel(volume: Float): String = percentLabel(volume)
+
+/** A share as "80%", in the person's number format. */
+@Composable
+@ReadOnlyComposable
+internal fun percentLabel(value: Float): String =
+    NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format(value.toDouble())

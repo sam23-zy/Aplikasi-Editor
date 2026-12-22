@@ -6,17 +6,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
@@ -24,6 +33,7 @@ import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.PhotoEdit
@@ -35,9 +45,12 @@ import com.frameflow.studio.feature.editor.EditorContent
 import com.frameflow.studio.feature.editor.EditorStatus
 import com.frameflow.studio.feature.editor.EditorTool
 import com.frameflow.studio.feature.editor.EditorUiState
+import com.frameflow.studio.feature.editor.LayerUi
 import com.frameflow.studio.feature.editor.PhotoEditorUi
 import com.frameflow.studio.feature.editor.PhotoUi
 import com.frameflow.studio.feature.editor.RecordingActions
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -78,13 +91,24 @@ class PhotoEditorTest {
         offline = false,
     )
 
-    private fun ready(edit: PhotoEdit = PhotoEdit(), offline: Boolean = false): EditorUiState {
+    private val logo = MediaAsset(
+        id = "a2",
+        uri = "content://media/external/images/media/2",
+        kind = MediaKind.IMAGE,
+        displayName = "LOGO.png",
+        width = 400,
+        height = 400,
+    )
+
+    private val centred = ImageLayer(id = "l1", assetId = "a2", centerX = 0.5f, centerY = 0.5f, width = 0.4f)
+
+    private fun ready(edit: PhotoEdit = PhotoEdit(), offline: Boolean = false, extra: List<MediaAsset> = emptyList()): EditorUiState {
         val document = ProjectDocument(
             id = "p1",
             name = "Portrait",
             type = ProjectType.PHOTO,
             canvas = Canvas(AspectRatio.Square, ResolutionPreset.P1080, frameRate = 30),
-            assets = listOf(asset),
+            assets = listOf(asset) + extra,
             photo = edit,
             createdAtMillis = 1,
             updatedAtMillis = 1,
@@ -105,6 +129,19 @@ class PhotoEditorTest {
         )
     }
 
+    /** The Layers panel open on a photo with one centred layer, [selected] or not. */
+    private fun withLayer(selected: String? = "l1"): EditorUiState {
+        val base = ready(PhotoEdit(layers = listOf(centred)), extra = listOf(logo))
+        return base.copy(
+            tool = EditorTool.LAYERS,
+            photoEditor = base.photoEditor!!.copy(selectedLayerId = selected, layers = listOf(LayerUi(centred, logo, offline = false))),
+        )
+    }
+
+    private fun layerCommits() = calls.filter { it.startsWith("layer:") }
+
+    private fun centerXOf(call: String) = Regex("centerX=([-0-9.]+)").find(call)!!.groupValues[1].toFloat()
+
     private fun show(state: EditorUiState) {
         current = state
         compose.setContent {
@@ -121,15 +158,142 @@ class PhotoEditorTest {
     }
 
     @Test
-    fun photoToolsAreCropAdjustFiltersAndInfo() {
+    fun photoToolsAreCropAdjustFiltersLayersAndInfo() {
         show(ready())
 
-        for (tool in listOf("Crop", "Adjust", "Filters", "Info")) compose.onNodeWithText(tool).assertIsDisplayed()
-        // Layers arrives with its panel; until then it is not shown at all.
-        compose.onAllNodesWithText("Layers").assertCountEquals(0)
-        for (tool in listOf("Crop", "Adjust", "Filters", "Info")) compose.onNodeWithText(tool).performClick()
+        val tools = listOf("Crop", "Adjust", "Filters", "Layers", "Info")
+        for (tool in tools) compose.onNodeWithText(tool).assertIsDisplayed()
+        for (tool in tools) compose.onNodeWithText(tool).performClick()
 
-        assertEquals(listOf("tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:INFO"), calls)
+        assertEquals(listOf("tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:LAYERS", "tool:INFO"), calls)
+    }
+
+    @Test
+    fun layersMode_dragMovesTheSelectedLayerLive_andCommitsOnceOnLift() {
+        show(withLayer())
+        compose.onNodeWithTag("layer_frame").assertExists()
+        val drawn = preview.renders.size
+        val canvas = compose.onNodeWithContentDescription("Project photo")
+
+        canvas.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(10f, 0f)) }
+        }
+        compose.waitForIdle()
+
+        val live = preview.renders.drop(drawn).mapNotNull { it.spec?.layers?.singleOrNull()?.layer?.centerX }
+        assertTrue(live.any { it > 0.55f }, "the canvas shows the move while the finger is down: $live")
+        assertTrue(layerCommits().isEmpty(), "nothing is committed yet: $calls")
+
+        canvas.performTouchInput { up() }
+        compose.waitForIdle()
+
+        val commits = layerCommits()
+        assertEquals(1, commits.size, "one step on lift: $calls")
+        assertEquals(live.last(), centerXOf(commits.single()), 1e-4f)
+        assertTrue(calls.none { it.startsWith("selectLayer:") }, "a drag is not a tap: $calls")
+    }
+
+    @Test
+    fun layersMode_pinchSizesTheLayer() {
+        show(withLayer())
+
+        compose.onNodeWithContentDescription("Project photo").performTouchInput {
+            pinch(center - Offset(40f, 0f), center - Offset(120f, 0f), center + Offset(40f, 0f), center + Offset(120f, 0f))
+        }
+
+        val commits = layerCommits()
+        assertEquals(1, commits.size, "$calls")
+        val width = Regex("width=([0-9.]+)").find(commits.single())!!.groupValues[1].toFloat()
+        assertEquals(1.2f, width, 0.15f)
+    }
+
+    @Test
+    fun layersMode_twistTurnsTheLayerClockwise() {
+        show(withLayer())
+
+        compose.onNodeWithContentDescription("Project photo").performTouchInput {
+            fun at(degrees: Double, sign: Float): Offset {
+                val radians = Math.toRadians(degrees)
+                return center + Offset((cos(radians) * 60).toFloat(), (sin(radians) * 60).toFloat()) * sign
+            }
+            down(0, at(0.0, -1f))
+            down(1, at(0.0, 1f))
+            for (step in 1..18) {
+                updatePointerTo(0, at(step * 5.0, -1f))
+                updatePointerTo(1, at(step * 5.0, 1f))
+                move()
+            }
+            up(0)
+            up(1)
+        }
+
+        val commits = layerCommits()
+        assertEquals(1, commits.size, "$calls")
+        val turn = Regex("rotationDegrees=([-0-9.]+)").find(commits.single())!!.groupValues[1].toFloat()
+        assertEquals(90f, turn, 3f)
+    }
+
+    @Test
+    fun layersMode_tapPicksTheLayerUnderIt_orNone() {
+        show(withLayer(selected = null))
+        compose.onAllNodesWithTag("layer_frame").assertCountEquals(0)
+
+        compose.onNodeWithContentDescription("Project photo").performTouchInput { click(center) }
+        compose.onNodeWithContentDescription("Project photo").performTouchInput { click(Offset(centerX, top + 2f)) }
+
+        assertEquals(listOf("selectLayer:l1", "selectLayer:null"), calls)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun layersMode_talkBackMovesSizesAndTurnsTheSelectedLayer() {
+        show(withLayer())
+        val layer = compose.onNodeWithContentDescription("Layer LOGO.png")
+
+        layer.performCustomAccessibilityActionWithLabel("Move right")
+        layer.performCustomAccessibilityActionWithLabel("Make bigger")
+        layer.performCustomAccessibilityActionWithLabel("Turn right")
+
+        val commits = layerCommits()
+        assertEquals(3, commits.size, "$calls")
+        assertEquals(0.55f, centerXOf(commits[0]), 1e-4f)
+        assertTrue("width=0.44" in commits[1], commits[1])
+        assertTrue("rotationDegrees=15.0" in commits[2] && "width=0.44" in commits[2], "each step starts from the last: ${commits[2]}")
+    }
+
+    @Test
+    fun layersMode_withNothingSelected_aDragMovesNoLayer() {
+        show(withLayer(selected = null))
+
+        compose.onNodeWithContentDescription("Project photo").performTouchInput { swipe(center, center + Offset(120f, 0f)) }
+
+        assertTrue(layerCommits().isEmpty(), "$calls")
+    }
+
+    @Test
+    fun outsideLayersMode_theLayerHasNoFrame_andStaysPut() {
+        show(withLayer().copy(tool = null))
+        compose.onAllNodesWithTag("layer_frame").assertCountEquals(0)
+
+        compose.onNodeWithContentDescription("Project photo").performTouchInput { swipe(center, center + Offset(120f, 0f)) }
+        compose.onNodeWithContentDescription("Project photo").performTouchInput { click(center) }
+
+        assertTrue(calls.none { it.startsWith("layer:") || it.startsWith("selectLayer:") }, "$calls")
+    }
+
+    @Test
+    fun layersPanel_opacityIsShownLive_andAddImageAsksForPictures() {
+        show(withLayer())
+        val drawn = preview.renders.size
+
+        compose.onNodeWithTag("opacity_l1").performTouchInput { swipeLeft(startX = centerX, endX = left + width * 0.25f) }
+        compose.onNodeWithText("Add image").performClick()
+
+        val live = preview.renders.drop(drawn).mapNotNull { it.spec?.layers?.singleOrNull()?.layer?.opacity }
+        assertTrue(live.any { it < 1f }, "the canvas showed the fade: $live")
+        assertEquals(1, layerCommits().size, "$calls")
+        assertEquals("addLayers", calls.last())
     }
 
     @Test

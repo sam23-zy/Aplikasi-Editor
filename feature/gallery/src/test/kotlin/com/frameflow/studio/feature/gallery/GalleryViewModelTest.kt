@@ -233,6 +233,32 @@ class GalleryViewModelTest {
     }
 
     @Test
+    fun addLayersPicksPhotosOnly_andFinishes() = runTest {
+        val base = probe.probe("content://base", deviceMedia(90, MediaKind.IMAGE)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.PHOTO, listOf(base), settings.settings.value)
+        val session = repository.openSession(projectId, backgroundScope)
+        val logo = deviceMedia(1, MediaKind.IMAGE)
+        val sticker = deviceMedia(2, MediaKind.IMAGE)
+        library(logo, sticker, deviceMedia(3, MediaKind.VIDEO))
+        assertEquals(listOf(GalleryTab.PHOTO, GalleryTab.ALBUM), GalleryMode.ADD_LAYERS.tabs)
+        assertEquals(10, GalleryMode.ADD_LAYERS.maxSelection)
+        val viewModel = viewModel(GalleryMode.ADD_LAYERS, projectId = projectId)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertTrue(viewModel.uiState.value.videos.isEmpty())
+        viewModel.toggle(logo)
+        viewModel.toggle(sticker)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Finished(skipped = 0), awaitItem())
+        }
+        val document = session.document.value
+        assertEquals(listOf(logo.uri, sticker.uri), document.photo.layers.map { layer -> document.asset(layer.assetId)!!.uri })
+        assertTrue(document.timeline.clips.size <= 1, "layers are not clips")
+    }
+
+    @Test
     fun relinkPointsTheMissingAssetAtTheNewFile() = runTest {
         val missing = probe.probe("content://gone", deviceMedia(90)).getOrThrow()
         val projectId = repository.createProject(ProjectType.VIDEO, listOf(missing), settings.settings.value)

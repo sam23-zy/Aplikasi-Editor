@@ -16,6 +16,7 @@ import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
@@ -162,6 +163,51 @@ class ImportMediaUseCaseTest {
         val document = session.document.value
         assertEquals(listOf("a1"), document.assets.map { it.id })
         assertEquals(listOf("a1", "a1"), document.timeline.mainTrack!!.clips.map { it.assetId })
+    }
+
+    @Test
+    fun addLayers_addsOneLayerPerReadablePhoto() = runTest {
+        val (useCase, repository) = setUp()
+        probe.succeeds("p", testImage("base"))
+        val projectId = assertNotNull(useCase.createProject(ProjectType.PHOTO, items("p")).projectId)
+        val session = repository.openSession(projectId, backgroundScope)
+        probe.succeeds("logo", testImage("logo"))
+        probe.fails("broken")
+
+        val result = useCase.addLayers(session, items("logo", "broken"))
+
+        assertEquals(projectId, result.projectId)
+        assertEquals(1, result.imported)
+        assertEquals(1, result.skipped)
+        val document = session.document.value
+        assertEquals(listOf("logo"), document.photo.layers.map { it.assetId })
+        assertEquals(listOf("base", "logo"), document.assets.map { it.id })
+        assertTrue(document.timeline.clips.size <= 1, "layers are not clips")
+    }
+
+    @Test
+    fun addLayers_leavesOutVideos_reusesKnownPhotos_andStopsAtTheLimit() = runTest {
+        val (useCase, repository) = setUp()
+        probe.succeeds("p", testImage("base"))
+        val projectId = assertNotNull(useCase.createProject(ProjectType.PHOTO, items("p")).projectId)
+        val session = repository.openSession(projectId, backgroundScope)
+        probe.succeeds("clip", testVideo("clip"))
+        probe.succeeds("again", testImage("other-id", uri = testImage("base").uri))
+
+        val first = useCase.addLayers(session, items("clip", "again"))
+
+        assertEquals(1, first.imported)
+        assertEquals(1, first.skipped)
+        assertEquals(listOf("base"), session.document.value.assets.map { it.id })
+        assertEquals(listOf("base"), session.document.value.photo.layers.map { it.assetId })
+
+        val many = (1..ImageLayer.MAX_LAYERS).map { "l$it" }
+        many.forEach { probe.succeeds(it, testImage(it)) }
+        val second = useCase.addLayers(session, items(*many.toTypedArray()))
+
+        assertEquals(ImageLayer.MAX_LAYERS - 1, second.imported)
+        assertEquals(1, second.skipped)
+        assertEquals(ImageLayer.MAX_LAYERS, session.document.value.photo.layers.size)
     }
 
     @Test

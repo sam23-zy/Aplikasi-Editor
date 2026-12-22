@@ -110,6 +110,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 val mode = if (kind == MediaKind.IMAGE) GalleryMode.RELINK_IMAGE else GalleryMode.RELINK_VIDEO
                 navController.navigateToGallery(mode, projectId, assetId)
             },
+            onAddLayers = { projectId -> navController.navigateToGallery(GalleryMode.ADD_LAYERS, projectId) },
         )
     }
 }

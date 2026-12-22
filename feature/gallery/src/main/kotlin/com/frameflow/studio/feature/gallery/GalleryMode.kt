@@ -17,6 +17,9 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
     /** Home's Trim and Speed: one video becomes a new project, opened ready for that tool. */
     QUICK_TRIM(setOf(MediaKind.VIDEO), 1),
     QUICK_SPEED(setOf(MediaKind.VIDEO), 1),
+
+    /** Photos to put over a photo project's photo, one layer each. */
+    ADD_LAYERS(setOf(MediaKind.IMAGE), 10),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

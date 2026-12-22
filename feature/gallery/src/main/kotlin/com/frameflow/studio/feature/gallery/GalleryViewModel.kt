@@ -281,6 +281,14 @@ class GalleryViewModel @AssistedInject constructor(
                     GalleryEffect.Finished(result.skipped)
                 }
             }
+            GalleryMode.ADD_LAYERS -> withProjectSession { session ->
+                val result = importer.addLayers(session, items, onProgress)
+                if (result.imported == 0) {
+                    GalleryEffect.ShowMessage(GalleryMessage.NothingImported)
+                } else {
+                    GalleryEffect.Finished(result.skipped)
+                }
+            }
             GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> withProjectSession { session ->
                 val assetId = route.assetId ?: return@withProjectSession GalleryEffect.ShowMessage(GalleryMessage.ProjectUnavailable)
                 val result = importer.relink(session, assetId, items.first())

@@ -148,6 +148,26 @@
     </plurals>
     <string name="editor_lut_unreadable">The file couldn\'t be read.</string>
     <string name="editor_not_a_lut">Choose a .cube file.</string>
+    <string name="editor_tool_layers">Layers</string>
+    <string name="editor_layers_empty">Put photos, stickers or a logo over your photo.</string>
+    <string name="editor_layers_add">Add image</string>
+    <string name="editor_layer_forward">Bring forward</string>
+    <string name="editor_layer_backward">Send backward</string>
+    <string name="editor_layer_opacity">%1$s opacity</string>
+    <string name="editor_layer_offline">Not on this device</string>
+    <string name="editor_layer_description">Layer %1$s</string>
+    <string name="editor_layer_move_left">Move left</string>
+    <string name="editor_layer_move_right">Move right</string>
+    <string name="editor_layer_move_up">Move up</string>
+    <string name="editor_layer_move_down">Move down</string>
+    <string name="editor_layer_bigger">Make bigger</string>
+    <string name="editor_layer_smaller">Make smaller</string>
+    <string name="editor_layer_turn_left">Turn left</string>
+    <string name="editor_layer_turn_right">Turn right</string>
+    <plurals name="editor_layers_full">
+        <item quantity="one">Up to %d layer</item>
+        <item quantity="other">Up to %d layers</item>
+    </plurals>
     <plurals name="editor_presets_full">
         <item quantity="one">You have %1$d preset. Delete one to save another.</item>
         <item quantity="other">You have %1$d presets. Delete one to save another.</item>

@@ -146,6 +146,25 @@
     </plurals>
     <string name="editor_lut_unreadable">Fail tidak dapat dibaca.</string>
     <string name="editor_not_a_lut">Pilih fail .cube.</string>
+    <string name="editor_tool_layers">Lapisan</string>
+    <string name="editor_layers_empty">Letakkan foto, pelekat atau logo di atas foto anda.</string>
+    <string name="editor_layers_add">Tambah imej</string>
+    <string name="editor_layer_forward">Bawa ke depan</string>
+    <string name="editor_layer_backward">Hantar ke belakang</string>
+    <string name="editor_layer_opacity">Kelegapan %1$s</string>
+    <string name="editor_layer_offline">Tiada pada peranti ini</string>
+    <string name="editor_layer_description">Lapisan %1$s</string>
+    <string name="editor_layer_move_left">Gerak ke kiri</string>
+    <string name="editor_layer_move_right">Gerak ke kanan</string>
+    <string name="editor_layer_move_up">Gerak ke atas</string>
+    <string name="editor_layer_move_down">Gerak ke bawah</string>
+    <string name="editor_layer_bigger">Besarkan</string>
+    <string name="editor_layer_smaller">Kecilkan</string>
+    <string name="editor_layer_turn_left">Pusing ke kiri</string>
+    <string name="editor_layer_turn_right">Pusing ke kanan</string>
+    <plurals name="editor_layers_full">
+        <item quantity="other">Sehingga %d lapisan</item>
+    </plurals>
     <plurals name="editor_presets_full">
         <item quantity="other">Anda mempunyai %1$d pratetap. Padam satu untuk menyimpan yang lain.</item>
     </plurals>

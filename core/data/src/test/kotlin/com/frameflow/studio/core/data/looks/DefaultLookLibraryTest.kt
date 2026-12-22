@@ -7,6 +7,7 @@ import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.files.ContentResolverDocumentStreams
 import com.frameflow.studio.core.media.color.BuiltInLooks
+import com.frameflow.studio.core.media.color.CubeLutParser
 import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.model.Adjustments
 import com.frameflow.studio.core.model.ColorGrade
@@ -78,6 +79,19 @@ class DefaultLookLibraryTest {
         assertEquals(LutImport.Refused(InvalidLutException.Reason.NOT_3D), library.importLut(oneD, "line.cube"))
         assertEquals(emptyList(), library.luts.value)
         assertTrue(File(root, "luts").listFiles().isNullOrEmpty(), "nothing stored")
+    }
+
+    @Test
+    fun importLut_aFileOverTheLimitIsRefusedUnread_andOneAtItIsRead() = runTest {
+        val library = library()
+        val table = identityCube(2)
+        // Comment lines fill the file up to the limit; the parser skips them.
+        fun padded(total: Int) = table + "#".repeat(total - table.length - 1) + "\n"
+
+        val over = cube("big.cube", padded(CubeLutParser.MAX_BYTES + 1))
+        assertEquals(LutImport.Refused(InvalidLutException.Reason.TOO_LARGE), library.importLut(over, "big.cube"))
+        val atLimit = cube("full.cube", padded(CubeLutParser.MAX_BYTES))
+        assertIs<LutImport.Imported>(library.importLut(atLimit, "full.cube"))
     }
 
     @Test

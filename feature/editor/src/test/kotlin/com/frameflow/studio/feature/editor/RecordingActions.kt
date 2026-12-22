@@ -1,0 +1,42 @@
+package com.frameflow.studio.feature.editor
+
+import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.TimeFormat
+import com.frameflow.studio.core.model.TrimEdge
+
+/** Writes every action the screen asks for into [calls]; Go to time accepts what the model can read. */
+internal class RecordingActions(private val calls: MutableList<String>, private val frameRate: Int = 30) : EditorActions {
+    override fun back() { calls += "back" }
+    override fun rename(name: String) { calls += "rename:$name" }
+    override fun retrySave() { calls += "retry" }
+    override fun dismissRecovered() { calls += "dismissRecovered" }
+    override fun togglePlay() { calls += "togglePlay" }
+    override fun scrubTo(positionUs: Long) { calls += "scrub:$positionUs" }
+    override fun endScrub() { calls += "scrubEnd" }
+    override fun stepFrame(direction: Int) { calls += "step:$direction" }
+
+    override fun goTo(text: String): Boolean {
+        calls += "goTo:$text"
+        return TimeFormat.parse(text, frameRate) != null
+    }
+
+    override fun selectClip(clipId: String?) { calls += "select:$clipId" }
+    override fun openTool(tool: EditorTool?) { calls += "tool:$tool" }
+    override fun split() { calls += "split" }
+    override fun trim(clipId: String, edge: TrimEdge, deltaUs: Long) { calls += "trim:$clipId:$edge:$deltaUs" }
+    override fun duplicate(clipId: String) { calls += "duplicate:$clipId" }
+    override fun move(clipId: String, toIndex: Int) { calls += "move:$clipId:$toIndex" }
+    override fun setSpeed(clipId: String, speed: Float) { calls += "speed:$clipId:$speed" }
+    override fun setVolume(clipId: String, volume: Float) { calls += "volume:$clipId:$volume" }
+    override fun setPhotoDuration(clipId: String, durationUs: Long) { calls += "duration:$clipId:$durationUs" }
+    override fun setAspect(ratio: AspectRatio) { calls += "aspect:$ratio" }
+    override fun removeClip(clipId: String) { calls += "remove:$clipId" }
+    override fun undo() { calls += "undo" }
+    override fun redo() { calls += "redo" }
+    override fun setTimelineZoom(dpPerSecond: Float) { calls += "zoom" }
+    override fun addMedia() { calls += "add" }
+    override fun relink(assetId: String, kind: MediaKind) { calls += "relink:$assetId:$kind" }
+    override fun openHistory() { calls += "history" }
+    override fun restoreVersion(fileName: String) { calls += "restore:$fileName" }
+}

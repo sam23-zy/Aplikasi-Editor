@@ -1,0 +1,202 @@
+package com.frameflow.studio.feature.editor
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.MediaKind
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w400dp-h860dp")
+class ToolPanelsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val calls = mutableListOf<String>()
+    private var state by mutableStateOf(EditorUiState())
+
+    private fun show(initial: EditorUiState) {
+        state = initial
+        compose.setContent {
+            FrameflowTheme { EditorTools(state = state, actions = RecordingActions(calls)) }
+        }
+    }
+
+    private fun video(n: Int, seconds: Int, sound: Boolean = true, offline: Boolean = false, speed: Float = 1f, volume: Float = 1f) =
+        ClipUi(
+            clip = Clip("c$n", "a$n", startUs = 0, sourceStartUs = 0, sourceEndUs = seconds * 1_000_000L, speed = speed, volume = volume),
+            asset = MediaAsset(
+                id = "a$n",
+                uri = "content://media/external/video/media/$n",
+                kind = MediaKind.VIDEO,
+                displayName = "VID_$n.mp4",
+                durationUs = seconds * 1_000_000L,
+                width = 1440,
+                height = 1080,
+                hasAudio = sound,
+            ),
+            offline = offline,
+        )
+
+    private fun photo(n: Int, durationUs: Long) = ClipUi(
+        clip = Clip("c$n", "a$n", startUs = 0, sourceStartUs = 0, sourceEndUs = durationUs),
+        asset = MediaAsset("a$n", "content://media/external/images/media/$n", MediaKind.IMAGE, "IMG_$n.jpg", width = 3000, height = 4000),
+        offline = false,
+    )
+
+    private fun editing(clip: ClipUi, tool: EditorTool? = null) = EditorUiState(
+        status = EditorStatus.READY,
+        projectId = "p1",
+        clips = listOf(clip),
+        selectedClipId = clip.id,
+        tool = tool,
+        canSplit = true,
+    )
+
+    private val nothingSelected = EditorUiState(status = EditorStatus.READY, projectId = "p1", clips = listOf(video(1, 10)), canSplit = true)
+
+    /** The tools on show, in order, by the name in their `tool_<name>` tag. */
+    private fun tools(): List<String> = compose
+        .onAllNodes(SemanticsMatcher("has a tool tag") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("tool_") == true })
+        .fetchSemanticsNodes()
+        .map { it.config[SemanticsProperties.TestTag].removePrefix("tool_") }
+
+    @Test
+    fun toolsMatchTheSelectedClip() {
+        show(editing(video(1, 10)))
+        assertEquals(listOf("split", "speed", "volume", "crop", "duplicate", "delete"), tools())
+
+        state = editing(photo(2, 3_000_000))
+        assertEquals(listOf("split", "duration", "crop", "duplicate", "delete"), tools())
+
+        state = editing(video(3, 10, sound = false))
+        assertEquals(listOf("split", "speed", "crop", "duplicate", "delete"), tools())
+
+        state = editing(video(4, 10, offline = true))
+        assertEquals(listOf("relink", "delete"), tools())
+
+        state = nothingSelected
+        assertEquals(listOf("split", "add", "ratio"), tools())
+    }
+
+    @Test
+    fun theToolsDoWhatTheySay() {
+        show(editing(video(1, 10)))
+        for (tool in listOf("split", "speed", "volume", "crop", "duplicate", "delete")) compose.onNodeWithTag("tool_$tool").performClick()
+
+        state = editing(video(4, 10, offline = true))
+        compose.onNodeWithTag("tool_relink").performClick()
+
+        state = nothingSelected
+        compose.onNodeWithTag("tool_add").performClick()
+        compose.onNodeWithTag("tool_ratio").performClick()
+
+        assertEquals(
+            listOf("split", "tool:SPEED", "tool:VOLUME", "tool:CROP", "duplicate:c1", "remove:c1", "relink:a4:VIDEO", "add", "tool:RATIO"),
+            calls,
+        )
+    }
+
+    @Test
+    fun splitWaitsForAPlayheadInsideAClip() {
+        show(editing(video(1, 10)).copy(canSplit = false))
+
+        compose.onNodeWithTag("tool_split").assertIsNotEnabled().performClick()
+
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun speedPresetsAndReset() {
+        show(editing(video(1, 10), tool = EditorTool.SPEED))
+        compose.onNodeWithText("Length 10.0 s").assertIsDisplayed()
+        compose.onNodeWithText("Reset").assertIsNotEnabled()
+
+        compose.onNodeWithText("2×").performClick()
+        state = editing(video(1, 10, speed = 2f), tool = EditorTool.SPEED)
+        compose.onNodeWithText("Length 5.0 s").assertIsDisplayed()
+        compose.onNodeWithText("Reset").performClick()
+
+        assertEquals(listOf("speed:c1:2.0", "speed:c1:1.0"), calls)
+    }
+
+    @Test
+    fun theSpeedSliderCommitsWhenReleased_andShowsTheNewLength() {
+        show(editing(video(1, 10), tool = EditorTool.SPEED))
+
+        // The slider is logarithmic: 1× sits in the middle, 2× three quarters along.
+        compose.onNodeWithContentDescription("Speed").performSemanticsAction(SemanticsActions.SetProgress) { it(0.75f) }
+
+        assertEquals(listOf("speed:c1:2.0"), calls)
+        compose.onNodeWithText("Length 5.0 s").assertIsDisplayed()
+    }
+
+    @Test
+    fun volumeMuteAndReset() {
+        show(editing(video(1, 10, volume = 1.5f), tool = EditorTool.VOLUME))
+        compose.onNodeWithText("150%").assertIsDisplayed()
+
+        compose.onNodeWithText("Mute").performClick()
+        state = editing(video(1, 10, volume = 0f), tool = EditorTool.VOLUME)
+        compose.onNodeWithText("Unmute").performClick()
+        compose.onNodeWithText("Reset").performClick()
+        compose.onNodeWithContentDescription("Volume").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+
+        assertEquals(listOf("volume:c1:0.0", "volume:c1:1.0", "volume:c1:1.0", "volume:c1:0.5"), calls)
+    }
+
+    @Test
+    fun durationResetUsesTheSettingsDefault() {
+        show(editing(photo(2, 7_500_000), tool = EditorTool.DURATION).copy(defaultPhotoDurationUs = 4_000_000))
+        compose.onNodeWithText("7.5 s").assertIsDisplayed()
+
+        compose.onNodeWithText("Reset").performClick()
+        // Also logarithmic, from 0.5 s to 30 s: the middle is √60 × 0.5 s ≈ 3.9 s.
+        compose.onNodeWithContentDescription("Duration").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+
+        assertEquals(listOf("duration:c2:4000000", "duration:c2:3900000"), calls)
+    }
+
+    @Test
+    fun ratioSetsTheProjectAspect() {
+        show(nothingSelected.copy(tool = EditorTool.RATIO, aspect = AspectRatio.Portrait9x16))
+        compose.onNodeWithText("9:16").assertIsSelected()
+
+        compose.onNodeWithText("16:9").performClick()
+        // Original is the first clip's own shape: 1440 × 1080 is 4:3.
+        compose.onNodeWithText("Original").performClick()
+
+        assertEquals(listOf("aspect:16:9", "aspect:4:3"), calls)
+    }
+
+    @Test
+    fun donePutsTheToolsBack() {
+        show(editing(video(1, 10), tool = EditorTool.VOLUME))
+
+        compose.onNodeWithContentDescription("Done").performClick()
+
+        assertEquals(listOf("tool:null"), calls)
+    }
+}

@@ -1,6 +1,7 @@
 package com.frameflow.studio.feature.editor
 
 import android.content.res.Resources
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,8 +55,11 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.feature.editor.timeline.TimelineView
 import kotlinx.coroutines.launch
 
 /** The project workspace, bound to its [EditorViewModel]. */
@@ -98,23 +103,81 @@ internal fun EditorScreen(
         }
     }
 
-    EditorContent(
-        state = state,
-        player = preview?.player,
-        snackbar = snackbar,
-        onBack = onBack,
-        onRename = viewModel::rename,
-        onRetrySave = viewModel::retrySave,
-        onDismissRecovered = viewModel::dismissRecovered,
-        onTogglePlay = viewModel::togglePlay,
-        onSeek = viewModel::seekTo,
-        onSelectClip = viewModel::selectClip,
-        onRemoveClip = viewModel::removeClip,
-        onAddMedia = onAddMedia,
-        onRelink = onRelink,
-        onOpenHistory = viewModel::loadHistory,
-        onRestoreVersion = viewModel::restoreVersion,
-    )
+    val back by rememberUpdatedState(onBack)
+    val addMedia by rememberUpdatedState(onAddMedia)
+    val relink by rememberUpdatedState(onRelink)
+    val actions = remember(viewModel) {
+        ViewModelActions(viewModel, onBack = { back() }, onAddMedia = { addMedia() }, onRelink = { id, kind -> relink(id, kind) })
+    }
+    EditorContent(state = state, player = preview?.player, snackbar = snackbar, actions = actions)
+}
+
+/** Everything the workspace can ask for: edits go to the view model, Back and the gallery to navigation. */
+internal interface EditorActions {
+    fun back()
+    fun rename(name: String)
+    fun retrySave()
+    fun dismissRecovered()
+    fun togglePlay()
+    fun scrubTo(positionUs: Long)
+    fun endScrub()
+    fun stepFrame(direction: Int)
+
+    /** False, and nothing moves, when [text] is not a time. */
+    fun goTo(text: String): Boolean
+    fun selectClip(clipId: String?)
+    fun openTool(tool: EditorTool?)
+    fun split()
+    fun trim(clipId: String, edge: TrimEdge, deltaUs: Long)
+    fun duplicate(clipId: String)
+    fun move(clipId: String, toIndex: Int)
+    fun setSpeed(clipId: String, speed: Float)
+    fun setVolume(clipId: String, volume: Float)
+    fun setPhotoDuration(clipId: String, durationUs: Long)
+    fun setAspect(ratio: AspectRatio)
+    fun removeClip(clipId: String)
+    fun undo()
+    fun redo()
+    fun setTimelineZoom(dpPerSecond: Float)
+    fun addMedia()
+    fun relink(assetId: String, kind: MediaKind)
+    fun openHistory()
+    fun restoreVersion(fileName: String)
+}
+
+private class ViewModelActions(
+    private val viewModel: EditorViewModel,
+    private val onBack: () -> Unit,
+    private val onAddMedia: () -> Unit,
+    private val onRelink: (assetId: String, kind: MediaKind) -> Unit,
+) : EditorActions {
+    override fun back() = onBack()
+    override fun rename(name: String) = viewModel.rename(name)
+    override fun retrySave() = viewModel.retrySave()
+    override fun dismissRecovered() = viewModel.dismissRecovered()
+    override fun togglePlay() = viewModel.togglePlay()
+    override fun scrubTo(positionUs: Long) = viewModel.scrubTo(positionUs)
+    override fun endScrub() = viewModel.endScrub()
+    override fun stepFrame(direction: Int) = viewModel.stepFrame(direction)
+    override fun goTo(text: String): Boolean = viewModel.goTo(text)
+    override fun selectClip(clipId: String?) = viewModel.selectClip(clipId)
+    override fun openTool(tool: EditorTool?) = viewModel.openTool(tool)
+    override fun split() = viewModel.split()
+    override fun trim(clipId: String, edge: TrimEdge, deltaUs: Long) = viewModel.trim(clipId, edge, deltaUs)
+    override fun duplicate(clipId: String) = viewModel.duplicate(clipId)
+    override fun move(clipId: String, toIndex: Int) = viewModel.move(clipId, toIndex)
+    override fun setSpeed(clipId: String, speed: Float) = viewModel.setSpeed(clipId, speed)
+    override fun setVolume(clipId: String, volume: Float) = viewModel.setVolume(clipId, volume)
+    override fun setPhotoDuration(clipId: String, durationUs: Long) = viewModel.setPhotoDuration(clipId, durationUs)
+    override fun setAspect(ratio: AspectRatio) = viewModel.setAspect(ratio)
+    override fun removeClip(clipId: String) = viewModel.removeClip(clipId)
+    override fun undo() = viewModel.undo()
+    override fun redo() = viewModel.redo()
+    override fun setTimelineZoom(dpPerSecond: Float) = viewModel.setTimelineZoom(dpPerSecond)
+    override fun addMedia() = onAddMedia()
+    override fun relink(assetId: String, kind: MediaKind) = onRelink(assetId, kind)
+    override fun openHistory() = viewModel.loadHistory()
+    override fun restoreVersion(fileName: String) = viewModel.restoreVersion(fileName)
 }
 
 /** The workspace for [state]; [player] is the preview's player, null where there is none. */
@@ -123,23 +186,19 @@ internal fun EditorContent(
     state: EditorUiState,
     player: Player?,
     snackbar: SnackbarHostState,
-    onBack: () -> Unit,
-    onRename: (String) -> Unit,
-    onRetrySave: () -> Unit,
-    onDismissRecovered: () -> Unit,
-    onTogglePlay: () -> Unit,
-    onSeek: (Long) -> Unit,
-    onSelectClip: (String?) -> Unit,
-    onRemoveClip: (String) -> Unit,
-    onAddMedia: () -> Unit,
-    onRelink: (assetId: String, kind: MediaKind) -> Unit,
-    onOpenHistory: () -> Unit,
-    onRestoreVersion: (String) -> Unit,
+    actions: EditorActions,
     modifier: Modifier = Modifier,
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
+    var goingToTime by rememberSaveable { mutableStateOf(false) }
+    var fullScreenAsked by rememberSaveable { mutableStateOf(false) }
     val ready = state.status == EditorStatus.READY
+    val hasPicture = ready && state.type == ProjectType.VIDEO && !state.isEmpty
+    // Leaving the picture behind (the project emptied, a version restored) leaves full screen too.
+    LaunchedEffect(hasPicture) { if (!hasPicture) fullScreenAsked = false }
+    val fullScreen = fullScreenAsked && hasPicture
+    BackHandler(enabled = ready && !fullScreen && state.tool != null) { actions.openTool(null) }
 
     Box(
         modifier
@@ -147,13 +206,17 @@ internal fun EditorContent(
             .background(FrameflowTheme.colors.canvas),
     ) {
         Column(Modifier.fillMaxSize()) {
-            EditorTopBar(
-                state = state,
-                onBack = onBack,
-                onRename = { renaming = true },
-                onRetrySave = onRetrySave,
-                onOpenHistory = { historyOpen = true },
-            )
+            if (!fullScreen) {
+                EditorTopBar(
+                    state = state,
+                    onBack = actions::back,
+                    onRename = { renaming = true },
+                    onRetrySave = actions::retrySave,
+                    onOpenHistory = { historyOpen = true },
+                    onUndo = actions::undo,
+                    onRedo = actions::redo,
+                )
+            }
             when (state.status) {
                 EditorStatus.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FfSpinner() }
                 EditorStatus.UNAVAILABLE -> FfEmptyState(
@@ -161,15 +224,15 @@ internal fun EditorContent(
                     title = stringResource(R.string.editor_unavailable_title),
                     message = stringResource(R.string.editor_unavailable_message),
                     actionLabel = stringResource(R.string.editor_go_back),
-                    onAction = onBack,
+                    onAction = actions::back,
                     modifier = Modifier.fillMaxSize(),
                 )
                 EditorStatus.READY -> {
-                    if (state.recovered) RecoveredNotice(onDismissRecovered)
+                    if (state.recovered && !fullScreen) RecoveredNotice(actions::dismissRecovered)
                     if (state.type == ProjectType.PHOTO) {
                         PhotoWorkspace(
                             photo = state.photo,
-                            onRelink = onRelink,
+                            onRelink = actions::relink,
                             modifier = Modifier
                                 .weight(1f)
                                 .navigationBarsPadding(),
@@ -178,15 +241,13 @@ internal fun EditorContent(
                         VideoWorkspace(
                             state = state,
                             player = player,
-                            onTogglePlay = onTogglePlay,
-                            onSeek = onSeek,
-                            onSelectClip = onSelectClip,
-                            onRemoveClip = onRemoveClip,
-                            onAddMedia = onAddMedia,
-                            onRelink = onRelink,
+                            actions = actions,
+                            fullScreen = fullScreen,
+                            onFullScreen = { fullScreenAsked = it },
+                            onGoToTime = { goingToTime = true },
                             modifier = Modifier
                                 .weight(1f)
-                                .navigationBarsPadding(),
+                                .then(if (fullScreen) Modifier else Modifier.navigationBarsPadding()),
                         )
                     }
                 }
@@ -205,21 +266,29 @@ internal fun EditorContent(
             name = state.name,
             onRename = {
                 renaming = false
-                onRename(it)
+                actions.rename(it)
             },
             onDismiss = { renaming = false },
         )
     }
     if (historyOpen && ready) {
         // Read the versions whenever the sheet appears, including after the app was recreated.
-        LaunchedEffect(Unit) { onOpenHistory() }
+        LaunchedEffect(Unit) { actions.openHistory() }
         VersionHistorySheet(
             versions = state.history,
             onRestore = {
                 historyOpen = false
-                onRestoreVersion(it)
+                actions.restoreVersion(it)
             },
             onDismiss = { historyOpen = false },
+        )
+    }
+    if (goingToTime && hasPicture) {
+        GoToTimeDialog(
+            playheadUs = state.playheadUs,
+            frameRate = state.frameRate,
+            onGo = actions::goTo,
+            onDismiss = { goingToTime = false },
         )
     }
 }
@@ -231,6 +300,8 @@ private fun EditorTopBar(
     onRename: () -> Unit,
     onRetrySave: () -> Unit,
     onOpenHistory: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
 ) {
     val ready = state.status == EditorStatus.READY
     FfTopBar(
@@ -256,6 +327,10 @@ private fun EditorTopBar(
             }
         },
         actions = {
+            if (ready && state.type == ProjectType.VIDEO) {
+                FfIconButton(FfIcons.Undo, stringResource(R.string.editor_undo), onClick = onUndo, enabled = state.canUndo)
+                FfIconButton(FfIcons.Redo, stringResource(R.string.editor_redo), onClick = onRedo, enabled = state.canRedo)
+            }
             if (ready) {
                 var menuOpen by remember { mutableStateOf(false) }
                 Box {
@@ -345,16 +420,15 @@ private fun RecoveredNotice(onDismiss: () -> Unit) {
     }
 }
 
+/** The picture, the timeline and the tools; in [fullScreen], the picture alone. */
 @Composable
 private fun VideoWorkspace(
     state: EditorUiState,
     player: Player?,
-    onTogglePlay: () -> Unit,
-    onSeek: (Long) -> Unit,
-    onSelectClip: (String?) -> Unit,
-    onRemoveClip: (String) -> Unit,
-    onAddMedia: () -> Unit,
-    onRelink: (assetId: String, kind: MediaKind) -> Unit,
+    actions: EditorActions,
+    fullScreen: Boolean,
+    onFullScreen: (Boolean) -> Unit,
+    onGoToTime: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
@@ -364,7 +438,7 @@ private fun VideoWorkspace(
                 title = stringResource(R.string.editor_empty_title),
                 message = stringResource(R.string.editor_empty_message),
                 actionLabel = stringResource(R.string.editor_add_media),
-                onAction = onAddMedia,
+                onAction = actions::addMedia,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -374,29 +448,40 @@ private fun VideoWorkspace(
                 player = player,
                 aspect = state.aspect,
                 frameRate = state.frameRate,
+                playheadUs = state.playheadUs,
+                durationUs = state.durationUs,
                 preview = state.preview,
                 canPlay = state.canPlay,
-                onTogglePlay = onTogglePlay,
-                onSeek = onSeek,
+                fullScreen = fullScreen,
+                onTogglePlay = actions::togglePlay,
+                onStepFrame = actions::stepFrame,
+                onGoToTime = onGoToTime,
+                onFullScreen = onFullScreen,
+                onScrub = actions::scrubTo,
+                onScrubEnd = actions::endScrub,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
             )
-        }
-        FfDivider()
-        ClipStrip(
-            clips = state.clips,
-            selectedClipId = state.selectedClipId,
-            onSelectClip = onSelectClip,
-            onAddMedia = onAddMedia,
-        )
-        state.selectedClip?.let { clip ->
-            SelectedClipBar(
-                clip = clip,
-                position = state.clips.indexOf(clip) + 1,
-                onRelink = { onRelink(clip.assetId, clip.kind) },
-                onRemove = { onRemoveClip(clip.id) },
-            )
+            if (!fullScreen) {
+                FfDivider()
+                TimelineView(
+                    clips = state.clips,
+                    selectedClipId = state.selectedClipId,
+                    playheadUs = state.playheadUs,
+                    durationUs = state.durationUs,
+                    dpPerSecond = state.timelineDpPerSecond,
+                    onScrub = actions::scrubTo,
+                    onScrubEnd = actions::endScrub,
+                    onZoom = actions::setTimelineZoom,
+                    onSelect = actions::selectClip,
+                    onTrim = actions::trim,
+                    onMove = actions::move,
+                    onAddMedia = actions::addMedia,
+                )
+                FfDivider()
+                EditorTools(state = state, actions = actions)
+            }
         }
     }
 }

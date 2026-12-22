@@ -1,15 +1,26 @@
 package com.frameflow.studio.core.designsystem
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.component.FfBottomBar
 import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfNavItem
+import com.frameflow.studio.core.designsystem.component.FfSlider
+import com.frameflow.studio.core.designsystem.component.FfTextFieldDialog
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import org.junit.Assert.assertEquals
@@ -73,5 +84,61 @@ class ComponentsTest {
         compose.onNodeWithText("Settings").performClick()
 
         assertEquals(2, tapped)
+    }
+
+    @Test
+    fun slider_reportsMovesAndTheRelease_andReadsItsValue() {
+        val moves = mutableListOf<Float>()
+        var releases = 0
+        compose.setContent {
+            FrameflowTheme {
+                FfSlider(
+                    value = 1f,
+                    onValueChange = { moves += it },
+                    onValueChangeFinished = { releases++ },
+                    contentDescription = "Volume",
+                    valueText = "100%",
+                    valueRange = 0f..2f,
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Volume")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "100%"))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+
+        assertEquals(listOf(0.5f), moves)
+        assertEquals(1, releases)
+    }
+
+    @Test
+    fun textFieldDialog_explainsAnEntryItCannotTake() {
+        val confirmed = mutableListOf<String>()
+        compose.setContent {
+            FrameflowTheme {
+                FfTextFieldDialog(
+                    title = "Go to time",
+                    initialValue = "12",
+                    confirmLabel = "Go",
+                    dismissLabel = "Cancel",
+                    onConfirm = { confirmed += it },
+                    onDismiss = {},
+                    isValid = { text -> text.isNotEmpty() && text.all(Char::isDigit) },
+                    helper = "Digits only",
+                    errorFor = { text -> if (text.all(Char::isDigit)) null else "That has a letter in it" },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Digits only").assertExists()
+        compose.onNode(hasSetTextAction()).performTextReplacement("12a")
+        compose.onNodeWithText("That has a letter in it").assertExists()
+        compose.onNodeWithText("Digits only").assertDoesNotExist()
+        compose.onNodeWithText("Go").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement("90")
+        compose.onNodeWithText("That has a letter in it").assertDoesNotExist()
+        compose.onNodeWithText("Go").assertIsEnabled().performClick()
+
+        assertEquals(listOf("90"), confirmed)
     }
 }

@@ -91,3 +91,14 @@ shield
 help
 description
 bug_report
+
+# Editor (Phase 2)
+redo
+fullscreen
+fullscreen_exit
+skip_previous
+skip_next
+rotate_right
+flip
+aspect_ratio
+timer

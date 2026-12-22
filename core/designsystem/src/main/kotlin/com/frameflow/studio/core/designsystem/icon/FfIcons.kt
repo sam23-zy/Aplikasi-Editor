@@ -55,6 +55,7 @@ object FfIcons {
     val Error = FfIcon(R.drawable.ff_ic_error)
     val History = FfIcon(R.drawable.ff_ic_history)
     val Undo = FfIcon(R.drawable.ff_ic_undo)
+    val Redo = FfIcon(R.drawable.ff_ic_redo)
     val Delete = FfIcon(R.drawable.ff_ic_delete)
     val DeleteForever = FfIcon(R.drawable.ff_ic_delete_forever)
     val Restore = FfIcon(R.drawable.ff_ic_restore_from_trash)
@@ -80,6 +81,17 @@ object FfIcons {
     val VolumeOff = FfIcon(R.drawable.ff_ic_volume_off)
     val NewVideo = FfIcon(R.drawable.ff_ic_video_camera_back_add)
     val NewPhoto = FfIcon(R.drawable.ff_ic_add_photo_alternate)
+    val FullScreen = FfIcon(R.drawable.ff_ic_fullscreen)
+    val FullScreenExit = FfIcon(R.drawable.ff_ic_fullscreen_exit)
+    val FramePrevious = FfIcon(R.drawable.ff_ic_skip_previous)
+    val FrameNext = FfIcon(R.drawable.ff_ic_skip_next)
+
+    // Editing
+    val Split = FfIcon(R.drawable.ff_ic_content_cut)
+    val RotateRight = FfIcon(R.drawable.ff_ic_rotate_right)
+    val Flip = FfIcon(R.drawable.ff_ic_flip)
+    val AspectRatio = FfIcon(R.drawable.ff_ic_aspect_ratio)
+    val Timer = FfIcon(R.drawable.ff_ic_timer)
 
     // Tools
     val AutoEdit = FfIcon(R.drawable.ff_ic_wand_shine)

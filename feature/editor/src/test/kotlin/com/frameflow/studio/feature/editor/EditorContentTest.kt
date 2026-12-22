@@ -1,18 +1,24 @@
 package com.frameflow.studio.feature.editor
 
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -36,33 +42,28 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w400dp-h860dp")
 class EditorContentTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
 
+    /** What the screen shows; tests change it to play the view model's part. */
+    private var current by mutableStateOf(EditorUiState())
+
     private fun show(state: EditorUiState) {
+        current = state
         compose.setContent {
             FrameflowTheme {
                 EditorContent(
-                    state = state,
+                    state = current,
                     player = null,
                     snackbar = remember { SnackbarHostState() },
-                    onBack = { calls += "back" },
-                    onRename = { calls += "rename:$it" },
-                    onRetrySave = { calls += "retry" },
-                    onDismissRecovered = { calls += "dismissRecovered" },
-                    onTogglePlay = { calls += "togglePlay" },
-                    onSeek = { calls += "seek:$it" },
-                    onSelectClip = { calls += "select:$it" },
-                    onRemoveClip = { calls += "remove:$it" },
-                    onAddMedia = { calls += "add" },
-                    onRelink = { assetId, kind -> calls += "relink:$assetId:$kind" },
-                    onOpenHistory = { calls += "history" },
-                    onRestoreVersion = { calls += "restore:$it" },
+                    actions = remember { RecordingActions(calls) },
                 )
             }
         }
     }
+
+    private fun pressBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     private fun clip(n: Int, seconds: Int, offline: Boolean = false, startUs: Long = 0) = ClipUi(
         clip = Clip("c$n", "a$n", startUs = startUs, sourceStartUs = 0, sourceEndUs = seconds * 1_000_000L),
@@ -80,8 +81,10 @@ class EditorContentTest {
         status = EditorStatus.READY,
         projectId = "p1",
         name = "Trip",
-        clips = listOf(clip(1, 5), clip(2, 3)),
+        // The main track is packed: the second clip starts where the first ends.
+        clips = listOf(clip(1, 5), clip(2, 3, startUs = 5_000_000)),
         preview = PreviewState(durationUs = 8_000_000, ready = true),
+        durationUs = 8_000_000,
     )
 
     private val photo = PhotoUi(
@@ -104,6 +107,8 @@ class EditorContentTest {
         compose.onNodeWithText("Add media").performClick()
 
         assertEquals(listOf("add"), calls)
+        compose.onNodeWithTag("timeline").assertDoesNotExist()
+        compose.onNodeWithTag("tool_ratio").assertDoesNotExist()
     }
 
     @Test
@@ -117,7 +122,8 @@ class EditorContentTest {
 
     @Test
     fun tappingClips_selectsThem_andTappingTheSelectedOneClearsIt() {
-        show(ready.copy(selectedClipId = "c1"))
+        // The playhead sits mid-screen; at 4 s both clips are in view.
+        show(ready.copy(selectedClipId = "c1", playheadUs = 4_000_000))
 
         compose.onNodeWithContentDescription("Clip 2, 0:03").performClick()
         compose.onNodeWithContentDescription("Clip 1, 0:05").performClick()
@@ -126,10 +132,10 @@ class EditorContentTest {
     }
 
     @Test
-    fun theSelectedClip_canBeRemoved() {
+    fun theSelectedClip_canBeDeleted() {
         show(ready.copy(selectedClipId = "c1"))
 
-        compose.onNodeWithText("Remove").performClick()
+        compose.onNodeWithText("Delete").performClick()
 
         assertEquals(listOf("remove:c1"), calls)
         compose.onNodeWithText("Relink").assertDoesNotExist()
@@ -137,7 +143,14 @@ class EditorContentTest {
 
     @Test
     fun anOfflineClip_isMarked_andCanBeRelinked() {
-        show(ready.copy(clips = listOf(clip(1, 5), clip(2, 3, offline = true)), offlineAssetIds = setOf("a2"), selectedClipId = "c2"))
+        show(
+            ready.copy(
+                clips = listOf(clip(1, 5), clip(2, 3, offline = true, startUs = 5_000_000)),
+                offlineAssetIds = setOf("a2"),
+                selectedClipId = "c2",
+                playheadUs = 4_000_000,
+            ),
+        )
 
         compose.onNodeWithContentDescription("Clip 2, 0:03, offline").assertIsDisplayed()
         compose.onNodeWithText("Relink").performClick()
@@ -163,12 +176,100 @@ class EditorContentTest {
     }
 
     @Test
-    fun theScrubber_seeks() {
+    fun theTimelinePlayhead_canBeSetWithoutDragging() {
         show(ready)
 
         compose.onNodeWithContentDescription("Playhead").performSemanticsAction(SemanticsActions.SetProgress) { it(2_000_000f) }
 
-        assertEquals(listOf("seek:2000000"), calls)
+        assertEquals(listOf("scrub:2000000", "scrubEnd"), calls)
+    }
+
+    @Test
+    fun tappingThePicture_togglesPlayback() {
+        show(ready)
+
+        compose.onNodeWithTag("preview_stage").performClick()
+
+        assertEquals(listOf("togglePlay"), calls)
+    }
+
+    @Test
+    fun undoRedoFollowTheHistory() {
+        show(ready)
+        compose.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Redo").assertIsNotEnabled()
+
+        current = ready.copy(canUndo = true)
+        compose.onNodeWithContentDescription("Redo").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Undo").performClick()
+        current = ready.copy(canRedo = true)
+        compose.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Redo").performClick()
+
+        assertEquals(listOf("undo", "redo"), calls)
+    }
+
+    @Test
+    fun frameStepButtons() {
+        show(ready)
+
+        compose.onNodeWithContentDescription("Next frame").performClick()
+        compose.onNodeWithContentDescription("Previous frame").performClick()
+
+        assertEquals(listOf("step:1", "step:-1"), calls)
+    }
+
+    @Test
+    fun theTime_showsThePlayheadAndTheLength() {
+        show(ready.copy(playheadUs = 2_500_000))
+
+        compose.onNodeWithText("00:02:15 / 00:08:00").assertIsDisplayed()
+    }
+
+    @Test
+    fun goToTimeAcceptsATimecode_andExplainsABadOne() {
+        show(ready.copy(playheadUs = 2_500_000))
+
+        compose.onNodeWithText("00:02:15 / 00:08:00").performClick()
+        compose.onNode(hasSetTextAction()).assertTextEquals("00:02:15")
+        compose.onNode(hasSetTextAction()).performTextReplacement("1:75")
+        compose.onNodeWithText("Not a time", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Go").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement("00:04:00")
+        compose.onNodeWithText("Not a time", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Go").performClick()
+
+        assertEquals(listOf("goTo:00:04:00"), calls)
+        compose.onNodeWithText("Go to time").assertDoesNotExist()
+    }
+
+    @Test
+    fun fullScreenOpensAndBackCloses() {
+        show(ready)
+
+        compose.onNodeWithContentDescription("Full screen").performClick()
+        compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
+        compose.onNodeWithText("Trip").assertDoesNotExist()
+        compose.onNodeWithTag("timeline").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Playhead").performSemanticsAction(SemanticsActions.SetProgress) { it(4_000_000f) }
+        pressBack()
+        compose.onNodeWithContentDescription("Exit full screen").assertDoesNotExist()
+        compose.onNodeWithText("Trip").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Full screen").performClick()
+        compose.onNodeWithContentDescription("Exit full screen").performClick()
+        compose.onNodeWithTag("timeline").assertIsDisplayed()
+
+        assertEquals(listOf("scrub:4000000", "scrubEnd"), calls)
+    }
+
+    @Test
+    fun back_closesAnOpenPanelFirst() {
+        show(ready.copy(selectedClipId = "c1", tool = EditorTool.SPEED))
+
+        pressBack()
+
+        assertEquals(listOf("tool:null"), calls)
     }
 
     @Test

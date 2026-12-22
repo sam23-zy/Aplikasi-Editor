@@ -58,12 +58,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -150,6 +153,7 @@ internal fun TimelineView(
     // A pinch shows its zoom at once; the saved zoom takes over once it arrives.
     LaunchedEffect(dpPerSecond) { interaction.pinchPxPerSecond = null }
     val actions by rememberUpdatedState(TimelineActions(onScrub, onScrubEnd, onZoom, onSelect, onTrim, onMove))
+    val playheadLabel = stringResource(R.string.editor_playhead)
 
     BoxWithConstraints(
         modifier
@@ -174,6 +178,19 @@ internal fun TimelineView(
                 .matchParentSize()
                 .pointerInput(Unit) {
                     timelineGestures(interaction, { currentFrame }, { actions }, haptics, scope)
+                }
+                // TalkBack cannot drag the timeline, so the playhead is also an adjustable value.
+                .semantics {
+                    contentDescription = playheadLabel
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = frame.playheadUs.toFloat(),
+                        range = 0f..frame.durationUs.coerceAtLeast(1).toFloat(),
+                    )
+                    setProgress { target ->
+                        actions.onScrub(target.toLong().coerceIn(0, currentFrame.durationUs))
+                        actions.onScrubEnd()
+                        true
+                    }
                 },
         ) {
             Ruler(frame, Modifier.fillMaxWidth().height(RulerHeight))

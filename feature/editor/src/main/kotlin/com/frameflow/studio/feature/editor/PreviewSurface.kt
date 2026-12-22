@@ -1,45 +1,44 @@
 package com.frameflow.studio.feature.editor
 
 import androidx.annotation.OptIn
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.media3.common.Player
@@ -53,33 +52,59 @@ import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.TimeFormat
 
-/** The project's preview in its aspect ratio, with play/pause, timecode and a scrubber. */
+/**
+ * The project's picture in its aspect ratio; tapping it plays or pauses. Under it are the time
+ * (tap to go to a time), frame steps and play/pause. In [fullScreen] the same picture fills a
+ * black screen with [FullScreenControls] under it: the player keeps its one surface throughout,
+ * so nothing has to be handed from one view to another.
+ */
 @Composable
 internal fun PreviewSurface(
     player: Player?,
     aspect: AspectRatio,
     frameRate: Int,
+    playheadUs: Long,
+    durationUs: Long,
     preview: PreviewState,
     canPlay: Boolean,
+    fullScreen: Boolean,
     onTogglePlay: () -> Unit,
-    onSeek: (Long) -> Unit,
+    onStepFrame: (Int) -> Unit,
+    onGoToTime: () -> Unit,
+    onFullScreen: (Boolean) -> Unit,
+    onScrub: (Long) -> Unit,
+    onScrubEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FrameflowTheme.spacing
-    Column(modifier) {
+    KeepScreenOnWhile(preview.isPlaying)
+    Column(if (fullScreen) modifier.background(Color.Black) else modifier) {
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = spacing.screen, vertical = spacing.md),
+                .then(
+                    if (fullScreen) {
+                        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                    } else {
+                        Modifier.padding(horizontal = spacing.screen, vertical = spacing.md)
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             val width = min(maxWidth, maxHeight * aspect.value)
             Box(
                 modifier = Modifier
                     .size(width, width / aspect.value)
-                    .clip(FrameflowTheme.shapes.small)
-                    .background(Color.Black),
+                    .clip(if (fullScreen) RectangleShape else FrameflowTheme.shapes.small)
+                    .background(Color.Black)
+                    .testTag("preview_stage")
+                    .clickable(
+                        enabled = canPlay,
+                        onClickLabel = stringResource(if (preview.isPlaying) R.string.editor_pause else R.string.editor_play),
+                        role = Role.Button,
+                        onClick = onTogglePlay,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (player != null && canPlay) PlayerFrame(player)
@@ -90,23 +115,85 @@ internal fun PreviewSurface(
                     )
                     preview.failed -> StageMessage(title = stringResource(R.string.editor_cannot_play), message = null)
                 }
+                if (!fullScreen && canPlay) {
+                    FullScreenButton(
+                        onClick = { onFullScreen(true) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(spacing.xs),
+                    )
+                }
             }
         }
-        Transport(
-            frameRate = frameRate,
-            preview = preview,
-            canPlay = canPlay,
-            onTogglePlay = onTogglePlay,
-            onSeek = onSeek,
-        )
+        if (fullScreen) {
+            FullScreenControls(
+                frameRate = frameRate,
+                playheadUs = playheadUs,
+                durationUs = durationUs,
+                isPlaying = preview.isPlaying,
+                canPlay = canPlay,
+                onTogglePlay = onTogglePlay,
+                onScrub = onScrub,
+                onScrubEnd = onScrubEnd,
+                onExit = { onFullScreen(false) },
+            )
+        } else {
+            Transport(
+                frameRate = frameRate,
+                playheadUs = playheadUs,
+                durationUs = durationUs,
+                isPlaying = preview.isPlaying,
+                canPlay = canPlay,
+                onTogglePlay = onTogglePlay,
+                onStepFrame = onStepFrame,
+                onGoToTime = onGoToTime,
+            )
+        }
     }
 }
+
+/** "00:03:12 / 00:15:00": where the playhead is, and how long the project is. */
+internal fun timeOf(positionUs: Long, durationUs: Long, frameRate: Int, current: Color, total: Color): AnnotatedString =
+    buildAnnotatedString {
+        withStyle(SpanStyle(color = current)) { append(TimeFormat.timecode(positionUs, frameRate)) }
+        withStyle(SpanStyle(color = total)) {
+            append(" / ")
+            append(TimeFormat.timecode(durationUs, frameRate))
+        }
+    }
 
 @OptIn(UnstableApi::class)
 @Composable
 private fun PlayerFrame(player: Player) {
     // A SurfaceView: the composition player renders to SurfaceView or SurfaceHolder outputs only.
     ContentFrame(player = player, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+}
+
+/** Playback keeps the screen awake; pausing lets it sleep again. */
+@Composable
+private fun KeepScreenOnWhile(active: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, active) {
+        view.keepScreenOn = active
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+@Composable
+private fun FullScreenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.editor_full_screen)
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        FfIconImage(FfIcons.FullScreen, contentDescription = null, modifier = Modifier.size(22.dp), tint = Color.White)
+    }
 }
 
 @Composable
@@ -128,116 +215,52 @@ private fun StageMessage(title: String, message: String?) {
 @Composable
 private fun Transport(
     frameRate: Int,
-    preview: PreviewState,
+    playheadUs: Long,
+    durationUs: Long,
+    isPlaying: Boolean,
     canPlay: Boolean,
     onTogglePlay: () -> Unit,
-    onSeek: (Long) -> Unit,
+    onStepFrame: (Int) -> Unit,
+    onGoToTime: () -> Unit,
 ) {
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
-    // While the user scrubs, show where they are, not where the player has caught up to.
-    var scrubUs by remember { mutableStateOf<Long?>(null) }
-    val durationUs = preview.durationUs.coerceAtLeast(0)
-    val positionUs = (scrubUs ?: preview.positionUs).coerceIn(0, durationUs)
-
-    Column(Modifier.padding(horizontal = spacing.screen)) {
-        Scrubber(
-            positionUs = positionUs,
-            durationUs = durationUs,
-            enabled = canPlay && durationUs > 0,
-            onScrub = { target ->
-                scrubUs = target
-                onSeek(target)
-            },
-            onScrubEnd = { scrubUs = null },
-            contentDescription = stringResource(R.string.editor_playhead),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = TimeFormat.timecode(positionUs, frameRate),
-                style = FrameflowTheme.typography.timecode,
-                color = colors.textPrimary,
-            )
-            Spacer(Modifier.weight(1f))
-            FfIconButton(
-                icon = if (preview.isPlaying) FfIcons.Pause else FfIcons.Play,
-                contentDescription = stringResource(if (preview.isPlaying) R.string.editor_pause else R.string.editor_play),
-                onClick = onTogglePlay,
-                enabled = canPlay,
-                tint = colors.textPrimary,
-                iconSize = 28.dp,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = TimeFormat.timecode(durationUs, frameRate),
-                style = FrameflowTheme.typography.timecode,
-                color = colors.textTertiary,
-            )
-        }
-    }
-}
-
-/** A thin playhead track: tap or drag to move through the project. */
-@Composable
-private fun Scrubber(
-    positionUs: Long,
-    durationUs: Long,
-    enabled: Boolean,
-    onScrub: (Long) -> Unit,
-    onScrubEnd: () -> Unit,
-    contentDescription: String,
-) {
-    val colors = FrameflowTheme.colors
-    val active = if (enabled) colors.accent else colors.textTertiary
-    val track = colors.surface3
-    val fraction = if (durationUs > 0) (positionUs.toFloat() / durationUs).coerceIn(0f, 1f) else 0f
-    val canScrub by rememberUpdatedState(enabled)
-    val length by rememberUpdatedState(durationUs)
-    val scrub by rememberUpdatedState(onScrub)
-    val end by rememberUpdatedState(onScrubEnd)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(32.dp)
-            .semantics {
-                this.contentDescription = contentDescription
-                progressBarRangeInfo = ProgressBarRangeInfo(positionUs.toFloat(), 0f..durationUs.coerceAtLeast(1).toFloat())
-                if (enabled) {
-                    setProgress { target ->
-                        scrub(target.toLong().coerceIn(0, length))
-                        end()
-                        true
-                    }
-                } else {
-                    disabled()
-                }
-            }
-            .pointerInput(Unit) {
-                val inset = THUMB_RADIUS.toPx()
-                fun positionAt(x: Float): Long {
-                    val usable = (size.width - 2 * inset).coerceAtLeast(1f)
-                    return (((x - inset) / usable).coerceIn(0f, 1f) * length).toLong()
-                }
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    if (!canScrub || length <= 0) return@awaitEachGesture
-                    scrub(positionAt(down.position.x))
-                    drag(down.id) { change ->
-                        scrub(positionAt(change.position.x))
-                        change.consume()
-                    }
-                    end()
-                }
-            },
+    val hasLength = durationUs > 0
+    Row(
+        modifier = Modifier.padding(start = spacing.screen - spacing.xs, end = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val inset = THUMB_RADIUS.toPx()
-        val y = size.height / 2
-        val x = inset + (size.width - 2 * inset) * fraction
-        val stroke = 3.dp.toPx()
-        drawLine(track, Offset(inset, y), Offset(size.width - inset, y), strokeWidth = stroke, cap = StrokeCap.Round)
-        drawLine(active, Offset(inset, y), Offset(x, y), strokeWidth = stroke, cap = StrokeCap.Round)
-        drawCircle(active, radius = inset, center = Offset(x, y))
+        Text(
+            text = timeOf(playheadUs, durationUs, frameRate, current = colors.textPrimary, total = colors.textTertiary),
+            modifier = Modifier
+                .weight(1f)
+                .clip(FrameflowTheme.shapes.small)
+                .clickable(onClickLabel = stringResource(R.string.editor_go_to_time), role = Role.Button, onClick = onGoToTime)
+                .padding(horizontal = spacing.xs, vertical = spacing.md),
+            style = FrameflowTheme.typography.timecode,
+            maxLines = 1,
+        )
+        FfIconButton(
+            icon = FfIcons.FramePrevious,
+            contentDescription = stringResource(R.string.editor_previous_frame),
+            onClick = { onStepFrame(-1) },
+            enabled = hasLength,
+            tint = colors.textPrimary,
+        )
+        FfIconButton(
+            icon = if (isPlaying) FfIcons.Pause else FfIcons.Play,
+            contentDescription = stringResource(if (isPlaying) R.string.editor_pause else R.string.editor_play),
+            onClick = onTogglePlay,
+            enabled = canPlay,
+            tint = colors.textPrimary,
+            iconSize = 28.dp,
+        )
+        FfIconButton(
+            icon = FfIcons.FrameNext,
+            contentDescription = stringResource(R.string.editor_next_frame),
+            onClick = { onStepFrame(1) },
+            enabled = hasLength,
+            tint = colors.textPrimary,
+        )
     }
 }
-
-private val THUMB_RADIUS = 6.dp

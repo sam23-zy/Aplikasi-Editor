@@ -86,6 +86,31 @@ jobs:
             --title "FRAMEFLOW Studio ${VERSION_NAME} · build ${RUN_NUMBER}" \
             --notes-file release-notes.md
 
+      # GitHub lists releases by tag name, not by date, so preview-build-10
+      # sorts below preview-build-9. The newest build is therefore also
+      # published under the fixed tag preview-latest, which sorts first and
+      # whose link never changes.
+      - name: Publish as the newest preview
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_FILE: ${{ steps.apk.outputs.file }}
+          VERSION_NAME: ${{ steps.apk.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # An older run that finishes late must not replace a newer build.
+          current=$(gh release view preview-latest --json name --jq .name 2>/dev/null | grep -oP 'build \K[0-9]+$' || echo 0)
+          if [ "$RUN_NUMBER" -le "$current" ]; then
+            echo "preview-latest already holds build $current"
+            exit 0
+          fi
+          gh release delete preview-latest --cleanup-tag --yes 2>/dev/null || true
+          gh release create preview-latest "$APK_FILE" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "FRAMEFLOW Studio ${VERSION_NAME} · newest preview, build ${RUN_NUMBER}" \
+            --notes-file release-notes.md
+
       - name: Keep only the newest 30 preview releases
         if: github.event_name != 'pull_request'
         env:

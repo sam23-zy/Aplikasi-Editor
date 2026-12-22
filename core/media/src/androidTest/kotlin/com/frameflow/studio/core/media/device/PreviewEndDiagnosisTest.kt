@@ -76,9 +76,22 @@ class PreviewEndDiagnosisTest {
                 sequence(500_000L, video(blue, 0, 1_000_000), 500_000L),
                 sequence(video(red)),
             ),
+            "clockSandwichVideo" to composition(
+                ClockSequence.of(2_000_000, 30),
+                videoSequence(500_000L, video(blue, 0, 1_000_000), 500_000L),
+                videoSequence(video(red)),
+            ),
+            "gapEndVideo" to composition(videoSequence(video(red)), videoSequence(video(blue, 0, 1_000_000), 1_000_000L)),
         )
-        val findings = variants.map { (name, composition) -> "$name: ${playToTheEnd(name, composition)}" }
-        findings.forEach { Log.w(TAG, it) }
+        val findings = variants.map { (name, composition) ->
+            val finding = "$name: " + try {
+                playToTheEnd(name, composition)
+            } catch (e: Exception) {
+                "crashed: $e"
+            }
+            Log.w(TAG, finding)
+            finding
+        }
         fail(findings.joinToString("\n"))
     }
 
@@ -117,8 +130,13 @@ class PreviewEndDiagnosisTest {
     private fun composition(vararg sequences: EditedMediaItemSequence): Composition = Composition.Builder(sequences.toList()).build()
 
     /** Items and gaps (a Long, in µs) of picture and sound. */
-    private fun sequence(vararg parts: Any): EditedMediaItemSequence {
-        val builder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO))
+    private fun sequence(vararg parts: Any): EditedMediaItemSequence = sequenceOf(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), parts)
+
+    /** Items and gaps (a Long, in µs) of picture only. */
+    private fun videoSequence(vararg parts: Any): EditedMediaItemSequence = sequenceOf(setOf(C.TRACK_TYPE_VIDEO), parts)
+
+    private fun sequenceOf(trackTypes: Set<Int>, parts: Array<out Any>): EditedMediaItemSequence {
+        val builder = EditedMediaItemSequence.Builder(trackTypes)
         for (part in parts) {
             when (part) {
                 is EditedMediaItem -> builder.addItem(part)

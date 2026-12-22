@@ -7,10 +7,12 @@ import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
 import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -163,5 +165,23 @@ class SettingsViewModelTest {
         vm.setLanguage(AppLanguage.ENGLISH)
 
         assertEquals(emptyList(), language.applied)
+    }
+
+    @Test
+    fun aChoiceThatCannotBeSavedIsReportedAndTheSavedOneStays() = runTest {
+        settings.writeFailure = IOException("No space left on device")
+        val vm = viewModel()
+        val failures = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.saveFailures.toList(failures) }
+
+        vm.setTheme(ThemeMode.LIGHT)
+        vm.setResolution(ResolutionPreset.P720)
+        vm.setFrameRate(60)
+        vm.setAspect(AspectChoice.R1_1)
+        vm.setPhotoDuration(5_000)
+
+        assertEquals(5, failures.size)
+        assertEquals(AppSettings(), settings.settings.value)
+        assertEquals(ThemeMode.DARK, vm.uiState.value.theme)
     }
 }

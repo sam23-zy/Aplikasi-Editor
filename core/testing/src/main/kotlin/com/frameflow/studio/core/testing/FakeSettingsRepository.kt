@@ -5,20 +5,29 @@ import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
     override val settings = MutableStateFlow(initial)
 
-    override suspend fun setTheme(mode: ThemeMode) = settings.update { it.copy(themeMode = mode) }
+    /** When set, every change fails with it, as it does when storage is full. */
+    var writeFailure: IOException? = null
+
+    override suspend fun setTheme(mode: ThemeMode) = write { it.copy(themeMode = mode) }
 
     override suspend fun setDefaultResolution(resolution: ResolutionPreset) =
-        settings.update { it.copy(defaultResolution = resolution) }
+        write { it.copy(defaultResolution = resolution) }
 
-    override suspend fun setDefaultFrameRate(fps: Int) = settings.update { it.copy(defaultFrameRate = fps) }
+    override suspend fun setDefaultFrameRate(fps: Int) = write { it.copy(defaultFrameRate = fps) }
 
-    override suspend fun setDefaultAspect(aspect: AspectChoice) = settings.update { it.copy(defaultAspect = aspect) }
+    override suspend fun setDefaultAspect(aspect: AspectChoice) = write { it.copy(defaultAspect = aspect) }
 
-    override suspend fun setPhotoDurationMs(durationMs: Long) = settings.update { it.copy(photoDurationMs = durationMs) }
+    override suspend fun setPhotoDurationMs(durationMs: Long) = write { it.copy(photoDurationMs = durationMs) }
+
+    private fun write(change: (AppSettings) -> AppSettings) {
+        writeFailure?.let { throw it }
+        settings.update(change)
+    }
 }

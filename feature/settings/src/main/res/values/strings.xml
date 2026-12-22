@@ -50,6 +50,7 @@
     <string name="settings_help_summary">Report a problem or ask a question on GitHub</string>
     <string name="settings_support_url" translatable="false">https://github.com/sam23-zy/Aplikasi-Editor/issues</string>
     <string name="settings_no_browser">No app on this device can open the link.</string>
+    <string name="settings_save_failed">Couldn\'t save that change. Free up some space and try again.</string>
     <string name="settings_about">About FRAMEFLOW Studio</string>
     <string name="settings_about_summary">Version %1$s</string>
 

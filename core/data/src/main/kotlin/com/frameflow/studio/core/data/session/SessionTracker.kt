@@ -2,6 +2,7 @@ package com.frameflow.studio.core.data.session
 
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.datastore.SessionDataSource
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -33,17 +34,29 @@ class SessionTracker @Inject constructor(
     suspend fun onEditorOpened(id: String) {
         previousRun.await()
         _pendingResume.value = null
-        source.setActiveEditorProjectId(id)
+        record(id)
     }
 
     suspend fun onEditorClosed() {
         previousRun.await()
-        source.setActiveEditorProjectId(null)
+        record(null)
     }
 
     suspend fun dismissResume() {
         previousRun.await()
         _pendingResume.value = null
-        source.setActiveEditorProjectId(null)
+        record(null)
+    }
+
+    /**
+     * Saves which project is open. When that fails (storage full), editing goes on: the worst
+     * outcome is a resume offer that is not needed, or none after a crash.
+     */
+    private suspend fun record(id: String?) {
+        try {
+            source.setActiveEditorProjectId(id)
+        } catch (_: IOException) {
+            // Nothing to do: the marker is only a hint for the next launch.
+        }
     }
 }

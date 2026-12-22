@@ -30,7 +30,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.frameflow.studio.core.designsystem.component.FfListRow
 import com.frameflow.studio.core.designsystem.component.FfSectionHeader
 import com.frameflow.studio.core.designsystem.component.FfSnackbarHost
@@ -57,8 +60,15 @@ internal fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val supportUrl = stringResource(R.string.settings_support_url)
     val noBrowser = stringResource(R.string.settings_no_browser)
+    val saveFailed = stringResource(R.string.settings_save_failed)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     // The language can also change in Android's own settings, which recreates this screen.
     LaunchedEffect(viewModel) { viewModel.refreshLanguage() }
+    LaunchedEffect(viewModel, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.saveFailures.collect { snackbar.showSnackbar(saveFailed) }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         SettingsContent(
             state = state,

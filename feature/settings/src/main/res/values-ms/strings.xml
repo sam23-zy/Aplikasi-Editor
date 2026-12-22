@@ -44,6 +44,7 @@
     <string name="settings_help">Bantuan &amp; sokongan</string>
     <string name="settings_help_summary">Laporkan masalah atau tanya soalan di GitHub</string>
     <string name="settings_no_browser">Tiada aplikasi pada peranti ini yang boleh membuka pautan.</string>
+    <string name="settings_save_failed">Perubahan itu tidak dapat disimpan. Kosongkan sedikit ruang dan cuba lagi.</string>
     <string name="settings_about">Perihal FRAMEFLOW Studio</string>
     <string name="settings_about_summary">Versi %1$s</string>
 

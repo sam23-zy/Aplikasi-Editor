@@ -236,6 +236,10 @@ internal fun Track.nextStartAfter(itemId: String): Long? {
 
 internal fun ProjectDocument.hasItem(itemId: String): Boolean = timeline.trackOf(itemId) != null
 
+/** At most [max] characters of this, counted as code points, never cutting one in half. */
+internal fun String.cutToCodePoints(max: Int): String =
+    if (codePointCount(0, length) <= max) this else substring(0, offsetByCodePoints(0, max))
+
 /** [lanes] tidied, as this document's timeline: the same document when nothing changed. */
 internal fun ProjectDocument.withLanes(lanes: Timeline, nowMillis: Long): ProjectDocument {
     val tidy = lanes.tidied()
@@ -256,7 +260,7 @@ private fun Timeline.tidied(): Timeline = Timeline(
     },
 )
 
-private fun Timeline.replaced(trackId: String, change: (Track) -> Track): Timeline =
+internal fun Timeline.replaced(trackId: String, change: (Track) -> Track): Timeline =
     copy(tracks = tracks.map { if (it.id == trackId) change(it) else it })
 
 private fun ProjectDocument.place(

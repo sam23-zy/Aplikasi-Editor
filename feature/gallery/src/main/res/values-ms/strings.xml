@@ -69,4 +69,20 @@
     <string name="gallery_cd_preview">Pratonton</string>
     <string name="gallery_cd_remove">Buang nombor %1$d</string>
     <string name="gallery_cd_albums">Kembali ke album</string>
+
+    <!-- Music picker -->
+    <string name="music_title">Muzik</string>
+    <string name="music_search">Cari muzik</string>
+    <string name="music_browse_files">Semak imbas fail</string>
+    <string name="music_browse_files_hint">Pilih fail bunyi daripada mana-mana folder atau apl</string>
+    <string name="music_track_detail">%1$s · %2$s</string>
+    <string name="music_cd_play_preview">Main pratonton %1$s</string>
+    <string name="music_cd_stop_preview">Hentikan pratonton %1$s</string>
+    <string name="music_permission_title">Benarkan akses kepada muzik dan audio</string>
+    <string name="music_permission_message">FRAMEFLOW menyenaraikan lagu dan bunyi pada peranti ini supaya anda boleh menambahkannya pada video anda. Tiada apa-apa yang dimuat naik, dan fail anda tidak pernah diubah.</string>
+    <string name="music_permission_blocked">Akses dimatikan. Hidupkan Muzik dan audio untuk FRAMEFLOW dalam Tetapan.</string>
+    <string name="music_empty_title">Tiada muzik pada peranti ini</string>
+    <string name="music_empty_message">Lagu dan bunyi yang disimpan pada peranti ini muncul di sini. Anda juga boleh memilih fail daripada mana-mana folder.</string>
+    <string name="music_no_matches">Tiada padanan</string>
+    <string name="music_no_matches_message">Cuba tajuk atau artis lain.</string>
 </resources>

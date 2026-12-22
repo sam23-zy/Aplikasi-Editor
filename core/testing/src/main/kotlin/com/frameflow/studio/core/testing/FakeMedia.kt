@@ -1,5 +1,6 @@
 package com.frameflow.studio.core.testing
 
+import com.frameflow.studio.core.media.audio.AudioPreview
 import com.frameflow.studio.core.media.audio.RecordedAudio
 import com.frameflow.studio.core.media.audio.RecordingEnd
 import com.frameflow.studio.core.media.audio.RecordingException
@@ -9,6 +10,8 @@ import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.probe.MediaAccess
 import com.frameflow.studio.core.media.probe.MediaProbe
+import com.frameflow.studio.core.media.store.AudioStoreSource
+import com.frameflow.studio.core.media.store.DeviceAudio
 import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.media.store.MediaStoreSource
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
@@ -19,6 +22,7 @@ import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** A device library held in memory. */
 class FakeMediaStoreSource(media: List<DeviceMedia> = emptyList()) : MediaStoreSource {
@@ -176,3 +180,68 @@ class FakeRecordingSession(private val output: File) : RecordingSession {
     }
 }
 
+
+/** The device's sounds, in the order given (the real source lists the newest first). */
+class FakeAudioStoreSource(audio: List<DeviceAudio> = emptyList()) : AudioStoreSource {
+    val audio = MutableStateFlow(audio)
+    var queries = 0
+        private set
+    private val changeSignals = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    override suspend fun query(): List<DeviceAudio> {
+        queries++
+        return audio.value
+    }
+
+    override fun changes(): Flow<Unit> = changeSignals
+
+    /** Tells observers the library changed, as MediaStore would. */
+    fun notifyChanged() {
+        changeSignals.tryEmit(Unit)
+    }
+}
+
+fun deviceAudio(
+    id: Long,
+    title: String = "Track $id",
+    artist: String? = "Artist",
+    durationMs: Long = 180_000,
+    mimeType: String? = "audio/mpeg",
+) = DeviceAudio(
+    uri = "content://media/external/audio/media/$id",
+    title = title,
+    artist = artist,
+    durationMs = durationMs,
+    sizeBytes = 3_000_000,
+    mimeType = mimeType,
+)
+
+/** Plays nothing; records what it was asked to play. [finish] ends the sound as if it played out. */
+class FakeAudioPreview : AudioPreview {
+    private val _playing = MutableStateFlow<String?>(null)
+    override val playing: StateFlow<String?> = _playing
+    val played = mutableListOf<String>()
+    var stops = 0
+        private set
+    var released = false
+        private set
+
+    override fun play(uri: String) {
+        played += uri
+        _playing.value = uri
+    }
+
+    override fun stop() {
+        stops++
+        _playing.value = null
+    }
+
+    override fun release() {
+        released = true
+        _playing.value = null
+    }
+
+    fun finish() {
+        _playing.value = null
+    }
+}

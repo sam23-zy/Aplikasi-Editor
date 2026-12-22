@@ -2,6 +2,8 @@ package com.frameflow.studio.core.media.di
 
 import android.content.Context
 import com.frameflow.studio.core.media.audio.AndroidVoiceRecorder
+import com.frameflow.studio.core.media.audio.AudioPreviewFactory
+import com.frameflow.studio.core.media.audio.ExoAudioPreviewFactory
 import com.frameflow.studio.core.media.audio.VoiceRecorder
 import com.frameflow.studio.core.media.capabilities.AndroidEncoderCatalog
 import com.frameflow.studio.core.media.capabilities.AndroidVideoEncoderCapabilities
@@ -18,7 +20,9 @@ import com.frameflow.studio.core.media.probe.AndroidMediaAccess
 import com.frameflow.studio.core.media.probe.AndroidMediaProbe
 import com.frameflow.studio.core.media.probe.MediaAccess
 import com.frameflow.studio.core.media.probe.MediaProbe
+import com.frameflow.studio.core.media.store.AndroidAudioStoreSource
 import com.frameflow.studio.core.media.store.AndroidMediaStoreSource
+import com.frameflow.studio.core.media.store.AudioStoreSource
 import com.frameflow.studio.core.media.store.MediaStoreSource
 import com.frameflow.studio.core.media.thumbnail.AndroidProjectThumbnailGenerator
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
@@ -60,6 +64,12 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun voiceRecorder(impl: AndroidVoiceRecorder): VoiceRecorder
+
+    @Binds
+    abstract fun audioStoreSource(impl: AndroidAudioStoreSource): AudioStoreSource
+
+    @Binds
+    abstract fun audioPreviewFactory(impl: ExoAudioPreviewFactory): AudioPreviewFactory
 }
 
 @Module

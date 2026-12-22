@@ -35,6 +35,12 @@ enum class EditorStartTool { TRIM, SPEED }
  */
 const val IMPORT_SKIPPED_RESULT = "frameflow.import_skipped"
 
+/**
+ * Saved-state key the music picker's result is set under on the editor's entry: an
+ * `ArrayList<String>` of the picked sound's URI and the asset it relinks, or "" when it adds.
+ */
+const val AUDIO_PICK_RESULT = "frameflow.audio_pick"
+
 fun NavController.navigateToEditor(
     projectId: String,
     importSkipped: Int = 0,

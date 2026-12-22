@@ -13,6 +13,7 @@ import com.frameflow.studio.BuildConfig
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
+import com.frameflow.studio.feature.editor.navigation.AUDIO_PICK_RESULT
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
 import com.frameflow.studio.feature.editor.navigation.editorScreen
@@ -24,6 +25,7 @@ import com.frameflow.studio.feature.export.navigation.navigateToExport
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
 import com.frameflow.studio.feature.gallery.navigation.galleryScreen
+import com.frameflow.studio.feature.gallery.navigation.musicScreen
 import com.frameflow.studio.feature.gallery.navigation.navigateToGallery
 import com.frameflow.studio.feature.home.HomeQuickTool
 import com.frameflow.studio.feature.home.navigation.HomeRoute
@@ -109,6 +111,13 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onPicked = { uri ->
                 // Back from Compress goes where the gallery was opened from.
                 navController.navigateToCompress(uri) { popUpTo<GalleryRoute> { inclusive = true } }
+            },
+        )
+        musicScreen(
+            onClose = { navController.popBackStack() },
+            onPicked = { uri, relinkAssetId ->
+                navController.previousBackStackEntry?.savedStateHandle?.set(AUDIO_PICK_RESULT, arrayListOf(uri, relinkAssetId.orEmpty()))
+                navController.popBackStack()
             },
         )
         editorScreen(

@@ -72,4 +72,20 @@
     <string name="gallery_cd_preview">Preview</string>
     <string name="gallery_cd_remove">Remove number %1$d</string>
     <string name="gallery_cd_albums">Back to albums</string>
+
+    <!-- Music picker -->
+    <string name="music_title">Music</string>
+    <string name="music_search">Search music</string>
+    <string name="music_browse_files">Browse files</string>
+    <string name="music_browse_files_hint">Choose a sound file from any folder or app</string>
+    <string name="music_track_detail">%1$s · %2$s</string>
+    <string name="music_cd_play_preview">Play preview of %1$s</string>
+    <string name="music_cd_stop_preview">Stop preview of %1$s</string>
+    <string name="music_permission_title">Allow access to music and audio</string>
+    <string name="music_permission_message">FRAMEFLOW lists the songs and sounds on this device so you can add them to your video. Nothing is uploaded, and your files are never changed.</string>
+    <string name="music_permission_blocked">Access is turned off. Turn on Music and audio for FRAMEFLOW in Settings.</string>
+    <string name="music_empty_title">No music on this device</string>
+    <string name="music_empty_message">Songs and sounds saved on this device appear here. You can also choose a file from any folder.</string>
+    <string name="music_no_matches">No matches</string>
+    <string name="music_no_matches_message">Try another title or artist.</string>
 </resources>

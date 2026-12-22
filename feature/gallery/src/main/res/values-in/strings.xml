@@ -69,4 +69,20 @@
     <string name="gallery_cd_preview">Pratinjau</string>
     <string name="gallery_cd_remove">Hapus nomor %1$d</string>
     <string name="gallery_cd_albums">Kembali ke album</string>
+
+    <!-- Music picker -->
+    <string name="music_title">Musik</string>
+    <string name="music_search">Cari musik</string>
+    <string name="music_browse_files">Jelajahi file</string>
+    <string name="music_browse_files_hint">Pilih file suara dari folder atau aplikasi mana pun</string>
+    <string name="music_track_detail">%1$s · %2$s</string>
+    <string name="music_cd_play_preview">Putar pratinjau %1$s</string>
+    <string name="music_cd_stop_preview">Hentikan pratinjau %1$s</string>
+    <string name="music_permission_title">Izinkan akses ke musik dan audio</string>
+    <string name="music_permission_message">FRAMEFLOW menampilkan lagu dan suara di perangkat ini agar Anda dapat menambahkannya ke video. Tidak ada yang diunggah, dan file Anda tidak pernah diubah.</string>
+    <string name="music_permission_blocked">Akses dinonaktifkan. Aktifkan Musik dan audio untuk FRAMEFLOW di Setelan.</string>
+    <string name="music_empty_title">Tidak ada musik di perangkat ini</string>
+    <string name="music_empty_message">Lagu dan suara yang tersimpan di perangkat ini muncul di sini. Anda juga dapat memilih file dari folder mana pun.</string>
+    <string name="music_no_matches">Tidak ada yang cocok</string>
+    <string name="music_no_matches_message">Coba judul atau artis lain.</string>
 </resources>

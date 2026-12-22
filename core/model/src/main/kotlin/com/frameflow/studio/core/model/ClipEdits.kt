@@ -15,6 +15,12 @@ const val MAX_VOLUME: Float = 2f
 /** Longest a photo can be shown: ten minutes. */
 const val MAX_PHOTO_US: Long = 600_000_000
 
+/** Longest a text, a caption cue or any other item without a source can last: ten minutes, as a photo. */
+const val MAX_ITEM_US: Long = MAX_PHOTO_US
+
+/** Longest fade in or fade out. */
+const val MAX_FADE_US: Long = 10_000_000
+
 enum class TrimEdge { START, END }
 
 /**
@@ -30,7 +36,7 @@ fun Clip.trimmedBy(edge: TrimEdge, deltaUs: Long, asset: MediaAsset): Clip = whe
         }.coerceIn(MIN_CLIP_US, MAX_PHOTO_US)
         copy(sourceStartUs = 0, sourceEndUs = lengthUs)
     }
-    MediaKind.VIDEO -> {
+    MediaKind.VIDEO, MediaKind.AUDIO -> {
         val minSourceUs = ceil(MIN_CLIP_US * speed.toDouble()).toLong()
         val sourceDeltaUs = (deltaUs * speed.toDouble()).toLong()
         when (edge) {
@@ -41,20 +47,29 @@ fun Clip.trimmedBy(edge: TrimEdge, deltaUs: Long, asset: MediaAsset): Clip = whe
             }
         }
     }
-    MediaKind.AUDIO -> this
 }
 
 fun ProjectDocument.trimClip(clipId: String, edge: TrimEdge, deltaUs: Long, nowMillis: Long): ProjectDocument =
     editClip(clipId, nowMillis) { clip, asset -> clip.trimmedBy(edge, deltaUs, asset) }
 
-/** Whether [splitClip] can cut the clip at [atUs]: at least [MIN_CLIP_US] must stay on each side. */
+/**
+ * Whether [splitClip] can cut the clip at [atUs]: at least [MIN_CLIP_US] must stay on each side,
+ * and a main clip is never cut inside a transition into or out of it.
+ */
 fun ProjectDocument.canSplit(clipId: String, atUs: Long): Boolean {
-    val clip = timeline.clips.firstOrNull { it.id == clipId } ?: return false
-    val asset = asset(clip.assetId) ?: return false
-    return asset.isVisual && atUs - clip.startUs >= MIN_CLIP_US && clip.endUs - atUs >= MIN_CLIP_US
+    val track = timeline.trackOf(clipId) ?: return false
+    val index = track.clips.indexOfFirst { it.id == clipId }
+    if (index < 0) return false
+    val clip = track.clips[index]
+    if (asset(clip.assetId) == null) return false
+    val part = if (track.kind == TrackKind.MAIN) track.ownPart(index) else clip.startUs until clip.endUs
+    return atUs - part.first >= MIN_CLIP_US && part.last + 1 - atUs >= MIN_CLIP_US
 }
 
-/** Cuts the clip at timeline time [atUs]; the second part gets [newId]. Both keep speed, volume and transform. */
+/**
+ * Cuts the clip at timeline time [atUs]; the second part gets [newId]. Both keep speed, volume and
+ * transform; the first keeps the transition and fade-in, the second the fade-out.
+ */
 fun ProjectDocument.splitClip(clipId: String, atUs: Long, newId: String, nowMillis: Long): ProjectDocument {
     if (!canSplit(clipId, atUs)) return this
     val kind = timeline.clips.first { it.id == clipId }.let { checkNotNull(asset(it.assetId)).kind }
@@ -63,10 +78,10 @@ fun ProjectDocument.splitClip(clipId: String, atUs: Long, newId: String, nowMill
     }
 }
 
-/** Puts a copy with [newId] right after the clip. */
+/** Puts a copy with [newId] right after the clip; the copy has no transition into it. */
 fun ProjectDocument.duplicateClip(clipId: String, newId: String, nowMillis: Long): ProjectDocument =
     editTrackOf(clipId, nowMillis) { clips ->
-        clips.flatMap { clip -> if (clip.id == clipId) listOf(clip, clip.copy(id = newId)) else listOf(clip) }
+        clips.flatMap { clip -> if (clip.id == clipId) listOf(clip, clip.copy(id = newId, transitionIn = null)) else listOf(clip) }
     }
 
 /** Moves the clip to [toIndex] (kept in range) within its track. */
@@ -116,14 +131,15 @@ private fun ProjectDocument.editClip(clipId: String, nowMillis: Long, change: (C
     return editTrackOf(clipId, nowMillis) { clips -> clips.map { if (it.id == clipId) changed else it } }
 }
 
-/** Rewrites the clips of the track holding [clipId]; the main track is repacked. */
+/** Rewrites the clips of the track holding [clipId] with their fades fitted; the main track is repacked. */
 private fun ProjectDocument.editTrackOf(
     clipId: String,
     nowMillis: Long,
     change: (List<Clip>) -> List<Clip>,
 ): ProjectDocument {
     val track = timeline.tracks.firstOrNull { candidate -> candidate.clips.any { it.id == clipId } } ?: return this
-    val edited = track.copy(clips = change(track.clips)).let { if (it.kind == TrackKind.MAIN) it.packed() else it }
+    val changed = track.copy(clips = change(track.clips))
+    val edited = if (changed.kind == TrackKind.MAIN) changed.packed() else changed.copy(clips = changed.clips.map { it.withFadesFitted() })
     if (edited == track) return this
     return copy(
         timeline = timeline.copy(tracks = timeline.tracks.map { if (it.id == track.id) edited else it }),
@@ -133,15 +149,16 @@ private fun ProjectDocument.editTrackOf(
 
 private fun Clip.splitAt(atUs: Long, newId: String, kind: MediaKind): List<Clip> {
     val offsetUs = atUs - startUs
-    return if (kind == MediaKind.IMAGE) {
-        listOf(
-            copy(sourceStartUs = 0, sourceEndUs = offsetUs),
-            copy(id = newId, sourceStartUs = 0, sourceEndUs = durationUs - offsetUs),
-        )
+    val (first, second) = if (kind == MediaKind.IMAGE) {
+        copy(sourceStartUs = 0, sourceEndUs = offsetUs) to copy(sourceStartUs = 0, sourceEndUs = durationUs - offsetUs)
     } else {
         val sourceSplitUs = sourceStartUs + (offsetUs * speed.toDouble()).toLong()
-        listOf(copy(sourceEndUs = sourceSplitUs), copy(id = newId, sourceStartUs = sourceSplitUs))
+        copy(sourceEndUs = sourceSplitUs) to copy(sourceStartUs = sourceSplitUs)
     }
+    return listOf(
+        first.copy(fadeOutUs = 0),
+        second.copy(id = newId, startUs = atUs, transitionIn = null, fadeInUs = 0),
+    )
 }
 
 /** Like coerceIn, but an empty range gives [low] instead of throwing. */

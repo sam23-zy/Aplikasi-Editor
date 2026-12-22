@@ -22,7 +22,8 @@ data class ProjectDocument(
 
     val durationUs: Long get() = timeline.durationUs
 
-    val clipCount: Int get() = timeline.tracks.sumOf { it.clips.size }
+    /** Clips on the main track; sound and text on other tracks are not counted. */
+    val clipCount: Int get() = timeline.mainTrack?.clips?.size ?: 0
 
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1

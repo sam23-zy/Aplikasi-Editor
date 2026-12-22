@@ -1,12 +1,17 @@
 package com.frameflow.studio.core.data.project
 
+import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.MAX_FADE_US
 import com.frameflow.studio.core.model.MAX_SPEED
 import com.frameflow.studio.core.model.MAX_VOLUME
-import com.frameflow.studio.core.model.ImageLayer
-import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.MIN_SPEED
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectJson
+import com.frameflow.studio.core.model.Track
+import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.maxTracks
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -68,7 +73,8 @@ object ProjectFileCodec {
             throw InvalidProjectFileException(error)
         }
         if (!decoded.canBeOpened()) throw InvalidProjectFileException()
-        return decoded
+        val tracks = decoded.timeline.tracks.map { if (it.kind == TrackKind.MAIN) it.packed() else it }
+        return decoded.copy(timeline = decoded.timeline.copy(tracks = tracks))
     }
 
     /**
@@ -76,23 +82,57 @@ object ProjectFileCodec {
      * hand-edited file can hold values that the player and the clip strip reject by crashing.
      */
     private fun ProjectDocument.canBeOpened(): Boolean {
-        val assetIds = assets.mapTo(HashSet()) { it.id }
+        val assetsById = assets.associateBy { it.id }
         val clips = timeline.clips
+        val itemIds = clips.map { it.id } + timeline.texts.map { it.id }
         return canvas.frameRate in 1..MAX_FRAME_RATE &&
-            assetIds.size == assets.size &&
-            clips.distinctBy { it.id }.size == clips.size &&
+            assetsById.size == assets.size &&
+            itemIds.toSet().size == itemIds.size &&
             assets.none { it.kind == MediaKind.VIDEO && it.durationUs <= 0 } &&
             clips.all { clip ->
-                clip.assetId in assetIds &&
+                clip.assetId in assetsById &&
                     clip.startUs in 0..MAX_TIME_US &&
                     clip.sourceStartUs >= 0 &&
                     clip.durationUs in MIN_CLIP_US..MAX_TIME_US &&
                     clip.speed in MIN_SPEED..MAX_SPEED &&
                     clip.volume in 0f..MAX_VOLUME &&
                     clip.transform.isValid &&
-                    clip.grade.isValid
+                    clip.grade.isValid &&
+                    clip.fadeInUs in 0..MAX_FADE_US &&
+                    clip.fadeOutUs in 0..MAX_FADE_US &&
+                    clip.fadeInUs + clip.fadeOutUs <= clip.durationUs &&
+                    clip.transitionIn?.isValid != false
             } &&
+            tracksCanBeOpened(assetsById) &&
             photoCanBeOpened()
+    }
+
+    /** Track ids are distinct, each kind stays within its limit and every track holds only its own items. */
+    private fun ProjectDocument.tracksCanBeOpened(assets: Map<String, MediaAsset>): Boolean {
+        val tracks = timeline.tracks
+        return tracks.map { it.id }.toSet().size == tracks.size &&
+            TrackKind.entries.all { kind -> tracks.count { it.kind == kind } <= kind.maxTracks } &&
+            tracks.all { it.canBeOpened(assets) }
+    }
+
+    private fun Track.canBeOpened(assets: Map<String, MediaAsset>): Boolean {
+        val holdsClips = kind == TrackKind.MAIN || kind == TrackKind.OVERLAY || kind == TrackKind.AUDIO
+        val holdsOwnItems = if (holdsClips) texts.isEmpty() else clips.isEmpty()
+        val styleFits = captionStyle?.let { kind == TrackKind.CAPTIONS && it.isValid } ?: true
+        val transitionsFit = kind == TrackKind.MAIN || clips.none { it.transitionIn != null }
+        val mediaFits = clips.all { clip ->
+            val asset = assets[clip.assetId]
+            when {
+                asset == null -> false
+                kind == TrackKind.AUDIO -> asset.kind == MediaKind.AUDIO || asset.kind == MediaKind.VIDEO && asset.hasAudio
+                else -> asset.isVisual
+            }
+        }
+        val textsFit = texts.all { it.startUs in 0..MAX_TIME_US && it.isValidFor(kind) }
+        // The main track is packed on import; on every other track items are in order and apart.
+        val spans = if (kind == TrackKind.MAIN) emptyList() else clips.map { it.startUs to it.endUs } + texts.map { it.startUs to it.endUs }
+        val inOrderAndApart = spans.zipWithNext().all { (before, after) -> before.second <= after.first }
+        return holdsOwnItems && styleFits && transitionsFit && mediaFits && textsFit && inOrderAndApart
     }
 
     /** The photo's turn, crop and colour are valid, and every layer shows one of the project's images. */

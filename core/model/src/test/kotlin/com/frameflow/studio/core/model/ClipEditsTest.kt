@@ -212,4 +212,107 @@ class ClipEditsTest {
         )
         edits.forEach { edit -> assertSame(doc, edit(doc)) }
     }
+
+    private val dissolve = Transition(TransitionKind.DISSOLVE, 1_000_000)
+
+    /** Three 3 s videos with sound and a 1 s dissolve into the second: c1 0–3 s, c2 2–5 s, c3 5–8 s. */
+    private fun withDissolve(change: (Clip) -> Clip = { it }): ProjectDocument {
+        val doc = project(video("v1", 3_000_000, hasAudio = true), video("v2", 3_000_000, hasAudio = true), video("v3", 3_000_000, hasAudio = true))
+        val main = doc.timeline.mainTrack!!
+        val clips = main.clips.map { if (it.id == "c2") change(it.copy(transitionIn = dissolve)) else it }
+        return doc.copy(timeline = Timeline(listOf(main.copy(clips = clips).packed())))
+    }
+
+    @Test
+    fun splitClip_keepsTheIncomingTransitionAndFadesOnTheOuterEnds() {
+        val doc = withDissolve { it.copy(fadeInUs = 500_000, fadeOutUs = 400_000) }
+
+        val (first, second) = doc.splitClip("c2", 4_000_000, "n1", now).main().drop(1).take(2)
+
+        assertEquals("c2" to "n1", first.id to second.id)
+        assertEquals(dissolve, first.transitionIn)
+        assertEquals(500_000L to 0L, first.fadeInUs to first.fadeOutUs)
+        assertEquals(null, second.transitionIn)
+        assertEquals(0L to 400_000L, second.fadeInUs to second.fadeOutUs)
+        assertEquals(4_000_000L, second.startUs)
+    }
+
+    @Test
+    fun canSplit_refusesInsideATransition() {
+        val doc = withDissolve()
+
+        assertFalse(doc.canSplit("c2", 2_500_000), "inside the dissolve")
+        assertFalse(doc.canSplit("c1", 2_500_000), "inside the dissolve, seen from the outgoing clip")
+        assertFalse(doc.canSplit("c2", 3_050_000), "less than a tenth of a second after the dissolve")
+        assertTrue(doc.canSplit("c2", 3_500_000))
+        assertTrue(doc.canSplit("c1", 1_500_000))
+        assertSame(doc, doc.splitClip("c2", 2_500_000, "n1", now))
+    }
+
+    @Test
+    fun duplicateClip_copyHasNoTransition() {
+        val duplicated = withDissolve().duplicateClip("c2", "n1", now).main()
+
+        assertEquals(listOf("c1", "c2", "n1", "c3"), duplicated.map { it.id })
+        assertEquals(dissolve, duplicated[1].transitionIn)
+        assertEquals(null, duplicated[2].transitionIn)
+        assertEquals(5_000_000L, duplicated[2].startUs)
+    }
+
+    @Test
+    fun removingAClipBetweenTransitionsRefitsThem() {
+        val doc = project(video("v1", 800_000), video("v2", 3_000_000), video("v3", 3_000_000))
+        val main = doc.timeline.mainTrack!!
+        val clips = main.clips.map {
+            when (it.id) {
+                "c2" -> it.copy(transitionIn = Transition(TransitionKind.DISSOLVE, 400_000))
+                "c3" -> it.copy(transitionIn = dissolve)
+                else -> it
+            }
+        }
+        val withTransitions = doc.copy(timeline = Timeline(listOf(main.copy(clips = clips).packed())))
+
+        val remaining = withTransitions.removeClip("c2", now).main()
+
+        assertEquals(listOf("c1", "c3"), remaining.map { it.id })
+        assertEquals(400_000L, remaining[1].transitionIn?.durationUs, "half of the 0.8 s clip before it")
+        assertEquals(400_000L, remaining[1].startUs)
+    }
+
+    @Test
+    fun speedChangeRefitsFades() {
+        val doc = project(video("v1", 4_000_000, hasAudio = true)).withFades(2_000_000, 2_000_000)
+
+        val clip = doc.setClipSpeed("c1", 2f, now).main().single()
+
+        assertEquals(2_000_000L, clip.durationUs)
+        assertEquals(1_000_000L to 1_000_000L, clip.fadeInUs to clip.fadeOutUs)
+    }
+
+    @Test
+    fun withFadesFitted_keepsFadesWithinTenSecondsAndTheClip() {
+        val clip = Clip("c", "v", 0, 0, 30_000_000)
+
+        assertEquals(MAX_FADE_US to 0L, clip.copy(fadeInUs = 11_000_000, fadeOutUs = -5).withFadesFitted().let { it.fadeInUs to it.fadeOutUs })
+        assertEquals(clip, clip.withFadesFitted())
+        val short = Clip("c", "v", 0, 0, 1_000_000, fadeInUs = 3_000_000, fadeOutUs = 1_000_000).withFadesFitted()
+        assertEquals(750_000L to 250_000L, short.fadeInUs to short.fadeOutUs)
+    }
+
+    @Test
+    fun trimmedBy_audioStaysInsideItsSource() {
+        val song = audio("s1", 10_000_000)
+        val clip = Clip("a1", "s1", startUs = 0, sourceStartUs = 0, sourceEndUs = 10_000_000)
+
+        assertEquals(10_000_000L, clip.trimmedBy(END, 5_000_000, song).sourceEndUs)
+        assertEquals(7_000_000L, clip.trimmedBy(END, -3_000_000, song).sourceEndUs)
+        assertEquals(0L, clip.trimmedBy(START, -1_000_000, song).sourceStartUs)
+        assertEquals(MIN_CLIP_US, clip.trimmedBy(START, 20_000_000, song).durationUs)
+    }
+
+    /** Sets the only clip's fades by hand; the edit itself comes with the audio edits. */
+    private fun ProjectDocument.withFades(fadeInUs: Long, fadeOutUs: Long): ProjectDocument {
+        val main = timeline.mainTrack!!
+        return copy(timeline = Timeline(listOf(main.copy(clips = main.clips.map { it.copy(fadeInUs = fadeInUs, fadeOutUs = fadeOutUs) }))))
+    }
 }

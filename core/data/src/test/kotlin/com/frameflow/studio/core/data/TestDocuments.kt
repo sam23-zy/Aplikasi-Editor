@@ -43,3 +43,13 @@ internal fun testImage(id: String, uri: String = "content://media/external/image
     width = 3000,
     height = 4000,
 )
+
+internal fun testAudio(id: String, durationUs: Long = 60_000_000, uri: String = "content://media/external/audio/media/$id") = MediaAsset(
+    id = id,
+    uri = uri,
+    kind = MediaKind.AUDIO,
+    displayName = "$id.m4a",
+    mimeType = "audio/mp4",
+    durationUs = durationUs,
+    hasAudio = true,
+)

@@ -63,8 +63,8 @@ fun ProjectDocument.insertClip(clip: Clip, index: Int, nowMillis: Long): Project
 
 /**
  * Points an asset at new media of the same kind (for example after the
- * original file was moved). The asset keeps its id; clips that now run past
- * the end of the new media are shortened.
+ * original file was moved). The asset keeps its id; video and sound clips that
+ * now run past the end of the new media are shortened.
  */
 fun ProjectDocument.relinkAsset(assetId: String, replacement: MediaAsset, nowMillis: Long): ProjectDocument {
     val current = requireNotNull(asset(assetId)) { "Unknown asset $assetId" }
@@ -74,12 +74,12 @@ fun ProjectDocument.relinkAsset(assetId: String, replacement: MediaAsset, nowMil
     val relinked = replacement.copy(id = assetId, importedAtMillis = current.importedAtMillis)
     val limitUs = relinked.durationUs
     val tracks = timeline.tracks.map { track ->
-        if (relinked.kind != MediaKind.VIDEO || track.clips.none { it.assetId == assetId }) {
+        if (relinked.kind == MediaKind.IMAGE || track.clips.none { it.assetId == assetId }) {
             track
         } else {
             val clamped = track.copy(
                 clips = track.clips.map { clip ->
-                    if (clip.assetId != assetId) clip else clip.clampedTo(limitUs)
+                    if (clip.assetId != assetId) clip else clip.clampedTo(limitUs).withFadesFitted()
                 },
             )
             if (track.kind == TrackKind.MAIN) clamped.packed() else clamped

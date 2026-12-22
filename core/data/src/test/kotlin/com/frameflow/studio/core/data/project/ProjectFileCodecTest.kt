@@ -1,5 +1,6 @@
 package com.frameflow.studio.core.data.project
 
+import com.frameflow.studio.core.data.testAudio
 import com.frameflow.studio.core.data.testDocument
 import com.frameflow.studio.core.data.testImage
 import com.frameflow.studio.core.data.testVideo
@@ -18,6 +19,14 @@ import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.CurvePoint
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Adjustments
+import com.frameflow.studio.core.model.CaptionStyle
+import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.TextStyle
+import com.frameflow.studio.core.model.Track
+import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.Transition
+import com.frameflow.studio.core.model.TransitionKind
 import com.frameflow.studio.core.model.appendAssets
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -100,11 +109,69 @@ class ProjectFileCodecTest {
             "a photo with a broken grade" to photoProject.copy(photo = PhotoEdit(grade = ColorGrade(adjustments = Adjustments(sharpness = -1f)))),
         )
 
-        for ((damage, document) in damaged + damagedPhotos) {
+        val dissolve = Transition(TransitionKind.DISSOLVE, 500_000)
+        val music = Track("a1", TrackKind.AUDIO, listOf(Clip("m1", "s1", 0, 0, 4_000_000)))
+        val title = TextClip("t1", 0, 2_000_000, "Hi")
+        val text = Track("x1", TrackKind.TEXT, texts = listOf(title))
+        val captions = Track("cc", TrackKind.CAPTIONS, texts = listOf(TextClip("q1", 0, 1_000_000, "Hey")), captionStyle = CaptionStyle())
+        val multi = doc.copy(assets = doc.assets + testAudio("s1"))
+        fun tracks(vararg extra: Track, main: Track = track) = multi.copy(timeline = Timeline(listOf(main) + extra))
+        fun audioClip(change: (Clip) -> Clip) = tracks(music.copy(clips = music.clips.map(change)))
+        fun textItem(on: Track = text, change: (TextClip) -> TextClip) = tracks(on.copy(texts = on.texts.map(change)))
+        val damagedTracks = mapOf(
+            "a transition on an audio clip" to audioClip { it.copy(transitionIn = dissolve) },
+            "a three-second transition" to changed({ it.copy(transitionIn = Transition(TransitionKind.DISSOLVE, 3_000_000)) }, photo),
+            "an eleven-second fade" to audioClip { it.copy(sourceEndUs = 30_000_000, fadeInUs = 11_000_000) },
+            "fades longer than their clip" to audioClip { it.copy(fadeInUs = 3_000_000, fadeOutUs = 2_000_000) },
+            "a negative fade" to audioClip { it.copy(fadeOutUs = -1) },
+            "two caption tracks" to tracks(captions, captions.copy(id = "cc2", texts = listOf(TextClip("q2", 0, 1_000_000, "Yo")))),
+            "seven audio tracks" to tracks(*Array(7) { i -> Track("a$i", TrackKind.AUDIO, listOf(Clip("m$i", "s1", 0, 0, 1_000_000))) }),
+            "two main tracks" to tracks(track.copy(id = "main2", clips = listOf(video.copy(id = "c9")))),
+            "a text on an audio track" to tracks(music.copy(texts = listOf(title))),
+            "a clip on a text track" to tracks(text.copy(clips = listOf(Clip("m9", "s1", 0, 0, 1_000_000)))),
+            "an audio-track clip using a photo" to audioClip { it.copy(assetId = photo.assetId) },
+            "an audio-track clip of a video without sound" to audioClip { it.copy(assetId = video.assetId) },
+            "a main clip of a song" to tracks(main = track.copy(clips = track.clips.map { if (it == video) it.copy(assetId = "s1") else it })),
+            "overlapping clips on one lane" to tracks(music.copy(clips = music.clips + Clip("m2", "s1", 3_000_000, 0, 2_000_000))),
+            "an unsorted lane" to tracks(music.copy(clips = listOf(Clip("m2", "s1", 5_000_000, 0, 1_000_000)) + music.clips)),
+            "overlapping texts on one lane" to tracks(text.copy(texts = listOf(title, title.copy(id = "t2", startUs = 1_000_000)))),
+            "a 501-character text" to textItem { it.copy(text = "a".repeat(501)) },
+            "a 301-character cue" to textItem(captions) { it.copy(text = "a".repeat(301)) },
+            "a caption style on a text track" to tracks(text.copy(captionStyle = CaptionStyle())),
+            "a broken caption style" to tracks(captions.copy(captionStyle = CaptionStyle(offset = 1f))),
+            "a text style with size 0.5" to textItem { it.copy(style = TextStyle(size = 0.5f)) },
+            "a placement with scale 20" to textItem { it.copy(placement = LayerPlacement(scale = 20f)) },
+            "a clip and a text sharing an id" to textItem { it.copy(id = video.id) },
+            "two tracks with one id" to tracks(music, text.copy(id = "a1")),
+        )
+
+        val sound = tracks(text, captions, music)
+        assertEquals(sound, ProjectFileCodec.decode(ProjectFileCodec.encode(sound, exportedAtMillis = 9_000)), "the undamaged tracks open")
+
+        for ((damage, document) in damaged + damagedPhotos + damagedTracks) {
             assertFailsWith<InvalidProjectFileException>(damage) {
                 ProjectFileCodec.decode(ProjectFileCodec.encode(document, exportedAtMillis = 9_000))
             }
         }
+    }
+
+    @Test
+    fun decode_acceptsMultitrackProjectsAndNormalizesTheMainTrack() {
+        val ids = listOf("c1", "c2").iterator()
+        val doc = testDocument().appendAssets(listOf(testVideo("v1"), testVideo("v2")), 3_000_000, { ids.next() }, 2_000)
+        val main = doc.timeline.mainTrack!!
+        val gappy = main.copy(
+            clips = listOf(main.clips[0], main.clips[1].copy(startUs = 9_000_000, transitionIn = Transition(TransitionKind.DISSOLVE, 2_000_000))),
+        )
+        val music = Track("a1", TrackKind.AUDIO, listOf(Clip("m1", "s1", 1_000_000, 0, 4_000_000, fadeOutUs = 1_000_000)))
+        val text = Track("x1", TrackKind.TEXT, texts = listOf(TextClip("t1", 0, 2_000_000, "Hi")))
+        val captions = Track("cc", TrackKind.CAPTIONS, texts = listOf(TextClip("q1", 0, 1_000_000, "Hey")), captionStyle = CaptionStyle())
+        val written = doc.copy(assets = doc.assets + testAudio("s1"), timeline = Timeline(listOf(gappy, text, captions, music)))
+
+        val decoded = ProjectFileCodec.decode(ProjectFileCodec.encode(written, exportedAtMillis = 9_000))
+
+        assertEquals(3_000_000L, decoded.timeline.mainTrack!!.clips[1].startUs, "packed: 5 s less its 2 s dissolve")
+        assertEquals(written.copy(timeline = Timeline(listOf(gappy.packed(), text, captions, music))), decoded)
     }
 
     @Test

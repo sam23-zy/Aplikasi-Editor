@@ -102,6 +102,17 @@ class DocumentOpsTest {
     }
 
     @Test
+    fun relinkAsset_shortensAudioClipsToo() {
+        val song = audio("s1", 10_000_000)
+        val audioTrack = Track("a1", TrackKind.AUDIO, listOf(Clip("m1", "s1", startUs = 0, sourceStartUs = 2_000_000, sourceEndUs = 10_000_000)))
+        val doc = emptyDocument().copy(assets = listOf(song), timeline = Timeline(listOf(audioTrack)))
+
+        val clip = doc.relinkAsset("s1", audio("new", 5_000_000), nowMillis = 9_000).timeline.clips.single()
+
+        assertEquals(2_000_000L to 5_000_000L, clip.sourceStartUs to clip.sourceEndUs)
+    }
+
+    @Test
     fun relinkAsset_rejectsADifferentKind() {
         val doc = emptyDocument().appendAssets(listOf(video("v1", 1_000_000)), photoUs, SequentialIds()::newId, 2_000)
 

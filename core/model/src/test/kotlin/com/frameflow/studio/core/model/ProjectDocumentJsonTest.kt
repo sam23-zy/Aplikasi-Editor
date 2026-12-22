@@ -66,4 +66,44 @@ class ProjectDocumentJsonTest {
 
         assertEquals(doc, ProjectJson.decode(ProjectJson.encode(doc)))
     }
+
+    @Test
+    fun phase3DocumentsDecodeWithoutTheNewFields() {
+        val doc = emptyDocument().appendAssets(listOf(video("v1", 5_000_000), video("v2", 5_000_000)), 3_000_000, SequentialIds()::newId, 2_000)
+        val element = ProjectJson.format.parseToJsonElement(ProjectJson.encode(doc)).jsonObject
+        val phase3 = element.let { root ->
+            val timeline = root.getValue("timeline").jsonObject
+            val tracks = timeline.getValue("tracks").jsonArray.map { track ->
+                val clips = track.jsonObject.getValue("clips").jsonArray.map {
+                    JsonObject(it.jsonObject - "fadeInUs" - "fadeOutUs" - "transitionIn")
+                }
+                JsonObject(track.jsonObject - "texts" - "captionStyle" + ("clips" to JsonArray(clips)))
+            }
+            JsonObject(root + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+        }.toString()
+        assertFalse("fadeInUs" in phase3 || "texts" in phase3 || "transitionIn" in phase3)
+
+        assertEquals(doc, ProjectJson.decode(phase3))
+    }
+
+    @Test
+    fun multitrackDocumentRoundTrips() {
+        val base = emptyDocument().appendAssets(listOf(video("v1", 5_000_000, hasAudio = true), video("v2", 5_000_000)), 3_000_000, SequentialIds("c")::newId, 2_000)
+        val main = base.timeline.mainTrack!!.let { track ->
+            track.copy(clips = track.clips.map { if (it.id == "c2") it.copy(transitionIn = Transition(TransitionKind.PUSH_UP, 700_000)) else it }).packed()
+        }
+        val song = audio("s1", 60_000_000)
+        val music = Track("a1", TrackKind.AUDIO, listOf(Clip("m1", "s1", 1_000_000, 0, 8_000_000, volume = 0.6f, fadeInUs = 1_000_000, fadeOutUs = 2_000_000)))
+        val title = TextClip(
+            "t1", 500_000, 3_000_000, "Day one\nBali",
+            style = TextStyle(fontId = TextStyle.font("f1"), size = 0.1f, colorArgb = 0xFFFFCC00.toInt(), italic = true, align = TextAlignment.START, outlineWidth = 0.1f, backgroundArgb = 0x80000000.toInt()),
+            placement = LayerPlacement(centerX = 0.3f, centerY = 0.2f, scale = 1.5f, rotationDegrees = -10f, opacity = 0.9f),
+            animation = TextAnimation(enter = TextEnter.TYPEWRITER, enterUs = 1_000_000, exit = TextExit.ZOOM, loop = TextLoop.WIGGLE),
+        )
+        val text = Track("x1", TrackKind.TEXT, texts = listOf(title), hidden = true)
+        val captions = Track("cc", TrackKind.CAPTIONS, texts = listOf(TextClip("q1", 0, 2_000_000, "Hello")), captionStyle = CaptionStyle(position = CaptionPosition.TOP))
+        val doc = base.copy(assets = base.assets + song, timeline = Timeline(listOf(main, text, captions, music)))
+
+        assertEquals(doc, ProjectJson.decode(ProjectJson.encode(doc)))
+    }
 }

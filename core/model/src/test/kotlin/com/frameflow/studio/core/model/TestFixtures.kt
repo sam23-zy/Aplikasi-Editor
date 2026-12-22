@@ -30,6 +30,16 @@ internal fun image(id: String, width: Int = 3000, height: Int = 4000) = MediaAss
     height = height,
 )
 
+internal fun audio(id: String, durationUs: Long) = MediaAsset(
+    id = id,
+    uri = "content://media/external/audio/media/$id",
+    kind = MediaKind.AUDIO,
+    displayName = "$id.m4a",
+    mimeType = "audio/mp4",
+    durationUs = durationUs,
+    hasAudio = true,
+)
+
 internal class SequentialIds(private val prefix: String = "id") {
     private var next = 1
     fun newId(): String = "$prefix${next++}"

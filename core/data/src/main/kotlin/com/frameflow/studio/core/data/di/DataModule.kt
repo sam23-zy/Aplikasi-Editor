@@ -8,6 +8,9 @@ import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.data.files.ContentResolverDocumentStreams
 import com.frameflow.studio.core.data.files.DocumentStreams
+import com.frameflow.studio.core.data.looks.DefaultLookLibrary
+import com.frameflow.studio.core.data.looks.LookLibrary
+import com.frameflow.studio.core.data.looks.LooksDir
 import com.frameflow.studio.core.data.project.DefaultProjectRepository
 import com.frameflow.studio.core.data.project.ProjectDocumentStore
 import com.frameflow.studio.core.data.project.ProjectRepository
@@ -15,6 +18,7 @@ import com.frameflow.studio.core.data.settings.DefaultSettingsRepository
 import com.frameflow.studio.core.data.settings.SettingsRepository
 import com.frameflow.studio.core.data.storage.ProjectsDir
 import com.frameflow.studio.core.data.storage.TempDir
+import com.frameflow.studio.core.media.color.LutSource
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -42,6 +46,12 @@ internal interface DataBindingsModule {
 
     @Binds
     fun documentStreams(impl: ContentResolverDocumentStreams): DocumentStreams
+
+    @Binds
+    fun lookLibrary(impl: DefaultLookLibrary): LookLibrary
+
+    @Binds
+    fun lutSource(impl: DefaultLookLibrary): LutSource
 }
 
 @Module
@@ -66,6 +76,10 @@ internal object DataProvidersModule {
     @Provides
     @TempDir
     fun tempDir(directories: AppDirectories): File = directories.temp
+
+    @Provides
+    @LooksDir
+    fun looksDir(@ApplicationContext context: Context): File = File(context.filesDir, "looks")
 
     @Provides
     fun clock(): Clock = Clock.System

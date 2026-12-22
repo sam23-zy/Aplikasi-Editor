@@ -45,8 +45,8 @@ internal enum class HomeTool(@param:StringRes val label: Int, val icon: FfIcon, 
     AI_VIDEO(R.string.home_tool_ai_video, FfIcons.AiVideo, arrivesInPhase = 6),
     AI_PHOTO(R.string.home_tool_ai_photo, FfIcons.AiPhoto, arrivesInPhase = 6),
     TEMPLATES(R.string.home_tool_templates, FfIcons.Templates),
-    TRIM(R.string.home_tool_trim, FfIcons.Trim, arrivesInPhase = 2),
-    SPEED(R.string.home_tool_speed, FfIcons.Speed, arrivesInPhase = 2),
+    TRIM(R.string.home_tool_trim, FfIcons.Trim),
+    SPEED(R.string.home_tool_speed, FfIcons.Speed),
     COMPRESS(R.string.home_tool_compress, FfIcons.Compress, arrivesInPhase = 3),
     ;
 
@@ -55,6 +55,9 @@ internal enum class HomeTool(@param:StringRes val label: Int, val icon: FfIcon, 
     /** The AI tools point to AI Studio, which shows what each AI feature needs. */
     val isAi: Boolean get() = this == AI_VIDEO || this == AI_PHOTO
 }
+
+/** The Home tools that open a picked video straight in the editor, ready for that tool. */
+enum class HomeQuickTool { TRIM, SPEED }
 
 /** The narrowest a tool button gets, so its label fits. */
 private val MIN_TOOL_WIDTH = 80.dp

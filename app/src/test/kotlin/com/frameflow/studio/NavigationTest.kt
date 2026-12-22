@@ -102,6 +102,17 @@ class NavigationTest {
     }
 
     @Test
+    fun trimAndSpeedOnHomeOpenTheGalleryForOneVideo() {
+        compose.onNode(hasText("Trim") and isButton).performScrollTo().performClick()
+        compose.onNode(hasText("Trim a video") and isHeading()).assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(hasText("Speed") and isButton).performScrollTo().performClick()
+
+        compose.onNode(hasText("Change a video's speed") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
     fun theTemplatesToolOpensTheTemplatesTab() {
         compose.onNode(hasText("Templates") and isButton).performScrollTo().performClick()
 

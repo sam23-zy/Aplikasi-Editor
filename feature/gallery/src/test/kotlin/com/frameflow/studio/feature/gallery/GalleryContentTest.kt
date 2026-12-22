@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -103,6 +105,24 @@ class GalleryContentTest {
         compose.onNodeWithText("Create").performClick()
 
         assertEquals(listOf("remove:2", "confirm"), calls)
+    }
+
+    @Test
+    fun quickToolsSayWhatThePickIsFor_andOpenIt() {
+        val picked = library.copy(selection = SelectionState(listOf(2)), selectedItems = listOf(second), totalDurationUs = 5_000_000)
+
+        show(picked.copy(mode = GalleryMode.QUICK_TRIM))
+        compose.onNode(hasText("Trim a video") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Open").performClick()
+
+        assertEquals(listOf("confirm"), calls)
+    }
+
+    @Test
+    fun theSpeedQuickToolSaysWhatThePickIsFor() {
+        show(library.copy(mode = GalleryMode.QUICK_SPEED))
+
+        compose.onNode(hasText("Change a video's speed") and isHeading()).assertIsDisplayed()
     }
 
     @Test

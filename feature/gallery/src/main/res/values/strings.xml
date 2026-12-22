@@ -5,6 +5,8 @@
     <string name="gallery_title_add">Add media</string>
     <string name="gallery_title_relink_video">Replace missing video</string>
     <string name="gallery_title_relink_photo">Replace missing photo</string>
+    <string name="gallery_title_quick_trim">Trim a video</string>
+    <string name="gallery_title_quick_speed">Change a video\'s speed</string>
 
     <string name="gallery_tab_video">Video</string>
     <string name="gallery_tab_photo">Photo</string>
@@ -40,6 +42,7 @@
     <string name="gallery_action_create">Create</string>
     <string name="gallery_action_add">Add</string>
     <string name="gallery_action_replace">Replace</string>
+    <string name="gallery_action_open">Open</string>
 
     <string name="gallery_progress_reading">Reading %1$d of %2$d</string>
     <string name="gallery_progress_creating">Creating project…</string>

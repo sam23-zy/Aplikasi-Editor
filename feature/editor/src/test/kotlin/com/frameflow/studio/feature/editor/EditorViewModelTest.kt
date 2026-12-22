@@ -31,6 +31,7 @@ import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.TestSessionTracker
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
+import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -346,6 +347,37 @@ class EditorViewModelTest {
         }
         // Recreated after the process was ended: the import message was already shown.
         viewModel(EditorRoute("p1", importSkipped = 2), savedState).effects.test { expectNoEvents() }
+    }
+
+    @Test
+    fun startTool_trimSelectsTheFirstClip() = runTest {
+        repository.put(threeClips())
+
+        val viewModel = viewModel(EditorRoute("p1", startTool = EditorStartTool.TRIM))
+
+        assertEquals("c1", viewModel.uiState.value.selectedClipId)
+        assertNull(viewModel.uiState.value.tool)
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun startTool_speedAlsoOpensTheSpeedPanel_once() = runTest {
+        repository.put(threeClips())
+        val savedState = SavedStateHandle()
+        val route = EditorRoute("p1", startTool = EditorStartTool.SPEED)
+
+        val viewModel = viewModel(route, savedState)
+        assertEquals("c1", viewModel.uiState.value.selectedClipId)
+        assertEquals(EditorTool.SPEED, viewModel.uiState.value.tool)
+        viewModel.openTool(null)
+        viewModel.selectClip("c3")
+        viewModel.onStop()
+
+        // Sent to the background, then recreated after the process was ended: the person's own
+        // choices stand.
+        val again = viewModel(route, savedState)
+        assertEquals("c3", again.uiState.value.selectedClipId)
+        assertNull(again.uiState.value.tool)
     }
 
     @Test

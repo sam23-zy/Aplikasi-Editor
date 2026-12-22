@@ -151,6 +151,32 @@ class GalleryViewModelTest {
     }
 
     @Test
+    fun quickToolsPickOneVideo_andMakeAVideoProjectOfIt() = runTest {
+        val first = deviceMedia(1)
+        val second = deviceMedia(2)
+        library(first, second, deviceMedia(3, MediaKind.IMAGE))
+        for (mode in listOf(GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED)) {
+            val viewModel = viewModel(mode)
+            viewModel.onAccessChanged(MediaAccessLevel.FULL)
+            assertEquals(listOf(GalleryTab.VIDEO, GalleryTab.ALBUM), viewModel.uiState.value.tabs)
+            assertTrue(viewModel.uiState.value.photos.isEmpty())
+
+            viewModel.toggle(first)
+            viewModel.toggle(second)
+            assertEquals(listOf(second), viewModel.uiState.value.selectedItems)
+
+            viewModel.effects.test {
+                viewModel.confirm()
+
+                val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+                val document = repository.document(effect.projectId)!!
+                assertEquals(ProjectType.VIDEO, document.type)
+                assertEquals(listOf(second.uri), document.assets.map { it.uri })
+            }
+        }
+    }
+
+    @Test
     fun itemsThatCannotBeReadAreCountedForTheEditor() = runTest {
         val good = deviceMedia(1)
         val bad = deviceMedia(2)

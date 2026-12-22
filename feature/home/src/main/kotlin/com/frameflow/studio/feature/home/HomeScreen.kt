@@ -81,6 +81,7 @@ internal fun HomeScreen(
     onOpenDrafts: () -> Unit,
     onOpenTemplates: () -> Unit,
     onOpenAiStudio: () -> Unit,
+    onQuickTool: (HomeQuickTool) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -128,6 +129,7 @@ internal fun HomeScreen(
         onOpenDrafts = onOpenDrafts,
         onOpenTemplates = onOpenTemplates,
         onOpenAiStudio = onOpenAiStudio,
+        onQuickTool = onQuickTool,
         onCancelImport = viewModel::cancelImport,
     )
 }
@@ -146,6 +148,7 @@ internal fun HomeContent(
     onOpenDrafts: () -> Unit,
     onOpenTemplates: () -> Unit,
     onOpenAiStudio: () -> Unit,
+    onQuickTool: (HomeQuickTool) -> Unit,
     onCancelImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -170,9 +173,9 @@ internal fun HomeContent(
         when (tool) {
             HomeTool.IMPORT -> onImport()
             HomeTool.TEMPLATES -> onOpenTemplates()
-            HomeTool.AUTO_EDIT, HomeTool.AI_VIDEO, HomeTool.AI_PHOTO,
-            HomeTool.TRIM, HomeTool.SPEED, HomeTool.COMPRESS,
-            -> announceComing(tool)
+            HomeTool.TRIM -> onQuickTool(HomeQuickTool.TRIM)
+            HomeTool.SPEED -> onQuickTool(HomeQuickTool.SPEED)
+            HomeTool.AUTO_EDIT, HomeTool.AI_VIDEO, HomeTool.AI_PHOTO, HomeTool.COMPRESS -> announceComing(tool)
         }
     }
 

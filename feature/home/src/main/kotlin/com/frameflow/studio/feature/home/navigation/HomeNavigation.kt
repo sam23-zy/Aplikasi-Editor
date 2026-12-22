@@ -3,6 +3,7 @@ package com.frameflow.studio.feature.home.navigation
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.frameflow.studio.feature.home.HomeQuickTool
 import com.frameflow.studio.feature.home.HomeScreen
 import kotlinx.serialization.Serializable
 
@@ -21,6 +22,7 @@ fun NavGraphBuilder.homeScreen(
     onOpenDrafts: () -> Unit,
     onOpenTemplates: () -> Unit,
     onOpenAiStudio: () -> Unit,
+    onQuickTool: (HomeQuickTool) -> Unit,
 ) {
     composable<HomeRoute> {
         HomeScreen(
@@ -32,6 +34,7 @@ fun NavGraphBuilder.homeScreen(
             onOpenDrafts = onOpenDrafts,
             onOpenTemplates = onOpenTemplates,
             onOpenAiStudio = onOpenAiStudio,
+            onQuickTool = onQuickTool,
         )
     }
 }

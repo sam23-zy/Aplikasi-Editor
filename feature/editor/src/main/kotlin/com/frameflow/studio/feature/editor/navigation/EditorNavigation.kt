@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor.navigation
 
+import androidx.annotation.Keep
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -13,9 +14,20 @@ import com.frameflow.studio.feature.editor.EditorViewModel
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.Serializable
 
-/** The project workspace. [importSkipped] picked items could not be read when the project was made. */
+/**
+ * The project workspace. [importSkipped] picked items could not be read when the project was made;
+ * [startTool] is the Home quick tool it was made for.
+ */
 @Serializable
-data class EditorRoute(val projectId: String, val importSkipped: Int = 0)
+data class EditorRoute(val projectId: String, val importSkipped: Int = 0, val startTool: EditorStartTool? = null)
+
+/**
+ * How a project made by a Home quick tool opens: its clip selected with the trim handles out, and
+ * for [SPEED] the Speed panel open too. Kept by name because navigation looks route enums up by
+ * class name.
+ */
+@Keep
+enum class EditorStartTool { TRIM, SPEED }
 
 /**
  * Saved-state key a screen opened from the editor (the gallery adding or relinking) sets on
@@ -26,9 +38,10 @@ const val IMPORT_SKIPPED_RESULT = "frameflow.import_skipped"
 fun NavController.navigateToEditor(
     projectId: String,
     importSkipped: Int = 0,
+    startTool: EditorStartTool? = null,
     builder: NavOptionsBuilder.() -> Unit = {},
 ) {
-    navigate(EditorRoute(projectId, importSkipped), builder)
+    navigate(EditorRoute(projectId, importSkipped, startTool), builder)
 }
 
 /**

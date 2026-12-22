@@ -14,6 +14,9 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
     ADD_TO_PROJECT(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 100),
     RELINK_VIDEO(setOf(MediaKind.VIDEO), 1),
     RELINK_IMAGE(setOf(MediaKind.IMAGE), 1),
+    /** Home's Trim and Speed: one video becomes a new project, opened ready for that tool. */
+    QUICK_TRIM(setOf(MediaKind.VIDEO), 1),
+    QUICK_SPEED(setOf(MediaKind.VIDEO), 1),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

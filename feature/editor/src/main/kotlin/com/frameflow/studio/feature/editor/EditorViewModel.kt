@@ -45,6 +45,7 @@ import com.frameflow.studio.core.model.splitClip
 import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
+import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -473,6 +474,7 @@ class EditorViewModel @AssistedInject constructor(
         _previewPlayer.value = player
         _uiState.update { it.copy(recovered = opened.recovered != null) }
         reportImportSkipped()
+        applyStartTool()
 
         viewModelScope.launch {
             opened.saveState.collect { saveState -> _uiState.update { it.copy(saveState = saveState) } }
@@ -501,6 +503,20 @@ class EditorViewModel @AssistedInject constructor(
         if (route.importSkipped <= 0 || savedState.get<Boolean>(KEY_SKIPPED_REPORTED) == true) return
         savedState[KEY_SKIPPED_REPORTED] = true
         _effects.trySend(EditorEffect.ShowMessage(EditorMessage.ItemsSkipped(route.importSkipped)))
+    }
+
+    /**
+     * Opened by a Home quick tool: the first clip is selected, so its trim handles show, and Speed
+     * opens its panel. Once only, like the import message, so a recreated editor keeps what the
+     * person did since.
+     */
+    private fun applyStartTool() {
+        val tool = route.startTool ?: return
+        if (savedState.get<Boolean>(KEY_START_TOOL_APPLIED) == true) return
+        savedState[KEY_START_TOOL_APPLIED] = true
+        val first = session?.document?.value?.timeline?.clips?.firstOrNull() ?: return
+        selectClip(first.id)
+        if (tool == EditorStartTool.SPEED) openTool(EditorTool.SPEED)
     }
 
     /** Checks the URIs not checked yet, or all of them when [recheck] is set. */
@@ -660,6 +676,7 @@ class EditorViewModel @AssistedInject constructor(
 
     private companion object {
         const val KEY_SKIPPED_REPORTED = "import_skipped_reported"
+        const val KEY_START_TOOL_APPLIED = "start_tool_applied"
 
         /** The player reports its position in whole milliseconds. */
         const val PLAYER_STEP_US = 1_000L

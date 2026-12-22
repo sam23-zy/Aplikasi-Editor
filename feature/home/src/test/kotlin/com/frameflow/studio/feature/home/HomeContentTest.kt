@@ -44,6 +44,7 @@ class HomeContentTest {
                     onOpenDrafts = { calls += "drafts" },
                     onOpenTemplates = { calls += "templates" },
                     onOpenAiStudio = { calls += "aiStudio" },
+                    onQuickTool = { calls += "quick:$it" },
                     onCancelImport = { calls += "cancelImport" },
                 )
             }
@@ -168,11 +169,22 @@ class HomeContentTest {
         compose.onNodeWithText("Auto Edit").performScrollTo().performClick()
         compose.onNodeWithText("Auto Edit is coming in Phase 5.").assertIsDisplayed()
 
-        compose.onNodeWithText("Trim").performScrollTo().performClick()
-        compose.onNodeWithText("Trim is coming in Phase 2.").assertIsDisplayed()
+        compose.onNodeWithText("Compress").performScrollTo().performClick()
+        compose.onNodeWithText("Compress is coming in Phase 3.").assertIsDisplayed()
         compose.onNodeWithText("Auto Edit is coming in Phase 5.").assertDoesNotExist()
 
         assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun trimAndSpeedOpenTheirQuickTools() {
+        show(withProjects)
+
+        compose.onNodeWithText("Trim").performScrollTo().performClick()
+        compose.onNodeWithText("Speed").performScrollTo().performClick()
+
+        assertEquals(listOf("quick:TRIM", "quick:SPEED"), calls)
+        compose.onNodeWithText("Trim is coming in Phase 2.").assertDoesNotExist()
     }
 
     @Test

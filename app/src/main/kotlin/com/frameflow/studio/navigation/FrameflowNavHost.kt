@@ -13,6 +13,7 @@ import com.frameflow.studio.BuildConfig
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
+import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
 import com.frameflow.studio.feature.editor.navigation.editorScreen
 import com.frameflow.studio.feature.editor.navigation.navigateToEditor
@@ -20,6 +21,7 @@ import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
 import com.frameflow.studio.feature.gallery.navigation.galleryScreen
 import com.frameflow.studio.feature.gallery.navigation.navigateToGallery
+import com.frameflow.studio.feature.home.HomeQuickTool
 import com.frameflow.studio.feature.home.navigation.HomeRoute
 import com.frameflow.studio.feature.home.navigation.homeScreen
 import com.frameflow.studio.feature.projects.navigation.ProjectsRoute
@@ -66,6 +68,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenDrafts = { navController.navigateToProjects(ProjectFilter.DRAFTS) },
             onOpenTemplates = { navController.navigateToTopLevel(TopLevelDestination.TEMPLATES) },
             onOpenAiStudio = { navController.navigateToTopLevel(TopLevelDestination.AI_STUDIO) },
+            onQuickTool = { tool -> navController.navigateToGallery(galleryModeFor(tool)) },
         )
         projectsScreen(
             onOpenProject = { projectId -> navController.navigateToEditor(projectId) },
@@ -91,9 +94,9 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
         licencesScreen(onBack = { navController.popBackStack() })
         galleryScreen(
             onClose = { navController.popBackStack() },
-            onOpenEditor = { projectId, skipped ->
+            onOpenEditor = { projectId, skipped, mode ->
                 // Back from the new project goes where the gallery was opened from, not to the gallery.
-                navController.navigateToEditor(projectId, skipped) { popUpTo<GalleryRoute> { inclusive = true } }
+                navController.navigateToEditor(projectId, skipped, startToolFor(mode)) { popUpTo<GalleryRoute> { inclusive = true } }
             },
             onFinished = { skipped ->
                 navController.previousBackStackEntry?.savedStateHandle?.set(IMPORT_SKIPPED_RESULT, skipped)
@@ -109,6 +112,19 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             },
         )
     }
+}
+
+/** The gallery a Home quick tool picks its one video in. */
+internal fun galleryModeFor(tool: HomeQuickTool): GalleryMode = when (tool) {
+    HomeQuickTool.TRIM -> GalleryMode.QUICK_TRIM
+    HomeQuickTool.SPEED -> GalleryMode.QUICK_SPEED
+}
+
+/** How the editor opens a project the gallery made in [mode]: ready for the quick tool, or as usual. */
+internal fun startToolFor(mode: GalleryMode): EditorStartTool? = when (mode) {
+    GalleryMode.QUICK_TRIM -> EditorStartTool.TRIM
+    GalleryMode.QUICK_SPEED -> EditorStartTool.SPEED
+    else -> null
 }
 
 /**

@@ -5,6 +5,8 @@
     <string name="gallery_title_add">Tambah media</string>
     <string name="gallery_title_relink_video">Ganti video yang hilang</string>
     <string name="gallery_title_relink_photo">Ganti foto yang hilang</string>
+    <string name="gallery_title_quick_trim">Potong video</string>
+    <string name="gallery_title_quick_speed">Tukar kelajuan video</string>
 
     <string name="gallery_tab_video">Video</string>
     <string name="gallery_tab_photo">Foto</string>
@@ -38,6 +40,7 @@
     <string name="gallery_action_create">Cipta</string>
     <string name="gallery_action_add">Tambah</string>
     <string name="gallery_action_replace">Ganti</string>
+    <string name="gallery_action_open">Buka</string>
 
     <string name="gallery_progress_reading">Membaca %1$d daripada %2$d</string>
     <string name="gallery_progress_creating">Mencipta projek…</string>

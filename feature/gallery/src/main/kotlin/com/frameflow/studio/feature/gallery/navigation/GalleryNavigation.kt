@@ -26,12 +26,12 @@ fun NavController.navigateToGallery(mode: GalleryMode, projectId: String? = null
 }
 
 /**
- * [onOpenEditor] gets a new project and how many picked items could not be read;
- * [onFinished] how many could not be read when adding or relinking.
+ * [onOpenEditor] gets a new project, how many picked items could not be read and the mode that
+ * made it; [onFinished] how many could not be read when adding or relinking.
  */
 fun NavGraphBuilder.galleryScreen(
     onClose: () -> Unit,
-    onOpenEditor: (projectId: String, skipped: Int) -> Unit,
+    onOpenEditor: (projectId: String, skipped: Int, mode: GalleryMode) -> Unit,
     onFinished: (skipped: Int) -> Unit,
 ) {
     composable<GalleryRoute> { entry ->
@@ -39,6 +39,6 @@ fun NavGraphBuilder.galleryScreen(
         val viewModel = hiltViewModel<GalleryViewModel, GalleryViewModel.Factory>(
             creationCallback = { factory -> factory.create(route) },
         )
-        GalleryScreen(viewModel, onClose, onOpenEditor, onFinished)
+        GalleryScreen(viewModel, onClose, { projectId, skipped -> onOpenEditor(projectId, skipped, route.mode) }, onFinished)
     }
 }

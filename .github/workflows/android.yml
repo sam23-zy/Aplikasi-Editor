@@ -86,10 +86,9 @@ jobs:
             --title "FRAMEFLOW Studio ${VERSION_NAME} · build ${RUN_NUMBER}" \
             --notes-file release-notes.md
 
-      # GitHub lists releases by tag name, not by date, so preview-build-10
-      # sorts below preview-build-9. The newest build is therefore also
-      # published under the fixed tag preview-latest, which sorts first and
-      # whose link never changes.
+      # GitHub does not always list the newest release first (preview-build-10
+      # is listed below preview-build-2), so the newest build is also published
+      # under the fixed tag preview-latest, whose link never changes.
       - name: Publish as the newest preview
         if: github.event_name != 'pull_request'
         env:

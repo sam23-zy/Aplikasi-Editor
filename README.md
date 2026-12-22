@@ -10,9 +10,9 @@ Every push builds the app and publishes the APK, as a plain `.apk` file, on the
 [Releases page](https://github.com/sam23-zy/Aplikasi-Editor/releases):
 
 - **[preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest)**
-  always holds the newest build and is listed first.
-- Every build is also kept as `preview-build-<n>` (the newest 30). GitHub lists these by tag name,
-  so build 10 appears below build 9: go by the build number in the title.
+  always holds the newest build, at a link that never changes.
+- Every build is also kept as `preview-build-<n>` (the newest 30). GitHub does not always list
+  them in order, so go by the build number in the title.
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
@@ -31,7 +31,7 @@ Di telefon Android (8.0 ke atas), buka keluaran
 sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, benarkan pemasangan
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Build lama disimpan sebagai `preview-build-<n>`; GitHub
-menyusunnya mengikut nama tag, jadi rujuk nombor build pada tajuknya.
+tidak selalu menyusunnya mengikut urutan, jadi rujuk nombor build pada tajuknya.
 
 ## What Phase 1 contains
 

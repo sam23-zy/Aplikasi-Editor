@@ -54,7 +54,8 @@ fun NavController.navigateToEditor(
  * [onAddMedia] opens the gallery to add to the project; [onRelink] to replace an offline
  * photo or video with media of the same [MediaKind]; [onExport] opens the project's Export
  * screen; [onPickMusic] opens the music picker to add sound, or to replace missing sound
- * [relinkAssetId], answering with [AUDIO_PICK_RESULT].
+ * [relinkAssetId], answering with [AUDIO_PICK_RESULT]; [onAddOverlay] opens the gallery for one
+ * photo or video to put over the picture at `atUs`, answering with [IMPORT_SKIPPED_RESULT].
  */
 fun NavGraphBuilder.editorScreen(
     onBack: () -> Unit,
@@ -63,6 +64,7 @@ fun NavGraphBuilder.editorScreen(
     onAddLayers: (projectId: String) -> Unit,
     onExport: (projectId: String) -> Unit,
     onPickMusic: (projectId: String, relinkAssetId: String?) -> Unit,
+    onAddOverlay: (projectId: String, atUs: Long) -> Unit,
 ) {
     composable<EditorRoute> { entry ->
         val route = entry.toRoute<EditorRoute>()
@@ -93,6 +95,7 @@ fun NavGraphBuilder.editorScreen(
             onAddLayers = { onAddLayers(route.projectId) },
             onExport = { onExport(route.projectId) },
             onPickMusic = { onPickMusic(route.projectId, it) },
+            onAddOverlay = { atUs -> onAddOverlay(route.projectId, atUs) },
         )
     }
 }

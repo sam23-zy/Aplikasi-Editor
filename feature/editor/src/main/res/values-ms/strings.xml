@@ -73,6 +73,7 @@
     <string name="editor_tool_delete">Padam</string>
     <string name="editor_tool_duration">Tempoh</string>
     <string name="editor_tool_ratio">Nisbah</string>
+    <string name="editor_tool_overlay">Tindanan</string>
     <string name="editor_tool_info">Maklumat</string>
     <string name="editor_compare">Banding</string>
     <string name="editor_compare_original">Asal</string>

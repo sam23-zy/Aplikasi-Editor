@@ -156,3 +156,14 @@ first_page
 last_page
 keyboard_double_arrow_left
 keyboard_double_arrow_right
+
+# Overlays, keyframes, keying, effects, freeze, reverse and photo tools (Phase 4 Part B)
+# (opacity, background_replace, colorize and vignette came with Phase 3)
+picture_in_picture
+diamond fill
+transform
+star_shine
+ac_unit
+fast_rewind
+border_outer
+view_in_ar

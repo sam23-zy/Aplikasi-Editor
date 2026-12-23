@@ -105,7 +105,7 @@ class ToolPanelsTest {
         assertEquals(listOf("relink", "delete"), tools())
 
         state = nothingSelected
-        assertEquals(listOf("split", "add", "audio", "text", "captions", "ratio"), tools())
+        assertEquals(listOf("split", "add", "overlay", "audio", "text", "captions", "ratio"), tools())
     }
 
     @Test
@@ -196,12 +196,13 @@ class ToolPanelsTest {
 
         state = nothingSelected
         compose.onNodeWithTag("tool_add").performClick()
-        compose.onNodeWithTag("tool_ratio").performClick()
+        compose.onNodeWithTag("tool_overlay").performScrollTo().performClick()
+        compose.onNodeWithTag("tool_ratio").performScrollTo().performClick()
 
         assertEquals(
             listOf(
                 "split", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "duplicate:c1", "remove:c1",
-                "relink:a4:VIDEO", "add", "tool:RATIO",
+                "relink:a4:VIDEO", "add", "addOverlay", "tool:RATIO",
             ),
             calls,
         )

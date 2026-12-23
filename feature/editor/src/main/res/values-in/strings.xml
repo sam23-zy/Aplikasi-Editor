@@ -73,6 +73,7 @@
     <string name="editor_tool_delete">Hapus</string>
     <string name="editor_tool_duration">Durasi</string>
     <string name="editor_tool_ratio">Rasio</string>
+    <string name="editor_tool_overlay">Lapisan</string>
     <string name="editor_tool_info">Info</string>
     <string name="editor_compare">Bandingkan</string>
     <string name="editor_compare_original">Asli</string>

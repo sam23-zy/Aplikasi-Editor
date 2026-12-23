@@ -110,6 +110,7 @@ internal fun EditorScreen(
     onAddLayers: () -> Unit,
     onExport: () -> Unit,
     onPickMusic: (relinkAssetId: String?) -> Unit,
+    onAddOverlay: (atUs: Long) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
@@ -125,6 +126,7 @@ internal fun EditorScreen(
         onStopOrDispose { viewModel.onStop() }
     }
 
+    val addOverlay by rememberUpdatedState(onAddOverlay)
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.effects.collect { effect ->
@@ -141,6 +143,7 @@ internal fun EditorScreen(
                             if (result == SnackbarResult.ActionPerformed) viewModel.undo()
                         }
                         is EditorEffect.ShowMessage -> snackbar.showSnackbar(effect.message.text(resources))
+                        is EditorEffect.AddOverlay -> addOverlay(effect.atUs)
                     }
                 }
             }
@@ -279,6 +282,9 @@ internal interface EditorActions {
     fun redo()
     fun setTimelineZoom(dpPerSecond: Float)
     fun addMedia()
+
+    /** Asks the gallery for a photo or video to put over the picture at the playhead. */
+    fun addOverlay()
     fun relink(assetId: String, kind: MediaKind)
     fun openHistory()
     fun restoreVersion(fileName: String)
@@ -431,6 +437,8 @@ private class ViewModelActions(
     override fun redo() = viewModel.redo()
     override fun setTimelineZoom(dpPerSecond: Float) = viewModel.setTimelineZoom(dpPerSecond)
     override fun addMedia() = onAddMedia()
+
+    override fun addOverlay() = viewModel.addOverlay()
     // Missing sound is found again in the music picker; pictures in the gallery.
     override fun relink(assetId: String, kind: MediaKind) = if (kind == MediaKind.AUDIO) onPickMusic(assetId) else onRelink(assetId, kind)
     override fun openHistory() = viewModel.loadHistory()

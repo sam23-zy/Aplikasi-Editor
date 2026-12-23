@@ -8,6 +8,7 @@
     <string name="gallery_title_quick_trim">Potong video</string>
     <string name="gallery_title_quick_speed">Tukar kelajuan video</string>
     <string name="gallery_title_add_layers">Tambah imej sebagai lapisan</string>
+    <string name="gallery_title_add_overlay">Tambah tindanan</string>
     <string name="gallery_title_compress">Mampatkan video</string>
 
     <string name="gallery_tab_video">Video</string>
@@ -57,6 +58,7 @@
     <string name="gallery_message_cannot_use">Fail ini tidak boleh menggantikan fail yang hilang. Pilih yang lain.</string>
     <string name="gallery_message_project_unavailable">Projek ini tidak dapat dibuka sekarang.</string>
     <string name="gallery_message_import_failed">Projek tidak dapat disimpan. Kosongkan sedikit ruang dan cuba lagi.</string>
+    <string name="gallery_message_no_room_overlay">Tiada ruang untuk tindanan lain pada masa ini</string>
 
     <string name="gallery_preview_select">Pilih</string>
     <string name="gallery_preview_selected">Dipilih · %d</string>

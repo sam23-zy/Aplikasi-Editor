@@ -313,6 +313,9 @@ sealed interface EditorEffect {
     data class ClipRemoved(val clipId: String) : EditorEffect
 
     data class ShowMessage(val message: EditorMessage) : EditorEffect
+
+    /** Open the gallery for one photo or video to put over the picture at [atUs]. */
+    data class AddOverlay(val atUs: Long) : EditorEffect
 }
 
 sealed interface EditorMessage {
@@ -438,6 +441,9 @@ class EditorViewModel @AssistedInject constructor(
 
     /** The layers there were as the gallery opened to add more; kept only until it returns. */
     private var layersBeforeAdding: Set<String>? = null
+
+    /** The overlays there were as the gallery opened to add one; kept only until it returns. */
+    private var overlaysBeforeAdding: Set<String>? = null
 
     /** What the project's cover shows: the photo as it was opened, then as last rendered. */
     private var coverSpec: PhotoSpec? = null
@@ -1233,11 +1239,29 @@ class EditorViewModel @AssistedInject constructor(
     /** Media was added from the gallery; [skipped] items could not be. */
     fun onMediaAdded(skipped: Int) {
         if (skipped > 0) _effects.trySend(EditorEffect.ShowMessage(EditorMessage.ItemsSkipped(skipped)))
+        // An overlay just added comes back picked, ready for its tools.
+        overlaysBeforeAdding?.let { before ->
+            overlaysBeforeAdding = null
+            val added = session?.document?.value?.overlayIds()?.lastOrNull { it !in before }
+            if (added != null) selectClip(added)
+        }
         // Layers just added come back picked, ready to be moved: the top new one, the last added.
         val before = layersBeforeAdding ?: return
         layersBeforeAdding = null
         val added = session?.document?.value?.photo?.layers?.lastOrNull { it.id !in before } ?: return
         selectedLayer.value = added.id
+    }
+
+    /**
+     * Opens the gallery for one photo or video to go over the picture at the playhead; the overlay
+     * it adds comes back selected.
+     */
+    fun addOverlay() {
+        if (take != null) return
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.VIDEO) return
+        overlaysBeforeAdding = document.overlayIds().toHashSet()
+        _effects.trySend(EditorEffect.AddOverlay(document.editorState.playheadUs))
     }
 
     /** The gallery is opening for layers: the ones it adds will be those not here now. */
@@ -2149,3 +2173,7 @@ private fun MediaAsset.toPhotoUi(offline: Boolean) = PhotoUi(
     dateTakenMillis = dateTakenMillis,
     offline = offline,
 )
+
+/** The ids of the clips on the overlay lanes, lane by lane. */
+private fun ProjectDocument.overlayIds(): List<String> =
+    timeline.tracks.filter { it.kind == TrackKind.OVERLAY }.flatMap { track -> track.clips.map { it.id } }

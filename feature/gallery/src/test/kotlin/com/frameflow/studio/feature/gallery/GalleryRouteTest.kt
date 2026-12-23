@@ -39,4 +39,20 @@ class GalleryRouteTest {
 
         compose.onNodeWithText("RELINK_IMAGE/p1/a1").assertExists()
     }
+
+    @Test
+    fun atUsSurvivesNavigation() {
+        compose.setContent {
+            val navController = rememberNavController()
+            NavHost(navController, startDestination = Start) {
+                composable<Start> { LaunchedEffect(Unit) { navController.navigateToGallery(GalleryMode.ADD_OVERLAY, "p1", atUs = 1_500_000) } }
+                composable<GalleryRoute> { entry ->
+                    val route = entry.toRoute<GalleryRoute>()
+                    Text("${route.mode}/${route.projectId}/${route.atUs}")
+                }
+            }
+        }
+
+        compose.onNodeWithText("ADD_OVERLAY/p1/1500000").assertExists()
+    }
 }

@@ -13,6 +13,7 @@ import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.addImageLayers
+import com.frameflow.studio.core.model.addOverlay
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.relinkAsset
 import java.io.IOException
@@ -31,6 +32,17 @@ data class ImportItem(val uri: String, val hint: DeviceMedia? = null)
 
 /** What an import did. [projectId] is null when no project was created because nothing could be read. */
 data class ImportResult(val projectId: String?, val imported: Int, val skipped: Int)
+
+/** What adding an overlay did. */
+enum class OverlayAdd {
+    ADDED,
+
+    /** The pick could not be read, or is not a photo or video. */
+    UNREADABLE,
+
+    /** Every overlay lane is taken at that time. */
+    NO_ROOM,
+}
 
 /**
  * Brings picked media into projects. Each item is probed; items that cannot be read are
@@ -103,6 +115,19 @@ class ImportMediaUseCase @Inject constructor(
             }
         }
         return ImportResult(session.projectId, imported = added, skipped = items.size - added)
+    }
+
+    /**
+     * Probes [item] and adds it as an overlay at [atUs] in the project open in [session]: centred at
+     * half size, on the first overlay lane with room. Media already in the project keeps its asset.
+     */
+    suspend fun addOverlay(session: ProjectSession, item: ImportItem, atUs: Long): OverlayAdd {
+        val asset = probe.probe(item.uri, item.hint).getOrNull()?.takeIf { it.isVisual } ?: return OverlayAdd.UNREADABLE
+        var added = false
+        session.edit { document ->
+            document.addOverlay(asset, atUs, ids.newId(), ids::newId, clock.nowMillis()).also { edited -> added = edited !== document }
+        }
+        return if (added) OverlayAdd.ADDED else OverlayAdd.NO_ROOM
     }
 
     /** Points [assetId] at the media in [item]; rejected when it cannot be read or is a different kind. */

@@ -74,6 +74,7 @@
     <string name="editor_tool_delete">Delete</string>
     <string name="editor_tool_duration">Duration</string>
     <string name="editor_tool_ratio">Ratio</string>
+    <string name="editor_tool_overlay">Overlay</string>
     <string name="editor_tool_info">Info</string>
     <string name="editor_compare">Compare</string>
     <string name="editor_compare_original">Original</string>

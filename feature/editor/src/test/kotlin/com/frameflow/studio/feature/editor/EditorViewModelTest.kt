@@ -41,6 +41,7 @@ import com.frameflow.studio.core.model.TrimRange
 import com.frameflow.studio.core.model.addAudio
 import com.frameflow.studio.core.model.addCaption
 import com.frameflow.studio.core.model.addImageLayers
+import com.frameflow.studio.core.model.addOverlay
 import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.placeClip
@@ -81,6 +82,48 @@ class EditorViewModelTest : EditorTestRig() {
 
         viewModel.onStop()
         assertEquals(4_000_000L, repository.stored("p1")!!.editorState.playheadUs)
+    }
+
+    @Test
+    fun overlayTool_opensTheGalleryAtThePlayhead() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 4_000_000)))
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.addOverlay()
+
+            assertEquals(EditorEffect.AddOverlay(4_000_000), awaitItem())
+        }
+    }
+
+    @Test
+    fun anOverlayAddedFromTheGalleryArrivesSelected() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+        var next = 0
+
+        viewModel.addOverlay()
+        repository.activeSession("p1")!!.edit {
+            it.addOverlay(video(9, seconds = 2), atUs = 1_000_000, newId = "o1", newTrackId = { "t${++next}" }, nowMillis = 2)
+        }
+        viewModel.onMediaAdded(skipped = 0)
+
+        assertEquals("o1", viewModel.uiState.value.selectedClipId)
+        // Back from adding media to the main track: no overlay was asked for, so the pick stays.
+        viewModel.selectClip("c1")
+        viewModel.onMediaAdded(skipped = 0)
+        assertEquals("c1", viewModel.uiState.value.selectedClipId)
+    }
+
+    @Test
+    fun aGalleryThatAddedNoOverlayKeepsTheSelection() = runTest {
+        repository.put(threeClips(EditorState(selectedClipId = "c2")))
+        val viewModel = viewModel()
+
+        viewModel.addOverlay()
+        viewModel.onMediaAdded(skipped = 0)
+
+        assertEquals("c2", viewModel.uiState.value.selectedClipId)
     }
 
     @Test

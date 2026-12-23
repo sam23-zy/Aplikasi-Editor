@@ -52,6 +52,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     DELETE("delete", FfIcons.Delete, R.string.editor_tool_delete),
     RELINK("relink", FfIcons.Link, R.string.editor_relink),
     ADD("add", FfIcons.Add, R.string.editor_add_media),
+    OVERLAY("overlay", FfIcons.Overlay, R.string.editor_tool_overlay),
     AUDIO("audio", FfIcons.Music, R.string.editor_tool_audio),
     TEXT("text", FfIcons.Text, R.string.editor_tool_text),
     CAPTIONS("captions", FfIcons.Subtitles, R.string.editor_tool_captions),
@@ -65,8 +66,8 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
 /**
  * The tools for what is selected: a main clip's ([toolsFor] of it), a sound's on a sound lane, a
  * title's, a caption cue's, or, with nothing selected (or an item that has no tools here yet),
- * Split for the clip under the playhead and ways to add media, sound, a title, captions and a
- * frame shape.
+ * Split for the clip under the playhead and ways to add media, an overlay, sound, a title,
+ * captions and a frame shape.
  */
 internal fun toolsFor(selection: Selection?): List<Tool> = when (selection) {
     is Selection.MainClip -> toolsFor(selection.clip)
@@ -76,7 +77,7 @@ internal fun toolsFor(selection: Selection?): List<Tool> = when (selection) {
     else -> NOTHING_SELECTED
 }
 
-private val NOTHING_SELECTED = listOf(Tool.SPLIT, Tool.ADD, Tool.AUDIO, Tool.TEXT, Tool.CAPTIONS, Tool.RATIO)
+private val NOTHING_SELECTED = listOf(Tool.SPLIT, Tool.ADD, Tool.OVERLAY, Tool.AUDIO, Tool.TEXT, Tool.CAPTIONS, Tool.RATIO)
 
 /** A title's: its words, font, style and animation each open the Text panel at that tab. */
 private val TITLE_TOOLS = listOf(Tool.TEXT_EDIT, Tool.FONT, Tool.STYLE, Tool.ANIMATION, Tool.SPLIT, Tool.DUPLICATE, Tool.DELETE)
@@ -245,6 +246,7 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.EXTRACT_AUDIO -> clip?.let { actions.extractAudio(it.id) }
         Tool.RATIO -> actions.openTool(EditorTool.RATIO)
         Tool.ADD -> actions.addMedia()
+        Tool.OVERLAY -> actions.addOverlay()
         Tool.AUDIO -> actions.openTool(EditorTool.AUDIO)
         Tool.TEXT -> actions.addText()
         Tool.CAPTIONS -> actions.openTool(EditorTool.CAPTIONS)

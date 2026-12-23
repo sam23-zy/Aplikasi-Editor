@@ -1,11 +1,13 @@
 package com.frameflow.studio.feature.gallery
 
 import app.cash.turbine.test
+import com.frameflow.studio.core.data.importing.ImportItem
 import com.frameflow.studio.core.data.importing.ImportMediaUseCase
 import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.testing.FakeMediaProbe
 import com.frameflow.studio.core.testing.FakeMediaStoreSource
 import com.frameflow.studio.core.testing.FakeProjectRepository
@@ -44,7 +46,8 @@ class GalleryViewModelTest {
         mode: GalleryMode = GalleryMode.NEW_VIDEO_PROJECT,
         projectId: String? = null,
         assetId: String? = null,
-    ) = GalleryViewModel(GalleryRoute(mode, projectId, assetId), source, importer, repository, settings)
+        atUs: Long? = null,
+    ) = GalleryViewModel(GalleryRoute(mode, projectId, assetId, atUs), source, importer, repository, settings)
 
     private fun library(vararg media: DeviceMedia) {
         source.media.value = media.toList()
@@ -273,6 +276,50 @@ class GalleryViewModelTest {
         val document = session.document.value
         assertEquals(listOf(logo.uri, sticker.uri), document.photo.layers.map { layer -> document.asset(layer.assetId)!!.uri })
         assertTrue(document.timeline.clips.size <= 1, "layers are not clips")
+    }
+
+    @Test
+    fun overlayMode_addsThePickAtTheRoutesTime() = runTest {
+        val main = probe.probe("content://main", deviceMedia(90)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.VIDEO, listOf(main), settings.settings.value)
+        val session = repository.openSession(projectId, backgroundScope)
+        val logo = deviceMedia(1, MediaKind.IMAGE)
+        library(logo, deviceMedia(2))
+        assertEquals(setOf(MediaKind.VIDEO, MediaKind.IMAGE), GalleryMode.ADD_OVERLAY.kinds)
+        assertEquals(1, GalleryMode.ADD_OVERLAY.maxSelection)
+        val viewModel = viewModel(GalleryMode.ADD_OVERLAY, projectId = projectId, atUs = 1_000_000)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(logo)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Finished(skipped = 0), awaitItem())
+        }
+        val document = session.document.value
+        val overlay = document.timeline.tracks.single { it.kind == TrackKind.OVERLAY }.clips.single()
+        assertEquals(logo.uri, document.asset(overlay.assetId)?.uri)
+        assertEquals(1_000_000L, overlay.startUs)
+    }
+
+    @Test
+    fun overlayMode_saysWhenThereIsNoRoom() = runTest {
+        val main = probe.probe("content://main", deviceMedia(90)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.VIDEO, listOf(main), settings.settings.value)
+        val session = repository.openSession(projectId, backgroundScope)
+        val logo = deviceMedia(1, MediaKind.IMAGE)
+        repeat(3) { importer.addOverlay(session, ImportItem(logo.uri, logo), atUs = 0) }
+        library(logo)
+        val viewModel = viewModel(GalleryMode.ADD_OVERLAY, projectId = projectId, atUs = 500_000)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(logo)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.NoRoomForOverlay), awaitItem())
+        }
+        assertEquals(3, session.document.value.timeline.tracks.count { it.kind == TrackKind.OVERLAY })
     }
 
     @Test

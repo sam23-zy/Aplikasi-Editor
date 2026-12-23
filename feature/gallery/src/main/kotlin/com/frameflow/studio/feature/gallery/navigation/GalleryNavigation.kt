@@ -12,17 +12,18 @@ import kotlinx.serialization.Serializable
 
 /**
  * The gallery. [projectId] names the project to add to or relink in; [assetId] the asset a
- * relink replaces.
+ * relink replaces; [atUs] where on the timeline an overlay goes.
  */
 @Serializable
 data class GalleryRoute(
     val mode: GalleryMode,
     val projectId: String? = null,
     val assetId: String? = null,
+    val atUs: Long? = null,
 )
 
-fun NavController.navigateToGallery(mode: GalleryMode, projectId: String? = null, assetId: String? = null) {
-    navigate(GalleryRoute(mode, projectId, assetId))
+fun NavController.navigateToGallery(mode: GalleryMode, projectId: String? = null, assetId: String? = null, atUs: Long? = null) {
+    navigate(GalleryRoute(mode, projectId, assetId, atUs))
 }
 
 /**

@@ -23,6 +23,7 @@ import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.VideoCodec
 import java.io.IOException
 import kotlin.test.assertEquals
@@ -242,6 +243,56 @@ class ImportMediaUseCaseTest {
         assertEquals(0, result.imported)
         assertEquals(1, result.skipped)
         assertEquals(before.assets, session.document.value.assets)
+    }
+
+    @Test
+    fun addOverlay_putsItAtTheGivenTime() = runTest {
+        val (useCase, repository) = setUp()
+        probe.succeeds("u1", testVideo("a1", durationUs = 10_000_000))
+        val projectId = assertNotNull(useCase.createProject(ProjectType.VIDEO, items("u1")).projectId)
+        val session = repository.openSession(projectId, backgroundScope)
+        probe.succeeds("logo", testImage("p1"))
+
+        val result = useCase.addOverlay(session, ImportItem("logo"), atUs = 2_000_000)
+
+        assertEquals(OverlayAdd.ADDED, result)
+        val document = session.document.value
+        val overlay = document.timeline.tracks.single { it.kind == TrackKind.OVERLAY }.clips.single()
+        assertEquals("p1", overlay.assetId)
+        assertEquals(2_000_000L, overlay.startUs)
+        assertEquals(listOf("a1", "p1"), document.assets.map { it.id })
+    }
+
+    @Test
+    fun addOverlay_reportsUnreadableMedia() = runTest {
+        val (useCase, repository) = setUp()
+        probe.succeeds("u1", testVideo("a1", durationUs = 10_000_000))
+        val projectId = assertNotNull(useCase.createProject(ProjectType.VIDEO, items("u1")).projectId)
+        val session = repository.openSession(projectId, backgroundScope)
+        val before = session.document.value
+        probe.fails("broken")
+
+        val result = useCase.addOverlay(session, ImportItem("broken"), atUs = 0)
+
+        assertEquals(OverlayAdd.UNREADABLE, result)
+        assertEquals(before.timeline, session.document.value.timeline)
+        assertEquals(before.assets, session.document.value.assets)
+    }
+
+    @Test
+    fun addOverlay_reportsNoRoom() = runTest {
+        val (useCase, repository) = setUp()
+        probe.succeeds("u1", testVideo("a1", durationUs = 10_000_000))
+        val projectId = assertNotNull(useCase.createProject(ProjectType.VIDEO, items("u1")).projectId)
+        val session = repository.openSession(projectId, backgroundScope)
+        probe.succeeds("logo", testImage("p1"))
+        repeat(3) { assertEquals(OverlayAdd.ADDED, useCase.addOverlay(session, ImportItem("logo"), atUs = 0)) }
+        val before = session.document.value
+
+        val result = useCase.addOverlay(session, ImportItem("logo"), atUs = 1_000_000)
+
+        assertEquals(OverlayAdd.NO_ROOM, result)
+        assertEquals(before.timeline, session.document.value.timeline)
     }
 
     private fun items(vararg uris: String) = uris.map { ImportItem(it) }

@@ -23,6 +23,9 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
 
     /** Home's Compress: one video, handed back as it is; nothing is imported and no project is made. */
     COMPRESS(setOf(MediaKind.VIDEO), 1),
+
+    /** One photo or video to put over the picture at the route's time, on an overlay lane. */
+    ADD_OVERLAY(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 1),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

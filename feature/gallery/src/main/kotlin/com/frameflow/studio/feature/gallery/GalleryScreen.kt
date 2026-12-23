@@ -430,20 +430,21 @@ private fun GalleryMode.titleRes(): Int = when (this) {
     GalleryMode.QUICK_SPEED -> R.string.gallery_title_quick_speed
     GalleryMode.ADD_LAYERS -> R.string.gallery_title_add_layers
     GalleryMode.COMPRESS -> R.string.gallery_title_compress
+    GalleryMode.ADD_OVERLAY -> R.string.gallery_title_add_overlay
 }
 
 @StringRes
 internal fun GalleryMode.actionRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT -> R.string.gallery_action_create
     GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.COMPRESS -> R.string.gallery_action_open
-    GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS -> R.string.gallery_action_add
+    GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_action_add
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> R.string.gallery_action_replace
 }
 
 @StringRes
 private fun GalleryMode.finishingRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED -> R.string.gallery_progress_creating
-    GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS -> R.string.gallery_progress_adding
+    GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_progress_adding
     // Compress takes the video as it is, at once.
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.COMPRESS -> R.string.gallery_progress_checking
 }
@@ -461,4 +462,5 @@ private fun GalleryMessage.text(resources: Resources): String = when (this) {
     GalleryMessage.CannotUse -> resources.getString(R.string.gallery_message_cannot_use)
     GalleryMessage.ProjectUnavailable -> resources.getString(R.string.gallery_message_project_unavailable)
     GalleryMessage.ImportFailed -> resources.getString(R.string.gallery_message_import_failed)
+    GalleryMessage.NoRoomForOverlay -> resources.getString(R.string.gallery_message_no_room_overlay)
 }

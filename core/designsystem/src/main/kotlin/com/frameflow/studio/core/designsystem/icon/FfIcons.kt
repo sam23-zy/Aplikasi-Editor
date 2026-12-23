@@ -175,6 +175,20 @@ object FfIcons {
     val Sharpness = FfIcon(R.drawable.ff_ic_details)
     val Vignette = FfIcon(R.drawable.ff_ic_vignette)
 
+    // Overlays, keyframes, keying, effects, freeze, reverse and photo tools
+    val Overlay = FfIcon(R.drawable.ff_ic_picture_in_picture)
+    val Keyframe = FfIcon(R.drawable.ff_ic_diamond)
+    val KeyframeSet = FfIcon(R.drawable.ff_ic_diamond_filled)
+    val Transform = FfIcon(R.drawable.ff_ic_transform)
+    val ChromaKey = FfIcon(R.drawable.ff_ic_background_replace)
+    val PickColour = FfIcon(R.drawable.ff_ic_colorize)
+    val Mask = FfIcon(R.drawable.ff_ic_vignette)
+    val Effects = FfIcon(R.drawable.ff_ic_star_shine)
+    val Freeze = FfIcon(R.drawable.ff_ic_ac_unit)
+    val Reverse = FfIcon(R.drawable.ff_ic_fast_rewind)
+    val Border = FfIcon(R.drawable.ff_ic_border_outer)
+    val Perspective = FfIcon(R.drawable.ff_ic_view_in_ar)
+
     // Settings
     val Appearance = FfIcon(R.drawable.ff_ic_palette)
     val Language = FfIcon(R.drawable.ff_ic_language)

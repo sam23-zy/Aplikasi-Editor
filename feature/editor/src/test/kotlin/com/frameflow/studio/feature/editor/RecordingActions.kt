@@ -49,6 +49,7 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun redo() { calls += "redo" }
     override fun setTimelineZoom(dpPerSecond: Float) { calls += "zoom" }
     override fun addMedia() { calls += "add" }
+    override fun addOverlay() { calls += "addOverlay" }
     override fun relink(assetId: String, kind: MediaKind) { calls += "relink:$assetId:$kind" }
     override fun openHistory() { calls += "history" }
     override fun restoreVersion(fileName: String) { calls += "restore:$fileName" }

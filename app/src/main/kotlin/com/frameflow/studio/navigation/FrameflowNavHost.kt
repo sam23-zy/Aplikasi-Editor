@@ -131,6 +131,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onAddLayers = { projectId -> navController.navigateToGallery(GalleryMode.ADD_LAYERS, projectId) },
             onExport = { projectId -> navController.navigateToExport(projectId) },
             onPickMusic = { projectId, relinkAssetId -> navController.navigateToMusic(projectId, relinkAssetId) },
+            onAddOverlay = { projectId, atUs -> navController.navigateToGallery(GalleryMode.ADD_OVERLAY, projectId, atUs = atUs) },
         )
         exportScreen(onBack = { navController.popBackStack() })
         compressScreen(onBack = { navController.popBackStack() })

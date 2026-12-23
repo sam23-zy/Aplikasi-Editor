@@ -8,6 +8,7 @@
     <string name="gallery_title_quick_trim">Trim a video</string>
     <string name="gallery_title_quick_speed">Change a video\'s speed</string>
     <string name="gallery_title_add_layers">Add images as layers</string>
+    <string name="gallery_title_add_overlay">Add overlay</string>
     <string name="gallery_title_compress">Compress a video</string>
 
     <string name="gallery_tab_video">Video</string>
@@ -60,6 +61,7 @@
     <string name="gallery_message_cannot_use">This file can\'t replace the missing one. Choose another.</string>
     <string name="gallery_message_project_unavailable">This project can\'t be opened right now.</string>
     <string name="gallery_message_import_failed">Couldn\'t save the project. Free up some space and try again.</string>
+    <string name="gallery_message_no_room_overlay">No room for another overlay at this time</string>
 
     <string name="gallery_preview_select">Select</string>
     <string name="gallery_preview_selected">Selected · %d</string>

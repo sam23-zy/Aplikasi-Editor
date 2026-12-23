@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.frameflow.studio.core.data.importing.ImportItem
 import com.frameflow.studio.core.data.importing.ImportMediaUseCase
+import com.frameflow.studio.core.data.importing.OverlayAdd
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
@@ -97,6 +98,9 @@ sealed interface GalleryMessage {
 
     /** Saving the project failed, e.g. the device is out of space. */
     data object ImportFailed : GalleryMessage
+
+    /** Every overlay lane is taken at the time the overlay was to go. */
+    data object NoRoomForOverlay : GalleryMessage
 }
 
 @HiltViewModel(assistedFactory = GalleryViewModel.Factory::class)
@@ -293,6 +297,13 @@ class GalleryViewModel @AssistedInject constructor(
                 }
             }
             GalleryMode.COMPRESS -> GalleryEffect.Picked(items.first().uri)
+            GalleryMode.ADD_OVERLAY -> withProjectSession { session ->
+                when (importer.addOverlay(session, items.first(), route.atUs ?: 0L)) {
+                    OverlayAdd.ADDED -> GalleryEffect.Finished(skipped = 0)
+                    OverlayAdd.UNREADABLE -> GalleryEffect.ShowMessage(GalleryMessage.NothingImported)
+                    OverlayAdd.NO_ROOM -> GalleryEffect.ShowMessage(GalleryMessage.NoRoomForOverlay)
+                }
+            }
             GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> withProjectSession { session ->
                 val assetId = route.assetId ?: return@withProjectSession GalleryEffect.ShowMessage(GalleryMessage.ProjectUnavailable)
                 val result = importer.relink(session, assetId, items.first())

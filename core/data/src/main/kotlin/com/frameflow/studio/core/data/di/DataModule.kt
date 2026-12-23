@@ -8,6 +8,9 @@ import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.data.files.ContentResolverDocumentStreams
 import com.frameflow.studio.core.data.files.DocumentStreams
+import com.frameflow.studio.core.data.fonts.DefaultFontLibrary
+import com.frameflow.studio.core.data.fonts.FontLibrary
+import com.frameflow.studio.core.data.fonts.FontsDir
 import com.frameflow.studio.core.data.looks.DefaultLookLibrary
 import com.frameflow.studio.core.data.looks.LookLibrary
 import com.frameflow.studio.core.data.looks.LooksDir
@@ -20,6 +23,7 @@ import com.frameflow.studio.core.data.storage.ProjectsDir
 import com.frameflow.studio.core.data.storage.TempDir
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.text.FontSource
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -53,6 +57,12 @@ internal interface DataBindingsModule {
 
     @Binds
     fun lutSource(impl: DefaultLookLibrary): LutSource
+
+    @Binds
+    fun fontLibrary(impl: DefaultFontLibrary): FontLibrary
+
+    @Binds
+    fun fontSource(impl: DefaultFontLibrary): FontSource
 }
 
 @Module
@@ -81,6 +91,10 @@ internal object DataProvidersModule {
     @Provides
     @LooksDir
     fun looksDir(@ApplicationContext context: Context): File = File(context.filesDir, "looks")
+
+    @Provides
+    @FontsDir
+    fun fontsDir(media: MediaDirectories): File = media.fonts
 
     @Provides
     fun clock(): Clock = Clock.System

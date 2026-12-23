@@ -1315,11 +1315,14 @@ class EditorViewModel @AssistedInject constructor(
 
     /**
      * Hands the player the project as it is now, starting from the playhead. The composition is
-     * built off the main thread (its looks may be read from files) and handed over on it.
+     * built off the main thread (its looks and fonts may be read from files) and handed over on it.
      */
     @OptIn(UnstableApi::class)
     private suspend fun load(player: PreviewPlayer, session: ProjectSession, playable: Playable) {
-        val composition = withContext(compute) { compositions.build(playable.plan, playable.canvas, route.projectId) }
+        val composition = withContext(compute) {
+            compositions.warm(playable.plan)
+            compositions.build(playable.plan, playable.canvas, route.projectId)
+        }
         // The playhead may have moved while it was built; what it renders has not, or this load would be cancelled.
         player.setComposition(composition, if (composition == null) 0 else session.document.value.editorState.playheadUs)
     }

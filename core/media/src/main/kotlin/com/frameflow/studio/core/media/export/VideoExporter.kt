@@ -14,6 +14,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.preview.CompositionFactory
+import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.model.ProjectDocument
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -44,7 +45,9 @@ class VideoExporter @Inject constructor(
     fun export(document: ProjectDocument, offlineAssetIds: Set<String>, settings: VideoExportSettings, output: File): Flow<Int> = callbackFlow {
         output.delete()
         val target = ExportRules.target(document.canvas.aspectRatio, settings)
-        val composition = factory.build(document, offlineAssetIds, target) ?: throw ExportFailure(ExportFailure.Reason.MEDIA_MISSING)
+        val plan = RenderPlanner.plan(document, offlineAssetIds)
+        factory.warm(plan)
+        val composition = factory.build(plan, document.canvas, document.id, target) ?: throw ExportFailure(ExportFailure.Reason.MEDIA_MISSING)
         var ended = false
         val transformer = Transformer.Builder(context)
             .setVideoMimeType(settings.codec.mimeType)

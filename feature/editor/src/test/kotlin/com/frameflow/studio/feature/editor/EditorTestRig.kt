@@ -10,6 +10,8 @@ import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.media.preview.CompositionFactory
+import com.frameflow.studio.core.media.text.SystemFonts
+import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.EditorState
@@ -110,7 +112,7 @@ abstract class EditorTestRig {
         tracker = sessions().tracker,
         access = access,
         locator = locator,
-        compositions = CompositionFactory(BuiltInLutSource(), locator),
+        compositions = CompositionFactory(BuiltInLutSource(), locator, TextRenderer(SystemFonts)),
         playerFactory = { FakePreviewPlayer().also(players::add) },
         compute = main.dispatcher,
         photoPreviews = { FakePhotoPreview().also(photoPreviews::add) },

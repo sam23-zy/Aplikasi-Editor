@@ -38,6 +38,8 @@ import com.frameflow.studio.core.media.color.BuiltInLutSource
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.preview.CompositionFactory
+import com.frameflow.studio.core.media.text.SystemFonts
+import com.frameflow.studio.core.media.text.TextRenderer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sqrt
@@ -62,7 +64,8 @@ internal object DeviceMedia {
     )
 
     /** The app's composition factory, with media the app owns found under this test's files. */
-    fun factory(context: Context): CompositionFactory = CompositionFactory(BuiltInLutSource(), MediaLocator(directories(context)))
+    fun factory(context: Context): CompositionFactory =
+        CompositionFactory(BuiltInLutSource(), MediaLocator(directories(context)), TextRenderer(SystemFonts))
 
     /** Where the app keeps the media it makes, as the app lays it out. */
     fun directories(context: Context): MediaDirectories = MediaDirectories(

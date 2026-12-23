@@ -8,6 +8,7 @@ import androidx.media3.common.SpeedParameters
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -32,6 +33,8 @@ import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.render.TransitionBlurEffect
 import com.frameflow.studio.core.media.render.VideoLayer
 import com.frameflow.studio.core.media.render.endUs
+import com.frameflow.studio.core.media.text.TextLaneOverlay
+import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaKind
@@ -56,13 +59,24 @@ import kotlin.math.roundToLong
  * place of gaps, because Media3's preview stops for good where a layer goes from video to a gap
  * or a photo, and starts a video trimmed into its file at its key frame ([LeadInDropEffect]); an
  * export has one input for each layer, with its gaps, and starts every clip exactly.
+ *
+ * Titles and captions are drawn over the finished picture by one [OverlayEffect]: a
+ * [TextLaneOverlay] for each text lane from the bottom one up, then the captions. Call [warm]
+ * first, so their fonts are loaded before drawing starts.
  */
 // SpeedParameters is marked experimental; its behaviour is pinned by the emulator export tests.
 @OptIn(UnstableApi::class, ExperimentalApi::class)
 class CompositionFactory @Inject constructor(
     private val lutSource: LutSource,
     private val locator: MediaLocator,
+    private val texts: TextRenderer,
 ) {
+
+    /** Loads the fonts [plan]'s titles and captions use, so drawing them never waits for a file. */
+    suspend fun warm(plan: RenderPlan) {
+        val fontIds = plan.texts.flatMap { lane -> lane.captions?.let { listOf(it.style.fontId) } ?: lane.items.map { it.style.fontId } }
+        texts.warm(fontIds.toSet())
+    }
 
     /**
      * The composition of [document] for [target]: media in [offlineAssetIds] leaves gaps of its
@@ -107,9 +121,14 @@ class CompositionFactory @Inject constructor(
             plan.audio.forEach { lane -> add(sequence(setOf(C.TRACK_TYPE_AUDIO), lane.pieces) { soundItem(it, projectId) }) }
         }
         // Effects work on SDR pictures: HDR clips are tone-mapped first, on the GPU, which the
-        // preview player supports too. The last fit sizes the frames of gaps, which have no effects.
+        // preview player supports too. The last fit sizes the frames of gaps, which have no effects;
+        // the texts are drawn over the fitted frame.
+        val finish = buildList<Effect> {
+            add(frame.fit())
+            if (plan.texts.isNotEmpty()) add(OverlayEffect(plan.texts.map { TextLaneOverlay(it, frame.width, frame.height, texts) }))
+        }
         return Composition.Builder(sequences)
-            .setEffects(Effects(emptyList(), listOf(frame.fit())))
+            .setEffects(Effects(emptyList(), finish))
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
             .apply { if (layered) setVideoCompositorSettings(LayerCompositorSettings(inputs, frame.width, frame.height)) }
             .build()

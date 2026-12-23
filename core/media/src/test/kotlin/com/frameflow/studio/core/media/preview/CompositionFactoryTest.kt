@@ -1,53 +1,59 @@
 package com.frameflow.studio.core.media.preview
 
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.Size
+import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
-import androidx.media3.transformer.EditedMediaItem
-import org.junit.Assert.assertSame
-import com.frameflow.studio.core.model.FilterChoice
-import com.frameflow.studio.core.model.ColorGrade
-import com.frameflow.studio.core.model.Adjustments
-import com.frameflow.studio.core.media.gl.ColorGradeEffect
-import com.frameflow.studio.core.media.color.BuiltInLutSource
-import com.frameflow.studio.core.media.color.BuiltInLooks
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.media.audio.ClipGainProcessor
+import com.frameflow.studio.core.media.audio.GainCurve
+import com.frameflow.studio.core.media.color.BuiltInLooks
+import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.files.MediaLocator
+import com.frameflow.studio.core.media.gl.ColorGradeEffect
+import com.frameflow.studio.core.media.render.GainRamp
+import com.frameflow.studio.core.media.render.GlitchEffect
+import com.frameflow.studio.core.media.render.LayerCompositorSettings
+import com.frameflow.studio.core.media.render.LayerFinishEffect
+import com.frameflow.studio.core.media.render.TransitionBlurEffect
+import com.frameflow.studio.core.media.text.SystemFonts
+import com.frameflow.studio.core.media.text.TextRenderer
+import com.frameflow.studio.core.model.Adjustments
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
-import org.junit.Assert.assertEquals
-import com.frameflow.studio.core.media.audio.ClipGainProcessor
-import com.frameflow.studio.core.media.audio.GainCurve
-import com.frameflow.studio.core.media.files.MediaDirectories
-import com.frameflow.studio.core.media.files.MediaLocator
-import com.frameflow.studio.core.media.render.GainRamp
+import com.frameflow.studio.core.model.Transition
+import com.frameflow.studio.core.model.TransitionKind
 import com.frameflow.studio.core.model.addAudio
+import com.frameflow.studio.core.model.addCaption
+import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.extractAudio
 import com.frameflow.studio.core.model.setClipFades
 import com.frameflow.studio.core.model.setTrackOff
 import com.frameflow.studio.core.model.setTransition
-import com.frameflow.studio.core.model.Transition
-import com.frameflow.studio.core.model.TransitionKind
-import com.frameflow.studio.core.media.render.GlitchEffect
-import com.frameflow.studio.core.media.render.LayerCompositorSettings
-import com.frameflow.studio.core.media.render.LayerFinishEffect
-import com.frameflow.studio.core.media.render.TransitionBlurEffect
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.VideoCompositorSettings
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -64,7 +70,7 @@ class CompositionFactoryTest {
         val root = folder.root
         MediaLocator(MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms")))
     }
-    private val factory by lazy { CompositionFactory(BuiltInLutSource(), locator) }
+    private val factory by lazy { CompositionFactory(BuiltInLutSource(), locator, TextRenderer(SystemFonts)) }
     private val video1 = video("v1", durationUs = 10_000_000)
     private val video2 = video("v2", durationUs = 8_000_000)
     private val photo = MediaAsset(
@@ -112,6 +118,19 @@ class CompositionFactoryTest {
         assertEquals(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), composition.sequences.single().trackTypes)
         val fit = composition.effects.videoEffects.single() as Presentation
         assertEquals(Size(720, 1280), fit.configure(16, 16))
+    }
+
+    @Test
+    fun textsAndCaptionsAreDrawnByOneOverlayAfterTheFit() {
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+            .addText(TextClip("t1", startUs = 1_000_000, durationUs = 2_000_000, text = "Title"), newTrackId = { "x1" }, nowMillis = 2)
+            .addCaption(atUs = 0, newId = "q1", text = "A cue", newTrackId = { "x2" }, nowMillis = 3)
+
+        val effects = factory.build(doc, emptySet())!!.effects.videoEffects
+
+        assertEquals(2, effects.size)
+        assertTrue(effects[0] is Presentation)
+        assertTrue(effects[1] is OverlayEffect)
     }
 
     @Test
@@ -459,7 +478,7 @@ class CompositionFactoryTest {
 
     @Test
     fun missingLutStillGrades() {
-        val noLooks = CompositionFactory({ null }, locator)
+        val noLooks = CompositionFactory({ null }, locator, TextRenderer(SystemFonts))
         val grade = ColorGrade(adjustments = Adjustments(contrast = 0.4f), filter = FilterChoice.lut("gone"))
         val doc = document(assets = listOf(photo), clips = listOf(clip("c1", photo, 0, 3_000_000).copy(grade = grade)))
 

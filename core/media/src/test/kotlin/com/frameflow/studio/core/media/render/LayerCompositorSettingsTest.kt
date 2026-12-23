@@ -23,7 +23,8 @@ import org.junit.runner.RunWith
 
 /**
  * The compositor's view of a red 3 s clip then a blue 2 s clip joined by a 1 s transition at
- * 2–3 s: input 0 is the clock, input 1 the transition layer (blue's head), input 2 the main track.
+ * 2–3 s: input 0 is the clock, input 1 the transition layer (blue's head), input 2 the main track,
+ * one input for each layer as an export has them.
  */
 @RunWith(AndroidJUnit4::class)
 class LayerCompositorSettingsTest {
@@ -113,6 +114,39 @@ class LayerCompositorSettingsTest {
         assertEquals(Size(720, 1280), settings.getOutputSize(listOf(Size(16, 16), Size(720, 1280), Size(16, 16))))
     }
 
+    @Test
+    fun anInputOfOneKindShowsOnlyThatKindOfItsLayer() {
+        // A photo for 1 s then red for 1 s on one layer, played as the preview plays them: its
+        // video on input 1, its photo on input 2.
+        val photo = MediaAsset(id = "photo", uri = "content://media/external/images/media/1", kind = MediaKind.IMAGE, displayName = "photo.jpg")
+        val layer = VideoLayer(
+            LayerRole.MAIN,
+            listOf(piece(photo, startUs = 0, durationUs = 1_000_000), piece(red, startUs = 1_000_000, durationUs = 1_000_000)),
+        )
+        val settings = LayerCompositorSettings(
+            listOf(LayerInput(layer, MediaKind.VIDEO), LayerInput(layer, MediaKind.IMAGE)),
+            width = 720,
+            height = 1280,
+        )
+
+        assertEquals(0f, settings.getOverlaySettings(1, 500_000).alphaScale, 0f)
+        assertIdentity(settings.getOverlaySettings(2, 500_000))
+        assertIdentity(settings.getOverlaySettings(1, 1_500_000))
+        assertEquals(0f, settings.getOverlaySettings(2, 1_500_000).alphaScale, 0f)
+    }
+
+    private fun piece(asset: MediaAsset, startUs: Long, durationUs: Long) = MediaPiece(
+        startUs = startUs,
+        durationUs = durationUs,
+        clip = Clip(asset.id, asset.id, startUs = startUs, sourceStartUs = 0, sourceEndUs = durationUs),
+        asset = asset,
+        sourceStartUs = 0,
+        sourceEndUs = durationUs,
+        motion = null,
+        gain = emptyList(),
+        audible = false,
+    )
+
     private fun assertIdentity(overlay: OverlaySettings) {
         assertEquals(1f, overlay.alphaScale, 0f)
         assertEquals(1f, overlay.scale.first, 0f)
@@ -149,7 +183,7 @@ class LayerCompositorSettingsTest {
         assertEquals(4_000_000L, document.durationUs)
         val plan = RenderPlanner.plan(document, emptySet())
         assertEquals(listOf(LayerRole.TRANSITION, LayerRole.MAIN), plan.layers.map { it.role })
-        return LayerCompositorSettings(plan.layers, width = 720, height = 1280)
+        return LayerCompositorSettings(plan.layers.map { LayerInput(it) }, width = 720, height = 1280)
     }
 
     private fun video(id: String, durationUs: Long) = MediaAsset(

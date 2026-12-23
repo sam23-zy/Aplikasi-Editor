@@ -6,17 +6,25 @@ import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.StaticOverlaySettings
+import com.frameflow.studio.core.model.MediaKind
+
+/**
+ * One input of a layered composition: [layer], or only its media of [kind] when that is set. The
+ * preview plays a layer's videos and its photos as two inputs (see `PreviewFiller`).
+ */
+data class LayerInput(val layer: VideoLayer, val kind: MediaKind? = null)
 
 /**
  * How Media3's compositor stacks a layered composition: input 0 is the clock, which is never
- * seen, and input i is [layers] [i − 1], the top one first. The output is always the frame, never
- * the size of the clock. A layer is hidden where it has a gap, so the black placeholder of a gap
- * never covers the layers beneath; a piece taking part in a transition gets the transition's
- * opacity, move, scale and turn at the frame's time; anything else is drawn as it is.
+ * seen, and input i is [inputs] [i − 1], the top layer first. The output is always the frame,
+ * never the size of the clock. An input is hidden where its layer has a gap or media of another
+ * kind, so the black placeholder of a gap, or the filler, never covers the layers beneath; a piece
+ * taking part in a transition gets the transition's opacity, move, scale and turn at the frame's
+ * time; anything else is drawn as it is.
  */
 @OptIn(UnstableApi::class)
 class LayerCompositorSettings(
-    private val layers: List<VideoLayer>,
+    private val inputs: List<LayerInput>,
     private val width: Int,
     private val height: Int,
 ) : VideoCompositorSettings {
@@ -24,8 +32,9 @@ class LayerCompositorSettings(
     override fun getOutputSize(inputSizes: List<Size>): Size = Size(width, height)
 
     override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
-        val layer = layers.getOrNull(inputId - 1) ?: return HIDDEN
-        val piece = layer.pieceAt(presentationTimeUs) as? MediaPiece ?: return HIDDEN
+        val input = inputs.getOrNull(inputId - 1) ?: return HIDDEN
+        val piece = input.layer.pieceAt(presentationTimeUs) as? MediaPiece ?: return HIDDEN
+        if (input.kind != null && piece.asset.kind != input.kind) return HIDDEN
         val window = piece.motion ?: return SHOWN
         return placed(TransitionMotion.look(window, presentationTimeUs))
     }

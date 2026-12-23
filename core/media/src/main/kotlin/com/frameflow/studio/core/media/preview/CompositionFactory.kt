@@ -23,12 +23,14 @@ import com.frameflow.studio.core.media.render.GapPiece
 import com.frameflow.studio.core.media.render.GlitchEffect
 import com.frameflow.studio.core.media.render.LayerCompositorSettings
 import com.frameflow.studio.core.media.render.LayerFinishEffect
+import com.frameflow.studio.core.media.render.LayerInput
 import com.frameflow.studio.core.media.render.LayerRole
 import com.frameflow.studio.core.media.render.MediaPiece
 import com.frameflow.studio.core.media.render.Piece
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.render.TransitionBlurEffect
+import com.frameflow.studio.core.media.render.VideoLayer
 import com.frameflow.studio.core.media.render.endUs
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
@@ -49,7 +51,10 @@ import kotlin.math.roundToLong
  * With one layer the main track is the picture. With more (a transition puts the clip coming in
  * on a layer over the main track), a [ClockSequence] comes first to set the output's frame times,
  * then the layers top to bottom, and [LayerCompositorSettings] stacks them; a piece taking part in
- * a transition is blurred or glitched and then finished ([LayerFinishEffect]) after its fit.
+ * a transition is blurred or glitched and then finished ([LayerFinishEffect]) after its fit. The
+ * preview plays each layer's videos and photos as two inputs, its videos with [PreviewFiller] in
+ * place of gaps, because Media3's preview stops for good where a layer goes from video to a gap
+ * or a photo; an export has one input for each layer, with its gaps.
  */
 // SpeedParameters is marked experimental; its behaviour is pinned by the emulator export tests.
 @OptIn(UnstableApi::class, ExperimentalApi::class)
@@ -76,12 +81,24 @@ class CompositionFactory @Inject constructor(
         val frame = frameFor(canvas, target)
         val layered = plan.isLayered
         val layers = if (layered) plan.layers else plan.layers.filter { it.role == LayerRole.MAIN }
+        val inputs = if (layered && target == RenderTarget.Preview) layers.flatMap { it.inputsByKind() } else layers.map { LayerInput(it) }
         val sequences = buildList {
             if (layered) add(ClockSequence.of(plan.lengthUs, frame.frameRate))
-            for (layer in layers) {
+            for (input in inputs) {
+                val picture = { piece: MediaPiece ->
+                    pictureItem(piece, frame, projectId, finish = if (layered) layerEffects(piece, frame) else emptyList())
+                }
                 add(
-                    sequence(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), layer.pieces) {
-                        pictureItem(it, frame, projectId, finish = if (layered) layerEffects(it, frame) else emptyList())
+                    when (input.kind) {
+                        null -> sequence(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), input.layer.pieces, item = picture)
+                        MediaKind.VIDEO -> sequence(
+                            setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO),
+                            input.layer.only(MediaKind.VIDEO, plan.lengthUs),
+                            gap = PreviewFiller::items,
+                            item = picture,
+                        )
+                        // Photos have no sound.
+                        else -> sequence(setOf(C.TRACK_TYPE_VIDEO), input.layer.only(input.kind, plan.lengthUs), item = picture)
                     },
                 )
             }
@@ -92,7 +109,7 @@ class CompositionFactory @Inject constructor(
         return Composition.Builder(sequences)
             .setEffects(Effects(emptyList(), listOf(frame.fit())))
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
-            .apply { if (layered) setVideoCompositorSettings(LayerCompositorSettings(plan.layers, frame.width, frame.height)) }
+            .apply { if (layered) setVideoCompositorSettings(LayerCompositorSettings(inputs, frame.width, frame.height)) }
             .build()
     }
 
@@ -112,11 +129,17 @@ class CompositionFactory @Inject constructor(
         }
     }
 
-    private fun sequence(trackTypes: Set<Int>, pieces: List<Piece>, item: (MediaPiece) -> EditedMediaItem): EditedMediaItemSequence {
+    /** [pieces] as a sequence: each gap as a gap of its length, or as what [gap] gives for it. */
+    private fun sequence(
+        trackTypes: Set<Int>,
+        pieces: List<Piece>,
+        gap: ((Long) -> List<EditedMediaItem>)? = null,
+        item: (MediaPiece) -> EditedMediaItem,
+    ): EditedMediaItemSequence {
         val builder = EditedMediaItemSequence.Builder(trackTypes)
         for (piece in pieces) {
             when (piece) {
-                is GapPiece -> builder.addGap(piece.durationUs)
+                is GapPiece -> if (gap == null) builder.addGap(piece.durationUs) else builder.addItems(gap(piece.durationUs))
                 is MediaPiece -> builder.addItem(item(piece))
             }
         }
@@ -209,4 +232,22 @@ class CompositionFactory @Inject constructor(
         /** The nearest millisecond to [timeUs]. */
         fun msOf(timeUs: Long): Long = (timeUs / 1_000.0).roundToLong()
     }
+}
+
+/** The preview's inputs for this layer: its videos, then its photos, for each kind it holds. */
+private fun VideoLayer.inputsByKind(): List<LayerInput> =
+    listOf(MediaKind.VIDEO, MediaKind.IMAGE)
+        .filter { kind -> pieces.any { it is MediaPiece && it.asset.kind == kind } }
+        .map { LayerInput(this, it) }
+
+/** This layer's media of [kind] with gaps everywhere else, from 0 to [lengthUs]. */
+private fun VideoLayer.only(kind: MediaKind, lengthUs: Long): List<Piece> = buildList {
+    var atUs = 0L
+    for (piece in pieces) {
+        if (piece !is MediaPiece || piece.asset.kind != kind) continue
+        if (piece.startUs > atUs) add(GapPiece(atUs, piece.startUs - atUs))
+        add(piece)
+        atUs = piece.endUs
+    }
+    if (lengthUs > atUs) add(GapPiece(atUs, lengthUs - atUs))
 }

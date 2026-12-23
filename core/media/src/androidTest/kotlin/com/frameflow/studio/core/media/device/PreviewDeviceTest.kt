@@ -3,6 +3,7 @@ package com.frameflow.studio.core.media.device
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
@@ -37,9 +38,12 @@ class PreviewDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val asset by lazy { TestMedia.twoColourVideo(context) }
     private val frameThread = HandlerThread("preview-frames").apply { start() }
+    /** The colour at the middle of the last frame shown; null before the first. */
+    @Volatile
+    private var centre: Int? = null
     private val frames = ImageReader.newInstance(FRAME_WIDTH, FRAME_HEIGHT, PixelFormat.RGBA_8888, 3).apply {
         // Take every frame so the player never waits for the surface.
-        setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(frameThread.looper))
+        setOnImageAvailableListener({ reader -> reader.acquireLatestImage()?.use { centre = centreOf(it) } }, Handler(frameThread.looper))
     }
     private var player: ProjectPreviewPlayer? = null
 
@@ -74,29 +78,91 @@ class PreviewDeviceTest {
 
     @Test
     fun layeredCompositionPlaysToTheEnd() {
-        val red = TestMedia.solidVideo(context, Color.RED, "red")
-        val blue = TestMedia.solidVideo(context, Color.BLUE, "blue", toneHz = 440.0)
-        val clips = listOf(DeviceMedia.wholeClip(red, "c1"), DeviceMedia.wholeClip(blue, "c2"))
-        val document = DeviceMedia.project(red, clips).let { it.copy(assets = listOf(red, blue)) }
-            .setTransition("c2", Transition(TransitionKind.DISSOLVE, 500_000), nowMillis = 2)
+        val preview = start(redThenBlue())
+        awaitState(preview, "ready") { it.ready }
+        assertTrue("a transition is played as layers", preview.state.value.layered)
 
+        playToTheEnd(preview)
+
+        assertFalse(preview.state.value.failed)
+    }
+
+    @Test
+    fun layeredPreviewShowsTheClipsNeverTheFiller() {
+        // Red 0–2 s, blue 1.5–3.5 s, dissolving at 1.5–2 s; the black filler plays on the layer above
+        // red until blue's head, and must never be seen.
+        val preview = start(redThenBlue())
+        awaitState(preview, "ready") { it.ready }
+
+        val seen = playToTheEnd(preview)
+
+        val early = seen.filter { (positionUs, _) -> positionUs in 300_000L..1_200_000L }.map { it.second }
+        val late = seen.filter { (positionUs, _) -> positionUs in 2_400_000L..3_300_000L }.map { it.second }
+        assertTrue("no frame seen early on: $seen", early.isNotEmpty())
+        assertTrue("no frame seen late on: $seen", late.isNotEmpty())
+        assertTrue("red was not shown alone: ${early.map(::hex)}", early.all(::isRed))
+        assertTrue("blue was not shown alone: ${late.map(::hex)}", late.all(::isBlue))
+        assertTrue("black was shown: ${seen.map { it.first to hex(it.second) }}", seen.none { isBlack(it.second) })
+    }
+
+    @Test
+    fun layeredPhotoAndVideoPlayToTheEnd() {
+        // A photo for 2 s, then blue coming in over its last half second.
+        val picture = TestMedia.twoColourPicture(context)
+        val blue = TestMedia.solidVideo(context, Color.BLUE, "blue", toneHz = 440.0)
+        val clips = listOf(Clip("c1", picture.id, startUs = 0, sourceStartUs = 0, sourceEndUs = 2_000_000), DeviceMedia.wholeClip(blue, "c2"))
+        val document = DeviceMedia.project(picture, clips).let { it.copy(assets = listOf(picture, blue)) }
+            .setTransition("c2", Transition(TransitionKind.DISSOLVE, 500_000), nowMillis = 2)
         val preview = start(document)
         awaitState(preview, "ready") { it.ready }
         assertTrue("a transition is played as layers", preview.state.value.layered)
-        instrumentation.runOnMainSync { preview.play() }
 
+        playToTheEnd(preview)
+
+        assertFalse(preview.state.value.failed)
+    }
+
+    /** Red (2 s) then blue (2 s), blue coming in over red's last half second: 3.5 s in all. */
+    private fun redThenBlue(): ProjectDocument {
+        val red = TestMedia.solidVideo(context, Color.RED, "red")
+        val blue = TestMedia.solidVideo(context, Color.BLUE, "blue", toneHz = 440.0)
+        val clips = listOf(DeviceMedia.wholeClip(red, "c1"), DeviceMedia.wholeClip(blue, "c2"))
+        return DeviceMedia.project(red, clips).let { it.copy(assets = listOf(red, blue)) }
+            .setTransition("c2", Transition(TransitionKind.DISSOLVE, 500_000), nowMillis = 2)
+    }
+
+    /** Plays [preview] until it ends, within 30 s; each step's position with the colour then at the middle of the picture. */
+    private fun playToTheEnd(preview: ProjectPreviewPlayer): List<Pair<Long, Int>> {
+        instrumentation.runOnMainSync { preview.play() }
+        val seen = mutableListOf<Pair<Long, Int>>()
         val deadline = SystemClock.elapsedRealtime() + 30_000
         var ended = false
         while (!ended && SystemClock.elapsedRealtime() < deadline) {
             check(!preview.state.value.failed) { "The layered preview failed" }
             instrumentation.runOnMainSync { ended = preview.player.value?.playbackState == Player.STATE_ENDED }
-            SystemClock.sleep(100)
+            centre?.let { seen += preview.state.value.positionUs to it }
+            SystemClock.sleep(50)
         }
         var inside = ""
         instrumentation.runOnMainSync { inside = InternalPlayers.describe(preview.player.value) }
         assertTrue("the layered preview did not reach its end: ${preview.state.value}, $inside", ended)
-        assertFalse(preview.state.value.failed)
+        return seen
     }
+
+    private fun centreOf(image: Image): Int {
+        val plane = image.planes[0]
+        val offset = (image.height / 2) * plane.rowStride + (image.width / 2) * plane.pixelStride
+        val buffer = plane.buffer
+        return Color.rgb(buffer.get(offset).toInt() and 0xFF, buffer.get(offset + 1).toInt() and 0xFF, buffer.get(offset + 2).toInt() and 0xFF)
+    }
+
+    private fun isRed(color: Int) = Color.red(color) > 150 && Color.green(color) < 90 && Color.blue(color) < 90
+
+    private fun isBlue(color: Int) = Color.blue(color) > 150 && Color.red(color) < 90 && Color.green(color) < 90
+
+    private fun isBlack(color: Int) = Color.red(color) < 40 && Color.green(color) < 40 && Color.blue(color) < 40
+
+    private fun hex(color: Int) = "%06x".format(color and 0xFFFFFF)
 
     private fun start(clip: Clip): ProjectPreviewPlayer = start(DeviceMedia.project(asset, listOf(clip)))
 

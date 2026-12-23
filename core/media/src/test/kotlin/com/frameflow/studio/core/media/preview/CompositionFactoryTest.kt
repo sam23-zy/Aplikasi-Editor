@@ -131,10 +131,76 @@ class CompositionFactoryTest {
         assertEquals(MimeTypes.IMAGE_PNG, picture.mimeType)
         assertEquals(17_000L, picture.imageDurationMs)
         assertEquals(30, clock.frameRate)
-        // The transition layer holds the head of c2 between gaps; the main track both clips.
-        assertEquals(listOf("c2"), composition.sequences[1].editedMediaItems.filterNot { it.isGap }.map { it.mediaItem.mediaId })
-        assertEquals(listOf("c1", "c2"), composition.sequences[2].editedMediaItems.filterNot { it.isGap }.map { it.mediaItem.mediaId })
+        // The transition layer holds the head of c2; the main track both clips.
+        assertEquals(listOf("c2"), composition.sequences[1].editedMediaItems.filterNot { it.isFiller }.map { it.mediaItem.mediaId })
+        assertEquals(listOf("c1", "c2"), composition.sequences[2].editedMediaItems.map { it.mediaItem.mediaId })
         assertTrue(composition.videoCompositorSettings is LayerCompositorSettings)
+    }
+
+    @Test
+    fun layeredPreviewFillsTheGapsOfAVideoLayerWithTheFiller() {
+        val composition = factory.build(joined(TransitionKind.DISSOLVE), emptySet())!!
+
+        // c2's head plays 9–10 s. Media3's preview cannot take a layer from video to a gap, so the
+        // black filler, never shown, plays on the rest of the transition layer.
+        val heads = composition.sequences[1].editedMediaItems
+        assertEquals(listOf(PreviewFiller.MEDIA_ID, "c2", PreviewFiller.MEDIA_ID), heads.map { it.mediaItem.mediaId })
+        assertTrue(heads.none { it.isGap })
+        val fillers = heads.filter { it.isFiller }
+        assertEquals(listOf(9_000_000L, 7_000_000L), fillers.map { it.mediaItem.clippingConfiguration.endPositionUs })
+        assertTrue(fillers.all { it.uri == PreviewFiller.URI && it.mediaItem.clippingConfiguration.startPositionUs == 0L })
+        assertTrue(fillers.all { it.durationUs == PreviewFiller.DURATION_US && it.effects.videoEffects.isEmpty() })
+        assertEquals(17_000_000L, heads.sumOf { it.presentationDurationUs })
+    }
+
+    @Test
+    fun aLongGapIsFilledInPiecesNoLongerThanTheFiller() {
+        val long = video("v3", durationUs = 70_000_000)
+        val doc = document(assets = listOf(long, video2), clips = listOf(clip("c1", long, 0, 70_000_000), clip("c2", video2, 0, 8_000_000)))
+            .setTransition("c2", Transition(TransitionKind.DISSOLVE, 1_000_000), nowMillis = 2)
+
+        val heads = factory.build(doc, emptySet())!!.sequences[1].editedMediaItems
+
+        // c2's head plays 69–70 s.
+        assertEquals(
+            listOf(30_000_000L, 30_000_000L, 9_000_000L),
+            heads.takeWhile { it.isFiller }.map { it.mediaItem.clippingConfiguration.endPositionUs },
+        )
+    }
+
+    @Test
+    fun layeredPreviewPlaysThePhotosAndVideosOfALayerApart() {
+        // A photo for 3 s then c2 (8 s), joined by a 1 s dissolve at 2–3 s: 10 s in all.
+        val doc = document(assets = listOf(photo, video2), clips = listOf(Clip("c1", photo.id, 0, 0, 3_000_000), clip("c2", video2, 0, 8_000_000)))
+            .setTransition("c2", Transition(TransitionKind.DISSOLVE, 1_000_000), nowMillis = 2)
+
+        val composition = factory.build(doc, emptySet())!!
+
+        // The clock; c2's head; the main track's video under the filler while the photo shows; its photo.
+        assertEquals(4, composition.sequences.size)
+        val (heads, mainVideo, mainPhoto) = composition.sequences.drop(1)
+        assertEquals(listOf(PreviewFiller.MEDIA_ID, "c2", PreviewFiller.MEDIA_ID), heads.editedMediaItems.map { it.mediaItem.mediaId })
+        assertEquals(listOf(PreviewFiller.MEDIA_ID, "c2"), mainVideo.editedMediaItems.map { it.mediaItem.mediaId })
+        assertEquals(3_000_000L, mainVideo.editedMediaItems.first().mediaItem.clippingConfiguration.endPositionUs)
+        assertEquals(setOf(C.TRACK_TYPE_VIDEO), mainPhoto.trackTypes)
+        val (picture, gap) = mainPhoto.editedMediaItems
+        assertEquals("c1", picture.mediaItem.mediaId)
+        assertTrue(gap.isGap)
+        assertEquals(7_000_000L, gap.durationUs)
+        // Each input shows only its own kind: the filler under the photo, and the gap after it, are hidden.
+        val settings = composition.videoCompositorSettings as LayerCompositorSettings
+        assertEquals(0f, settings.getOverlaySettings(2, 1_000_000).alphaScale, 0f)
+        assertEquals(1f, settings.getOverlaySettings(3, 1_000_000).alphaScale, 0f)
+        assertEquals(1f, settings.getOverlaySettings(2, 5_000_000).alphaScale, 0f)
+        assertEquals(0f, settings.getOverlaySettings(3, 5_000_000).alphaScale, 0f)
+    }
+
+    @Test
+    fun layeredExportKeepsItsGaps() {
+        val composition = factory.build(joined(TransitionKind.DISSOLVE), emptySet(), RenderTarget.Export(1080, 1920, 30))!!
+
+        assertEquals(listOf(true, false, true), composition.sequences[1].editedMediaItems.map { it.isGap })
+        assertTrue(composition.sequences.flatMap { it.editedMediaItems }.none { it.isFiller })
     }
 
     @Test
@@ -152,7 +218,7 @@ class CompositionFactoryTest {
     fun transitionPartsAreFinishedAfterTheFit() {
         val composition = factory.build(joined(TransitionKind.BLUR), emptySet())!!
 
-        val head = composition.sequences[1].editedMediaItems.single { !it.isGap }
+        val head = composition.sequences[1].editedMediaItems.single { it.mediaItem.mediaId == "c2" }
         val (outgoing, rest) = composition.sequences[2].editedMediaItems
         assertEquals(
             listOf(Presentation::class, TransitionBlurEffect::class, LayerFinishEffect::class),
@@ -170,7 +236,7 @@ class CompositionFactoryTest {
     fun glitchIsDrawnBeforeTheFinish() {
         val composition = factory.build(joined(TransitionKind.GLITCH), emptySet())!!
 
-        val head = composition.sequences[1].editedMediaItems.single { !it.isGap }
+        val head = composition.sequences[1].editedMediaItems.single { it.mediaItem.mediaId == "c2" }
         assertEquals(
             listOf(Presentation::class, GlitchEffect::class, LayerFinishEffect::class),
             head.effects.videoEffects.takeLast(3).map { it::class },
@@ -432,6 +498,8 @@ class CompositionFactoryTest {
         composition.sequences.first().editedMediaItems
 
     private val EditedMediaItem.isGap: Boolean get() = mediaItem.localConfiguration == null
+
+    private val EditedMediaItem.isFiller: Boolean get() = mediaItem.mediaId == PreviewFiller.MEDIA_ID
 
     private val EditedMediaItem.uri: String get() = mediaItem.localConfiguration!!.uri.toString()
 

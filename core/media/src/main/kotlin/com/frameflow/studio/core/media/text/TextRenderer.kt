@@ -1,5 +1,6 @@
 package com.frameflow.studio.core.media.text
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -15,6 +16,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.util.LruCache
+import androidx.core.graphics.createBitmap
 import com.frameflow.studio.core.model.TextAlignment
 import com.frameflow.studio.core.model.TextStyle
 import javax.inject.Inject
@@ -111,7 +113,7 @@ class TextRenderer @Inject constructor(private val fonts: FontSource) {
     }
 
     private fun paint(layout: StaticLayout, paint: TextPaint, style: TextStyle, sizePx: Float, margin: Int, scale: Float, straight: Boolean): RenderedText {
-        val bitmap = Bitmap.createBitmap(layout.width + 2 * margin, layout.height + 2 * margin, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(layout.width + 2 * margin, layout.height + 2 * margin)
         val canvas = Canvas(bitmap)
         val paddingPx = if (shows(style.backgroundArgb)) style.backgroundPadding * sizePx else 0f
         if (shows(style.backgroundArgb)) {
@@ -160,7 +162,7 @@ class TextRenderer @Inject constructor(private val fonts: FontSource) {
         outlinePx: Float,
         margin: Int,
     ) {
-        val shape = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val shape = createBitmap(bitmap.width, bitmap.height)
         val shapeCanvas = Canvas(shape).apply { translate(margin.toFloat(), margin.toFloat()) }
         paint.color = Color.BLACK
         paint.style = if (outlinePx > 0f) Paint.Style.FILL_AND_STROKE else Paint.Style.FILL
@@ -188,6 +190,9 @@ class TextRenderer @Inject constructor(private val fonts: FontSource) {
         return ceil(maxOf(padding, outline, shadow) * sizePx + SLACK * sizePx).toInt() + SLACK_PX
     }
 
+    // Layout.BREAK_STRATEGY_SIMPLE is LineBreaker.BREAK_STRATEGY_SIMPLE (0); lint knows only the
+    // latter, which needs API 29.
+    @SuppressLint("WrongConstant")
     private fun layout(text: CharSequence, paint: TextPaint, widthPx: Int, style: TextStyle): StaticLayout =
         StaticLayout.Builder.obtain(text, 0, text.length, paint, widthPx)
             .setAlignment(

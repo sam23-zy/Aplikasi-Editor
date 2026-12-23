@@ -56,6 +56,14 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+
+    bundle {
+        // The language can be picked in Settings, whatever the phone's is, so a bundle from Play
+        // must install every language rather than only the phone's.
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 dependencies {

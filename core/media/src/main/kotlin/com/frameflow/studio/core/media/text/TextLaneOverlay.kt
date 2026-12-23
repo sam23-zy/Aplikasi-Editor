@@ -3,6 +3,7 @@ package com.frameflow.studio.core.media.text
 import android.graphics.Bitmap
 import android.util.Pair
 import androidx.annotation.OptIn
+import androidx.core.graphics.createBitmap
 import androidx.media3.common.C
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.util.Size
@@ -120,7 +121,7 @@ class TextLaneOverlay(
         companion object {
             /** A clear pixel at no opacity, shared by every lane. */
             val nothing: Shown by lazy {
-                Shown(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), TextSettings(0f, 1f, 0f, 0f, 0f))
+                Shown(createBitmap(1, 1), TextSettings(0f, 1f, 0f, 0f, 0f))
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.os.LocaleList
@@ -38,7 +39,12 @@ internal class ResourceItemNames @Inject constructor(@ApplicationContext private
 
     override fun newCaption(): String = localized().getString(R.string.editor_caption_new)
 
-    /** Before Android 13 only activities follow the language picked in Settings, so the names are looked up in it here. */
+    /**
+     * Before Android 13 only activities follow the language picked in Settings, so the names are
+     * looked up in it here. The app bundle keeps every language in the base (app/build.gradle.kts),
+     * so the chosen one's strings are always installed.
+     */
+    @SuppressLint("AppBundleLocaleChanges")
     private fun localized(): Context {
         val chosen = AppCompatDelegate.getApplicationLocales()
         if (chosen.isEmpty) return context

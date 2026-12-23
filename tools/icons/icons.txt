@@ -136,3 +136,15 @@ mic
 stop
 graphic_eq
 music_video
+
+# Text tools (Phase 4)
+font_download
+format_bold
+format_italic
+format_align_left
+format_align_center
+format_align_right
+format_color_text
+format_color_fill
+border_color
+format_line_spacing

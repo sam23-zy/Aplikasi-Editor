@@ -26,11 +26,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * A text drawn for the video overlay. [bitmap] holds straight (unpremultiplied) colours, as Media3's
- * overlay shader mixes them, so it is for the GPU only and never drawn on a Canvas. [scale] is the
- * scale it was drawn at: lower than asked when that would have made it too large. [blockHeight] is
- * the height in pixels of its lines and their background, without the room left around them for
- * a shadow or an outline. The text's centre is the bitmap's centre.
+ * A drawn text. For the video overlay [bitmap] holds straight (unpremultiplied) colours, as Media3's
+ * overlay shader mixes them, so it is for the GPU only and never drawn on a Canvas; drawn for a
+ * Canvas it holds Android's usual premultiplied ones. [scale] is the scale it was drawn at: lower
+ * than asked when that would have made it too large. [blockHeight] is the height in pixels of its
+ * lines and their background, without the room left around them for a shadow or an outline. The
+ * text's centre is the bitmap's centre.
  */
 class RenderedText(val bitmap: Bitmap, val scale: Float, val blockHeight: Int)
 
@@ -49,14 +50,23 @@ class TextRenderer @Inject constructor(private val fonts: FontSource) {
 
     /**
      * [text] in [style] for a [frameWidth] × [frameHeight] frame, drawn at [scale]. With
-     * [visibleGraphemes], only that many of its first graphemes are shown. Null for blank text.
+     * [visibleGraphemes], only that many of its first graphemes are shown. [straight] colours are
+     * for the overlay; without them it is for a Canvas, such as the editor's stage. Null for blank text.
      */
-    fun render(text: String, style: TextStyle, frameWidth: Int, frameHeight: Int, scale: Float, visibleGraphemes: Int?): RenderedText? {
+    fun render(
+        text: String,
+        style: TextStyle,
+        frameWidth: Int,
+        frameHeight: Int,
+        scale: Float,
+        visibleGraphemes: Int?,
+        straight: Boolean = true,
+    ): RenderedText? {
         if (text.isBlank() || frameWidth <= 0 || frameHeight <= 0 || !(scale > 0f)) return null
         val typeface = Typeface.create(fonts.typefaceOrSans(style.fontId), styleOf(style))
-        val key = Key(text, style, frameWidth, frameHeight, scale, visibleGraphemes, typeface)
+        val key = Key(text, style, frameWidth, frameHeight, scale, visibleGraphemes, typeface, straight)
         cache.get(key)?.let { return it }
-        val drawn = draw(text, style, typeface, frameWidth, frameHeight, scale, visibleGraphemes) ?: return null
+        val drawn = draw(text, style, typeface, frameWidth, frameHeight, scale, visibleGraphemes, straight) ?: return null
         cache.put(key, drawn)
         return drawn
     }
@@ -72,6 +82,7 @@ class TextRenderer @Inject constructor(private val fonts: FontSource) {
         frameHeight: Int,
         askedScale: Float,
         visibleGraphemes: Int?,
+        straight: Boolean,
     ): RenderedText? {
         val shown: CharSequence = hiddenFrom(text, visibleGraphemes)?.let { from ->
             SpannableString(text).apply { setSpan(HiddenSpan, from, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
@@ -93,13 +104,13 @@ class TextRenderer @Inject constructor(private val fonts: FontSource) {
             val width = layout.width + 2 * margin
             val height = layout.height + 2 * margin
             val fit = min(MAX_SIDE.toFloat() / max(width, height), sqrt(MAX_PIXELS.toFloat() / (width.toLong() * height)))
-            if (fit >= 1f) return paint(layout, paint, style, sizePx, margin, scale)
+            if (fit >= 1f) return paint(layout, paint, style, sizePx, margin, scale, straight)
             scale *= fit * SHRINK
         }
         return null
     }
 
-    private fun paint(layout: StaticLayout, paint: TextPaint, style: TextStyle, sizePx: Float, margin: Int, scale: Float): RenderedText {
+    private fun paint(layout: StaticLayout, paint: TextPaint, style: TextStyle, sizePx: Float, margin: Int, scale: Float, straight: Boolean): RenderedText {
         val bitmap = Bitmap.createBitmap(layout.width + 2 * margin, layout.height + 2 * margin, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paddingPx = if (shows(style.backgroundArgb)) style.backgroundPadding * sizePx else 0f
@@ -131,7 +142,7 @@ class TextRenderer @Inject constructor(private val fonts: FontSource) {
         paint.style = Paint.Style.FILL
         paint.color = style.colorArgb
         layout.draw(canvas)
-        straighten(bitmap)
+        if (straight) straighten(bitmap)
         return RenderedText(bitmap, scale, blockHeight = (layout.height + 2 * paddingPx).roundToInt())
     }
 
@@ -236,6 +247,7 @@ class TextRenderer @Inject constructor(private val fonts: FontSource) {
         val scale: Float,
         val visibleGraphemes: Int?,
         val typeface: Typeface,
+        val straight: Boolean,
     )
 
     /** Letters a typewriter has not reached: clear in every pass, still laid out. */

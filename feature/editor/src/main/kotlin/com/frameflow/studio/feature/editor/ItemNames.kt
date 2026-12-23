@@ -1,11 +1,11 @@
-package com.frameflow.studio.feature.editor.audio
+package com.frameflow.studio.feature.editor
 
 import android.content.Context
 import android.content.res.Configuration
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
 import com.frameflow.studio.core.media.audio.Sound
-import com.frameflow.studio.feature.editor.R
+import com.frameflow.studio.feature.editor.audio.label
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -13,20 +13,25 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 
-/** The names sound gets as it is added to a project, in the app's language. */
-interface AudioNames {
+/** The names and words items get as they are added to a project, in the app's language. */
+interface ItemNames {
     /** A built-in sound's name. */
     fun sound(sound: Sound): String
 
     /** The name of a project's [number]th voice recording: "Voice 2". */
     fun recording(number: Int): String
+
+    /** The words a new text starts with: "Text". */
+    fun newText(): String
 }
 
-/** [AudioNames] from the app's strings, in the language chosen in Settings. */
-internal class ResourceAudioNames @Inject constructor(@ApplicationContext private val context: Context) : AudioNames {
+/** [ItemNames] from the app's strings, in the language chosen in Settings. */
+internal class ResourceItemNames @Inject constructor(@ApplicationContext private val context: Context) : ItemNames {
     override fun sound(sound: Sound): String = localized().getString(sound.label)
 
     override fun recording(number: Int): String = localized().getString(R.string.editor_voice_name, number)
+
+    override fun newText(): String = localized().getString(R.string.editor_text_new)
 
     /** Before Android 13 only activities follow the language picked in Settings, so the names are looked up in it here. */
     private fun localized(): Context {
@@ -40,7 +45,7 @@ internal class ResourceAudioNames @Inject constructor(@ApplicationContext privat
 
 @Module
 @InstallIn(SingletonComponent::class)
-internal interface AudioNamesModule {
+internal interface ItemNamesModule {
     @Binds
-    fun audioNames(names: ResourceAudioNames): AudioNames
+    fun itemNames(names: ResourceItemNames): ItemNames
 }

@@ -39,7 +39,6 @@ import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
-import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.TransitionKind
 import javax.inject.Inject
 import kotlin.math.roundToLong
@@ -235,12 +234,9 @@ class CompositionFactory @Inject constructor(
     private fun gradeEffects(clip: Clip): List<ColorGradeEffect> =
         if (clip.grade.isIdentity) emptyList() else listOf(ColorGradeEffect(clip.grade, clip.grade.filter?.let(lutSource::lut)))
 
-    /** The frame every clip is letterboxed into: the preview's at no more than [MAX_PREVIEW], or the export's. */
+    /** The frame every clip is letterboxed into: the preview's ([previewFrameSize]) or the export's. */
     private fun frameFor(canvas: Canvas, target: RenderTarget): Frame = when (target) {
-        RenderTarget.Preview -> {
-            val preview = canvas.copy(resolution = minOf(canvas.resolution, MAX_PREVIEW))
-            Frame(preview.outputWidth, preview.outputHeight, canvas.frameRate, thins = false)
-        }
+        RenderTarget.Preview -> previewFrameSize(canvas).let { Frame(it.width, it.height, canvas.frameRate, thins = false) }
         is RenderTarget.Export -> Frame(target.width, target.height, target.frameRate, thins = true)
     }
 
@@ -254,8 +250,6 @@ class CompositionFactory @Inject constructor(
     }
 
     private companion object {
-        val MAX_PREVIEW = ResolutionPreset.P720
-
         /** The nearest millisecond to [timeUs]. */
         fun msOf(timeUs: Long): Long = (timeUs / 1_000.0).roundToLong()
     }

@@ -33,6 +33,8 @@ import com.frameflow.studio.feature.editor.audio.RecordTool
 import com.frameflow.studio.feature.editor.audio.SoundsPanel
 import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
+import com.frameflow.studio.feature.editor.text.TextPanel
+import com.frameflow.studio.feature.editor.text.TextTab
 
 /** A tool in the row under the timeline; its test tag is `tool_<tag>`. */
 internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label: Int) {
@@ -49,21 +51,30 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     RELINK("relink", FfIcons.Link, R.string.editor_relink),
     ADD("add", FfIcons.Add, R.string.editor_add_media),
     AUDIO("audio", FfIcons.Music, R.string.editor_tool_audio),
+    TEXT("text", FfIcons.Text, R.string.editor_tool_text),
     RATIO("ratio", FfIcons.AspectRatio, R.string.editor_tool_ratio),
+    TEXT_EDIT("text_edit", FfIcons.Edit, R.string.editor_text_tab_edit),
+    FONT("font", FfIcons.Font, R.string.editor_text_tab_font),
+    STYLE("style", FfIcons.TextStyle, R.string.editor_text_tab_style),
+    ANIMATION("animation", FfIcons.Animation, R.string.editor_text_tab_animation),
 }
 
 /**
- * The tools for what is selected: a main clip's ([toolsFor] of it), a sound's on a sound lane,
- * or, with nothing selected (or an item that has no tools here yet), Split for the clip under the
- * playhead and ways to add media, sound and a frame shape.
+ * The tools for what is selected: a main clip's ([toolsFor] of it), a sound's on a sound lane, a
+ * title's, or, with nothing selected (or an item that has no tools here yet), Split for the clip
+ * under the playhead and ways to add media, sound, a title and a frame shape.
  */
 internal fun toolsFor(selection: Selection?): List<Tool> = when (selection) {
     is Selection.MainClip -> toolsFor(selection.clip)
     is Selection.LaneClip -> if (selection.kind == TrackKind.AUDIO) soundToolsFor(selection.item) else NOTHING_SELECTED
+    is Selection.Text -> TITLE_TOOLS
     else -> NOTHING_SELECTED
 }
 
-private val NOTHING_SELECTED = listOf(Tool.SPLIT, Tool.ADD, Tool.AUDIO, Tool.RATIO)
+private val NOTHING_SELECTED = listOf(Tool.SPLIT, Tool.ADD, Tool.AUDIO, Tool.TEXT, Tool.RATIO)
+
+/** A title's: its words, font, style and animation each open the Text panel at that tab. */
+private val TITLE_TOOLS = listOf(Tool.TEXT_EDIT, Tool.FONT, Tool.STYLE, Tool.ANIMATION, Tool.SPLIT, Tool.DUPLICATE, Tool.DELETE)
 
 /**
  * A main clip's tools: photos get Duration where videos get Speed and Volume, a video without
@@ -122,6 +133,19 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             onDone = close,
             modifier = modifier,
         )
+        EditorTool.TEXT -> state.textPanel?.let { panel ->
+            return TextPanel(
+                panel = panel,
+                onTab = actions::setTextTab,
+                onType = { actions.typeText(panel.text.id, it) },
+                onPreview = actions::previewText,
+                onChange = actions::updateText,
+                onImportFont = actions::importFont,
+                onDeleteFont = actions::deleteFont,
+                onDone = close,
+                modifier = modifier,
+            )
+        }
         else -> Unit
     }
     val tool = state.tool
@@ -168,7 +192,7 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             modifier = modifier,
         )
         // Shown above; photo tools a video project never opens (OpenPanel.isValidIn).
-        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.LAYERS, EditorTool.INFO ->
+        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.LAYERS, EditorTool.INFO ->
             ToolRow(state, clip, actions, modifier)
     }
 }
@@ -186,13 +210,14 @@ private fun ToolRow(state: EditorUiState, clip: ClipUi?, actions: EditorActions,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             for (tool in toolsFor(state.selection)) {
-                ToolItem(tool, enabled = tool != Tool.SPLIT || state.canSplit) { use(tool, clip, actions) }
+                ToolItem(tool, enabled = tool != Tool.SPLIT || state.canSplit) { use(tool, state.selectedClipId, clip, actions) }
             }
         }
     }
 }
 
-private fun use(tool: Tool, clip: ClipUi?, actions: EditorActions) {
+/** [selectedId] is what Duplicate and Delete act on: a main clip, a sound or a title. */
+private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorActions) {
     when (tool) {
         Tool.SPLIT -> actions.split()
         Tool.SPEED -> actions.openTool(EditorTool.SPEED)
@@ -205,10 +230,20 @@ private fun use(tool: Tool, clip: ClipUi?, actions: EditorActions) {
         Tool.RATIO -> actions.openTool(EditorTool.RATIO)
         Tool.ADD -> actions.addMedia()
         Tool.AUDIO -> actions.openTool(EditorTool.AUDIO)
-        Tool.DUPLICATE -> clip?.let { actions.duplicate(it.id) }
-        Tool.DELETE -> clip?.let { actions.removeClip(it.id) }
+        Tool.TEXT -> actions.addText()
+        Tool.TEXT_EDIT -> openText(TextTab.EDIT, actions)
+        Tool.FONT -> openText(TextTab.FONT, actions)
+        Tool.STYLE -> openText(TextTab.STYLE, actions)
+        Tool.ANIMATION -> openText(TextTab.ANIMATION, actions)
+        Tool.DUPLICATE -> (selectedId ?: clip?.id)?.let(actions::duplicate)
+        Tool.DELETE -> (selectedId ?: clip?.id)?.let(actions::removeClip)
         Tool.RELINK -> clip?.let { actions.relink(it.assetId, it.kind) }
     }
+}
+
+private fun openText(tab: TextTab, actions: EditorActions) {
+    actions.openTool(EditorTool.TEXT)
+    actions.setTextTab(tab)
 }
 
 @Composable

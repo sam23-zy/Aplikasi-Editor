@@ -112,6 +112,18 @@ object FfIcons {
     val Transition = FfIcon(R.drawable.ff_ic_transition_fade)
     val Animation = FfIcon(R.drawable.ff_ic_animation)
 
+    // Text
+    val Font = FfIcon(R.drawable.ff_ic_font_download)
+    val Bold = FfIcon(R.drawable.ff_ic_format_bold)
+    val Italic = FfIcon(R.drawable.ff_ic_format_italic)
+    val AlignLeft = FfIcon(R.drawable.ff_ic_format_align_left)
+    val AlignCenter = FfIcon(R.drawable.ff_ic_format_align_center)
+    val AlignRight = FfIcon(R.drawable.ff_ic_format_align_right)
+    val TextStyle = FfIcon(R.drawable.ff_ic_format_color_text)
+    val TextBackground = FfIcon(R.drawable.ff_ic_format_color_fill)
+    val TextOutline = FfIcon(R.drawable.ff_ic_border_color)
+    val LineSpacing = FfIcon(R.drawable.ff_ic_format_line_spacing)
+
     // AI features
     val SceneDetection = FfIcon(R.drawable.ff_ic_auto_awesome_motion)
     val SmartCrop = FfIcon(R.drawable.ff_ic_crop_free)

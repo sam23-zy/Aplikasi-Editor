@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +57,9 @@ import com.frameflow.studio.core.model.TimeFormat
  * The project's picture in its aspect ratio; tapping it plays or pauses. Under it are the time
  * (tap to go to a time), frame steps and play/pause. In [fullScreen] the same picture fills a
  * black screen with [FullScreenControls] under it: the player keeps its one surface throughout,
- * so nothing has to be handed from one view to another.
+ * so nothing has to be handed from one view to another. [stageOverlay] draws over the picture,
+ * as a child of it, so the taps it leaves still play and pause; it is told whether it may be
+ * worked with, which it may not in full screen.
  */
 @Composable
 internal fun PreviewSurface(
@@ -75,6 +78,7 @@ internal fun PreviewSurface(
     onScrub: (Long) -> Unit,
     onScrubEnd: () -> Unit,
     modifier: Modifier = Modifier,
+    stageOverlay: @Composable BoxScope.(interactive: Boolean) -> Unit = {},
 ) {
     val spacing = FrameflowTheme.spacing
     KeepScreenOnWhile(preview.isPlaying)
@@ -108,6 +112,7 @@ internal fun PreviewSurface(
                 contentAlignment = Alignment.Center,
             ) {
                 if (player != null && canPlay) PlayerFrame(player)
+                if (canPlay) stageOverlay(!fullScreen)
                 when {
                     !canPlay -> StageMessage(
                         title = stringResource(R.string.editor_media_offline),

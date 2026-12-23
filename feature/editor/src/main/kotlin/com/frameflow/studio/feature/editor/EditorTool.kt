@@ -1,11 +1,11 @@
 package com.frameflow.studio.feature.editor
 
 /**
- * The panel that replaces the tool row while it is open. Speed, Volume, Duration, Ratio and the
- * sound panels (Audio, Sounds, Record) are for video projects; Adjust, Filters, Layers and Info
- * for photo projects; Crop for both.
+ * The panel that replaces the tool row while it is open. Speed, Volume, Duration, Ratio, the
+ * sound panels (Audio, Sounds, Record) and Text are for video projects; Adjust, Filters, Layers
+ * and Info for photo projects; Crop for both. Text is for the selected title.
  */
-enum class EditorTool { SPEED, VOLUME, CROP, DURATION, RATIO, ADJUST, FILTERS, LAYERS, INFO, AUDIO, SOUNDS, RECORD }
+enum class EditorTool { SPEED, VOLUME, CROP, DURATION, RATIO, ADJUST, FILTERS, LAYERS, INFO, AUDIO, SOUNDS, RECORD, TEXT }
 
 /** A panel for the whole project, not the selected clip: it stays open whatever is selected. */
 internal val EditorTool.isForProject: Boolean

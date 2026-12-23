@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor
 
+import android.graphics.Typeface
 import androidx.annotation.OptIn
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -9,6 +10,8 @@ import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.DefaultDispatcher
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.data.fonts.FontImport
+import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.looks.LookLibrary
 import com.frameflow.studio.core.data.looks.LutImport
 import com.frameflow.studio.core.data.project.ProjectRepository
@@ -41,10 +44,12 @@ import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayer
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
 import com.frameflow.studio.core.media.preview.PreviewState
+import com.frameflow.studio.core.media.preview.previewFrameSize
 import com.frameflow.studio.core.media.probe.MediaAccess
 import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
+import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
@@ -53,6 +58,7 @@ import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
@@ -60,11 +66,14 @@ import com.frameflow.studio.core.model.OwnedMedia
 import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.TextStyle
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.addAudio
+import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canSplitItem
 import com.frameflow.studio.core.model.duplicateItem
@@ -92,8 +101,8 @@ import com.frameflow.studio.core.model.splitItem
 import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.trimItem
 import com.frameflow.studio.core.model.updateImageLayer
+import com.frameflow.studio.core.model.updateText
 import com.frameflow.studio.core.model.withEditorState
-import com.frameflow.studio.feature.editor.audio.AudioNames
 import com.frameflow.studio.feature.editor.audio.RecordingUi
 import com.frameflow.studio.feature.editor.audio.roomAt
 import com.frameflow.studio.feature.editor.color.LookPicture
@@ -103,10 +112,20 @@ import com.frameflow.studio.feature.editor.crop.stillFrameTimeUs
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.photo.PhotoCoverRenderer
+import com.frameflow.studio.feature.editor.text.LiveText
+import com.frameflow.studio.feature.editor.text.StillText
+import com.frameflow.studio.feature.editor.text.TextPanelUi
+import com.frameflow.studio.feature.editor.text.TextTab
+import com.frameflow.studio.feature.editor.text.editingTimeUs
+import com.frameflow.studio.feature.editor.text.newTitleSpan
+import com.frameflow.studio.feature.editor.text.titleOf
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -129,9 +148,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import kotlin.math.abs
-import kotlin.math.sign
 
 enum class EditorStatus { LOADING, READY, UNAVAILABLE }
 
@@ -231,6 +247,10 @@ data class EditorUiState(
     val canReduceNoise: Boolean = false,
     /** The built-in sound being heard in the Sounds panel. */
     val playingSound: Sound? = null,
+    /** The Text panel's title and tab while it is open. */
+    val textPanel: TextPanelUi? = null,
+    /** Titles drawn for the stage: the selected one, to frame it, and those it draws for the preview ([StillText.shown]). */
+    val stillTexts: List<StillText> = emptyList(),
 ) {
     /** A video project with nothing on its timeline. */
     val isEmpty: Boolean get() = status == EditorStatus.READY && type == ProjectType.VIDEO && clips.isEmpty()
@@ -301,6 +321,9 @@ sealed interface EditorMessage {
 
     /** A recording was longer than the room on the sound lanes, and was put there shortened. */
     data object RecordingShortened : EditorMessage
+
+    /** The picked file was not added as a font, for [reason]. */
+    data class FontRefused(val reason: FontImport) : EditorMessage
 }
 
 /**
@@ -331,7 +354,9 @@ class EditorViewModel @AssistedInject constructor(
     private val recorder: VoiceRecorder,
     private val sounds: SoundLibrary,
     private val audioPreviews: AudioPreviewFactory,
-    private val names: AudioNames,
+    private val names: ItemNames,
+    private val fonts: FontLibrary,
+    private val texts: TextRenderer,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -401,6 +426,24 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Plays the built-in sounds in the Sounds panel; made when first needed. */
     private var soundPreview: AudioPreview? = null
+
+    /** Which titles the stage draws instead of the preview. */
+    private val live = LiveText()
+
+    /** A title as a slider still being dragged would make it: the stage shows it; the project does not have it yet. */
+    private val trying = MutableStateFlow<TextClip?>(null)
+
+    /** The Text panel's tab, kept as the panel closes and opens again. */
+    private var textTab = TextTab.EDIT
+
+    /** The title Text added, while its panel is still open, with the project from before it. */
+    private var addedText: AddedText? = null
+
+    /** The typefaces the Font tab names fonts in, by font id, read as it first shows them. */
+    private var faces: Map<String, Typeface> = emptyMap()
+
+    /** What the composition the preview has was built from. */
+    private var handed: Playable? = null
 
     init {
         viewModelScope.launch { open() }
@@ -488,12 +531,114 @@ class EditorViewModel @AssistedInject constructor(
             ?.let { stillFrameTimeUs(it, document.editorState.playheadUs) } ?: 0L
         val opened = tool?.let { OpenPanel(it, clipId = clipId, frameUs = frameUs) }
         if (opened != null && !opened.isValidIn(document, offlineIds(document, readable.value))) return
+        val previous = panel
         panel = opened
+        if (previous?.tool == EditorTool.TEXT && previous.clipId != opened?.takeIf { it.tool == EditorTool.TEXT }?.clipId) {
+            previous.clipId?.let(::endText)
+        }
         shelf.show(filtersTargetOf(document, opened))
-        // Crop is edited on a still frame that covers the preview, so playback stops.
-        if (opened?.tool == EditorTool.CROP) _previewPlayer.value?.pause()
+        // Crop is edited on a still frame that covers the preview, and a title on the stage, so playback stops.
+        if (opened?.tool == EditorTool.CROP || opened?.tool == EditorTool.TEXT) _previewPlayer.value?.pause()
         if (opened?.tool != EditorTool.SOUNDS) stopSoundPreview()
-        _uiState.update { it.copy(tool = opened?.tool) }
+        if (opened?.tool == EditorTool.TEXT && previous?.clipId != opened.clipId) startText(document, opened.clipId)
+        _uiState.update { it.copy(tool = opened?.tool, textPanel = textPanelOf(session?.document?.value ?: document, opened)) }
+    }
+
+    /**
+     * Adds a title at the playhead for [TextClip.DEFAULT_US], or to the project's end, selects it
+     * and opens its panel at Edit to type over its word; says so when every text lane is taken there.
+     */
+    fun addText() {
+        if (take != null) return
+        val session = session ?: return
+        val before = session.document.value
+        if (before.type != ProjectType.VIDEO) return
+        val id = ids.newId()
+        val (startUs, durationUs) = newTitleSpan(before.editorState.playheadUs, before.durationUs)
+        val added = applyEdit { document ->
+            document.addText(TextClip(id, startUs, durationUs, names.newText()), ids::newId, clock.nowMillis()).selecting(id)
+        }
+        if (!added) {
+            show(EditorMessage.NoRoom(TrackKind.TEXT))
+            return
+        }
+        textTab = TextTab.EDIT
+        openTool(EditorTool.TEXT)
+        if (panel?.clipId == id) addedText = AddedText(id, before)
+    }
+
+    /** The words of title [id] as typed: typing without a pause, on one tab, is one undo step. */
+    fun typeText(id: String, text: String) {
+        applyEdit(typingKey(id)) { document ->
+            val title = document.titleOf(id) ?: return@applyEdit document
+            document.updateText(title.copy(text = text), clock.nowMillis())
+        }
+    }
+
+    /** The look, place or motion of a title as one undo step; its words stay as they are now. */
+    fun updateText(text: TextClip) {
+        applyEdit { document ->
+            val title = document.titleOf(text.id) ?: return@applyEdit document
+            document.updateText(text.copy(text = title.text), clock.nowMillis())
+        }
+        // After the edit, so the stage never shows the title as it was in between.
+        trying.value = null
+    }
+
+    /** Shows a title on the stage as a slider being dragged would make it, without changing it; null shows it as it is. */
+    fun previewText(text: TextClip?) {
+        val title = text?.let { session?.document?.value?.titleOf(it.id) }
+        trying.value = title?.let { text.copy(text = it.text, startUs = it.startUs, durationUs = it.durationUs) }
+    }
+
+    /**
+     * Shows a tab of the Text panel. Typing on another tab is another undo step. On Animation the
+     * preview draws the title, so its way in and out can be played.
+     */
+    fun setTextTab(tab: TextTab) {
+        history.breakCoalescing()
+        textTab = tab
+        if (tab == TextTab.FONT) loadFaces()
+        editLive()
+        refreshTextPanel()
+    }
+
+    /** A title starts to follow the fingers on the stage: playback stops and the stage draws it. */
+    fun beginTextMove(id: String) {
+        if (take != null || session?.document?.value?.titleOf(id) == null) return
+        _previewPlayer.value?.pause()
+        live.move(id)
+    }
+
+    /** Where the fingers, or TalkBack, left title [id], as one undo step. */
+    fun moveText(id: String, placement: LayerPlacement) {
+        applyEdit { document ->
+            val title = document.titleOf(id) ?: return@applyEdit document
+            document.updateText(title.copy(placement = placement), clock.nowMillis())
+        }
+        live.move(null)
+    }
+
+    /** Copies the font file at [uri] into the app's fonts, and puts it on the title whose panel is open. */
+    fun importFont(uri: String, displayName: String?) {
+        viewModelScope.launch {
+            // The copy finishes even if the editor closes meanwhile.
+            val result = appScope.async { fonts.import(uri, displayName) }.await()
+            if (result !is FontImport.Imported) {
+                show(EditorMessage.FontRefused(result))
+                return@launch
+            }
+            val id = panel?.takeIf { it.tool == EditorTool.TEXT }?.clipId ?: return@launch
+            applyEdit { document ->
+                val title = document.titleOf(id) ?: return@applyEdit document
+                document.updateText(title.copy(style = title.style.copy(fontId = TextStyle.font(result.font.id))), clock.nowMillis())
+            }
+        }
+    }
+
+    /** Deletes an imported font: titles in it show in Sans, and their Font tab says so. */
+    fun deleteFont(id: String) {
+        appScope.launch { fonts.delete(id) }
     }
 
     /**
@@ -851,6 +996,8 @@ class EditorViewModel @AssistedInject constructor(
         closed = true
         // A recording is kept: the project closes once it is on its lane.
         take?.let { finish(it, end = null) }
+        // A title left blank goes, as closing its panel would take it.
+        panel?.takeIf { it.tool == EditorTool.TEXT }?.clipId?.let(::endText)
         val session = session
         if (session != null) keepPlayhead(session)
         _previewPlayer.value?.release()
@@ -924,13 +1071,27 @@ class EditorViewModel @AssistedInject constructor(
         if (player != null) {
             viewModelScope.launch { player.state.collect { onPreviewState(opened, it) } }
             viewModelScope.launch {
-                combine(opened.document, readable, ::renderInputs)
+                combine(opened.document, readable, live.state, ::renderInputs)
                     .filterNotNull()
                     .distinctUntilChanged()
-                    .map { it.playable() }
+                    .map { it.loading() }
                     .distinctUntilChanged()
                     // A newer project state replaces a composition still being built.
                     .collectLatest { load(player, opened, it) }
+            }
+            viewModelScope.launch {
+                combine(opened.document, live.state, trying, fonts.fonts) { document, live, trying, _ -> stillsOf(document, live, trying) }
+                    .distinctUntilChanged()
+                    .collectLatest { wanted ->
+                        val stills = withContext(compute) { draw(wanted) }
+                        _uiState.update { it.copy(stillTexts = stills) }
+                    }
+            }
+            viewModelScope.launch {
+                fonts.fonts.collect {
+                    if (textTab == TextTab.FONT && panel?.tool == EditorTool.TEXT) loadFaces()
+                    refreshTextPanel()
+                }
             }
         }
     }
@@ -983,8 +1144,11 @@ class EditorViewModel @AssistedInject constructor(
         // A layer taken away (by undo, say) takes its frame with it.
         val selected = layerId?.takeIf { id -> document.photo.layers.any { it.id == id } }
         if (selected != layerId) selectedLayer.value = selected
+        val previousPanel = panel
         val openPanel = panel?.takeIf { it.isValidIn(document, offline) }
         panel = openPanel
+        // A title whose panel closes this way (undone, or another item selected) is let go too.
+        if (previousPanel?.tool == EditorTool.TEXT && openPanel == null) previousPanel.clipId?.let(::endText)
         shelf.show(filtersTargetOf(document, openPanel))
         val clips = document.timeline.mainTrack?.clips.orEmpty().mapNotNull { clip ->
             val asset = document.asset(clip.assetId) ?: return@mapNotNull null
@@ -1020,6 +1184,7 @@ class EditorViewModel @AssistedInject constructor(
                 canRedo = history.canRedo,
                 canSplit = splitTarget(document, offline) != null,
                 tool = openPanel?.tool,
+                textPanel = textPanelOf(document, openPanel),
                 playheadUs = document.editorState.playheadUs,
                 durationUs = document.durationUs,
                 timelineDpPerSecond = document.editorState.timelineDpPerSecond,
@@ -1158,14 +1323,15 @@ class EditorViewModel @AssistedInject constructor(
      * Applies a content edit as one undo step. False when it changed nothing: an unknown clip, an
      * edit that does not apply, or a value already set.
      */
-    private fun applyEdit(edit: (ProjectDocument) -> ProjectDocument): Boolean {
+    private fun applyEdit(key: String? = null, edit: (ProjectDocument) -> ProjectDocument): Boolean {
         if (take != null) return false
         val session = session ?: return false
         noticeOutsideEdit()
         val before = session.document.value
         val after = edit(before)
         if (after.content == before.content) return false
-        history.record(before)
+        // Edits under [key] in a run, such as typing, share a step.
+        history.record(before, key, clock.nowMillis())
         seen = after
         session.edit { after }
         return true
@@ -1196,6 +1362,111 @@ class EditorViewModel @AssistedInject constructor(
 
     private fun show(message: EditorMessage) {
         _effects.trySend(EditorEffect.ShowMessage(message))
+    }
+
+    /**
+     * The Text panel opened for title [id]: the stage draws it from now on, and the playhead goes
+     * into it when it is elsewhere, so it can be seen as it is edited.
+     */
+    private fun startText(document: ProjectDocument, id: String?) {
+        val title = id?.let(document::titleOf) ?: return
+        history.breakCoalescing()
+        trying.value = null
+        editLive()
+        val playheadUs = document.editorState.playheadUs
+        if (playheadUs < title.startUs || playheadUs >= title.endUs) seekTo(title.editingTimeUs())
+    }
+
+    /**
+     * The Text panel for title [id] closed. A title left blank goes: one Text added with this panel
+     * goes without a trace, and one whose words were cleared goes with the typing that cleared them,
+     * when that is the last step. The preview draws the title again.
+     */
+    private fun endText(id: String) {
+        val added = addedText?.takeIf { it.id == id }
+        addedText = null
+        trying.value = null
+        val session = session
+        if (session != null && take == null) {
+            noticeOutsideEdit()
+            val document = session.document.value
+            if (document.titleOf(id)?.text?.isBlank() == true) {
+                val after = document.removeItem(id, clock.nowMillis())
+                val forgotten = added != null && after.content == added.before.content && history.dropBackTo(added.before)
+                if (forgotten || history.continues(typingKey(id))) {
+                    seen = after
+                    session.edit { after }
+                } else {
+                    applyEdit { it.removeItem(id, clock.nowMillis()) }
+                }
+            }
+        }
+        history.breakCoalescing()
+        live.edit(null)
+    }
+
+    /** The title whose Text panel is open is drawn by the stage, except on Animation, where the preview moves it. */
+    private fun editLive() {
+        val id = panel?.takeIf { it.tool == EditorTool.TEXT }?.clipId
+        live.edit(id?.takeIf { textTab != TextTab.ANIMATION })
+    }
+
+    /** The Text panel for [open], when it is the Text panel of a title of [document]. */
+    private fun textPanelOf(document: ProjectDocument, open: OpenPanel?): TextPanelUi? {
+        if (open?.tool != EditorTool.TEXT) return null
+        val title = open.clipId?.let(document::titleOf) ?: return null
+        val userFonts = fonts.fonts.value
+        val fontId = title.style.fontId
+        val known = if (fontId.startsWith(USER_FONT_PREFIX)) userFonts.any { TextStyle.font(it.id) == fontId } else fontId in systemFontIds
+        return TextPanelUi(tab = textTab, text = title, fonts = userFonts, missingFont = !known, faces = faces)
+    }
+
+    private fun refreshTextPanel() {
+        val document = session?.document?.value ?: return
+        _uiState.update { it.copy(textPanel = textPanelOf(document, panel)) }
+    }
+
+    /** Reads, off the main thread, the typefaces of the fonts the Font tab names and has not read yet. */
+    private fun loadFaces() {
+        val wanted = systemFontIds + fonts.fonts.value.map { TextStyle.font(it.id) }
+        val missing = wanted.filter { it !in faces }
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            val read = withContext(compute) {
+                fonts.warm(missing)
+                missing.mapNotNull { id -> fonts.typeface(id)?.let { id to it } }.toMap()
+            }
+            faces = faces + read
+            refreshTextPanel()
+        }
+    }
+
+    /**
+     * The titles the stage needs: those it draws while the preview leaves them out, and the
+     * selected one, to frame it. A title on a hidden lane is not drawn; one being tried has its
+     * look from [trying].
+     */
+    private fun stillsOf(document: ProjectDocument, live: LiveText.State, trying: TextClip?): Stills {
+        val selected = document.editorState.selectedClipId?.takeIf { document.titleOf(it) != null }
+        val ids = (live.shown + listOfNotNull(selected)).distinct()
+        val texts = ids.mapNotNull { id ->
+            val title = document.titleOf(id) ?: return@mapNotNull null
+            if (document.timeline.trackOf(id)?.hidden == true) return@mapNotNull null
+            (trying?.takeIf { it.id == id } ?: title) to (id in live.shown)
+        }
+        return Stills(texts, document.canvas)
+    }
+
+    /** Draws [stills] for the stage at the preview's frame size, in Android's usual colours. */
+    private suspend fun draw(stills: Stills): List<StillText> {
+        if (stills.texts.isEmpty()) return emptyList()
+        val frame = previewFrameSize(stills.canvas)
+        texts.warm(stills.texts.map { it.first.style.fontId })
+        return stills.texts.mapNotNull { (text, shown) ->
+            val drawn = texts.render(text.text, text.style, frame.width, frame.height, text.placement.scale, visibleGraphemes = null, straight = false)
+                ?: return@mapNotNull null
+            StillText(text = text, bitmap = drawn.bitmap, renderScale = drawn.scale, frameWidth = frame.width, shown = shown)
+        }
     }
 
     /** Adds sound [asset] at the playhead and selects it; says so when every sound lane is taken there. */
@@ -1318,26 +1589,41 @@ class EditorViewModel @AssistedInject constructor(
      * built off the main thread (its looks and fonts may be read from files) and handed over on it.
      */
     @OptIn(UnstableApi::class)
-    private suspend fun load(player: PreviewPlayer, session: ProjectSession, playable: Playable) {
-        val composition = withContext(compute) {
-            compositions.warm(playable.plan)
-            compositions.build(playable.plan, playable.canvas, route.projectId)
+    private suspend fun load(player: PreviewPlayer, session: ProjectSession, loading: Loading) {
+        val playable = loading.playable
+        if (playable != handed) {
+            val composition = withContext(compute) {
+                compositions.warm(playable.plan)
+                compositions.build(playable.plan, playable.canvas, route.projectId)
+            }
+            // The playhead may have moved while it was built; what it renders has not, or this load would be cancelled.
+            player.setComposition(composition, if (composition == null) 0 else session.document.value.editorState.playheadUs)
+            handed = playable
+            if (composition == null) {
+                // Nothing plays: the stage has nothing to draw titles over either.
+                live.previewHas(loading.excluded)
+                return
+            }
         }
-        // The playhead may have moved while it was built; what it renders has not, or this load would be cancelled.
-        player.setComposition(composition, if (composition == null) 0 else session.document.value.editorState.playheadUs)
+        // Titles let go are drawn by the stage until the preview can draw them itself.
+        player.state.first { it.ready }
+        live.previewHas(loading.excluded)
     }
 
     /** What the preview is worked out from; null until every asset's availability is known. */
-    private fun renderInputs(document: ProjectDocument, readable: Map<String, Boolean>): RenderInputs? {
+    private fun renderInputs(document: ProjectDocument, readable: Map<String, Boolean>, live: LiveText.State): RenderInputs? {
         if (document.assets.any { it.uri !in readable }) return null
-        return RenderInputs(document, offlineIds(document, readable))
+        return RenderInputs(document, offlineIds(document, readable), live.excluded)
     }
 
-    /** Compared by its content only, so a new playhead, selection, zoom or name is not a new preview. */
-    private class RenderInputs(val document: ProjectDocument, val offline: Set<String>) {
-        private val key = listOf(document.timeline, document.assets, document.canvas, offline)
+    /**
+     * Compared by its content only, so a new playhead, selection, zoom or name is not a new
+     * preview. Titles in [excluded] are drawn by the stage, not the preview.
+     */
+    private class RenderInputs(val document: ProjectDocument, val offline: Set<String>, val excluded: Set<String>) {
+        private val key = listOf(document.timeline, document.assets, document.canvas, offline, excluded)
 
-        fun playable() = Playable(RenderPlanner.plan(document, offline), document.canvas)
+        fun loading() = Loading(Playable(RenderPlanner.plan(document, offline, excluded), document.canvas), excluded)
 
         override fun equals(other: Any?): Boolean = other is RenderInputs && other.key == key
 
@@ -1346,6 +1632,15 @@ class EditorViewModel @AssistedInject constructor(
 
     /** What the preview shows and plays: equal plans need no new composition. */
     private data class Playable(val plan: RenderPlan, val canvas: Canvas)
+
+    /** A preview to hand over, leaving out the titles in [excluded]. Typing in a title left out changes neither. */
+    private data class Loading(val playable: Playable, val excluded: Set<String>)
+
+    /** The titles the stage draws, each with whether it is [StillText.shown], for a frame of [canvas]. */
+    private data class Stills(val texts: List<Pair<TextClip, Boolean>>, val canvas: Canvas)
+
+    /** The title Text added and the project from before it, the undo step the add made. */
+    private class AddedText(val id: String, val before: ProjectDocument)
 
     /** A voice-over being recorded, to be put on a sound lane at [startUs]. */
     private class Take(val session: RecordingSession, val startUs: Long) {
@@ -1370,7 +1665,8 @@ class EditorViewModel @AssistedInject constructor(
             }
             if (tool.isForProject) return true
             if (clipId == null || document.editorState.selectedClipId != clipId) return false
-            // A clip on any lane; titles and captions have no panels here yet.
+            // Text is for titles; captions have no panels here yet.
+            if (tool == EditorTool.TEXT) return document.titleOf(clipId) != null
             val track = document.timeline.trackOf(clipId) ?: return false
             val clip = track.clips.firstOrNull { it.id == clipId } ?: return false
             val asset = document.asset(clip.assetId) ?: return false
@@ -1382,7 +1678,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
-                EditorTool.LAYERS, EditorTool.INFO -> false
+                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD -> true
             }
         }
@@ -1404,6 +1700,14 @@ class EditorViewModel @AssistedInject constructor(
         const val RECORDING_PREFIX = "rec"
         const val RECORDING_EXTENSION = "m4a"
         const val RECORDING_MIME_TYPE = "audio/mp4"
+
+        const val USER_FONT_PREFIX = "font:"
+
+        /** The phone's typefaces a title can use, by font id. */
+        val systemFontIds = TextStyle.SYSTEM_FONTS.map { "system:$it" }
+
+        /** The key typing in title [id] is kept under, so a run of it is one step. */
+        fun typingKey(id: String) = "type:$id"
     }
 }
 

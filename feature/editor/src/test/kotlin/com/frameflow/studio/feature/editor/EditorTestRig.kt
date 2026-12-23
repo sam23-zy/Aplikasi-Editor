@@ -10,7 +10,6 @@ import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.media.preview.CompositionFactory
-import com.frameflow.studio.core.media.text.SystemFonts
 import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
@@ -23,6 +22,7 @@ import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeAudioPreview
+import com.frameflow.studio.core.testing.FakeFontLibrary
 import com.frameflow.studio.core.testing.FakeLookLibrary
 import com.frameflow.studio.core.testing.FakeLookPictures
 import com.frameflow.studio.core.testing.FakeMediaAccess
@@ -35,7 +35,6 @@ import com.frameflow.studio.core.testing.FakeVoiceRecorder
 import com.frameflow.studio.core.testing.FakeWaveformSource
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.TestSessionTracker
-import com.frameflow.studio.feature.editor.audio.AudioNames
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +66,7 @@ abstract class EditorTestRig {
     protected val waveforms = FakeWaveformSource()
     protected val probe = FakeMediaProbe()
     protected val voice = FakeVoiceRecorder()
+    protected val fonts = FakeFontLibrary()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
     protected var nextId = 0
     protected val players = mutableListOf<FakePreviewPlayer>()
@@ -88,11 +88,16 @@ abstract class EditorTestRig {
     protected val locator: MediaLocator by lazy { MediaLocator(directories) }
     protected val sounds: SoundLibrary by lazy { SoundLibrary(directories, main.dispatcher) }
 
+    /** Draws texts in the fonts of [fonts]; one for the preview and the stage, as in the app. */
+    protected val texts: TextRenderer by lazy { TextRenderer(fonts) }
+
     /** Names as the English strings give them. */
-    protected val names = object : AudioNames {
+    protected val names = object : ItemNames {
         override fun sound(sound: Sound): String = sound.id.replaceFirstChar { it.uppercase() }
 
         override fun recording(number: Int): String = "Voice $number"
+
+        override fun newText(): String = "Text"
     }
 
     protected fun TestScope.eagerScope() =
@@ -112,7 +117,7 @@ abstract class EditorTestRig {
         tracker = sessions().tracker,
         access = access,
         locator = locator,
-        compositions = CompositionFactory(BuiltInLutSource(), locator, TextRenderer(SystemFonts)),
+        compositions = CompositionFactory(BuiltInLutSource(), locator, texts),
         playerFactory = { FakePreviewPlayer().also(players::add) },
         compute = main.dispatcher,
         photoPreviews = { FakePhotoPreview().also(photoPreviews::add) },
@@ -129,6 +134,8 @@ abstract class EditorTestRig {
         sounds = sounds,
         audioPreviews = { FakeAudioPreview().also(audioPreviews::add) },
         names = names,
+        fonts = fonts,
+        texts = texts,
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },
         appScope = eagerScope(),

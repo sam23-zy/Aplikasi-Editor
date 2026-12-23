@@ -1,12 +1,14 @@
 package com.frameflow.studio.core.media.text
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.model.TextStyle
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -99,6 +101,21 @@ class TextRendererTest {
         assertEquals(0x80.toFloat(), Color.alpha(centre).toFloat(), 2f)
         assertEquals(0xFF, Color.red(centre))
         assertEquals(0xFF, Color.blue(centre))
+    }
+
+    @Test
+    fun theStageGetsColoursACanvasCanDraw() {
+        val style = TextStyle(colorArgb = 0x80FF0000.toInt(), shadowArgb = 0)
+        val stage = renderer.render("MM", style, 640, 480, scale = 1f, visibleGraphemes = null, straight = false)!!.bitmap
+        val overlay = renderer.render("MM", style, 640, 480, scale = 1f, visibleGraphemes = null)!!.bitmap
+
+        assertTrue(stage.isPremultiplied)
+        assertFalse(overlay.isPremultiplied)
+        assertNotSame(stage, overlay)
+        // A Canvas refuses straight colours; this one draws.
+        val target = Bitmap.createBitmap(stage.width, stage.height, Bitmap.Config.ARGB_8888)
+        Canvas(target).drawBitmap(stage, 0f, 0f, null)
+        assertEquals(stage.getPixel(stage.width / 2, stage.height / 2), target.getPixel(target.width / 2, target.height / 2))
     }
 
     @Test

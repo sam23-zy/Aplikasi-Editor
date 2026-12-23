@@ -5,9 +5,12 @@ import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.feature.editor.text.TextTab
 
 /** Writes every action the screen asks for into [calls]; Go to time accepts what the model can read. */
 internal class RecordingActions(private val calls: MutableList<String>, private val frameRate: Int = 30) : EditorActions {
@@ -70,4 +73,13 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun cancelRecording() { calls += "cancelRecording" }
     override fun setFades(clipId: String, fadeInUs: Long, fadeOutUs: Long) { calls += "fades:$clipId:$fadeInUs:$fadeOutUs" }
     override fun extractAudio(clipId: String) { calls += "extractAudio:$clipId" }
+    override fun addText() { calls += "addText" }
+    override fun typeText(id: String, text: String) { calls += "typeText:$id:$text" }
+    override fun updateText(text: TextClip) { calls += "updateText:${text.id}" }
+    override fun previewText(text: TextClip?) { calls += "previewText:${text?.id}" }
+    override fun setTextTab(tab: TextTab) { calls += "textTab:$tab" }
+    override fun beginTextMove(id: String) { calls += "beginTextMove:$id" }
+    override fun moveText(id: String, placement: LayerPlacement) { calls += "moveText:$id:$placement" }
+    override fun importFont() { calls += "importFont" }
+    override fun deleteFont(id: String) { calls += "deleteFont:$id" }
 }

@@ -331,7 +331,7 @@ internal fun ToolPanel(
 }
 
 @Composable
-private fun SliderRow(
+internal fun SliderRow(
     value: Float,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
@@ -373,7 +373,7 @@ internal fun ChipRow(content: @Composable () -> Unit) {
  * changes, which is the edit arriving or an undo replacing it.
  */
 @Composable
-private fun <T : Any> rememberPending(key: String, committed: T): MutableState<T?> {
+internal fun <T : Any> rememberPending(key: String, committed: T): MutableState<T?> {
     val pending = remember(key) { mutableStateOf<T?>(null) }
     LaunchedEffect(key, committed) { pending.value = null }
     return pending

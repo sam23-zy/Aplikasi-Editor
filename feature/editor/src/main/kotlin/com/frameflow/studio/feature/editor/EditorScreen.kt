@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,6 +54,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
+import com.frameflow.studio.core.data.fonts.FontImport
+import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.looks.LookLibrary
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.designsystem.component.FfButton
@@ -74,14 +77,18 @@ import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.maxTracks
 import com.frameflow.studio.feature.editor.crop.CropEditor
 import com.frameflow.studio.feature.editor.photo.CompareButton
 import com.frameflow.studio.feature.editor.photo.PhotoEditor
+import com.frameflow.studio.feature.editor.text.TextStageOverlay
+import com.frameflow.studio.feature.editor.text.TextTab
 import com.frameflow.studio.feature.editor.timeline.TimelineView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -149,6 +156,17 @@ internal fun EditorScreen(
             scope.launch { snackbar.showSnackbar(resources.getString(R.string.editor_no_file_app)) }
         }
     }
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { viewModel.importFont(uri.toString(), displayNameOf(resolver, uri)) }
+    }
+    val pickFont = {
+        try {
+            // File apps type fonts in many ways, or not at all; the font library reads the file to decide.
+            fontPicker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.editor_no_file_app)) }
+        }
+    }
 
     val back by rememberUpdatedState(onBack)
     val addMedia by rememberUpdatedState(onAddMedia)
@@ -157,6 +175,7 @@ internal fun EditorScreen(
     val exportProject by rememberUpdatedState(onExport)
     val pickMusic by rememberUpdatedState(onPickMusic)
     val pick by rememberUpdatedState(pickLut)
+    val pickFontFile by rememberUpdatedState(pickFont)
     val actions = remember(viewModel) {
         ViewModelActions(
             viewModel,
@@ -167,6 +186,7 @@ internal fun EditorScreen(
             onPickLut = { pick() },
             onExport = { exportProject() },
             onPickMusic = { pickMusic(it) },
+            onPickFont = { pickFontFile() },
         )
     }
     EditorContent(state = state, player = player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
@@ -253,6 +273,29 @@ internal interface EditorActions {
     fun deleteLut(id: String)
     fun renamePreset(id: String, name: String)
     fun deletePreset(id: String)
+
+    /** Adds a title at the playhead and opens its panel. */
+    fun addText()
+
+    /** The words of title [id] as typed. */
+    fun typeText(id: String, text: String)
+
+    /** A title's look, place or motion, as one undo step. */
+    fun updateText(text: TextClip)
+
+    /** Shows a title on the stage as a slider being dragged would make it; null shows it as it is. */
+    fun previewText(text: TextClip?)
+    fun setTextTab(tab: TextTab)
+
+    /** Fingers on the stage have started to move title [id]. */
+    fun beginTextMove(id: String)
+
+    /** Where title [id] was moved to on the stage. */
+    fun moveText(id: String, placement: LayerPlacement)
+
+    /** Asks for a font file to add to the user's fonts. */
+    fun importFont()
+    fun deleteFont(id: String)
 }
 
 private class ViewModelActions(
@@ -264,6 +307,7 @@ private class ViewModelActions(
     private val onPickLut: () -> Unit,
     private val onExport: () -> Unit,
     private val onPickMusic: (relinkAssetId: String?) -> Unit,
+    private val onPickFont: () -> Unit,
 ) : EditorActions {
     override fun addLayers() {
         viewModel.onAddLayers()
@@ -323,6 +367,15 @@ private class ViewModelActions(
     override fun moveLayer(layerId: String, toIndex: Int) = viewModel.moveLayer(layerId, toIndex)
     override fun removeLayer(layerId: String) = viewModel.removeLayer(layerId)
     override fun selectLayer(layerId: String?) = viewModel.selectLayer(layerId)
+    override fun addText() = viewModel.addText()
+    override fun typeText(id: String, text: String) = viewModel.typeText(id, text)
+    override fun updateText(text: TextClip) = viewModel.updateText(text)
+    override fun previewText(text: TextClip?) = viewModel.previewText(text)
+    override fun setTextTab(tab: TextTab) = viewModel.setTextTab(tab)
+    override fun beginTextMove(id: String) = viewModel.beginTextMove(id)
+    override fun moveText(id: String, placement: LayerPlacement) = viewModel.moveText(id, placement)
+    override fun importFont() = onPickFont()
+    override fun deleteFont(id: String) = viewModel.deleteFont(id)
 }
 
 /**
@@ -412,7 +465,9 @@ internal fun EditorContent(
                             onGoToTime = { goingToTime = true },
                             modifier = Modifier
                                 .weight(1f)
-                                .then(if (fullScreen) Modifier else Modifier.navigationBarsPadding()),
+                                .then(if (fullScreen) Modifier else Modifier.navigationBarsPadding())
+                                // The Text panel's words are typed with the keyboard up.
+                                .imePadding(),
                         )
                     }
                 }
@@ -692,6 +747,17 @@ private fun VideoStage(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
+                        stageOverlay = { interactive ->
+                            TextStageOverlay(
+                                stills = state.stillTexts,
+                                selectedId = state.selectedClipId,
+                                playheadUs = state.playheadUs,
+                                playing = state.preview.isPlaying,
+                                onMoveStart = actions::beginTextMove,
+                                onMoved = actions::moveText,
+                                interactive = interactive && !recording && cropped == null,
+                            )
+                        },
                     )
                     if (!fullScreen && cropped == null) {
                         FfDivider()
@@ -756,6 +822,12 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.RecordingFailed -> resources.getString(R.string.editor_message_recording_failed)
     EditorMessage.RecordingLimitReached -> resources.getString(R.string.editor_message_recording_limit)
     EditorMessage.RecordingShortened -> resources.getString(R.string.editor_message_recording_shortened)
+    is EditorMessage.FontRefused -> when (reason) {
+        FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
+        FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)
+        FontImport.Full -> resources.getQuantityString(R.plurals.editor_fonts_full, FontLibrary.MAX_FONTS, FontLibrary.MAX_FONTS)
+        FontImport.Unreadable, is FontImport.Imported -> resources.getString(R.string.editor_font_unreadable)
+    }
 }
 
 /** Takes every touch over it, so what is under it cannot be used. */

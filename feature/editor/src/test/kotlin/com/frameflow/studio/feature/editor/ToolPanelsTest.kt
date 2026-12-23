@@ -25,6 +25,8 @@ import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.TrimRange
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -103,7 +105,36 @@ class ToolPanelsTest {
         assertEquals(listOf("relink", "delete"), tools())
 
         state = nothingSelected
-        assertEquals(listOf("split", "add", "audio", "ratio"), tools())
+        assertEquals(listOf("split", "add", "audio", "text", "ratio"), tools())
+    }
+
+    @Test
+    fun aSelectedTextHasTextTools() {
+        val title = TextClip("t1", 0, 3_000_000, "Hello")
+        val item = LaneItemUi("t1", "x1", 0, 3_000_000, "Hello", clip = null, asset = null, text = title, offline = false, trim = TrimRange(0, 3_000_000))
+        show(nothingSelected.copy(selectedClipId = "t1", selection = Selection.Text(item)))
+        assertEquals(listOf("text_edit", "font", "style", "animation", "split", "duplicate", "delete"), tools())
+
+        for (tool in listOf("text_edit", "font", "style", "animation", "duplicate", "delete")) {
+            compose.onNodeWithTag("tool_$tool").performScrollTo().performClick()
+        }
+
+        assertEquals(
+            listOf(
+                "tool:TEXT", "textTab:EDIT", "tool:TEXT", "textTab:FONT", "tool:TEXT", "textTab:STYLE", "tool:TEXT", "textTab:ANIMATION",
+                "duplicate:t1", "remove:t1",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun textAddsATitle() {
+        show(nothingSelected)
+
+        compose.onNodeWithTag("tool_text").performScrollTo().performClick()
+
+        assertEquals(listOf("addText"), calls)
     }
 
     @Test

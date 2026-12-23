@@ -60,6 +60,79 @@ class EditHistoryTest {
     }
 
     @Test
+    fun sameKeyWithinASecondIsOneStep() {
+        val history = EditHistory()
+        history.record(doc(1), key = "type:t1", nowMillis = 10_000)
+        history.record(doc(2), key = "type:t1", nowMillis = 10_600)
+        history.record(doc(3), key = "type:t1", nowMillis = 11_500)
+
+        assertEquals(doc(1), history.undo(current = doc(4)))
+        assertFalse(history.canUndo)
+    }
+
+    @Test
+    fun aPauseStartsANewStep() {
+        val history = EditHistory()
+        history.record(doc(1), key = "type:t1", nowMillis = 10_000)
+        history.record(doc(2), key = "type:t1", nowMillis = 11_000)
+
+        assertEquals(doc(2), history.undo(current = doc(3)))
+        assertEquals(doc(1), history.undo(current = doc(2)))
+    }
+
+    @Test
+    fun anotherKeyOrNoneStartsANewStep() {
+        val history = EditHistory()
+        history.record(doc(1), key = "type:t1", nowMillis = 10_000)
+        history.record(doc(2), key = "type:t2", nowMillis = 10_100)
+        history.record(doc(3), nowMillis = 10_200)
+        history.record(doc(4), key = "type:t2", nowMillis = 10_300)
+
+        assertEquals(doc(4), history.undo(current = doc(5)))
+        assertEquals(doc(3), history.undo(current = doc(4)))
+        assertEquals(doc(2), history.undo(current = doc(3)))
+        assertEquals(doc(1), history.undo(current = doc(2)))
+    }
+
+    @Test
+    fun breakCoalescingStartsANewStep() {
+        val history = EditHistory()
+        history.record(doc(1), key = "type:t1", nowMillis = 10_000)
+        history.breakCoalescing()
+        history.record(doc(2), key = "type:t1", nowMillis = 10_100)
+
+        assertEquals(doc(2), history.undo(current = doc(3)))
+        assertEquals(doc(1), history.undo(current = doc(2)))
+    }
+
+    @Test
+    fun undoStartsANewStep() {
+        val history = EditHistory()
+        history.record(doc(1), key = "type:t1", nowMillis = 10_000)
+        history.undo(current = doc(2))
+        history.record(doc(1), key = "type:t1", nowMillis = 10_100)
+        history.record(doc(3), key = "type:t1", nowMillis = 10_200)
+
+        assertEquals(doc(1), history.undo(current = doc(4)))
+        assertFalse(history.canUndo)
+    }
+
+    @Test
+    fun droppingBackToAStepForgetsItAndWhatCameAfter() {
+        val history = EditHistory()
+        val added = doc(2)
+        history.record(doc(1))
+        history.record(added)
+        history.record(doc(3), key = "type:t1", nowMillis = 10_000)
+
+        assertTrue(history.dropBackTo(added))
+
+        assertEquals(doc(1), history.undo(current = doc(2)))
+        assertFalse(history.canUndo)
+        assertFalse(history.dropBackTo(added), "a step no longer kept")
+    }
+
+    @Test
     fun clear_forgetsEverything() {
         val history = EditHistory()
         history.record(doc(1))

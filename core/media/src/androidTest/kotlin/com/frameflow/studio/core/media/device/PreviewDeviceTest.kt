@@ -91,18 +91,24 @@ class PreviewDeviceTest {
     fun layeredPreviewShowsTheClipsNeverTheFiller() {
         // Red 0–2 s, blue 1.5–3.5 s, dissolving at 1.5–2 s; the black filler plays on the layer above
         // red until blue's head, and must never be seen.
-        val preview = start(redThenBlue())
+        val composited = CompositedColours()
+        val preview = start(redThenBlue(), composited)
         awaitState(preview, "ready") { it.ready }
 
         val seen = playToTheEnd(preview)
 
-        val early = seen.filter { (positionUs, _) -> positionUs in 300_000L..1_200_000L }.map { it.second }
-        val late = seen.filter { (positionUs, _) -> positionUs in 2_400_000L..3_300_000L }.map { it.second }
-        assertTrue("no frame seen early on: $seen", early.isNotEmpty())
-        assertTrue("no frame seen late on: $seen", late.isNotEmpty())
-        assertTrue("red was not shown alone: ${early.map(::hex)}", early.all(::isRed))
-        assertTrue("blue was not shown alone: ${late.map(::hex)}", late.all(::isBlue))
+        // What the preview renders, by composition time: a slow GPU shows it later, never different.
+        val frames = composited.frames.toList()
+        val early = frames.filter { (timeUs, _) -> timeUs in 300_000L..1_200_000L }.map { it.second }
+        val late = frames.filter { (timeUs, _) -> timeUs in 2_400_000L..3_300_000L }.map { it.second }
+        assertTrue("no frame composited early on: ${frames.size} frames", early.isNotEmpty())
+        assertTrue("no frame composited late on: ${frames.size} frames", late.isNotEmpty())
+        assertTrue("red was not composited alone: ${early.map(::hex)}", early.all(::isRed))
+        assertTrue("blue was not composited alone: ${late.map(::hex)}", late.all(::isBlue))
+        assertTrue("black was composited: ${frames.map { it.first to hex(it.second) }}", frames.none { isBlack(it.second) })
+        // On the screen: never the filler, and blue at the end.
         assertTrue("black was shown: ${seen.map { it.first to hex(it.second) }}", seen.none { isBlack(it.second) })
+        assertTrue("the end was not blue: ${seen.takeLast(5).map { hex(it.second) }}", seen.isNotEmpty() && isBlue(seen.last().second))
     }
 
     @Test
@@ -166,8 +172,10 @@ class PreviewDeviceTest {
 
     private fun start(clip: Clip): ProjectPreviewPlayer = start(DeviceMedia.project(asset, listOf(clip)))
 
-    private fun start(document: ProjectDocument): ProjectPreviewPlayer {
-        val composition = checkNotNull(DeviceMedia.factory(context).build(document, emptySet()))
+    /** Plays [document] into the off-screen surface; [probe], when given, sees every composited frame. */
+    private fun start(document: ProjectDocument, probe: CompositedColours? = null): ProjectPreviewPlayer {
+        val built = checkNotNull(DeviceMedia.factory(context).build(document, emptySet()))
+        val composition = if (probe == null) built else built.withLastVideoEffect(probe)
         lateinit var created: ProjectPreviewPlayer
         instrumentation.runOnMainSync {
             created = ProjectPreviewPlayer(context)

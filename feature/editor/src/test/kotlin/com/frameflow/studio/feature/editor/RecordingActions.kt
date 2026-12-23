@@ -7,6 +7,7 @@ import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Easing
+import com.frameflow.studio.core.model.EffectChoice
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
@@ -91,6 +92,8 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun setMask(id: String, mask: LayerMask?) { calls += "mask:$id:$mask" }
     override fun pickKeyColour(on: Boolean) { calls += "pickKeyColour:$on" }
     override fun pickKeyColourAt(u: Float, v: Float) { calls += "pickAt:$u,$v" }
+    override fun setEffects(id: String, effects: List<EffectChoice>) { calls += "effects:$id:$effects" }
+    override fun effectsFull() { calls += "effectsFull" }
     override fun toggleKeyframe() { calls += "toggleKeyframe" }
     override fun setKeyframeEasing(easing: Easing) { calls += "easing:$easing" }
     override fun importFont() { calls += "importFont" }

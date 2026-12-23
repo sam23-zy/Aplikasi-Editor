@@ -111,6 +111,7 @@
     <string name="editor_curves_description">Lengkung tona</string>
     <string name="editor_curves_hint">Ketik untuk menambah titik. Seret titik untuk mengalihkannya, atau seret keluar dari atas atau bawah untuk membuangnya.</string>
     <string name="editor_tool_filters">Penapis</string>
+    <string name="editor_tool_effects">Kesan</string>
     <string name="editor_filters_none">Tiada</string>
     <string name="editor_filters_intensity">Keamatan</string>
     <string name="editor_filters_import">Import LUT</string>
@@ -275,6 +276,20 @@
     <string name="editor_mask_roundness">Bucu bulat</string>
     <string name="editor_mask_rotation">Putaran</string>
     <string name="editor_mask_invert">Songsang</string>
+    <string name="editor_effect_blur">Kabur</string>
+    <string name="editor_effect_glow">Sinar</string>
+    <string name="editor_effect_glitch">Glitch</string>
+    <string name="editor_effect_vhs">VHS</string>
+    <string name="editor_effect_film">Filem</string>
+    <string name="editor_effect_retro">Retro</string>
+    <string name="editor_effect_light_leak">Bocoran cahaya</string>
+    <string name="editor_effect_shake">Goncang</string>
+    <string name="editor_effect_wave">Gelombang</string>
+    <string name="editor_effect_noise_reduction">Kurangkan hingar</string>
+    <string name="editor_effect_intensity">Keamatan</string>
+    <plurals name="editor_message_effects_full">
+        <item quantity="other">Hingga %1$d kesan bagi satu klip</item>
+    </plurals>
     <string name="editor_transform_zoom">Zum</string>
     <string name="editor_transform_turn">Putaran</string>
     <string name="editor_keyframe_add">Tambah bingkai kunci</string>

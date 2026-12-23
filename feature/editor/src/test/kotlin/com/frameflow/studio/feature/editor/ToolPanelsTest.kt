@@ -24,6 +24,8 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.EffectChoice
+import com.frameflow.studio.core.model.EffectKind
 import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MaskShape
@@ -106,13 +108,13 @@ class ToolPanelsTest {
     @Test
     fun toolsMatchTheSelectedClip() {
         show(editing(video(1, 10)))
-        assertEquals(listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
 
         state = editing(photo(2, 3_000_000))
-        assertEquals(listOf("split", "duration", "transform", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "duration", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
 
         state = editing(video(3, 10, sound = false))
-        assertEquals(listOf("split", "speed", "transform", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
 
         state = editing(video(4, 10, offline = true))
         assertEquals(listOf("relink", "delete"), tools())
@@ -200,7 +202,7 @@ class ToolPanelsTest {
     fun theToolsDoWhatTheySay() {
         show(editing(video(1, 10)))
         // More tools than fit across scroll sideways.
-        for (tool in listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "duplicate", "delete")) {
+        for (tool in listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete")) {
             compose.onNodeWithTag("tool_$tool").performScrollTo().performClick()
         }
 
@@ -214,7 +216,7 @@ class ToolPanelsTest {
 
         assertEquals(
             listOf(
-                "split", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:TRANSFORM", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "duplicate:c1", "remove:c1",
+                "split", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:TRANSFORM", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:EFFECTS", "duplicate:c1", "remove:c1",
                 "relink:a4:VIDEO", "add", "addOverlay", "tool:RATIO",
             ),
             calls,
@@ -237,7 +239,7 @@ class ToolPanelsTest {
     fun overlayRowOffersChromaKeyAndMaskAfterOpacity() {
         show(overlaySelected(ChromaKey()))
 
-        assertEquals(listOf("split", "opacity", "chroma_key", "mask", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "opacity", "chroma_key", "mask", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
         compose.onNodeWithTag("tool_chroma_key").performClick()
         compose.onNodeWithTag("tool_mask").performClick()
 
@@ -271,6 +273,25 @@ class ToolPanelsTest {
         compose.onNodeWithText("Circle").performClick()
 
         assertEquals(listOf("mask:o1:${LayerMask(MaskShape.CIRCLE, centerX = 0.2f)}"), calls)
+    }
+
+    @Test
+    fun effectsPanelSetsTheClipsEffects() {
+        show(editing(video(1, 10), tool = EditorTool.EFFECTS))
+
+        compose.onNodeWithTag("effect_GLOW").performScrollTo().performClick()
+
+        assertEquals(listOf("effects:c1:${listOf(EffectChoice(EffectKind.GLOW))}"), calls)
+    }
+
+    @Test
+    fun effectsPanelSaysWhenThreeAreOn() {
+        val three = listOf(EffectChoice(EffectKind.BLUR), EffectChoice(EffectKind.GLOW), EffectChoice(EffectKind.FILM))
+        show(editing(video(1, 10).let { it.copy(clip = it.clip.copy(effects = three)) }, tool = EditorTool.EFFECTS))
+
+        compose.onNodeWithTag("effect_WAVE").performScrollTo().performClick()
+
+        assertEquals(listOf("effectsFull"), calls)
     }
 
     @Test

@@ -112,6 +112,7 @@
     <string name="editor_curves_description">Tone curve</string>
     <string name="editor_curves_hint">Tap to add a point. Drag a point to move it, or off the top or bottom to remove it.</string>
     <string name="editor_tool_filters">Filters</string>
+    <string name="editor_tool_effects">Effects</string>
     <string name="editor_filters_none">None</string>
     <string name="editor_filters_intensity">Intensity</string>
     <string name="editor_filters_import">Import LUT</string>
@@ -280,6 +281,21 @@
     <string name="editor_mask_roundness">Roundness</string>
     <string name="editor_mask_rotation">Rotation</string>
     <string name="editor_mask_invert">Invert</string>
+    <string name="editor_effect_blur">Blur</string>
+    <string name="editor_effect_glow">Glow</string>
+    <string name="editor_effect_glitch">Glitch</string>
+    <string name="editor_effect_vhs">VHS</string>
+    <string name="editor_effect_film">Film</string>
+    <string name="editor_effect_retro">Retro</string>
+    <string name="editor_effect_light_leak">Light leak</string>
+    <string name="editor_effect_shake">Shake</string>
+    <string name="editor_effect_wave">Wave</string>
+    <string name="editor_effect_noise_reduction">Noise reduction</string>
+    <string name="editor_effect_intensity">Intensity</string>
+    <plurals name="editor_message_effects_full">
+        <item quantity="one">Up to %1$d effect on a clip</item>
+        <item quantity="other">Up to %1$d effects on a clip</item>
+    </plurals>
     <string name="editor_transform_zoom">Zoom</string>
     <string name="editor_transform_turn">Turn</string>
     <string name="editor_keyframe_add">Add keyframe</string>

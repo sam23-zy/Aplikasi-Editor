@@ -8,12 +8,18 @@ import kotlin.math.roundToInt
 
 /**
  * A share on a labelled slider in whole percent, reaching the shares in [range]. It shows the value
- * as it moves and gives [onCommit] the share on release.
+ * as it moves and gives [onCommit] the share on release. A drag in progress is kept while [key] stays.
  */
 @Composable
-internal fun PercentSlider(label: String, share: Float, range: ClosedFloatingPointRange<Float> = 0f..1f, onCommit: (Float) -> Unit) =
+internal fun PercentSlider(
+    label: String,
+    share: Float,
+    range: ClosedFloatingPointRange<Float> = 0f..1f,
+    key: String = label,
+    onCommit: (Float) -> Unit,
+) =
     TextSlider(
-        key = label,
+        key = key,
         label = label,
         committed = share * WHOLE,
         range = range.start * WHOLE..range.endInclusive * WHOLE,

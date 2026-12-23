@@ -26,6 +26,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.EffectKind
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TrackKind
@@ -36,6 +37,7 @@ import com.frameflow.studio.feature.editor.audio.SoundsPanel
 import com.frameflow.studio.feature.editor.captions.CaptionsPanel
 import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
+import com.frameflow.studio.feature.editor.effects.EffectsPanel
 import com.frameflow.studio.feature.editor.overlay.ChromaKeyPanel
 import com.frameflow.studio.feature.editor.overlay.MaskPanel
 import com.frameflow.studio.feature.editor.overlay.OpacityPanel
@@ -59,6 +61,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     CROP("crop", FfIcons.Crop, R.string.editor_tool_crop),
     ADJUST("adjust", FfIcons.Adjust, R.string.editor_tool_adjust),
     FILTERS("filters", FfIcons.Filters, R.string.editor_tool_filters),
+    EFFECTS("effects", FfIcons.Effects, R.string.editor_tool_effects),
     DUPLICATE("duplicate", FfIcons.Duplicate, R.string.editor_tool_duplicate),
     DELETE("delete", FfIcons.Delete, R.string.editor_tool_delete),
     RELINK("relink", FfIcons.Link, R.string.editor_relink),
@@ -103,11 +106,14 @@ private val CUE_TOOLS = listOf(Tool.CAPTIONS, Tool.DELETE)
 /**
  * A main clip's tools: photos get Duration where videos get Speed and Volume, a video without
  * sound gets no Volume, one whose sound plays can have it extracted, and an offline clip can only
- * be relinked or deleted. Transform, which frames the clip, sits by Crop.
+ * be relinked or deleted. Transform, which frames the clip, sits by Crop; Effects follows the
+ * colour tools.
  */
 internal fun toolsFor(clip: ClipUi): List<Tool> = when {
     clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
-    clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.DURATION, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+    clip.kind == MediaKind.IMAGE -> listOf(
+        Tool.SPLIT, Tool.DURATION, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE, Tool.DELETE,
+    )
     clip.hasSound -> listOfNotNull(
         Tool.SPLIT,
         Tool.SPEED,
@@ -118,23 +124,25 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
         Tool.CROP,
         Tool.ADJUST,
         Tool.FILTERS,
+        Tool.EFFECTS,
         Tool.DUPLICATE,
         Tool.DELETE,
     )
-    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE, Tool.DELETE)
 }
 
 /**
  * A photo or video over the picture: a main clip's tools with Opacity, Chroma key and Mask, and
- * Extract audio after the colour tools; no Duration, as an overlay is made longer or shorter by
- * trimming it.
+ * Extract audio after the colour tools and Effects; no Duration, as an overlay is made longer or
+ * shorter by trimming it.
  */
 private fun overlayToolsFor(item: LaneItemUi): List<Tool> {
     val clip = item.toClipUi() ?: return listOf(Tool.DELETE)
     return when {
         clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
         clip.kind == MediaKind.IMAGE -> listOf(
-            Tool.SPLIT, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE,
+            Tool.SPLIT, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE,
+            Tool.DELETE,
         )
         else -> listOfNotNull(
             Tool.SPLIT,
@@ -146,6 +154,7 @@ private fun overlayToolsFor(item: LaneItemUi): List<Tool> {
             Tool.CROP,
             Tool.ADJUST,
             Tool.FILTERS,
+            Tool.EFFECTS,
             // Extracting moves the sound that plays; a silenced video has none to move.
             Tool.EXTRACT_AUDIO.takeIf { clip.hasSound && clip.clip.volume > 0f },
             Tool.DUPLICATE,
@@ -285,6 +294,14 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             onClose = close,
             modifier = modifier,
         )
+        EditorTool.EFFECTS -> EffectsPanel(
+            effects = clip.clip.effects,
+            kinds = EffectKind.entries,
+            onEffects = { actions.setEffects(clip.id, it) },
+            onFull = actions::effectsFull,
+            onDone = close,
+            modifier = modifier,
+        )
         // Shown above; photo tools a video project never opens (OpenPanel.isValidIn).
         EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.CAPTIONS, EditorTool.TRANSITION,
         EditorTool.LAYERS, EditorTool.INFO,
@@ -326,6 +343,7 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.CROP -> actions.openTool(EditorTool.CROP)
         Tool.ADJUST -> actions.openTool(EditorTool.ADJUST)
         Tool.FILTERS -> actions.openTool(EditorTool.FILTERS)
+        Tool.EFFECTS -> actions.openTool(EditorTool.EFFECTS)
         Tool.EXTRACT_AUDIO -> clip?.let { actions.extractAudio(it.id) }
         Tool.RATIO -> actions.openTool(EditorTool.RATIO)
         Tool.ADD -> actions.addMedia()

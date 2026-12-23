@@ -63,10 +63,12 @@ import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Cue
 import com.frameflow.studio.core.model.Easing
+import com.frameflow.studio.core.model.EffectChoice
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.core.model.MAX_EFFECTS
 import com.frameflow.studio.core.model.MAX_KEYFRAMES
 import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.MediaAsset
@@ -117,6 +119,7 @@ import com.frameflow.studio.core.model.setCaptionStart
 import com.frameflow.studio.core.model.setCaptionStyle
 import com.frameflow.studio.core.model.setCaptionText
 import com.frameflow.studio.core.model.setClipChromaKey
+import com.frameflow.studio.core.model.setClipEffects
 import com.frameflow.studio.core.model.setClipFades
 import com.frameflow.studio.core.model.setClipGrade
 import com.frameflow.studio.core.model.setClipMask
@@ -408,6 +411,9 @@ sealed interface EditorMessage {
 
     /** The captions could not be written to the file picked for them. */
     data object CaptionsExportFailed : EditorMessage
+
+    /** A clip already has [MAX_EFFECTS] effects: one must come off before another goes on. */
+    data object EffectsFull : EditorMessage
 }
 
 /**
@@ -863,6 +869,16 @@ class EditorViewModel @AssistedInject constructor(
     /** An overlay's mask, or none, as one undo step. */
     fun setMask(id: String, mask: LayerMask?) {
         applyEdit { it.setClipMask(id, mask, clock.nowMillis()) }
+    }
+
+    /** A main clip's or overlay's effects, in the order they apply, as one undo step; more than [MAX_EFFECTS] are refused. */
+    fun setEffects(id: String, effects: List<EffectChoice>) {
+        applyEdit { it.setClipEffects(id, effects, clock.nowMillis()) }
+    }
+
+    /** An effect was tapped on a clip that has [MAX_EFFECTS] already: says so. */
+    fun effectsFull() {
+        _effects.trySend(EditorEffect.ShowMessage(EditorMessage.EffectsFull))
     }
 
     /**
@@ -2336,7 +2352,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.OPACITY, EditorTool.CHROMA_KEY, EditorTool.MASK -> track.kind == TrackKind.OVERLAY && asset.isVisual
                 // An overlay is moved on the stage as it is selected; a main clip, which fills the frame, under Transform.
                 EditorTool.TRANSFORM -> track.kind == TrackKind.MAIN && asset.isVisual
-                EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
+                EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.EFFECTS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS -> true

@@ -18,9 +18,9 @@ class EditorToolbarTest {
     }
 
     @Test
-    fun overlayPhoto_toolsAreSplitOpacityKeyMaskCropAdjustFiltersDuplicateDelete() {
+    fun overlayPhoto_toolsAreSplitOpacityKeyMaskCropAdjustFiltersEffectsDuplicateDelete() {
         assertEquals(
-            listOf(Tool.SPLIT, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE),
+            listOf(Tool.SPLIT, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE, Tool.DELETE),
             toolsFor(overlay(photo())),
         )
     }
@@ -30,18 +30,20 @@ class EditorToolbarTest {
         assertEquals(
             listOf(
                 Tool.SPLIT, Tool.SPEED, Tool.VOLUME, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS,
+                Tool.EFFECTS,
                 Tool.EXTRACT_AUDIO, Tool.DUPLICATE, Tool.DELETE,
             ),
             toolsFor(overlay(video(sound = true))),
         )
         assertEquals(
-            listOf(Tool.SPLIT, Tool.SPEED, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE),
+            listOf(Tool.SPLIT, Tool.SPEED, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE, Tool.DELETE),
             toolsFor(overlay(video(sound = false))),
             "no sound: no Volume or Extract audio",
         )
         assertEquals(
             listOf(
                 Tool.SPLIT, Tool.SPEED, Tool.VOLUME, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS,
+                Tool.EFFECTS,
                 Tool.DUPLICATE, Tool.DELETE,
             ),
             toolsFor(overlay(video(sound = true), volume = 0f)),

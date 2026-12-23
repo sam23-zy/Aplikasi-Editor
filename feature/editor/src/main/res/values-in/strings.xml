@@ -111,6 +111,7 @@
     <string name="editor_curves_description">Kurva nada</string>
     <string name="editor_curves_hint">Ketuk untuk menambah titik. Seret titik untuk memindahkannya, atau seret keluar dari atas atau bawah untuk menghapusnya.</string>
     <string name="editor_tool_filters">Filter</string>
+    <string name="editor_tool_effects">Efek</string>
     <string name="editor_filters_none">Tidak ada</string>
     <string name="editor_filters_intensity">Intensitas</string>
     <string name="editor_filters_import">Impor LUT</string>
@@ -275,6 +276,20 @@
     <string name="editor_mask_roundness">Sudut bulat</string>
     <string name="editor_mask_rotation">Putaran</string>
     <string name="editor_mask_invert">Balikkan</string>
+    <string name="editor_effect_blur">Buram</string>
+    <string name="editor_effect_glow">Pendar</string>
+    <string name="editor_effect_glitch">Glitch</string>
+    <string name="editor_effect_vhs">VHS</string>
+    <string name="editor_effect_film">Film</string>
+    <string name="editor_effect_retro">Retro</string>
+    <string name="editor_effect_light_leak">Bocoran cahaya</string>
+    <string name="editor_effect_shake">Guncang</string>
+    <string name="editor_effect_wave">Gelombang</string>
+    <string name="editor_effect_noise_reduction">Kurangi derau</string>
+    <string name="editor_effect_intensity">Intensitas</string>
+    <plurals name="editor_message_effects_full">
+        <item quantity="other">Maksimal %1$d efek per klip</item>
+    </plurals>
     <string name="editor_transform_zoom">Zoom</string>
     <string name="editor_transform_turn">Putaran</string>
     <string name="editor_keyframe_add">Tambah keyframe</string>

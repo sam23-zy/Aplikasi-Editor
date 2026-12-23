@@ -79,9 +79,11 @@ import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Easing
+import com.frameflow.studio.core.model.EffectChoice
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.core.model.MAX_EFFECTS
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.Srt
@@ -356,6 +358,12 @@ internal interface EditorActions {
     /** The eyedropper's tap at point (u, v) of the overlay's picture, in fractions of it. */
     fun pickKeyColourAt(u: Float, v: Float)
 
+    /** A main clip's or overlay's effects, in the order they apply. */
+    fun setEffects(id: String, effects: List<EffectChoice>)
+
+    /** An effect was tapped on a clip that holds as many as it can. */
+    fun effectsFull()
+
     /** Asks for a font file to add to the user's fonts. */
     fun importFont()
     fun deleteFont(id: String)
@@ -491,6 +499,8 @@ private class ViewModelActions(
     override fun setMask(id: String, mask: LayerMask?) = viewModel.setMask(id, mask)
     override fun pickKeyColour(on: Boolean) = viewModel.pickKeyColour(on)
     override fun pickKeyColourAt(u: Float, v: Float) = viewModel.pickKeyColourAt(u, v)
+    override fun setEffects(id: String, effects: List<EffectChoice>) = viewModel.setEffects(id, effects)
+    override fun effectsFull() = viewModel.effectsFull()
     override fun importFont() = onPickFont()
     override fun deleteFont(id: String) = viewModel.deleteFont(id)
     override fun addCaption() = viewModel.addCaption()
@@ -1015,6 +1025,7 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.SrtUnreadable -> resources.getString(R.string.editor_srt_unreadable)
     EditorMessage.CaptionsExported -> resources.getString(R.string.editor_captions_exported)
     EditorMessage.CaptionsExportFailed -> resources.getString(R.string.editor_captions_export_failed)
+    EditorMessage.EffectsFull -> resources.getQuantityString(R.plurals.editor_message_effects_full, MAX_EFFECTS, MAX_EFFECTS)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

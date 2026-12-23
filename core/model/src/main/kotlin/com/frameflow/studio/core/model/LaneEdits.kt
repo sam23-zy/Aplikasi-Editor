@@ -187,7 +187,8 @@ fun ProjectDocument.trimItem(itemId: String, edge: TrimEdge, deltaUs: Long, nowM
         val trimmed = when (edge) {
             TrimEdge.START -> {
                 val startUs = (text.startUs + deltaUs).clampedTo(range.earliestStartUs, text.endUs - MIN_CLIP_US)
-                text.copy(startUs = startUs, durationUs = text.endUs - startUs)
+                // A title's keyframes count from its start, so they move back as the start moves on.
+                text.copy(startUs = startUs, durationUs = text.endUs - startUs, keyframes = text.keyframes.startMovedBy(startUs - text.startUs, text.placement))
             }
             TrimEdge.END -> {
                 val endUs = (text.endUs + deltaUs).clampedTo(text.startUs + MIN_CLIP_US, range.latestEndUs)
@@ -214,12 +215,15 @@ fun ProjectDocument.splitItem(itemId: String, atUs: Long, newId: String, nowMill
     if (!canSplitItem(itemId, atUs) || hasItem(newId)) return this
     val track = checkNotNull(timeline.trackOf(itemId))
     val text = track.texts.firstOrNull { it.id == itemId } ?: return splitClip(itemId, atUs, newId, nowMillis)
-    val first = text.copy(durationUs = atUs - text.startUs, animation = text.animation.copy(exit = TextExit.NONE))
+    val offsetUs = atUs - text.startUs
+    val (firstKeys, secondKeys) = text.keyframes.splitAt(offsetUs, text.placement, -offsetUs)
+    val first = text.copy(durationUs = offsetUs, animation = text.animation.copy(exit = TextExit.NONE), keyframes = firstKeys)
     val second = text.copy(
         id = newId,
         startUs = atUs,
         durationUs = text.endUs - atUs,
         animation = text.animation.copy(enter = TextEnter.NONE),
+        keyframes = secondKeys,
     )
     val edited = track.copy(texts = track.texts.flatMap { if (it.id == itemId) listOf(first, second) else listOf(it) })
     return withLanes(timeline.replaced(track.id) { edited }, nowMillis)

@@ -34,7 +34,9 @@ fun Clip.trimmedBy(edge: TrimEdge, deltaUs: Long, asset: MediaAsset): Clip = whe
             TrimEdge.START -> durationUs - deltaUs
             TrimEdge.END -> durationUs + deltaUs
         }.coerceIn(MIN_CLIP_US, MAX_PHOTO_US)
-        copy(sourceStartUs = 0, sourceEndUs = lengthUs)
+        // A photo's keyframes count from its start, so moving the start moves them back by as much.
+        val moved = if (edge == TrimEdge.START) keyframes.startMovedBy(durationUs - lengthUs, placement) else keyframes
+        copy(sourceStartUs = 0, sourceEndUs = lengthUs, keyframes = moved)
     }
     MediaKind.VIDEO, MediaKind.AUDIO -> {
         val minSourceUs = ceil(MIN_CLIP_US * speed.toDouble()).toLong()
@@ -171,10 +173,13 @@ private fun ProjectDocument.editTrackOf(
 private fun Clip.splitAt(atUs: Long, newId: String, kind: MediaKind): List<Clip> {
     val offsetUs = atUs - startUs
     val (first, second) = if (kind == MediaKind.IMAGE) {
-        copy(sourceStartUs = 0, sourceEndUs = offsetUs) to copy(sourceStartUs = 0, sourceEndUs = durationUs - offsetUs)
+        val (firstKeys, secondKeys) = keyframes.splitAt(offsetUs, placement, -offsetUs)
+        copy(sourceStartUs = 0, sourceEndUs = offsetUs, keyframes = firstKeys) to
+            copy(sourceStartUs = 0, sourceEndUs = durationUs - offsetUs, keyframes = secondKeys)
     } else {
         val sourceSplitUs = sourceStartUs + (offsetUs * speed.toDouble()).toLong()
-        copy(sourceEndUs = sourceSplitUs) to copy(sourceStartUs = sourceSplitUs)
+        val (firstKeys, secondKeys) = keyframes.splitAt(sourceSplitUs, placement, 0)
+        copy(sourceEndUs = sourceSplitUs, keyframes = firstKeys) to copy(sourceStartUs = sourceSplitUs, keyframes = secondKeys)
     }
     return listOf(
         first.copy(fadeOutUs = 0),

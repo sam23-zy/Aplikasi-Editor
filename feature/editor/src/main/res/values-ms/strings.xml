@@ -184,7 +184,7 @@
     <string name="editor_export">Eksport</string>
     <string name="editor_item_audio">Audio</string>
     <string name="editor_item_text">Teks</string>
-    <string name="editor_item_caption">Kapsyen</string>
+    <string name="editor_item_caption">Sari kata</string>
     <string name="editor_item_overlay">Tindanan</string>
     <string name="editor_item_description">%1$s, %2$s, %3$s hingga %4$s</string>
     <string name="editor_item_offline">%1$s, luar talian</string>
@@ -192,7 +192,7 @@
     <string name="editor_lane_main">Lorong utama</string>
     <string name="editor_lane_audio">Lorong audio</string>
     <string name="editor_lane_text">Lorong teks</string>
-    <string name="editor_lane_captions">Lorong kapsyen</string>
+    <string name="editor_lane_captions">Lorong sari kata</string>
     <string name="editor_lane_overlay">Lorong tindanan</string>
     <string name="editor_lane_muted">Disenyapkan</string>
     <string name="editor_lane_hidden">Disembunyikan</string>
@@ -360,19 +360,15 @@
     <string name="editor_captions_exported">Sari kata disimpan sebagai fail SRT.</string>
     <string name="editor_captions_export_failed">Sari kata tidak dapat disimpan di situ.</string>
     <plurals name="editor_caption_import_incoming">
-        <item quantity="one">Fail ini ada %1$d sari kata.</item>
         <item quantity="other">Fail ini ada %1$d sari kata.</item>
     </plurals>
     <plurals name="editor_caption_import_existing">
-        <item quantity="one">Projek ini ada %1$d. Gantikan dengan yang dalam fail, atau tambah kepadanya?</item>
         <item quantity="other">Projek ini ada %1$d. Gantikan dengan yang dalam fail, atau tambah kepadanya?</item>
     </plurals>
     <plurals name="editor_captions_imported">
-        <item quantity="one">%1$d sari kata diimport.</item>
         <item quantity="other">%1$d sari kata diimport.</item>
     </plurals>
     <plurals name="editor_captions_skipped">
-        <item quantity="one">%1$d tidak dapat dibaca.</item>
         <item quantity="other">%1$d tidak dapat dibaca.</item>
     </plurals>
 

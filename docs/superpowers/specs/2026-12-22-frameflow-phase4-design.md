@@ -193,8 +193,9 @@ playhead and live edits rebuild nothing.
 video, audio tracks are extra audio-only sequences, and Media3's single-input graph renders it.
 
 **Several video layers.** The sequences are in this order:
-- (0) A clock: a transparent 1×1 image lasting the whole length at the frame rate (preview: the
-  project's; export: the chosen one). Media3 draws sequence 0 on top and takes the output's frame
+- (0) A clock: a transparent 16×16 image lasting the whole length at the frame rate (preview: the
+  project's; export: the chosen one). (As built: 16×16, the size of Media3's own blank frames; the
+  design had 1×1, an edge case for decoders and samplers.) Media3 draws sequence 0 on top and takes the output's frame
   times from it (both checked in 1.11.1's source), so the output keeps a steady frame rate,
   whatever the layers are.
 - Overlay tracks, top to bottom.
@@ -224,7 +225,11 @@ from that time, and a device test pins it.
 **Preview graph.** The preview uses Media3's multiple-input graph when the plan has several video
 layers and the single-input graph otherwise. Switching replaces the player, and the editor shows the
 new one. If a device cannot play the layers together, the preview says so. Export still renders
-them.
+them. (As built, for the layered preview only: each layer plays its videos and its photos as two
+inputs, the videos with a never-shown black filler video where the layer has none, the player does
+not pre-warm video, and a trimmed video starts at the key frame before its cut with the frames
+before the cut dropped. Media3 1.11.1's layered preview stalled or ended early without these; the
+export keeps one input per layer with gaps.)
 
 **Text and captions.** One `OverlayEffect` on the whole composition holds one bitmap overlay per
 text track, bottom to top, then one for the captions. On each frame, a track's overlay shows the
@@ -236,7 +241,9 @@ keeps gap frames in the one-layer case at the frame size.
 **Audio.**
 - Main and overlay clips keep their sound in their own sequences. Audio tracks are audio-only
   sequences with gaps. A video placed on an audio track plays its sound only.
-- Volume is Phase 2's. Fades use Media3's `GainProcessor` with equal-power shapes.
+- Volume is Phase 2's. Fades use equal-power shapes. (As built: one gain processor of FRAMEFLOW's
+  own, on every piece with sound, carries its volume and fades, in place of Media3's
+  `GainProcessor`.)
 - A transition crossfades the two clips' sound over the overlap.
 - Media3 mixes every sequence, with no limiter: many loud sources together can clip, and the volume
   controls balance them.
@@ -266,20 +273,25 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
   stay. The timeline grows with its lanes, up to 40% of the editor's height.
 - **Lane controls.** A narrow strip at the start of each lane shows its kind. Tapping it mutes the
   main or an audio lane, or hides an overlay, text or captions lane. Muted and hidden lanes are
-  dimmed.
+  dimmed. (As built: a muted main lane is not dimmed, since its pictures still play; its clips show
+  the muted mark.)
 - **Selection.** Tapping an item selects it, and the tool row follows (sections 6–11). Tapping
   empty space deselects.
 - **Moving.** A long press then drag moves an item in time and to another lane of its kind. Edges
   trim it. Items never overlap: a drop goes to the first lane of its kind where it fits, else to a
-  new lane, else back where it was. The main track keeps Phase 2's reordering and trims.
+  new lane, else back where it was. The main track keeps Phase 2's reordering and trims. (As built:
+  an offline item can be moved but not trimmed, since a trim's limits come from its media.)
 - **Snapping.** Moves and trims snap to the playhead, the project's start and end, main-clip
   boundaries and every item edge on every lane. The threshold is 10 dp, with a light haptic tick
-  when an edge snaps.
+  when an edge snaps. (As built: a main-clip trim snaps to the playhead, the start and lane items'
+  edges, not to main boundaries or the project end, which move with the trim.)
 - **New items** go at the playhead on the first lane of their kind with room, else on a new lane.
   At the lane limit a message says so.
 - **Past the end.** Items past the project end show a dimmed tail.
 - **Transitions.** Boundaries on the main track show a marker: ◇ for none, ◆ for a transition
-  (section 9).
+  (section 9). (As built: no marker at the selected clip's edges, where its trim handles are, none
+  while a clip is lifted, and none where a neighbour is narrower on screen than the 20 dp marker —
+  zooming in shows them.)
 - **Editing.** Split, Duplicate and Delete act on the selected item. With nothing selected, Split
   cuts the main clip at the playhead (Phase 2). A duplicate goes right after the original, or at
   the same time on another lane.
@@ -287,27 +299,35 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
 ## 6. Audio
 
 - **Tool row.** With nothing selected it shows Split, Audio, Text, Captions, Overlay and Ratio.
-  Audio opens Music, Sounds and Record.
+  Audio opens Music, Sounds and Record. (As built in Part A: Split, Add, Audio, Text, Captions and
+  Ratio; Overlay comes with Part B.)
 - **Music.** A picker screen lists the device's audio (MediaStore). It needs access to music; if
   refused, it explains, and Files still works. It has search, a play/pause preview, and Files (the
   system picker, any audio file). The audio goes in at the playhead, as long as itself or the rest
-  of the project, whichever is shorter.
+  of the project, whichever is shorter. (As built: every sound file with a length is listed, not
+  only what MediaStore calls music, so recordings and downloaded sounds can be added.)
 - **Sounds.** A panel lists 12 original sounds: Whoosh, Swish, Pop, Click, Tap, Ding, Chime, Rise,
-  Drop, Boom, Shutter and Sparkle. ▶ plays one, + adds it at the playhead.
+  Drop, Boom, Shutter and Sparkle. ▶ plays one, + adds it at the playhead. (As built: each lasts
+  at least 0.1 s, the shortest a clip can be, so Click and Tap last 100 ms.)
 - **Record.** A panel with a record button, a timer and a level meter.
   - "Reduce background noise" appears only where the device has a noise suppressor, and is on by
     default.
   - While recording, the video plays muted from the playhead, so the voice can follow it.
   - Stop places the recording where it started. Cancel discards it. Leaving the app or an
-    interruption stops and keeps what was recorded.
+    interruption stops and keeps what was recorded. (As built: Back also stops and keeps it; a
+    recording ends, kept, when another app takes the microphone or no sound arrives for 3 s; while
+    recording, nothing else can be changed; a take longer than the room on the sound lanes is
+    shortened to it, keeping the whole file to drag its end back out; Record is refused up front
+    when no lane has room at the playhead.)
   - The microphone permission is asked on first use. If refused, the panel explains and links to
     Settings.
-- **Audio clip tools.** Split, Volume, Speed, Duplicate and Delete.
+- **Audio clip tools.** Split, Volume, Speed, Duplicate and Delete. (As built: an offline sound has
+  Relink, which opens the Music picker, and Delete.)
   - Volume is 0–200% with Fade in and Fade out, each 0–10 s.
   - Speed is 0.25–4×, with pitch kept.
 - **Extract audio** (video clips with sound) adds the clip's sound to an audio track at the same
   time, with the same media, trims, speed and volume. It sets the video clip's volume to 0, and
-  writes no file. Undo restores both.
+  writes no file. Undo restores both. (As built: offered only while the video's volume is above 0.)
 - **Video clips' sound.** The Volume panel of video clips gains Fade in and Fade out.
 - **Waveforms.** Peaks are decoded in the background, once per media file, and cached. A flat line
   shows until they are ready.
@@ -323,17 +343,24 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
     imported fonts, Bold, Italic, and Import font.
   - *Style*: colour (20 swatches and opacity), outline (colour, width), shadow (colour, blur,
     distance), background (colour, opacity, roundness), alignment (start, centre, end), and letter
-    and line spacing.
+    and line spacing. (As built: one section at a time — Colour, Outline, Shadow, Background,
+    Layout — picked by chips, and Animation likewise shows In, Out or Loop, so the panel stays
+    short on small phones.)
   - *Animation*:
     - In: None, Fade, Slide up, down, left or right, Pop, Zoom or Typewriter.
     - Out: None, Fade, Slide up, down, left or right, Pop or Zoom.
     - Each of In and Out is 0.1–2 s long.
     - Loop: None, Pulse, Wiggle, Float or Blink.
 - **Preview gestures.** On the preview a selected text moves by dragging, scales by pinching and
-  turns with two fingers (Phase 3's layer gestures), inside a frame.
+  turns with two fingers (Phase 3's layer gestures), inside a frame. (As built: anywhere on the
+  paused preview, as photo layers move; a tap still plays and pauses; TalkBack has move, size and
+  turn actions.)
 - **Live editing.** While the text panel is open or the text is moving, the editor draws it on the
   preview from the same bitmap and placement, without animation, and the composition leaves it out.
-  Closing the panel puts it back in.
+  Closing the panel puts it back in. (As built: on the Animation tab the composition keeps the
+  text, so its animation can be played. Opening the panel pauses and, when the playhead is outside
+  the text, moves it in. A text added and closed blank leaves nothing behind, not even an undo
+  step. A text on a hidden lane is not drawn while it is edited.)
 - **Layout.** Lines wrap at 90% of the frame width at the text's own size. Typed line breaks stay.
   The typewriter counts characters as the reader sees them (graphemes), so emoji appear whole.
 - **Selected text tools.** Edit, Font, Style, Animation, Split, Duplicate and Delete.
@@ -348,11 +375,14 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
   times and text; the cue at the playhead is highlighted and scrolled into view. Tapping a cue
   moves the playhead to it and edits its text in place.
 - **Buttons.**
-  - *Add*: 2 s at the playhead, in the free space.
+  - *Add*: 2 s at the playhead, in the free space. (As built: the cue holds the word "Caption",
+    selected to type over; Add is off where there is no room.)
   - *Delete*.
   - *Set start* and *Set end*: to the playhead.
-  - *Shift all*: −0.1 s or +0.1 s, for every cue.
+  - *Shift all*: −0.1 s or +0.1 s, for every cue. (As built: each tap is one undo step.)
   - *Style*: font, size, colours, outline, background, position (top, middle or bottom) and offset.
+    (As built: size is 2–15% of the frame's shorter side and the offset ±30%; there is no shadow;
+    a change of position resets the offset.)
   - *Import SRT* and *Export SRT*.
 - **Rendering.** Captions are always in the composition, since they are edited in the list rather
   than on the preview. They are burned into the exported video, and the cues show in their
@@ -366,8 +396,13 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
     that would leave less than 100 ms.
   - Limits: 2 MB, 5,000 cues, 300 characters each.
   - With captions already there, it asks: Replace or Add.
+  - (As built: UTF-16 with a byte-order mark is read too; the file picker offers any file and the
+    contents decide; each cue is made at least 0.1 s and at most 10 minutes long; cues past 5,000
+    are counted as not read.)
 - **Export.** The cues in project time, cut at the project end, written as UTF-8 with CRLF line
-  endings through the system's Save dialog, named after the project.
+  endings through the system's Save dialog, named after the project. (As built: characters file
+  names cannot hold become "_", and a name with nothing left is "captions". Deleting the last cue
+  removes the captions lane and its style with it.)
 
 ## 9. Transitions
 
@@ -377,6 +412,12 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
   - Duration, 0.1–2.0 s, limited to half of the shorter neighbour, which the panel shows.
   - Apply to all.
   - Choosing a kind plays the preview from 0.5 s before the transition to 0.5 s after it.
+  - (As built: the kinds are a grid of two rows that scrolls sideways, each drawn as a small
+    picture of its motion. "Up to" and the limit show beside Apply to all; the duration slider is
+    off for None, and a new kind keeps the duration chosen. Apply to all is off when it would change nothing. The preview
+    starts once the preview has the new transition loaded, and pauses at the end. Opening a
+    transition lets go of the selection; selecting anything closes it. There is no Transition
+    button in the tool row: the markers are the way in.)
 - **Kinds.**
   - Dissolve; Dip to black; Dip to white.
   - Slide left, right, up or down: the incoming clip slides over.
@@ -478,7 +519,9 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
   - Transitions: 0.1–2 s.
   - Recording: 30 minutes. Reverse: 60 s of source.
   - Fonts: 50, of up to 30 MB each.
-- **Memory.** Text bitmaps are cached up to 24 MB, and waveforms in memory up to 4 MB.
+- **Memory.** Text bitmaps are cached up to 24 MB, and waveforms in memory up to 4 MB. (As built:
+  each text bitmap is also held to 4 megapixels and 4096 px a side, so one drawing always fits the
+  cache; a very large title in a 4K export can be drawn slightly below its size.)
 
 ## 15. Testing
 

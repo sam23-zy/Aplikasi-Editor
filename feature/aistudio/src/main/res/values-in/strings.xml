@@ -30,8 +30,8 @@
     <string name="ai_feature_scene_detection_description">Menemukan potongan dan pergantian adegan dalam video yang panjang.</string>
     <string name="ai_feature_smart_crop">Pangkas pintar</string>
     <string name="ai_feature_smart_crop_description">Menjaga subjek tetap dalam bingkai saat rasio aspek diubah.</string>
-    <string name="ai_feature_captions">Teks otomatis</string>
-    <string name="ai_feature_captions_description">Menulis teks dari ucapan dalam video Anda.</string>
+    <string name="ai_feature_captions">Subtitel otomatis</string>
+    <string name="ai_feature_captions_description">Menulis subtitel dari ucapan dalam video Anda.</string>
     <string name="ai_feature_background_remover">Penghapus latar</string>
     <string name="ai_feature_background_remover_description">Memotong subjek keluar dari foto.</string>
     <string name="ai_feature_background_replacement">Ganti latar</string>

@@ -360,19 +360,15 @@
     <string name="editor_captions_exported">Subtitel disimpan sebagai file SRT.</string>
     <string name="editor_captions_export_failed">Subtitel tidak dapat disimpan di sana.</string>
     <plurals name="editor_caption_import_incoming">
-        <item quantity="one">File ini berisi %1$d subtitel.</item>
         <item quantity="other">File ini berisi %1$d subtitel.</item>
     </plurals>
     <plurals name="editor_caption_import_existing">
-        <item quantity="one">Proyek ini berisi %1$d. Ganti dengan yang ada di file, atau tambahkan ke dalamnya?</item>
         <item quantity="other">Proyek ini berisi %1$d. Ganti dengan yang ada di file, atau tambahkan ke dalamnya?</item>
     </plurals>
     <plurals name="editor_captions_imported">
-        <item quantity="one">%1$d subtitel diimpor.</item>
         <item quantity="other">%1$d subtitel diimpor.</item>
     </plurals>
     <plurals name="editor_captions_skipped">
-        <item quantity="one">%1$d tidak dapat dibaca.</item>
         <item quantity="other">%1$d tidak dapat dibaca.</item>
     </plurals>
 

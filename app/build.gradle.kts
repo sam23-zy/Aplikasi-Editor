@@ -13,7 +13,7 @@ android {
         // CI passes the run number so every published preview build can be
         // installed over the previous one.
         versionCode = providers.gradleProperty("frameflow.versionCode").orNull?.toIntOrNull() ?: 1
-        versionName = "0.3.0"
+        versionName = "0.4.0"
         // The commit a build came from, shown in About; CI passes it, local builds say "local".
         val commit = providers.gradleProperty("frameflow.commit").orNull
             ?.filter { it.isLetterOrDigit() }?.take(7)?.ifEmpty { null } ?: "local"

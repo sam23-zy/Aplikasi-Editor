@@ -1,11 +1,12 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 to 3**: the
-foundation every later phase builds on — projects you can create, keep and resume, a custom
-gallery, and an honest view of what is still to come — the core video editor: a zoomable timeline
-under a large preview, with trim, split, speed, volume, crop, rotate, flip, undo and redo — and the
-photo editor, colour for photos and clips, and export: videos and photos saved to the gallery,
-shared, and compressed.
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 3 and
+Part A of Phase 4**: the foundation every later phase builds on — projects you can create, keep and
+resume, a custom gallery, and an honest view of what is still to come — the core video editor: a
+zoomable timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip, undo
+and redo — the photo editor, colour for photos and clips, and export: videos and photos saved to
+the gallery, shared, and compressed — and the multitrack editor: music, sounds and voice-overs
+under the picture, titles and captions over it, and transitions between clips.
 
 ## Install the preview APK
 
@@ -16,7 +17,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (for example `FRAMEFLOW-Studio-0.3.0-build30.apk`).
+   download its `.apk` (for example `FRAMEFLOW-Studio-0.4.0-build46.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -32,6 +33,56 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 4 (Part A) contains
+
+- **Lanes** — the timeline shows lanes, top to bottom: captions, text, the main clips and sound,
+  and the picture stacks in the same order. The strip at the start of a lane mutes the main clips
+  or a sound lane, or hides a text or captions lane. The lanes scroll when they do not fit, and
+  the timeline grows with them up to 40% of the editor. Whatever lies past the end of the main
+  clips is dimmed: it is neither played nor exported.
+- **Moving and trimming** — long-press an item and drag it in time or to another lane of its kind,
+  and drag its edges to trim it. Items never overlap: a drop goes to the first lane with room, else
+  to a new one. Moves and trims snap, with a light tick, to the playhead, the start and end, clip
+  boundaries and the edges of every item.
+- **Audio** — Audio in the tool row offers **Music** (the songs and sounds on the phone, with search
+  and a preview, or any sound file through Browse files), **Sounds** (12 sounds made for
+  FRAMEFLOW) and **Record**: a voice-over recorded from the playhead while the video plays muted,
+  with background noise reduced where the phone can, for up to 30 minutes; Back, leaving the app or
+  a microphone taken by another app keeps what was recorded. A sound on a lane shows its waveform
+  and has Split, Volume (0–200%), Speed (0.25–4×, pitch kept), Duplicate and Delete. Volume has
+  Fade in and Fade out of up to 10 s each, for video clips too, and Extract audio moves a video's
+  sound onto a lane of its own.
+- **Text** — Text adds a title at the playhead and opens its panel: Edit (up to 500 characters),
+  Font (nine of the phone's styles, Bold, Italic, and your own `.ttf` or `.otf` fonts, up to 50 of
+  30 MB each), Style (colour, outline, shadow, background, alignment and spacing) and Animation (a
+  way in, a way out and a loop). Drag, pinch and twist a title on the paused preview; TalkBack can
+  move, size and turn it too. A project opened on a phone without its font shows the text in Sans
+  and says so.
+- **Captions** — Captions opens the list of cues with their times: Add at the playhead, type the
+  words in place, Set start and Set end to the playhead, move every cue by 0.1 s, and give them a
+  style (font, size, colours, outline, background, top, middle or bottom). **Import SRT** reads
+  UTF-8, UTF-16 and Windows-1252 files, counts the cues it could not read, and asks whether to
+  replace or add to the captions already there; **Export SRT** saves them. Captions are burned into
+  the exported video.
+- **Transitions** — a marker on each boundary between clips where a transition fits opens None and
+  21 transitions (dissolve, dip to black or white, slides, pushes, zoom in and out, spin, wipes,
+  circle, blur and glitch), each with a drawn picture of what it does. A transition lasts 0.1–2 s
+  and at most half of the shorter clip; Apply to all sets every boundary at once. Choosing one
+  plays it in the preview.
+- **What plays is what is exported** — the preview and the export are made from one plan: the
+  clips, the incoming side of each transition on a layer above them, the titles and captions over
+  everything, and every sound lane mixed with equal-power fades and crossfades. Missing media keeps
+  its place as black and silence, and Export says so.
+- **Your files stay as they are** — songs and sounds are used where they are; recordings are kept
+  in the project's own folder, copied with the project and deleted with it.
+- **Checked on real media** — on the emulator in CI: transitions at their midpoints, the
+  equal-power crossfade, music mixed under video and fades at double speed, titles placed and
+  timed and captions at the bottom, the layered preview playing to its end, waveforms, the 12
+  sounds, and microphone recordings that play back.
+
+Not yet: overlays (video and photo layers), keyframes, effects, chroma key, masks, freeze frame and
+reverse (Phase 4 Part B); Auto Edit and template content (Phase 5); AI processing (Phase 6).
 
 ## What Phase 3 contains
 
@@ -65,8 +116,6 @@ menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggan
   reference maths for every step, and photos and videos are exported and read back: size, format,
   codec, frame rate, bitrate and pixels.
 
-Not yet: audio, text, subtitles and transitions (Phase 4); Auto Edit and template content (Phase 5);
-AI processing (Phase 6).
 
 ## What Phase 2 contains
 
@@ -140,13 +189,15 @@ number and commit, which Settings › About shows.
 | `core:ui` | Shared media and project thumbnails |
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
-| `core:data` | Project storage, autosave, recovery and storage usage |
-| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the editing composition, colour (GPU shader, LUTs, looks), the photo renderer, video and photo export, saving to the gallery, encoder capabilities |
+| `core:data` | Project storage, autosave, recovery, storage usage and the font library |
+| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, video and photo export, saving to the gallery, encoder capabilities |
 | `core:testing` | Fakes and rules for tests |
-| `feature:*` | Screens: `home`, `gallery`, `projects`, `editor` (timeline, photo editor, tools, crop, colour, layers), `export` (export choices, progress, Compress, the background export), `aistudio`, `templates`, `settings` |
+| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions), `export` (export choices, progress, Compress, the background export), `aistudio`, `templates`, `settings` |
 
 Each phase has a design, an implementation plan and a record of the decisions taken while building
 it, in [`docs/superpowers/specs`](docs/superpowers/specs) and
 [`docs/superpowers/plans`](docs/superpowers/plans): Phase 1 in the `2026-12-21-frameflow-phase1*`
-files, Phase 2 in the `2026-12-22-frameflow-phase2*` files, Phase 3 in the `2026-12-22-frameflow-phase3*` files. The owner's product brief is
+files, Phase 2 in the `2026-12-22-frameflow-phase2*` files, Phase 3 in the
+`2026-12-22-frameflow-phase3*` files, and Phase 4 in the `2026-12-22-frameflow-phase4*` files (Part
+A's plan is `phase4a`). The owner's product brief is
 [`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

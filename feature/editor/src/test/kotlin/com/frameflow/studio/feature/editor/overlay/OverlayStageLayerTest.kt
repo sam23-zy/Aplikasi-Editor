@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.feature.editor.stage.StageStill
 import com.frameflow.studio.feature.editor.text.TextStageOverlay
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -33,12 +34,12 @@ class OverlayStageLayerTest {
     private val moved = mutableListOf<Pair<String, LayerPlacement>>()
     private var taps = 0
 
-    private fun still(placement: LayerPlacement = LayerPlacement(scale = 0.5f), shown: Boolean = false): OverlayStill {
+    private fun still(placement: LayerPlacement = LayerPlacement(scale = 0.5f), shown: Boolean = false): StageStill {
         val picture = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
-        return OverlayStill(clipId = "o1", picture = picture, shownPicture = picture, placement = placement, shown = shown)
+        return StageStill(clipId = "o1", picture = picture, shownPicture = picture, placement = placement, shown = shown)
     }
 
-    private fun show(still: OverlayStill, playing: Boolean = false) {
+    private fun show(still: StageStill, playing: Boolean = false) {
         compose.setContent {
             FrameflowTheme {
                 Box(

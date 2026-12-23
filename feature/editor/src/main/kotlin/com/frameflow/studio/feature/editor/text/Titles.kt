@@ -23,5 +23,8 @@ internal fun newTitleSpan(playheadUs: Long, projectUs: Long): Pair<Long, Long> {
     }
 }
 
+/** The largest size the title reaches: its keyframes' when it has some, else its own. */
+internal fun TextClip.largestScale(): Float = if (keyframes.isEmpty()) placement.scale else keyframes.maxOf { it.placement.scale }
+
 /** How far into a title the playhead goes when its panel opens away from it: past any way in. */
 internal fun TextClip.editingTimeUs(): Long = startUs + minOf(durationUs / 2, TextAnimation.MAX_US)

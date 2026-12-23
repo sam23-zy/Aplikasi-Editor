@@ -69,6 +69,7 @@
     <string name="editor_tool_speed">Kecepatan</string>
     <string name="editor_tool_volume">Volume</string>
     <string name="editor_tool_opacity">Opasitas</string>
+    <string name="editor_tool_transform">Transformasi</string>
     <string name="editor_tool_crop">Pangkas</string>
     <string name="editor_tool_duplicate">Duplikat</string>
     <string name="editor_tool_delete">Hapus</string>
@@ -253,6 +254,14 @@
     <string name="editor_text_new">Teks</string>
     <string name="editor_text_description">Teks %1$s</string>
     <string name="editor_overlay_description">Lapisan %1$s</string>
+    <string name="editor_transform_hint">Cubit, seret, dan putar pratinjau</string>
+    <string name="editor_transform_zoom">Zoom</string>
+    <string name="editor_transform_turn">Putaran</string>
+    <string name="editor_keyframe_add">Tambah keyframe</string>
+    <string name="editor_keyframe_remove">Hapus keyframe</string>
+    <string name="editor_keyframe_smooth">Halus</string>
+    <string name="editor_keyframe_linear">Linear</string>
+    <string name="editor_keyframe_at">Keyframe di %1$s</string>
     <string name="editor_text_tab_edit">Edit</string>
     <string name="editor_text_tab_font">Font</string>
     <string name="editor_text_tab_style">Gaya</string>

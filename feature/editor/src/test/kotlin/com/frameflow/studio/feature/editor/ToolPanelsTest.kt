@@ -23,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TextClip
@@ -93,13 +94,13 @@ class ToolPanelsTest {
     @Test
     fun toolsMatchTheSelectedClip() {
         show(editing(video(1, 10)))
-        assertEquals(listOf("split", "speed", "volume", "extract_audio", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "duplicate", "delete"), tools())
 
         state = editing(photo(2, 3_000_000))
-        assertEquals(listOf("split", "duration", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "duration", "transform", "crop", "adjust", "filters", "duplicate", "delete"), tools())
 
         state = editing(video(3, 10, sound = false))
-        assertEquals(listOf("split", "speed", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "transform", "crop", "adjust", "filters", "duplicate", "delete"), tools())
 
         state = editing(video(4, 10, offline = true))
         assertEquals(listOf("relink", "delete"), tools())
@@ -187,7 +188,7 @@ class ToolPanelsTest {
     fun theToolsDoWhatTheySay() {
         show(editing(video(1, 10)))
         // More tools than fit across scroll sideways.
-        for (tool in listOf("split", "speed", "volume", "extract_audio", "crop", "adjust", "filters", "duplicate", "delete")) {
+        for (tool in listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "duplicate", "delete")) {
             compose.onNodeWithTag("tool_$tool").performScrollTo().performClick()
         }
 
@@ -201,11 +202,23 @@ class ToolPanelsTest {
 
         assertEquals(
             listOf(
-                "split", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "duplicate:c1", "remove:c1",
+                "split", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:TRANSFORM", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "duplicate:c1", "remove:c1",
                 "relink:a4:VIDEO", "add", "addOverlay", "tool:RATIO",
             ),
             calls,
         )
+    }
+
+    @Test
+    fun transformPanelShowsTheClipsPlacementAndResetsIt() {
+        val clip = video(1, 10).let { it.copy(clip = it.clip.copy(placement = LayerPlacement(scale = 1.5f, rotationDegrees = 10f))) }
+        show(editing(clip, tool = EditorTool.TRANSFORM).copy(playheadUs = 2_000_000))
+
+        compose.onNodeWithText("150%").assertExists()
+        compose.onNodeWithText("10°").assertExists()
+        compose.onNodeWithText("Reset").performClick()
+
+        assertEquals(listOf("setPlacement:c1:${LayerPlacement()}"), calls)
     }
 
     @Test

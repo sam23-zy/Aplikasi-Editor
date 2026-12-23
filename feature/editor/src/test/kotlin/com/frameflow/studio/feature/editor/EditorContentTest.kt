@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -33,9 +34,11 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
+import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.feature.editor.keyframes.KeyframesUi
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -152,7 +155,8 @@ class EditorContentTest {
     fun theSelectedClip_canBeDeleted() {
         show(ready.selecting("c1"))
 
-        compose.onNodeWithText("Delete").performClick()
+        // More tools than fit across scroll sideways.
+        compose.onNodeWithText("Delete").performScrollTo().performClick()
 
         assertEquals(listOf("remove:c1"), calls)
         compose.onNodeWithText("Relink").assertDoesNotExist()
@@ -300,6 +304,22 @@ class EditorContentTest {
         pressBack()
 
         assertEquals(listOf("tool:null"), calls)
+    }
+
+    @Test
+    fun keyframeButtonSitsByTheTime_forTheSelectionUnderThePlayhead() {
+        show(ready.copy(selectedClipId = "c1", selection = Selection.MainClip(ready.clips.first())))
+        compose.onNodeWithContentDescription("Add keyframe").assertDoesNotExist()
+
+        current = ready.copy(
+            selectedClipId = "c1",
+            selection = Selection.MainClip(ready.clips.first()),
+            keyframes = KeyframesUi("c1", timesUs = listOf(0), atPlayhead = Easing.SMOOTH, canToggle = true),
+        )
+        compose.onNodeWithContentDescription("Remove keyframe").performClick()
+        compose.onNodeWithText("Smooth").performClick()
+
+        assertEquals(listOf("toggleKeyframe", "easing:LINEAR"), calls)
     }
 
     @Test

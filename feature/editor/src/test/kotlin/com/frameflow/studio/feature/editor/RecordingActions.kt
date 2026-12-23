@@ -5,6 +5,7 @@ import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.CaptionStyle
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
@@ -81,11 +82,11 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun updateText(text: TextClip) { calls += "updateText:${text.id}" }
     override fun previewText(text: TextClip?) { calls += "previewText:${text?.id}" }
     override fun setTextTab(tab: TextTab) { calls += "textTab:$tab" }
-    override fun beginTextMove(id: String) { calls += "beginTextMove:$id" }
-    override fun moveText(id: String, placement: LayerPlacement) { calls += "moveText:$id:$placement" }
     override fun moveItemStart(id: String) { calls += "moveItemStart:$id" }
     override fun setPlacement(itemId: String, placement: LayerPlacement) { calls += "setPlacement:$itemId:$placement" }
     override fun setOpacity(id: String, opacity: Float) { calls += "setOpacity:$id:$opacity" }
+    override fun toggleKeyframe() { calls += "toggleKeyframe" }
+    override fun setKeyframeEasing(easing: Easing) { calls += "easing:$easing" }
     override fun importFont() { calls += "importFont" }
     override fun deleteFont(id: String) { calls += "deleteFont:$id" }
     override fun addCaption() { calls += "addCaption" }

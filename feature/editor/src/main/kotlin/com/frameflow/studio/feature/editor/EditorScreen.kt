@@ -77,6 +77,7 @@ import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.CaptionStyle
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
@@ -89,12 +90,14 @@ import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.maxTracks
 import com.frameflow.studio.feature.editor.captions.CaptionImportDialog
 import com.frameflow.studio.feature.editor.crop.CropEditor
+import com.frameflow.studio.feature.editor.keyframes.KeyframeControls
+import com.frameflow.studio.feature.editor.overlay.OverlayStageLayer
 import com.frameflow.studio.feature.editor.photo.CompareButton
 import com.frameflow.studio.feature.editor.photo.PhotoEditor
-import com.frameflow.studio.feature.editor.overlay.OverlayStageLayer
 import com.frameflow.studio.feature.editor.text.TextStageOverlay
 import com.frameflow.studio.feature.editor.text.TextTab
 import com.frameflow.studio.feature.editor.timeline.TimelineView
+import com.frameflow.studio.feature.editor.transform.TransformStage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -324,17 +327,17 @@ internal interface EditorActions {
     fun previewText(text: TextClip?)
     fun setTextTab(tab: TextTab)
 
-    /** Fingers on the stage have started to move title [id]. */
-    fun beginTextMove(id: String)
-
-    /** Where title [id] was moved to on the stage. */
-    fun moveText(id: String, placement: LayerPlacement)
-
-    /** Overlay [id] starts to follow the fingers on the stage; the preview leaves it out until [setPlacement]. */
+    /** Item [id] (a title, an overlay, or the main clip under Transform) starts to follow the fingers on the stage, until [setPlacement]. */
     fun moveItemStart(id: String)
 
-    /** Where an overlay sits at the playhead, as one undo step; it ends a move on the stage. */
+    /** Where an item sits at the playhead, as one undo step; it ends a move on the stage. */
     fun setPlacement(itemId: String, placement: LayerPlacement)
+
+    /** Adds a keyframe to the selected item at the playhead, or takes away the one there. */
+    fun toggleKeyframe()
+
+    /** How the motion eases on from the selected item's keyframe at the playhead. */
+    fun setKeyframeEasing(easing: Easing)
 
     /** An overlay's opacity at the playhead, from 0 to 1. */
     fun setOpacity(id: String, opacity: Float)
@@ -465,9 +468,9 @@ private class ViewModelActions(
     override fun updateText(text: TextClip) = viewModel.updateText(text)
     override fun previewText(text: TextClip?) = viewModel.previewText(text)
     override fun setTextTab(tab: TextTab) = viewModel.setTextTab(tab)
-    override fun beginTextMove(id: String) = viewModel.beginTextMove(id)
-    override fun moveText(id: String, placement: LayerPlacement) = viewModel.moveText(id, placement)
     override fun moveItemStart(id: String) = viewModel.moveItemStart(id)
+    override fun toggleKeyframe() = viewModel.toggleKeyframe()
+    override fun setKeyframeEasing(easing: Easing) = viewModel.setKeyframeEasing(easing)
     override fun setPlacement(itemId: String, placement: LayerPlacement) = viewModel.setPlacement(itemId, placement)
     override fun setOpacity(id: String, opacity: Float) = viewModel.setOpacity(id, opacity)
     override fun importFont() = onPickFont()
@@ -883,7 +886,7 @@ private fun VideoStage(
                         stageOverlay = { interactive ->
                             // Beneath the titles, as the composition puts it.
                             OverlayStageLayer(
-                                still = state.overlayStill,
+                                still = state.stageStill.takeIf { state.tool != EditorTool.TRANSFORM },
                                 playing = state.preview.isPlaying,
                                 onMoveStart = actions::moveItemStart,
                                 onMoved = actions::setPlacement,
@@ -895,10 +898,24 @@ private fun VideoStage(
                                 selectedId = state.selectedClipId,
                                 playheadUs = state.playheadUs,
                                 playing = state.preview.isPlaying,
-                                onMoveStart = actions::beginTextMove,
-                                onMoved = actions::moveText,
+                                onMoveStart = actions::moveItemStart,
+                                onMoved = actions::setPlacement,
                                 interactive = interactive && !recording && cropped == null,
                             )
+                            // Over everything: the main clip's still, over black, while the fingers frame it.
+                            TransformStage(
+                                still = state.stageStill.takeIf { state.tool == EditorTool.TRANSFORM },
+                                playing = state.preview.isPlaying,
+                                onMoveStart = actions::moveItemStart,
+                                onMoved = actions::setPlacement,
+                                interactive = interactive && !recording && cropped == null,
+                            )
+                        },
+                        transportExtra = {
+                            val keyframes = state.keyframes
+                            if (keyframes != null && !recording) {
+                                KeyframeControls(state = keyframes, onToggle = actions::toggleKeyframe, onEasing = actions::setKeyframeEasing)
+                            }
                         },
                     )
                     if (!fullScreen && cropped == null) {
@@ -911,6 +928,7 @@ private fun VideoStage(
                             playheadUs = state.playheadUs,
                             durationUs = state.durationUs,
                             dpPerSecond = state.timelineDpPerSecond,
+                            keyframeTimesUs = state.keyframeTimesUs,
                             onScrub = actions::scrubTo,
                             onScrubEnd = actions::endScrub,
                             onZoom = actions::setTimelineZoom,

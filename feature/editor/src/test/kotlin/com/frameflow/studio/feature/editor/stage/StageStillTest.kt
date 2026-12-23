@@ -1,4 +1,4 @@
-package com.frameflow.studio.feature.editor.overlay
+package com.frameflow.studio.feature.editor.stage
 
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class OverlayStillTest {
+class StageStillTest {
     @Test
     fun keyedStillHidesTheKeyColour() {
         val picture = Bitmap.createBitmap(2, 1, Bitmap.Config.ARGB_8888).apply {

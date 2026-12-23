@@ -42,12 +42,12 @@ class EditorOverlayTest : EditorTestRig() {
         repository.put(withVideoOverlay(EditorState(playheadUs = 7_000_000, selectedClipId = "v1")))
         stills.picture = { Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888) }
         val viewModel = viewModel()
-        assertNull(viewModel.uiState.value.overlayStill, "the playhead settles first")
+        assertNull(viewModel.uiState.value.stageStill, "the playhead settles first")
 
         advanceTimeBy(SETTLED_MS)
 
         assertEquals(listOf("${videoUri(21)}@1000000"), stills.requests, "its source 1 s in, where the playhead is")
-        val still = viewModel.uiState.value.overlayStill!!
+        val still = viewModel.uiState.value.stageStill!!
         assertEquals("v1", still.clipId)
         assertEquals(DEFAULT_OVERLAY_PLACEMENT, still.placement)
         assertFalse(still.shown, "the preview draws it")
@@ -56,7 +56,7 @@ class EditorOverlayTest : EditorTestRig() {
         viewModel.endScrub()
         advanceTimeBy(SETTLED_MS)
 
-        assertNull(viewModel.uiState.value.overlayStill, "nothing to frame where it is not")
+        assertNull(viewModel.uiState.value.stageStill, "nothing to frame where it is not")
     }
 
     @Test
@@ -68,7 +68,7 @@ class EditorOverlayTest : EditorTestRig() {
 
         advanceTimeBy(SETTLED_MS)
 
-        assertNull(viewModel.uiState.value.overlayStill)
+        assertNull(viewModel.uiState.value.stageStill)
         assertTrue(stills.requests.isEmpty())
     }
 
@@ -82,7 +82,7 @@ class EditorOverlayTest : EditorTestRig() {
 
         advanceTimeBy(SETTLED_MS)
 
-        val still = viewModel.uiState.value.overlayStill!!
+        val still = viewModel.uiState.value.stageStill!!
         assertTrue(Color.red(still.picture.getPixel(0, 0)) > 100, "brightened, as the preview colours it")
         assertTrue(Color.red(still.shownPicture.getPixel(0, 0)) > 100)
     }
@@ -100,7 +100,7 @@ class EditorOverlayTest : EditorTestRig() {
 
         advanceTimeBy(SETTLED_MS)
 
-        val still = viewModel.uiState.value.overlayStill!!
+        val still = viewModel.uiState.value.stageStill!!
         assertEquals(255, Color.alpha(still.picture.getPixel(1, 0)), "the eyedropper reads the picture before its key")
         assertEquals(0, Color.alpha(still.shownPicture.getPixel(1, 0)), "the stage shows it keyed")
         assertEquals(255, Color.alpha(still.shownPicture.getPixel(0, 0)))
@@ -118,13 +118,13 @@ class EditorOverlayTest : EditorTestRig() {
         viewModel.moveItemStart("p1")
 
         assertEquals(1, player.compositions.last()!!.sequences.size, "the stage draws it while it moves: the main track alone")
-        assertTrue(viewModel.uiState.value.overlayStill!!.shown)
+        assertTrue(viewModel.uiState.value.stageStill!!.shown)
         val moved = LayerPlacement(centerX = 0.3f, centerY = 0.6f, scale = 0.8f, rotationDegrees = 15f)
         viewModel.setPlacement("p1", moved)
 
         assertEquals(moved, viewModel.overlay("p1").placement)
         assertEquals(3, player.compositions.last()!!.sequences.size, "back in the preview")
-        assertEquals(moved, viewModel.uiState.value.overlayStill!!.placement)
+        assertEquals(moved, viewModel.uiState.value.stageStill!!.placement)
         viewModel.undo()
         assertEquals(DEFAULT_OVERLAY_PLACEMENT, viewModel.overlay("p1").placement)
         assertFalse(viewModel.uiState.value.canUndo, "one move, one step")

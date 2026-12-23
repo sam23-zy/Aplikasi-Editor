@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.placementAt
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.stage.Movable
 import com.frameflow.studio.feature.editor.stage.placementGestures
@@ -54,11 +55,12 @@ data class StillText(
 )
 
 /**
- * Titles over the preview. The stills [StillText.shown] are drawn where the playhead is in them;
- * with [interactive], the selected title there, while the preview is paused, has a frame and
- * follows the fingers: a drag moves it, a pinch sizes it and a twist turns it. [onMoveStart] comes
- * as the fingers pass the touch slop and [onMoved] once, as the last one lifts. A tap is left to the
- * stage, which plays and pauses. TalkBack gets the same moves as actions.
+ * Titles over the preview. The stills [StillText.shown] are drawn where the playhead is in them,
+ * placed as their keyframes (or placement) put them there; with [interactive], the selected title
+ * there, while the preview is paused, has a frame and follows the fingers from there: a drag moves
+ * it, a pinch sizes it and a twist turns it. [onMoveStart] comes as the fingers pass the touch slop
+ * and [onMoved] once, as the last one lifts. A tap is left to the stage, which plays and pauses.
+ * TalkBack gets the same moves as actions.
  */
 @Composable
 internal fun BoxScope.TextStageOverlay(
@@ -78,6 +80,7 @@ internal fun BoxScope.TextStageOverlay(
     // The title as the fingers found it.
     var grabbed by remember { mutableStateOf<TextClip?>(null) }
     val current by rememberUpdatedState(target)
+    val playhead by rememberUpdatedState(playheadUs)
     val start by rememberUpdatedState(onMoveStart)
     val moved by rememberUpdatedState(onMoved)
     val images = remember { ImageCache() }
@@ -88,7 +91,7 @@ internal fun BoxScope.TextStageOverlay(
     fun placementOf(still: StillText): LayerPlacement {
         moving?.takeIf { it.id == still.text.id }?.let { return it.placement }
         released?.takeIf { it.id == still.text.id && it.from == still.text }?.let { return it.placement }
-        return still.text.placement
+        return still.text.placementAt(playheadUs)
     }
 
     Box(
@@ -99,7 +102,7 @@ internal fun BoxScope.TextStageOverlay(
                 // Without a title to move, touches go through to the overlay's layer beneath.
                 if (target != null) {
                     Modifier.placementGestures(
-                        target = { current?.let { Movable(it.text.id, it.text.placement) } },
+                        target = { current?.let { Movable(it.text.id, it.text.placementAt(playhead)) } },
                         onStart = { id ->
                             grabbed = current?.text
                             start(id)
@@ -122,7 +125,7 @@ internal fun BoxScope.TextStageOverlay(
                         customActions = steps.map { (label, step) ->
                             CustomAccessibilityAction(label) {
                                 val still = current ?: return@CustomAccessibilityAction false
-                                moved(still.text.id, step.stepped(still.text.placement))
+                                moved(still.text.id, step.stepped(still.text.placementAt(playhead)))
                                 true
                             }
                         }

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.Keyframe
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.TextClip
 import kotlin.math.PI
@@ -78,6 +79,25 @@ class TextStageOverlayTest {
         assertEquals(0.7f, placement.centerX, 0.002f)
         assertEquals(0.4f, placement.centerY, 0.002f)
         assertEquals(1f, placement.scale, 0.001f)
+    }
+
+    @Test
+    fun dragStartsFromTheTitlesPlacementAtThePlayhead() {
+        // Its keyframes hold it at the left third until 2 s; its own placement is the centre.
+        val keyframed = TextClip(
+            "t1",
+            0,
+            3_000_000,
+            "Hi",
+            keyframes = listOf(Keyframe(0, LayerPlacement(centerX = 0.3f)), Keyframe(2_000_000, LayerPlacement(centerX = 0.3f))),
+        )
+        show(still().copy(text = keyframed))
+
+        compose.onNodeWithTag("stage").performTouchInput {
+            swipe(start = center, end = center + Offset(width * 0.2f, 0f), durationMillis = 300)
+        }
+
+        assertEquals(0.5f, moved.single().second.centerX, 0.002f)
     }
 
     @Test

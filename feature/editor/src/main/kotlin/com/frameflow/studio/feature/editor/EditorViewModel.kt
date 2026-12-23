@@ -62,10 +62,12 @@ import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Cue
+import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.core.model.MAX_KEYFRAMES
 import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
@@ -97,6 +99,8 @@ import com.frameflow.studio.core.model.duplicateItem
 import com.frameflow.studio.core.model.extractAudio
 import com.frameflow.studio.core.model.hasSound
 import com.frameflow.studio.core.model.importCaptions
+import com.frameflow.studio.core.model.keyframeAt
+import com.frameflow.studio.core.model.keyframeTimes
 import com.frameflow.studio.core.model.mainClipAt
 import com.frameflow.studio.core.model.moveClip
 import com.frameflow.studio.core.model.moveImageLayer
@@ -118,6 +122,7 @@ import com.frameflow.studio.core.model.setClipSpeed
 import com.frameflow.studio.core.model.setClipTransform
 import com.frameflow.studio.core.model.setClipVolume
 import com.frameflow.studio.core.model.setItemPlacement
+import com.frameflow.studio.core.model.setKeyframeEasing
 import com.frameflow.studio.core.model.setPhotoGrade
 import com.frameflow.studio.core.model.setPhotoTransform
 import com.frameflow.studio.core.model.setTrackOff
@@ -125,6 +130,8 @@ import com.frameflow.studio.core.model.setTransition
 import com.frameflow.studio.core.model.setTransitionForAll
 import com.frameflow.studio.core.model.shiftCaptions
 import com.frameflow.studio.core.model.splitItem
+import com.frameflow.studio.core.model.takesKeyframes
+import com.frameflow.studio.core.model.toggleKeyframe
 import com.frameflow.studio.core.model.transitionLimitUs
 import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.trimItem
@@ -141,16 +148,18 @@ import com.frameflow.studio.feature.editor.color.LookShelf
 import com.frameflow.studio.feature.editor.color.LookThumbnails
 import com.frameflow.studio.feature.editor.color.LooksUi
 import com.frameflow.studio.feature.editor.crop.stillFrameTimeUs
+import com.frameflow.studio.feature.editor.keyframes.KeyframesUi
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
-import com.frameflow.studio.feature.editor.overlay.OverlayStill
-import com.frameflow.studio.feature.editor.overlay.keyedAndMasked
 import com.frameflow.studio.feature.editor.photo.PhotoCoverRenderer
 import com.frameflow.studio.feature.editor.stage.LiveItems
+import com.frameflow.studio.feature.editor.stage.StageStill
+import com.frameflow.studio.feature.editor.stage.keyedAndMasked
 import com.frameflow.studio.feature.editor.text.StillText
 import com.frameflow.studio.feature.editor.text.TextPanelUi
 import com.frameflow.studio.feature.editor.text.TextTab
 import com.frameflow.studio.feature.editor.text.editingTimeUs
+import com.frameflow.studio.feature.editor.text.largestScale
 import com.frameflow.studio.feature.editor.text.newTitleSpan
 import com.frameflow.studio.feature.editor.text.titleOf
 import com.frameflow.studio.feature.editor.transitions.TransitionPanelUi
@@ -287,8 +296,15 @@ data class EditorUiState(
     val textPanel: TextPanelUi? = null,
     /** Titles drawn for the stage: the selected one, to frame it, and those it draws for the preview ([StillText.shown]). */
     val stillTexts: List<StillText> = emptyList(),
-    /** The selected overlay's picture, while the preview is paused with the playhead in it, for the stage to frame and move. */
-    val overlayStill: OverlayStill? = null,
+    /**
+     * The selected overlay's picture, or the selected main clip's under Transform, while the preview
+     * is paused with the playhead in it, for the stage to move.
+     */
+    val stageStill: StageStill? = null,
+    /** The selected item's keyframes while the playhead is in it, for the ◆ by the preview's time; null otherwise. */
+    val keyframes: KeyframesUi? = null,
+    /** Timeline times of the selected item's keyframes, for its diamonds on the timeline, wherever the playhead is. */
+    val keyframeTimesUs: List<Long> = emptyList(),
     /** The Captions panel's cues, selection and look while it is open. */
     val captions: CaptionsUi? = null,
     /** An SRT file read while the project has captions, waiting for Replace or Add. */
@@ -500,7 +516,7 @@ class EditorViewModel @AssistedInject constructor(
     private val live = LiveItems()
 
     /** The selected overlay's picture as last loaded for the stage, with what it was loaded for. */
-    private val overlayPicture = MutableStateFlow<OverlayPicture?>(null)
+    private val stagePicture = MutableStateFlow<StagePicture?>(null)
 
     /** A title as a slider still being dragged would make it: the stage shows it; the project does not have it yet. */
     private val trying = MutableStateFlow<TextClip?>(null)
@@ -632,8 +648,8 @@ class EditorViewModel @AssistedInject constructor(
             previous.clipId?.let(::endText)
         }
         shelf.show(filtersTargetOf(document, opened))
-        // Crop is edited on a still frame that covers the preview, and a title on the stage, so playback stops.
-        if (opened?.tool == EditorTool.CROP || opened?.tool == EditorTool.TEXT) _previewPlayer.value?.pause()
+        // Crop is edited on a still frame that covers the preview, a title on the stage, and Transform moves the clip's still: playback stops.
+        if (opened?.tool == EditorTool.CROP || opened?.tool == EditorTool.TEXT || opened?.tool == EditorTool.TRANSFORM) _previewPlayer.value?.pause()
         if (opened?.tool != EditorTool.SOUNDS) stopSoundPreview()
         if (opened?.tool == EditorTool.TEXT && previous?.clipId != opened.clipId) startText(document, opened.clipId)
         if (opened?.tool == EditorTool.CAPTIONS && previous?.tool != EditorTool.CAPTIONS) startCaptions(document)
@@ -762,32 +778,29 @@ class EditorViewModel @AssistedInject constructor(
         refreshFontPanels()
     }
 
-    /** A title starts to follow the fingers on the stage: playback stops and the stage draws it. */
-    fun beginTextMove(id: String) {
-        if (take != null || session?.document?.value?.titleOf(id) == null) return
-        _previewPlayer.value?.pause()
-        live.move(id)
-    }
-
-    /** Where the fingers, or TalkBack, left title [id], as one undo step. */
-    fun moveText(id: String, placement: LayerPlacement) {
-        applyEdit { document ->
-            val title = document.titleOf(id) ?: return@applyEdit document
-            document.updateText(title.copy(placement = placement), clock.nowMillis())
-        }
-        live.move(null)
-    }
-
-    /** Overlay [id] starts to follow the fingers on the stage: playback stops, and the stage draws it instead of the preview. */
+    /**
+     * Item [id] starts to follow the fingers on the stage: a title, an overlay, or the main clip
+     * open in Transform. Playback stops, and the stage draws the item instead of the preview until
+     * the preview has it where they leave it ([setPlacement]).
+     */
     fun moveItemStart(id: String) {
-        if (take != null || session?.document?.value?.timeline?.trackOf(id)?.kind != TrackKind.OVERLAY) return
+        if (take != null) return
+        val document = session?.document?.value ?: return
+        val movable = document.titleOf(id) != null || when (document.timeline.trackOf(id)?.kind) {
+            TrackKind.OVERLAY -> true
+            // The preview cannot move its own picture: the stage moves the clip's still, which only Transform loads.
+            TrackKind.MAIN -> panel?.let { it.tool == EditorTool.TRANSFORM && it.clipId == id } == true
+            else -> false
+        }
+        if (!movable) return
         _previewPlayer.value?.pause()
         live.move(id)
     }
 
     /**
-     * Where an overlay or a title sits at the playhead, held to the item ([setItemPlacement]: with
-     * keyframes, the one there), as one undo step. A move on the stage ends with it.
+     * Where an overlay, a title or a main clip sits at the playhead, held to the item
+     * ([setItemPlacement]: with keyframes, the one there), as one undo step. A move on the stage
+     * ends with it.
      */
     fun setPlacement(itemId: String, placement: LayerPlacement) {
         applyEdit { document ->
@@ -795,6 +808,28 @@ class EditorViewModel @AssistedInject constructor(
             document.setItemPlacement(itemId, placement, timeUs, clock.nowMillis())
         }
         live.move(null)
+    }
+
+    /**
+     * Adds a keyframe to the selected item at the playhead, where the item is now, or takes away the
+     * one there, as one undo step. Playback stops first, so it is keyed where the picture is.
+     */
+    fun toggleKeyframe() {
+        if (take != null) return
+        val session = session ?: return
+        _previewPlayer.value?.pause()
+        keepPlayhead(session)
+        val document = session.document.value
+        val keyframes = keyframesUiOf(document, offlineIds(document, readable.value))?.takeIf { it.canToggle } ?: return
+        applyEdit { it.toggleKeyframe(keyframes.itemId, it.editorState.playheadUs, clock.nowMillis()) }
+    }
+
+    /** How the selected item's motion eases on from its keyframe at the playhead, as one undo step. */
+    fun setKeyframeEasing(easing: Easing) {
+        if (take != null) return
+        val document = session?.document?.value ?: return
+        val keyframes = keyframesUiOf(document, offlineIds(document, readable.value))?.takeIf { it.atPlayhead != null } ?: return
+        applyEdit { it.setKeyframeEasing(keyframes.itemId, it.editorState.playheadUs, easing, clock.nowMillis()) }
     }
 
     /** An overlay's opacity where the playhead is, from 0 to 1, through [setPlacement]. */
@@ -1442,17 +1477,18 @@ class EditorViewModel @AssistedInject constructor(
             }
             viewModelScope.launch {
                 val playing = player.state.map { it.isPlaying }.distinctUntilChanged()
-                combine(opened.document, readable, playing) { document, readable, isPlaying ->
-                    if (isPlaying) null else stillRequestOf(document, offlineIds(document, readable))
+                val transforming = _uiState.map { it.tool == EditorTool.TRANSFORM }.distinctUntilChanged()
+                combine(opened.document, readable, playing, transforming) { document, readable, isPlaying, isTransforming ->
+                    if (isPlaying) null else stillRequestOf(document, offlineIds(document, readable), isTransforming)
                 }
                     .distinctUntilChanged()
-                    .collectLatest(::loadOverlayStill)
+                    .collectLatest(::loadStageStill)
             }
             viewModelScope.launch {
                 val playing = player.state.map { it.isPlaying }.distinctUntilChanged()
-                combine(overlayPicture, opened.document, live.state, playing, ::overlayStillOf)
+                combine(stagePicture, opened.document, live.state, playing, ::stageStillOf)
                     .distinctUntilChanged()
-                    .collect { still -> _uiState.update { it.copy(overlayStill = still) } }
+                    .collect { still -> _uiState.update { it.copy(stageStill = still) } }
             }
             viewModelScope.launch {
                 fonts.fonts.collect {
@@ -1533,6 +1569,8 @@ class EditorViewModel @AssistedInject constructor(
             null
         }
         val photoEditor = if (document.type == ProjectType.PHOTO) photoEditorOf(document, offline, selected) else null
+        val keyframes = keyframesUiOf(document, offline)
+        val keyframeTimes = document.editorState.selectedClipId?.let(document::keyframeTimes).orEmpty()
         _uiState.update { state ->
             state.copy(
                 status = EditorStatus.READY,
@@ -1555,6 +1593,9 @@ class EditorViewModel @AssistedInject constructor(
                 textPanel = textPanelOf(document, openPanel),
                 captions = captionsOf(document, openPanel),
                 transitionPanel = transitionPanelOf(document, openPanel),
+                keyframes = keyframes,
+                // The same instance while it is the same, so the timeline is not redrawn on every playhead tick.
+                keyframeTimesUs = if (keyframeTimes == state.keyframeTimesUs) state.keyframeTimesUs else keyframeTimes,
                 playheadUs = document.editorState.playheadUs,
                 durationUs = document.durationUs,
                 timelineDpPerSecond = document.editorState.timelineDpPerSecond,
@@ -1910,19 +1951,22 @@ class EditorViewModel @AssistedInject constructor(
         val frame = previewFrameSize(stills.canvas)
         texts.warm(stills.texts.map { it.first.style.fontId })
         return stills.texts.mapNotNull { (text, shown) ->
-            val drawn = texts.render(text.text, text.style, frame.width, frame.height, text.placement.scale, visibleGraphemes = null, straight = false)
+            // As large as its keyframes take it, so it stays sharp wherever the playhead is.
+            val drawn = texts.render(text.text, text.style, frame.width, frame.height, text.largestScale(), visibleGraphemes = null, straight = false)
                 ?: return@mapNotNull null
             StillText(text = text, bitmap = drawn.bitmap, renderScale = drawn.scale, frameWidth = frame.width, shown = shown)
         }
     }
 
     /**
-     * What the stage's still of the selected overlay is drawn from, while the playhead is in it: an
-     * overlay on a lane that shows, whose media can be opened. Null otherwise.
+     * What the stage's still of the selected item is drawn from, while the playhead is in it: an
+     * overlay, or with [transforming] the main clip, on a lane that shows, whose media can be
+     * opened. Null otherwise.
      */
-    private fun stillRequestOf(document: ProjectDocument, offline: Set<String>): StillRequest? {
+    private fun stillRequestOf(document: ProjectDocument, offline: Set<String>, transforming: Boolean): StillRequest? {
         val id = document.editorState.selectedClipId ?: return null
-        val track = document.timeline.trackOf(id)?.takeIf { it.kind == TrackKind.OVERLAY && !it.hidden } ?: return null
+        val kind = if (transforming) TrackKind.MAIN else TrackKind.OVERLAY
+        val track = document.timeline.trackOf(id)?.takeIf { it.kind == kind && !it.hidden } ?: return null
         val clip = track.clips.firstOrNull { it.id == id } ?: return null
         val asset = document.asset(clip.assetId)?.takeIf { it.isVisual && it.id !in offline } ?: return null
         val playheadUs = document.editorState.playheadUs
@@ -1936,34 +1980,34 @@ class EditorViewModel @AssistedInject constructor(
      * the one shown stays meanwhile if it is of the same overlay. Null, or media that cannot be
      * read, takes it away.
      */
-    private suspend fun loadOverlayStill(request: StillRequest?) {
-        val shown = overlayPicture.value
+    private suspend fun loadStageStill(request: StillRequest?) {
+        val shown = stagePicture.value
         if (request == null) {
-            overlayPicture.value = null
+            stagePicture.value = null
             return
         }
         if (shown?.request == request) return
-        if (shown != null && shown.request.clipId != request.clipId) overlayPicture.value = null
+        if (shown != null && shown.request.clipId != request.clipId) stagePicture.value = null
         delay(STILL_SETTLE_MS)
         val located = request.asset.copy(uri = locator.uriOf(request.asset, route.projectId))
         val still = stills.still(located, request.transform, request.sourceUs, STILL_MAX_SIDE_PX)
         if (still == null) {
-            overlayPicture.value = null
+            stagePicture.value = null
             return
         }
-        overlayPicture.value = withContext(compute) {
+        stagePicture.value = withContext(compute) {
             val lut = request.grade.filter?.let { filter ->
                 looks.warm(listOf(filter))
                 looks.lut(filter)
             }
             // The composition colours the picture before it keys it, so the key is picked from this.
             val picture = LookThumbnails.render(still, request.grade, lut, maxPx = maxOf(still.width, still.height))
-            OverlayPicture(request, picture, keyedAndMasked(picture, request.key, request.mask))
+            StagePicture(request, picture, keyedAndMasked(picture, request.key, request.mask))
         }
     }
 
-    /** The stage's still of the overlay [loaded] is of, while it is selected, the preview paused and the playhead in it. */
-    private fun overlayStillOf(loaded: OverlayPicture?, document: ProjectDocument, live: LiveItems.State, playing: Boolean): OverlayStill? {
+    /** The stage's still of the item [loaded] is of, while it is selected, the preview paused and the playhead in it. */
+    private fun stageStillOf(loaded: StagePicture?, document: ProjectDocument, live: LiveItems.State, playing: Boolean): StageStill? {
         if (loaded == null || playing) return null
         val id = loaded.request.clipId
         if (document.editorState.selectedClipId != id) return null
@@ -1971,7 +2015,23 @@ class EditorViewModel @AssistedInject constructor(
         val playheadUs = document.editorState.playheadUs
         if (playheadUs < clip.startUs || playheadUs >= clip.endUs) return null
         val placement = document.placementAt(id, playheadUs) ?: return null
-        return OverlayStill(id, loaded.picture, loaded.shownPicture, placement, shown = id in live.shown)
+        return StageStill(id, loaded.picture, loaded.shownPicture, placement, shown = id in live.shown)
+    }
+
+    /**
+     * The ◆ by the preview's time, for the selected item while the playhead is in it: a clip with a
+     * picture whose media can be opened, or a title. Null otherwise.
+     */
+    private fun keyframesUiOf(document: ProjectDocument, offline: Set<String>): KeyframesUi? {
+        val id = document.editorState.selectedClipId?.takeIf(document::takesKeyframes) ?: return null
+        val clip = document.timeline.clips.firstOrNull { it.id == id }
+        if (clip != null && clip.assetId in offline) return null
+        val span = clip?.let { it.startUs until it.endUs } ?: document.titleOf(id)?.let { it.startUs until it.endUs } ?: return null
+        val playheadUs = document.editorState.playheadUs
+        if (playheadUs !in span) return null
+        val times = document.keyframeTimes(id)
+        val atPlayhead = document.keyframeAt(id, playheadUs)?.easing
+        return KeyframesUi(id, times, atPlayhead, canToggle = atPlayhead != null || times.size < MAX_KEYFRAMES)
     }
 
     /** Adds sound [asset] at the playhead and selects it; says so when every sound lane is taken there. */
@@ -2147,7 +2207,7 @@ class EditorViewModel @AssistedInject constructor(
     /** The titles the stage draws, each with whether it is [StillText.shown], for a frame of [canvas]. */
     private data class Stills(val texts: List<Pair<TextClip, Boolean>>, val canvas: Canvas)
 
-    /** What an overlay's still is drawn from: its media at [sourceUs] (0 for a photo), framed, coloured, keyed and masked as the clip is. */
+    /** What a clip's still is drawn from: its media at [sourceUs] (0 for a photo), framed, coloured, keyed and masked as the clip is. */
     private data class StillRequest(
         val clipId: String,
         val asset: MediaAsset,
@@ -2158,8 +2218,8 @@ class EditorViewModel @AssistedInject constructor(
         val mask: LayerMask?,
     )
 
-    /** An overlay's still as [request] asked for it: [picture] coloured, [shownPicture] keyed and masked too. */
-    private class OverlayPicture(val request: StillRequest, val picture: Bitmap, val shownPicture: Bitmap)
+    /** A clip's still as [request] asked for it: [picture] coloured, [shownPicture] keyed and masked too. */
+    private class StagePicture(val request: StillRequest, val picture: Bitmap, val shownPicture: Bitmap)
 
     /** The title Text added and the project from before it, the undo step the add made. */
     private class AddedText(val id: String, val before: ProjectDocument)
@@ -2203,6 +2263,8 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.SPEED -> asset.kind == MediaKind.VIDEO
                 EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
                 EditorTool.OPACITY -> track.kind == TrackKind.OVERLAY && asset.isVisual
+                // An overlay is moved on the stage as it is selected; a main clip, which fills the frame, under Transform.
+                EditorTool.TRANSFORM -> track.kind == TrackKind.MAIN && asset.isVisual
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION -> false

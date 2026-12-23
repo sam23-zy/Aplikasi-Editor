@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -59,7 +61,8 @@ import com.frameflow.studio.core.model.TimeFormat
  * black screen with [FullScreenControls] under it: the player keeps its one surface throughout,
  * so nothing has to be handed from one view to another. [stageOverlay] draws over the picture,
  * as a child of it, so the taps it leaves still play and pause; it is told whether it may be
- * worked with, which it may not in full screen.
+ * worked with, which it may not in full screen. [transportExtra] goes by the time, before the
+ * frame steps (the keyframe button).
  */
 @Composable
 internal fun PreviewSurface(
@@ -79,6 +82,7 @@ internal fun PreviewSurface(
     onScrubEnd: () -> Unit,
     modifier: Modifier = Modifier,
     stageOverlay: @Composable BoxScope.(interactive: Boolean) -> Unit = {},
+    transportExtra: @Composable RowScope.() -> Unit = {},
 ) {
     val spacing = FrameflowTheme.spacing
     KeepScreenOnWhile(preview.isPlaying)
@@ -154,6 +158,7 @@ internal fun PreviewSurface(
                 onTogglePlay = onTogglePlay,
                 onStepFrame = onStepFrame,
                 onGoToTime = onGoToTime,
+                extra = transportExtra,
             )
         }
     }
@@ -229,6 +234,7 @@ private fun Transport(
     onTogglePlay: () -> Unit,
     onStepFrame: (Int) -> Unit,
     onGoToTime: () -> Unit,
+    extra: @Composable RowScope.() -> Unit,
 ) {
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
@@ -246,7 +252,10 @@ private fun Transport(
                 .padding(horizontal = spacing.xs, vertical = spacing.md),
             style = FrameflowTheme.typography.timecode,
             maxLines = 1,
+            // Where the playhead is stays in view when the row is short of room; the length gives way.
+            overflow = TextOverflow.Ellipsis,
         )
+        extra()
         FfIconButton(
             icon = FfIcons.FramePrevious,
             contentDescription = stringResource(R.string.editor_previous_frame),

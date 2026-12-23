@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -41,6 +44,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -48,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -62,6 +68,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.audio.Waveform
+import com.frameflow.studio.core.model.KEYFRAME_TOLERANCE_US
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimEdge
@@ -96,6 +103,11 @@ private val SnapDistance = 10.dp
 private val MarkerSize = 20.dp
 private val MarkerReach = 20.dp
 
+/** A keyframe diamond's size, how far its centre sits above its lane's foot, and how far from it a tap takes it. */
+private val KeyframeSize = 8.dp
+private val KeyframeInset = 6.dp
+private val KeyframeReach = 12.dp
+
 /** Items this far outside the screen are composed too, so frames are ready when they scroll in. */
 private val OffscreenMargin = 64.dp
 private val RulerLabelSpacing = 72.dp
@@ -110,7 +122,8 @@ private val AddButtonSize = 36.dp
  * fixed ruler, pinching zooms, a tap selects or deselects an item, and a tap on a lane's gutter
  * mutes or hides the lane. A marker sits on each boundary between main clips that can hold a
  * transition, and a tap on it opens the transition there. The selected item's handles trim it
- * with the result shown live and reported on release; a long press lifts a main clip so it can be dropped between the others, or
+ * with the result shown live and reported on release; its keyframes ([keyframeTimesUs]) show as
+ * diamonds along its foot, and a tap on one moves the playhead to it. A long press lifts a main clip so it can be dropped between the others, or
  * a lane item so it can be carried along its lane and onto another of its kind. Trims and moves
  * snap to the playhead, zero, the end, main clip boundaries and other items' edges within
  * [SnapDistance]. Only what is on screen is composed, so a two-hour project costs no more than a
@@ -144,6 +157,7 @@ internal fun TimelineView(
     modifier: Modifier = Modifier,
     maxHeight: Dp = Dp.Unspecified,
     openTransitionId: String? = null,
+    keyframeTimesUs: List<Long> = emptyList(),
 ) {
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
@@ -178,6 +192,7 @@ internal fun TimelineView(
             waveforms = waveforms,
             selectedClipId = selectedClipId,
             openTransitionId = openTransitionId,
+            keyframeTimesUs = keyframeTimesUs,
             playheadUs = interaction.scrubUs ?: playheadUs,
             durationUs = durationUs.coerceAtLeast(0),
             scale = timelineScale(interaction.pinchPxPerSecond, dpPerSecond, density.density, durationUs, widthPx),
@@ -219,6 +234,18 @@ internal fun TimelineView(
                 onSetTrackOff = { trackId, off -> actions.onSetTrackOff(trackId, off) },
                 onOpenTransition = { actions.onOpenTransition(it) },
                 onScrollTo = { interaction.scrollPx = currentFrame.lanes.clampScroll(it) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = RulerHeight)
+                    .clipToBounds(),
+            )
+            KeyframeDiamonds(
+                frame = frame,
+                interaction = interaction,
+                onGoTo = { timeUs ->
+                    actions.onScrub(timeUs)
+                    actions.onScrubEnd()
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = RulerHeight)
@@ -312,6 +339,9 @@ internal class TimelineMetrics(
     val minFlingPx: Float,
     val markerPx: Float,
     val markerReachPx: Float,
+    val keyframePx: Float,
+    val keyframeInsetPx: Float,
+    val keyframeReachPx: Float,
 ) {
     val centrePx: Float get() = widthPx / 2f
 }
@@ -328,6 +358,9 @@ private fun Density.timelineMetrics(widthPx: Float) = TimelineMetrics(
     minFlingPx = MinFlingVelocity.toPx(),
     markerPx = MarkerSize.toPx(),
     markerReachPx = MarkerReach.toPx(),
+    keyframePx = KeyframeSize.toPx(),
+    keyframeInsetPx = KeyframeInset.toPx(),
+    keyframeReachPx = KeyframeReach.toPx(),
 )
 
 /**
@@ -417,6 +450,67 @@ internal sealed interface Hit {
 
     /** On the transition marker of the boundary before main clip [clipId], over the clip [under]. */
     class OnBoundary(val clipId: String, val under: ClipUi?) : Hit
+
+    /** On the selected item's keyframe at [timeUs], over what [under] says is there. */
+    class OnKeyframe(val timeUs: Long, val under: Hit) : Hit
+}
+
+/** The line along the selected item's lane foot its keyframe diamonds are centred on, in the lanes' window, and the item's [span]. */
+internal class KeyframeRow(val centreY: Float, val span: LongRange)
+
+/**
+ * The selected item's keyframes, as diamonds along its lane's foot; the one at the playhead is
+ * filled with the accent. Taps reach them through the timeline's gestures ([TimelineFrame.hitTest]);
+ * TalkBack clicks them, which [onGoTo]es their time. They are left out while the item is trimmed
+ * or carried, as they would not keep up.
+ */
+@Composable
+private fun KeyframeDiamonds(frame: TimelineFrame, interaction: TimelineInteraction, onGoTo: (Long) -> Unit, modifier: Modifier) {
+    val row = frame.keyframeRow() ?: return
+    val selected = frame.selectedClipId
+    val busy = interaction.trim?.clipId == selected || interaction.lift?.clipId == selected ||
+        interaction.itemTrim?.clipId == selected || interaction.itemLift?.item?.id == selected
+    if (busy) return
+    val colors = FrameflowTheme.colors
+    val size = frame.metrics.keyframePx
+    Layout(
+        modifier = modifier,
+        measurePolicy = PlaceAtRects,
+        content = {
+            for (timeUs in frame.keyframeTimesUs) {
+                val x = frame.xOf(timeUs)
+                // Off screen it is not composed.
+                if (x < -size || x > frame.metrics.widthPx + size) continue
+                key(timeUs) {
+                    val description = stringResource(R.string.editor_keyframe_at, TimeFormat.duration(timeUs))
+                    val atPlayhead = abs(timeUs - frame.playheadUs) <= KEYFRAME_TOLERANCE_US
+                    Canvas(
+                        Modifier
+                            .layoutId(PxRect(x - size / 2, row.centreY - size / 2, size, size))
+                            .testTag("keyframe_$timeUs")
+                            .semantics {
+                                contentDescription = description
+                                onClick {
+                                    onGoTo(timeUs)
+                                    true
+                                }
+                            },
+                    ) {
+                        val diamond = Path().apply {
+                            moveTo(this@Canvas.size.width / 2, 0f)
+                            lineTo(this@Canvas.size.width, this@Canvas.size.height / 2)
+                            lineTo(this@Canvas.size.width / 2, this@Canvas.size.height)
+                            lineTo(0f, this@Canvas.size.height / 2)
+                            close()
+                        }
+                        drawPath(diamond, if (atPlayhead) colors.accent else colors.textPrimary)
+                        // A dark edge keeps it clear on any frame.
+                        drawPath(diamond, colors.scrim, style = Stroke(width = 1.dp.toPx()))
+                    }
+                }
+            }
+        },
+    )
 }
 
 /** The timeline as it is drawn now: where every time and lane is on screen, and what a touch lands on. */
@@ -426,6 +520,8 @@ internal class TimelineFrame(
     val waveforms: Map<String, Waveform>,
     val selectedClipId: String?,
     val openTransitionId: String?,
+    /** Timeline times of the selected item's keyframes. */
+    val keyframeTimesUs: List<Long>,
     val playheadUs: Long,
     val durationUs: Long,
     val scale: TimelineScale,
@@ -449,6 +545,39 @@ internal class TimelineFrame(
     fun timeAt(x: Float): Long = playheadUs + scale.toUs(x - metrics.centrePx)
 
     fun hitTest(position: Offset): Hit {
+        val hit = hitItems(position)
+        if (hit is Hit.OnGutter) return hit
+        return keyframeAt(position)?.let { Hit.OnKeyframe(it, under = hit) } ?: hit
+    }
+
+    /**
+     * Where the selected item's keyframe diamonds sit, in the lanes' window: the centre line along
+     * its lane's foot, and the span of the item they are kept within. Null without one on screen.
+     */
+    fun keyframeRow(): KeyframeRow? {
+        if (keyframeTimesUs.isEmpty()) return null
+        val index = lanes.laneOf(selectedClipId, clips) ?: return null
+        val span = clips.firstOrNull { it.id == selectedClipId }?.let { it.startUs..it.startUs + it.durationUs }
+            ?: lanes.lanes[index].items.firstOrNull { it.id == selectedClipId }?.let { it.startUs..it.endUs }
+            ?: return null
+        val y = lanes.topsPx[index] - scrollPx + lanes.heightsPx[index] - metrics.keyframeInsetPx
+        return KeyframeRow(y, span)
+    }
+
+    /**
+     * The selected item's keyframe whose diamond [position] is on or near. Only within the item, so
+     * its trim handles just outside it stay where they were.
+     */
+    private fun keyframeAt(position: Offset): Long? {
+        val row = keyframeRow() ?: return null
+        val reach = metrics.keyframeReachPx
+        if (abs(position.y - metrics.lanesTopPx - row.centreY) > reach) return null
+        if (position.x < xOf(row.span.first) || position.x > xOf(row.span.last)) return null
+        val nearest = keyframeTimesUs.minByOrNull { abs(xOf(it) - position.x) } ?: return null
+        return nearest.takeIf { abs(xOf(it) - position.x) <= reach }
+    }
+
+    private fun hitItems(position: Offset): Hit {
         if (position.y < metrics.lanesTopPx) return Hit.Empty
         val index = lanes.laneAt(position.y - metrics.lanesTopPx + scrollPx) ?: return Hit.Empty
         val lane = lanes.lanes[index]
@@ -606,6 +735,11 @@ private suspend fun PointerInputScope.timelineGestures(
         } ?: Gesture.LONG_PRESS
         when (gesture) {
             Gesture.TAP -> when {
+                // The playhead goes to it; the item stays selected.
+                hit is Hit.OnKeyframe -> {
+                    actions().onScrub(hit.timeUs)
+                    actions().onScrubEnd()
+                }
                 hit is Hit.OnGutter -> actions().onSetTrackOff(hit.lane.trackId, !hit.lane.off)
                 hit is Hit.OnBoundary -> actions().onOpenTransition(hit.clipId)
                 hit is Hit.OnClip -> actions().onSelect(hit.clip.id.takeUnless { it == start.selectedClipId })
@@ -614,18 +748,19 @@ private suspend fun PointerInputScope.timelineGestures(
             }
             Gesture.DRAG -> scrubThenFling(down, position, frame(), interaction, actions, ::finishScrub, ::fling)
             Gesture.SCROLL -> scrollLanes(down, position, frame(), interaction, ::flingLanes)
-            Gesture.LONG_PRESS -> when (hit) {
-                is Hit.OnClip -> liftDrag(down, hit.clip, interaction, frame, actions, haptics)
+            // Held, a keyframe's diamond lifts the item it is on, as anywhere else on it.
+            Gesture.LONG_PRESS -> when (val held = if (hit is Hit.OnKeyframe) hit.under else hit) {
+                is Hit.OnClip -> liftDrag(down, held.clip, interaction, frame, actions, haptics)
                 // A marker opens on a tap; held, the clip under it is lifted as anywhere else on it.
                 is Hit.OnBoundary -> {
-                    val under = hit.under
+                    val under = held.under
                     if (under != null) {
                         liftDrag(down, under, interaction, frame, actions, haptics)
                     } else {
                         scrubThenFling(down, down.position, frame(), interaction, actions, ::finishScrub, ::fling)
                     }
                 }
-                is Hit.OnItem -> liftItem(down, hit.item, interaction, frame, actions, haptics)
+                is Hit.OnItem -> liftItem(down, held.item, interaction, frame, actions, haptics)
                 else -> scrubThenFling(down, down.position, frame(), interaction, actions, ::finishScrub, ::fling)
             }
             Gesture.PINCH -> pinchZoom(interaction, frame, actions)

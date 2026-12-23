@@ -41,3 +41,9 @@ internal fun volumeLabel(volume: Float): String = percentLabel(volume)
 @ReadOnlyComposable
 internal fun percentLabel(value: Float): String =
     NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format(value.toDouble())
+
+/** An angle as "-15°", in the person's number format. */
+@Composable
+@ReadOnlyComposable
+internal fun degreesLabel(degrees: Int): String =
+    NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(degrees.toLong()) + "\u00B0"

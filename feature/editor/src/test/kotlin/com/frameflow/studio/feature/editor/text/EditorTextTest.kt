@@ -206,11 +206,11 @@ class EditorTextTest : EditorTestRig() {
         repository.put(withTitle(EditorState(selectedClipId = "t1")))
         val viewModel = viewModel()
 
-        viewModel.beginTextMove("t1")
+        viewModel.moveItemStart("t1")
         assertFalse(player.compositions.last()!!.drawsTexts(), "the stage draws it while it moves")
         assertTrue(viewModel.uiState.value.stillTexts.single().shown)
         val moved = LayerPlacement(centerX = 0.3f, centerY = 0.7f, scale = 1.5f, rotationDegrees = 20f)
-        viewModel.moveText("t1", moved)
+        viewModel.setPlacement("t1", moved)
 
         assertEquals(moved, viewModel.title("t1")?.placement)
         assertTrue(player.compositions.last()!!.drawsTexts())

@@ -26,6 +26,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.placementAt
@@ -38,6 +39,7 @@ import com.frameflow.studio.feature.editor.color.FiltersPanel
 import com.frameflow.studio.feature.editor.overlay.OpacityPanel
 import com.frameflow.studio.feature.editor.text.TextPanel
 import com.frameflow.studio.feature.editor.text.TextTab
+import com.frameflow.studio.feature.editor.transform.TransformPanel
 import com.frameflow.studio.feature.editor.transitions.TransitionsPanel
 import kotlin.math.roundToInt
 
@@ -47,6 +49,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     SPEED("speed", FfIcons.Speed, R.string.editor_tool_speed),
     VOLUME("volume", FfIcons.VolumeOn, R.string.editor_tool_volume),
     OPACITY("opacity", FfIcons.Opacity, R.string.editor_tool_opacity),
+    TRANSFORM("transform", FfIcons.Transform, R.string.editor_tool_transform),
     EXTRACT_AUDIO("extract_audio", FfIcons.ExtractAudio, R.string.editor_tool_extract_audio),
     DURATION("duration", FfIcons.Timer, R.string.editor_tool_duration),
     CROP("crop", FfIcons.Crop, R.string.editor_tool_crop),
@@ -96,24 +99,25 @@ private val CUE_TOOLS = listOf(Tool.CAPTIONS, Tool.DELETE)
 /**
  * A main clip's tools: photos get Duration where videos get Speed and Volume, a video without
  * sound gets no Volume, one whose sound plays can have it extracted, and an offline clip can only
- * be relinked or deleted.
+ * be relinked or deleted. Transform, which frames the clip, sits by Crop.
  */
 internal fun toolsFor(clip: ClipUi): List<Tool> = when {
     clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
-    clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.DURATION, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+    clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.DURATION, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
     clip.hasSound -> listOfNotNull(
         Tool.SPLIT,
         Tool.SPEED,
         Tool.VOLUME,
         // Extracting moves the sound that plays; a silenced video has none to move.
         Tool.EXTRACT_AUDIO.takeIf { clip.clip.volume > 0f },
+        Tool.TRANSFORM,
         Tool.CROP,
         Tool.ADJUST,
         Tool.FILTERS,
         Tool.DUPLICATE,
         Tool.DELETE,
     )
-    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
 }
 
 /**
@@ -212,11 +216,23 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
         )
         EditorTool.OPACITY -> OpacityPanel(
             clipId = clip.id,
-            opacityPercent = (clip.clip.placementAt(state.playheadUs.coerceIn(clip.startUs, clip.clip.endUs), clip.kind).opacity * PERCENT).roundToInt(),
+            opacityPercent = (clip.placementAtPlayhead(state.playheadUs).opacity * PERCENT).roundToInt(),
             onCommit = { actions.setOpacity(clip.id, it) },
             onDone = close,
             modifier = modifier,
         )
+        EditorTool.TRANSFORM -> {
+            val placement = clip.placementAtPlayhead(state.playheadUs)
+            TransformPanel(
+                zoomPercent = (placement.scale * PERCENT).roundToInt(),
+                turnDegrees = placement.rotationDegrees.roundToInt(),
+                // As the clip's own placement, or as its keyframe at the playhead.
+                onReset = { actions.setPlacement(clip.id, LayerPlacement()) },
+                onDone = close,
+                modifier = modifier,
+                canReset = placement != LayerPlacement(),
+            )
+        }
         EditorTool.DURATION -> DurationPanel(
             clip = clip,
             defaultUs = state.defaultPhotoDurationUs,
@@ -280,6 +296,7 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.SPEED -> actions.openTool(EditorTool.SPEED)
         Tool.VOLUME -> actions.openTool(EditorTool.VOLUME)
         Tool.OPACITY -> actions.openTool(EditorTool.OPACITY)
+        Tool.TRANSFORM -> actions.openTool(EditorTool.TRANSFORM)
         Tool.DURATION -> actions.openTool(EditorTool.DURATION)
         Tool.CROP -> actions.openTool(EditorTool.CROP)
         Tool.ADJUST -> actions.openTool(EditorTool.ADJUST)
@@ -351,3 +368,6 @@ internal fun ToolButton(
 }
 
 private const val PERCENT = 100
+
+/** Where the clip sits at the playhead, held to the clip. */
+private fun ClipUi.placementAtPlayhead(playheadUs: Long): LayerPlacement = clip.placementAt(playheadUs.coerceIn(startUs, clip.endUs), kind)

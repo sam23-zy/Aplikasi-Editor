@@ -1,4 +1,4 @@
-package com.frameflow.studio.feature.editor.overlay
+package com.frameflow.studio.feature.editor.stage
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
@@ -9,11 +9,12 @@ import com.frameflow.studio.core.model.LayerPlacement
 import kotlin.math.roundToInt
 
 /**
- * The selected overlay's picture at the playhead, for the stage: it frames the overlay where
- * [placement] puts it, and draws it while the preview leaves it out ([shown]).
+ * The selected item's picture at the playhead, for the stage: an overlay's, which it frames where
+ * [placement] puts it, or under Transform the main clip's. The stage draws it while the preview
+ * leaves the item out, or cannot yet show it where the fingers moved it ([shown]).
  */
 @Immutable
-data class OverlayStill(
+data class StageStill(
     val clipId: String,
     /** As the composition colours it, before its key and mask: the eyedropper reads this. */
     val picture: Bitmap,
@@ -21,7 +22,7 @@ data class OverlayStill(
     val shownPicture: Bitmap,
     /** Where it sits at the playhead. */
     val placement: LayerPlacement,
-    /** The stage draws it, as the preview leaves it out or has not drawn it again yet. */
+    /** The stage draws it, as the preview leaves it out or has not drawn it where it is yet. */
     val shown: Boolean,
 )
 

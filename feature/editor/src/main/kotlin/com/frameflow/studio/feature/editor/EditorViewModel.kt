@@ -12,6 +12,7 @@ import com.frameflow.studio.core.common.DefaultDispatcher
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
+import com.frameflow.studio.core.data.fonts.UserFont
 import com.frameflow.studio.core.data.looks.LookLibrary
 import com.frameflow.studio.core.data.looks.LutImport
 import com.frameflow.studio.core.data.project.ProjectRepository
@@ -53,9 +54,11 @@ import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
+import com.frameflow.studio.core.model.CaptionStyle
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.Cue
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerPlacement
@@ -66,19 +69,28 @@ import com.frameflow.studio.core.model.OwnedMedia
 import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.Srt
+import com.frameflow.studio.core.model.SrtFile
+import com.frameflow.studio.core.model.SrtTooLargeException
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TextStyle
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.Timeline
+import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.addAudio
+import com.frameflow.studio.core.model.addCaption
 import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.basePhoto
+import com.frameflow.studio.core.model.canAddCaption
 import com.frameflow.studio.core.model.canSplitItem
+import com.frameflow.studio.core.model.captions
+import com.frameflow.studio.core.model.defaultOffset
 import com.frameflow.studio.core.model.duplicateItem
 import com.frameflow.studio.core.model.extractAudio
 import com.frameflow.studio.core.model.hasSound
+import com.frameflow.studio.core.model.importCaptions
 import com.frameflow.studio.core.model.mainClipAt
 import com.frameflow.studio.core.model.moveClip
 import com.frameflow.studio.core.model.moveImageLayer
@@ -89,6 +101,10 @@ import com.frameflow.studio.core.model.removeImageLayer
 import com.frameflow.studio.core.model.removeItem
 import com.frameflow.studio.core.model.renamed
 import com.frameflow.studio.core.model.setCanvasAspect
+import com.frameflow.studio.core.model.setCaptionEnd
+import com.frameflow.studio.core.model.setCaptionStart
+import com.frameflow.studio.core.model.setCaptionStyle
+import com.frameflow.studio.core.model.setCaptionText
 import com.frameflow.studio.core.model.setClipFades
 import com.frameflow.studio.core.model.setClipGrade
 import com.frameflow.studio.core.model.setClipSpeed
@@ -97,6 +113,7 @@ import com.frameflow.studio.core.model.setClipVolume
 import com.frameflow.studio.core.model.setPhotoGrade
 import com.frameflow.studio.core.model.setPhotoTransform
 import com.frameflow.studio.core.model.setTrackOff
+import com.frameflow.studio.core.model.shiftCaptions
 import com.frameflow.studio.core.model.splitItem
 import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.trimItem
@@ -105,6 +122,9 @@ import com.frameflow.studio.core.model.updateText
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.feature.editor.audio.RecordingUi
 import com.frameflow.studio.feature.editor.audio.roomAt
+import com.frameflow.studio.feature.editor.captions.CaptionFiles
+import com.frameflow.studio.feature.editor.captions.CaptionImportUi
+import com.frameflow.studio.feature.editor.captions.CaptionsUi
 import com.frameflow.studio.feature.editor.color.LookPicture
 import com.frameflow.studio.feature.editor.color.LookShelf
 import com.frameflow.studio.feature.editor.color.LooksUi
@@ -251,6 +271,10 @@ data class EditorUiState(
     val textPanel: TextPanelUi? = null,
     /** Titles drawn for the stage: the selected one, to frame it, and those it draws for the preview ([StillText.shown]). */
     val stillTexts: List<StillText> = emptyList(),
+    /** The Captions panel's cues, selection and look while it is open. */
+    val captions: CaptionsUi? = null,
+    /** An SRT file read while the project has captions, waiting for Replace or Add. */
+    val captionImport: CaptionImportUi? = null,
 ) {
     /** A video project with nothing on its timeline. */
     val isEmpty: Boolean get() = status == EditorStatus.READY && type == ProjectType.VIDEO && clips.isEmpty()
@@ -324,6 +348,20 @@ sealed interface EditorMessage {
 
     /** The picked file was not added as a font, for [reason]. */
     data class FontRefused(val reason: FontImport) : EditorMessage
+
+    /** [imported] cues of an SRT file are on the caption track; [skipped] could not be used. */
+    data class CaptionsImported(val imported: Int, val skipped: Int) : EditorMessage
+
+    /** The picked subtitle file is over [Srt.MAX_BYTES]; it was not read. */
+    data object SrtTooLarge : EditorMessage
+
+    /** The picked file could not be opened, or held no cue that could be read. */
+    data object SrtUnreadable : EditorMessage
+
+    data object CaptionsExported : EditorMessage
+
+    /** The captions could not be written to the file picked for them. */
+    data object CaptionsExportFailed : EditorMessage
 }
 
 /**
@@ -357,6 +395,7 @@ class EditorViewModel @AssistedInject constructor(
     private val names: ItemNames,
     private val fonts: FontLibrary,
     private val texts: TextRenderer,
+    private val captionFiles: CaptionFiles,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -444,6 +483,12 @@ class EditorViewModel @AssistedInject constructor(
 
     /** What the composition the preview has was built from. */
     private var handed: Playable? = null
+
+    /** An SRT file waiting for Replace or Add while [EditorUiState.captionImport] asks. */
+    private var pendingCaptions: SrtFile? = null
+
+    /** The caption track the cues were last put in time order for, and that order. */
+    private var sortedCues: Pair<Track?, List<TextClip>>? = null
 
     init {
         viewModelScope.launch { open() }
@@ -541,7 +586,9 @@ class EditorViewModel @AssistedInject constructor(
         if (opened?.tool == EditorTool.CROP || opened?.tool == EditorTool.TEXT) _previewPlayer.value?.pause()
         if (opened?.tool != EditorTool.SOUNDS) stopSoundPreview()
         if (opened?.tool == EditorTool.TEXT && previous?.clipId != opened.clipId) startText(document, opened.clipId)
-        _uiState.update { it.copy(tool = opened?.tool, textPanel = textPanelOf(session?.document?.value ?: document, opened)) }
+        if (opened?.tool == EditorTool.CAPTIONS && previous?.tool != EditorTool.CAPTIONS) startCaptions(document)
+        val now = session?.document?.value ?: document
+        _uiState.update { it.copy(tool = opened?.tool, textPanel = textPanelOf(now, opened), captions = captionsOf(now, opened)) }
     }
 
     /**
@@ -600,7 +647,7 @@ class EditorViewModel @AssistedInject constructor(
         textTab = tab
         if (tab == TextTab.FONT) loadFaces()
         editLive()
-        refreshTextPanel()
+        refreshFontPanels()
     }
 
     /** A title starts to follow the fingers on the stage: playback stops and the stage draws it. */
@@ -619,7 +666,7 @@ class EditorViewModel @AssistedInject constructor(
         live.move(null)
     }
 
-    /** Copies the font file at [uri] into the app's fonts, and puts it on the title whose panel is open. */
+    /** Copies the font file at [uri] into the app's fonts, and puts it on the title whose panel is open, or on the captions. */
     fun importFont(uri: String, displayName: String?) {
         viewModelScope.launch {
             // The copy finishes even if the editor closes meanwhile.
@@ -628,17 +675,165 @@ class EditorViewModel @AssistedInject constructor(
                 show(EditorMessage.FontRefused(result))
                 return@launch
             }
-            val id = panel?.takeIf { it.tool == EditorTool.TEXT }?.clipId ?: return@launch
+            val fontId = TextStyle.font(result.font.id)
+            val open = panel ?: return@launch
             applyEdit { document ->
-                val title = document.titleOf(id) ?: return@applyEdit document
-                document.updateText(title.copy(style = title.style.copy(fontId = TextStyle.font(result.font.id))), clock.nowMillis())
+                when (open.tool) {
+                    EditorTool.TEXT -> {
+                        val title = open.clipId?.let(document::titleOf) ?: return@applyEdit document
+                        document.updateText(title.copy(style = title.style.copy(fontId = fontId)), clock.nowMillis())
+                    }
+                    EditorTool.CAPTIONS -> {
+                        val look = document.timeline.captionTrack?.captionStyle ?: return@applyEdit document
+                        document.setCaptionStyle(look.copy(style = look.style.copy(fontId = fontId)), clock.nowMillis())
+                    }
+                    else -> document
+                }
             }
         }
     }
 
-    /** Deletes an imported font: titles in it show in Sans, and their Font tab says so. */
+    /** Deletes an imported font: titles and captions in it show in Sans, and their panels say so. */
     fun deleteFont(id: String) {
         appScope.launch { fonts.delete(id) }
+    }
+
+    /**
+     * Adds a cue at the playhead for [TextClip.CAPTION_DEFAULT_US], or until the next cue when that
+     * is sooner, with a word to type over, and selects it. Not inside a cue, nor just before one.
+     */
+    fun addCaption() {
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.VIDEO) return
+        val id = ids.newId()
+        applyEdit { it.addCaption(it.editorState.playheadUs, id, names.newCaption(), ids::newId, clock.nowMillis()).selecting(id) }
+    }
+
+    /** Selects cue [id] and goes to its start, so it is on screen as it is edited. */
+    fun selectCaption(id: String) {
+        if (take != null) return
+        val session = session ?: return
+        val cue = session.document.value.timeline.captionTrack?.texts?.firstOrNull { it.id == id } ?: return
+        session.updateEditorState { it.copy(selectedClipId = id) }
+        seekTo(cue.startUs)
+    }
+
+    /** The words of cue [id], as one step. */
+    fun setCaptionText(id: String, text: String) {
+        applyEdit { it.setCaptionText(id, text, clock.nowMillis()) }
+    }
+
+    /** Moves the start of cue [id] to the playhead, as far as the cue before it allows. */
+    fun setCaptionStart(id: String) {
+        applyEdit { it.setCaptionStart(id, it.editorState.playheadUs, clock.nowMillis()) }
+    }
+
+    /** Moves the end of cue [id] to the playhead, as far as the cue after it allows. */
+    fun setCaptionEnd(id: String) {
+        applyEdit { it.setCaptionEnd(id, it.editorState.playheadUs, clock.nowMillis()) }
+    }
+
+    /** Removes cue [id], with Undo; the caption track and its style go with the last one. */
+    fun deleteCaption(id: String) {
+        if (session?.document?.value?.timeline?.captionTrack?.texts?.any { it.id == id } != true) return
+        removeClip(id)
+    }
+
+    /** Moves every cue by [deltaUs], the first never before zero, as one step. */
+    fun shiftCaptions(deltaUs: Long) {
+        applyEdit { it.shiftCaptions(deltaUs, clock.nowMillis()) }
+    }
+
+    /**
+     * How every cue looks. A new position starts at its own offset, so the captions do not land
+     * where the old position's offset would put them.
+     */
+    fun setCaptionStyle(style: CaptionStyle) {
+        applyEdit { document ->
+            val current = document.timeline.captionTrack?.captionStyle ?: CaptionStyle()
+            val next = if (style.position != current.position) style.copy(offset = style.position.defaultOffset) else style
+            document.setCaptionStyle(next, clock.nowMillis())
+        }
+    }
+
+    /** Reads the subtitle file at [uri] and imports it as [importSrt] does; says so when it is too large or cannot be read. */
+    fun importSrtFrom(uri: String) {
+        viewModelScope.launch {
+            val bytes = try {
+                captionFiles.read(uri)
+            } catch (_: SrtTooLargeException) {
+                show(EditorMessage.SrtTooLarge)
+                return@launch
+            } catch (_: IOException) {
+                show(EditorMessage.SrtUnreadable)
+                return@launch
+            }
+            importSrt(bytes, replace = null)
+        }
+    }
+
+    /**
+     * Imports the cues of SRT file [bytes]: in place of the project's captions with [replace], else
+     * among them. With null, a project that has captions asks first ([EditorUiState.captionImport]).
+     */
+    fun importSrt(bytes: ByteArray, replace: Boolean?) {
+        viewModelScope.launch {
+            val file = try {
+                withContext(compute) { Srt.parse(bytes) }
+            } catch (_: SrtTooLargeException) {
+                show(EditorMessage.SrtTooLarge)
+                return@launch
+            }
+            if (file.cues.isEmpty()) {
+                show(EditorMessage.SrtUnreadable)
+                return@launch
+            }
+            val document = awaitOpen()?.document?.value ?: return@launch
+            if (document.type != ProjectType.VIDEO) return@launch
+            val existing = document.timeline.captionTrack?.texts?.size ?: 0
+            if (replace == null && existing > 0) {
+                pendingCaptions = file
+                _uiState.update { it.copy(captionImport = CaptionImportUi(incoming = file.cues.size, existing = existing)) }
+                return@launch
+            }
+            placeCaptions(file, replace = replace == true)
+        }
+    }
+
+    /** Answers the question [importSrt] asked: Replace (true), Add (false), or null to import nothing. */
+    fun answerCaptionImport(replace: Boolean?) {
+        val file = pendingCaptions
+        pendingCaptions = null
+        _uiState.update { it.copy(captionImport = null) }
+        if (file != null && replace != null) placeCaptions(file, replace)
+    }
+
+    /** The captions as an SRT file in project time: a cue from the end on is left out, one across it cut there. */
+    fun exportSrt(): String {
+        val document = session?.document?.value ?: return ""
+        val endUs = document.durationUs
+        return Srt.write(document.captions.filter { it.startUs < endUs }.map { Cue(it.startUs, minOf(it.endUs, endUs), it.text) })
+    }
+
+    /** Writes [exportSrt] to the file picked at [uri], and says whether it could; the write finishes even if the editor closes. */
+    fun exportSrtTo(uri: String) {
+        viewModelScope.launch {
+            // The file picker may have outlived the app: the project opens again before it is written.
+            if (awaitOpen() == null) {
+                show(EditorMessage.CaptionsExportFailed)
+                return@launch
+            }
+            val srt = exportSrt()
+            val written = appScope.async {
+                try {
+                    captionFiles.write(uri, srt)
+                    true
+                } catch (_: IOException) {
+                    false
+                }
+            }.await()
+            show(if (written) EditorMessage.CaptionsExported else EditorMessage.CaptionsExportFailed)
+        }
     }
 
     /**
@@ -1089,8 +1284,9 @@ class EditorViewModel @AssistedInject constructor(
             }
             viewModelScope.launch {
                 fonts.fonts.collect {
-                    if (textTab == TextTab.FONT && panel?.tool == EditorTool.TEXT) loadFaces()
-                    refreshTextPanel()
+                    val tool = panel?.tool
+                    if (tool == EditorTool.TEXT && textTab == TextTab.FONT || tool == EditorTool.CAPTIONS) loadFaces()
+                    refreshFontPanels()
                 }
             }
         }
@@ -1185,6 +1381,7 @@ class EditorViewModel @AssistedInject constructor(
                 canSplit = splitTarget(document, offline) != null,
                 tool = openPanel?.tool,
                 textPanel = textPanelOf(document, openPanel),
+                captions = captionsOf(document, openPanel),
                 playheadUs = document.editorState.playheadUs,
                 durationUs = document.durationUs,
                 timelineDpPerSecond = document.editorState.timelineDpPerSecond,
@@ -1360,6 +1557,12 @@ class EditorViewModel @AssistedInject constructor(
         seen = current
     }
 
+    /** The project once it has opened, as after the app was closed in a file picker; null when it cannot be. */
+    private suspend fun awaitOpen(): ProjectSession? {
+        uiState.first { it.status != EditorStatus.LOADING }
+        return session
+    }
+
     private fun show(message: EditorMessage) {
         _effects.trySend(EditorEffect.ShowMessage(message))
     }
@@ -1416,17 +1619,70 @@ class EditorViewModel @AssistedInject constructor(
         if (open?.tool != EditorTool.TEXT) return null
         val title = open.clipId?.let(document::titleOf) ?: return null
         val userFonts = fonts.fonts.value
-        val fontId = title.style.fontId
-        val known = if (fontId.startsWith(USER_FONT_PREFIX)) userFonts.any { TextStyle.font(it.id) == fontId } else fontId in systemFontIds
-        return TextPanelUi(tab = textTab, text = title, fonts = userFonts, missingFont = !known, faces = faces)
+        return TextPanelUi(tab = textTab, text = title, fonts = userFonts, missingFont = !isKnownFont(title.style.fontId, userFonts), faces = faces)
     }
 
-    private fun refreshTextPanel() {
+    /** The Captions panel's cues, selection and look, while it is open. */
+    private fun captionsOf(document: ProjectDocument, open: OpenPanel?): CaptionsUi? {
+        if (open?.tool != EditorTool.CAPTIONS) return null
+        val track = document.timeline.captionTrack
+        val cues = cuesOf(track)
+        val look = track?.captionStyle ?: CaptionStyle()
+        val userFonts = fonts.fonts.value
+        return CaptionsUi(
+            cues = cues,
+            selectedId = document.editorState.selectedClipId?.takeIf { id -> cues.any { it.id == id } },
+            canAdd = document.canAddCaption(document.editorState.playheadUs),
+            style = look,
+            projectUs = document.durationUs,
+            fonts = userFonts,
+            missingFont = !isKnownFont(look.style.fontId, userFonts),
+            faces = faces,
+        )
+    }
+
+    /** The cues of the caption [track] in time order, sorted again only when the track changes. */
+    private fun cuesOf(track: Track?): List<TextClip> {
+        sortedCues?.takeIf { it.first === track }?.let { return it.second }
+        return track?.texts?.sortedBy { it.startUs }.orEmpty().also { sortedCues = track to it }
+    }
+
+    /** A font of the phone's, or one imported here and still there. */
+    private fun isKnownFont(fontId: String, userFonts: List<UserFont>): Boolean =
+        if (fontId.startsWith(USER_FONT_PREFIX)) userFonts.any { TextStyle.font(it.id) == fontId } else fontId in systemFontIds
+
+    /**
+     * The Captions panel opened: the fonts' faces are read for its style, and at a selected cue the
+     * playhead goes into it, so it is on screen and in view in the list.
+     */
+    private fun startCaptions(document: ProjectDocument) {
+        loadFaces()
+        val selected = document.editorState.selectedClipId ?: return
+        val cue = document.timeline.captionTrack?.texts?.firstOrNull { it.id == selected } ?: return
+        val playheadUs = document.editorState.playheadUs
+        if (playheadUs < cue.startUs || playheadUs >= cue.endUs) seekTo(cue.startUs)
+    }
+
+    /**
+     * Puts SRT [file]'s cues on the caption track, in place of those there with [replace], as one
+     * step, and says how many went in. Those past [Srt.MAX_CUES] are not added, and are counted
+     * with the ones the file had that could not be read.
+     */
+    private fun placeCaptions(file: SrtFile, replace: Boolean) {
+        val before = session?.document?.value ?: return
+        val kept = if (replace) 0 else before.timeline.captionTrack?.texts?.size ?: 0
+        if (!applyEdit { it.importCaptions(file.cues, replace, ids::newId, ids::newId, clock.nowMillis()) }) return
+        val overflow = (kept + file.cues.size - Srt.MAX_CUES).coerceIn(0, file.cues.size)
+        show(EditorMessage.CaptionsImported(imported = file.cues.size - overflow, skipped = file.skipped + overflow))
+    }
+
+    /** The panels that name fonts, Text and Captions, as the fonts or their faces change. */
+    private fun refreshFontPanels() {
         val document = session?.document?.value ?: return
-        _uiState.update { it.copy(textPanel = textPanelOf(document, panel)) }
+        _uiState.update { it.copy(textPanel = textPanelOf(document, panel), captions = captionsOf(document, panel)) }
     }
 
-    /** Reads, off the main thread, the typefaces of the fonts the Font tab names and has not read yet. */
+    /** Reads, off the main thread, the typefaces of the fonts the Font tab and the caption style name and has not read yet. */
     private fun loadFaces() {
         val wanted = systemFontIds + fonts.fonts.value.map { TextStyle.font(it.id) }
         val missing = wanted.filter { it !in faces }
@@ -1437,7 +1693,7 @@ class EditorViewModel @AssistedInject constructor(
                 missing.mapNotNull { id -> fonts.typeface(id)?.let { id to it } }.toMap()
             }
             faces = faces + read
-            refreshTextPanel()
+            refreshFontPanels()
         }
     }
 
@@ -1665,7 +1921,7 @@ class EditorViewModel @AssistedInject constructor(
             }
             if (tool.isForProject) return true
             if (clipId == null || document.editorState.selectedClipId != clipId) return false
-            // Text is for titles; captions have no panels here yet.
+            // Text is for titles; Captions is for the whole caption track (isForProject).
             if (tool == EditorTool.TEXT) return document.titleOf(clipId) != null
             val track = document.timeline.trackOf(clipId) ?: return false
             val clip = track.clips.firstOrNull { it.id == clipId } ?: return false
@@ -1679,7 +1935,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT -> false
-                EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD -> true
+                EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS -> true
             }
         }
     }

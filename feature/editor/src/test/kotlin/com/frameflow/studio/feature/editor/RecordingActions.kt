@@ -2,6 +2,7 @@ package com.frameflow.studio.feature.editor
 
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.CaptionStyle
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.ImageLayer
@@ -82,4 +83,15 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun moveText(id: String, placement: LayerPlacement) { calls += "moveText:$id:$placement" }
     override fun importFont() { calls += "importFont" }
     override fun deleteFont(id: String) { calls += "deleteFont:$id" }
+    override fun addCaption() { calls += "addCaption" }
+    override fun selectCaption(id: String) { calls += "selectCaption:$id" }
+    override fun setCaptionText(id: String, text: String) { calls += "captionText:$id:$text" }
+    override fun setCaptionStart(id: String) { calls += "captionStart:$id" }
+    override fun setCaptionEnd(id: String) { calls += "captionEnd:$id" }
+    override fun deleteCaption(id: String) { calls += "deleteCaption:$id" }
+    override fun shiftCaptions(deltaUs: Long) { calls += "shiftCaptions:$deltaUs" }
+    override fun setCaptionStyle(style: CaptionStyle) { calls += "captionStyle:$style" }
+    override fun importSrt() { calls += "importSrt" }
+    override fun exportSrt() { calls += "exportSrt" }
+    override fun answerCaptionImport(replace: Boolean?) { calls += "answerCaptionImport:$replace" }
 }

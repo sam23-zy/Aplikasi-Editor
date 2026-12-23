@@ -23,6 +23,9 @@ interface ItemNames {
 
     /** The words a new text starts with: "Text". */
     fun newText(): String
+
+    /** The words a new caption starts with: "Caption". */
+    fun newCaption(): String
 }
 
 /** [ItemNames] from the app's strings, in the language chosen in Settings. */
@@ -32,6 +35,8 @@ internal class ResourceItemNames @Inject constructor(@ApplicationContext private
     override fun recording(number: Int): String = localized().getString(R.string.editor_voice_name, number)
 
     override fun newText(): String = localized().getString(R.string.editor_text_new)
+
+    override fun newCaption(): String = localized().getString(R.string.editor_caption_new)
 
     /** Before Android 13 only activities follow the language picked in Settings, so the names are looked up in it here. */
     private fun localized(): Context {

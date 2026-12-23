@@ -31,6 +31,7 @@ import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.feature.editor.audio.AudioMenuPanel
 import com.frameflow.studio.feature.editor.audio.RecordTool
 import com.frameflow.studio.feature.editor.audio.SoundsPanel
+import com.frameflow.studio.feature.editor.captions.CaptionsPanel
 import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
 import com.frameflow.studio.feature.editor.text.TextPanel
@@ -52,6 +53,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     ADD("add", FfIcons.Add, R.string.editor_add_media),
     AUDIO("audio", FfIcons.Music, R.string.editor_tool_audio),
     TEXT("text", FfIcons.Text, R.string.editor_tool_text),
+    CAPTIONS("captions", FfIcons.Subtitles, R.string.editor_tool_captions),
     RATIO("ratio", FfIcons.AspectRatio, R.string.editor_tool_ratio),
     TEXT_EDIT("text_edit", FfIcons.Edit, R.string.editor_text_tab_edit),
     FONT("font", FfIcons.Font, R.string.editor_text_tab_font),
@@ -61,20 +63,25 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
 
 /**
  * The tools for what is selected: a main clip's ([toolsFor] of it), a sound's on a sound lane, a
- * title's, or, with nothing selected (or an item that has no tools here yet), Split for the clip
- * under the playhead and ways to add media, sound, a title and a frame shape.
+ * title's, a caption cue's, or, with nothing selected (or an item that has no tools here yet),
+ * Split for the clip under the playhead and ways to add media, sound, a title, captions and a
+ * frame shape.
  */
 internal fun toolsFor(selection: Selection?): List<Tool> = when (selection) {
     is Selection.MainClip -> toolsFor(selection.clip)
     is Selection.LaneClip -> if (selection.kind == TrackKind.AUDIO) soundToolsFor(selection.item) else NOTHING_SELECTED
     is Selection.Text -> TITLE_TOOLS
+    is Selection.Caption -> CUE_TOOLS
     else -> NOTHING_SELECTED
 }
 
-private val NOTHING_SELECTED = listOf(Tool.SPLIT, Tool.ADD, Tool.AUDIO, Tool.TEXT, Tool.RATIO)
+private val NOTHING_SELECTED = listOf(Tool.SPLIT, Tool.ADD, Tool.AUDIO, Tool.TEXT, Tool.CAPTIONS, Tool.RATIO)
 
 /** A title's: its words, font, style and animation each open the Text panel at that tab. */
 private val TITLE_TOOLS = listOf(Tool.TEXT_EDIT, Tool.FONT, Tool.STYLE, Tool.ANIMATION, Tool.SPLIT, Tool.DUPLICATE, Tool.DELETE)
+
+/** A caption cue's: Captions opens the panel at it, where it is edited among the others. */
+private val CUE_TOOLS = listOf(Tool.CAPTIONS, Tool.DELETE)
 
 /**
  * A main clip's tools: photos get Duration where videos get Speed and Volume, a video without
@@ -146,6 +153,9 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
                 modifier = modifier,
             )
         }
+        EditorTool.CAPTIONS -> state.captions?.let { captions ->
+            return CaptionsPanel(captions = captions, playheadUs = state.playheadUs, actions = actions, modifier = modifier)
+        }
         else -> Unit
     }
     val tool = state.tool
@@ -192,7 +202,7 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             modifier = modifier,
         )
         // Shown above; photo tools a video project never opens (OpenPanel.isValidIn).
-        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.LAYERS, EditorTool.INFO ->
+        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.CAPTIONS, EditorTool.LAYERS, EditorTool.INFO ->
             ToolRow(state, clip, actions, modifier)
     }
 }
@@ -216,7 +226,7 @@ private fun ToolRow(state: EditorUiState, clip: ClipUi?, actions: EditorActions,
     }
 }
 
-/** [selectedId] is what Duplicate and Delete act on: a main clip, a sound or a title. */
+/** [selectedId] is what Duplicate and Delete act on: a main clip, a sound, a title or a caption cue. */
 private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorActions) {
     when (tool) {
         Tool.SPLIT -> actions.split()
@@ -231,6 +241,7 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.ADD -> actions.addMedia()
         Tool.AUDIO -> actions.openTool(EditorTool.AUDIO)
         Tool.TEXT -> actions.addText()
+        Tool.CAPTIONS -> actions.openTool(EditorTool.CAPTIONS)
         Tool.TEXT_EDIT -> openText(TextTab.EDIT, actions)
         Tool.FONT -> openText(TextTab.FONT, actions)
         Tool.STYLE -> openText(TextTab.STYLE, actions)

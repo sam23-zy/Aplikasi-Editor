@@ -329,4 +329,50 @@
     <plurals name="editor_fonts_full">
         <item quantity="other">Anda punya %1$d font yang diimpor. Hapus satu untuk mengimpor yang lain.</item>
     </plurals>
+    <!-- Captions -->
+    <string name="editor_tool_captions">Subtitel</string>
+    <string name="editor_caption_new">Subtitel</string>
+    <string name="editor_captions_empty">Belum ada subtitel. Tambahkan satu di posisi putar, atau impor file SRT.</string>
+    <string name="editor_caption_times">%1$s – %2$s</string>
+    <string name="editor_caption_on_screen">Di layar</string>
+    <string name="editor_caption_words">Kata subtitel</string>
+    <string name="editor_caption_add">Tambah</string>
+    <string name="editor_caption_set_start">Atur awal</string>
+    <string name="editor_caption_set_end">Atur akhir</string>
+    <string name="editor_caption_earlier">Geser semua subtitel %1$s lebih awal</string>
+    <string name="editor_caption_later">Geser semua subtitel %1$s lebih lambat</string>
+    <string name="editor_caption_style">Gaya</string>
+    <string name="editor_caption_import">Impor SRT</string>
+    <string name="editor_caption_export">Ekspor SRT</string>
+    <string name="editor_caption_style_title">Gaya subtitel</string>
+    <string name="editor_caption_section_font">Font</string>
+    <string name="editor_caption_section_position">Posisi</string>
+    <string name="editor_caption_size">Ukuran</string>
+    <string name="editor_caption_offset">Pergeseran</string>
+    <string name="editor_caption_top">Atas</string>
+    <string name="editor_caption_middle">Tengah</string>
+    <string name="editor_caption_bottom">Bawah</string>
+    <string name="editor_caption_import_title">Ganti subtitel?</string>
+    <string name="editor_caption_replace">Ganti</string>
+    <string name="editor_caption_add_to">Tambahkan</string>
+    <string name="editor_srt_too_large">File subtitel lebih dari %1$d MB tidak dapat diimpor.</string>
+    <string name="editor_srt_unreadable">Tidak ada subtitel yang dapat dibaca dari file ini.</string>
+    <string name="editor_captions_exported">Subtitel disimpan sebagai file SRT.</string>
+    <string name="editor_captions_export_failed">Subtitel tidak dapat disimpan di sana.</string>
+    <plurals name="editor_caption_import_incoming">
+        <item quantity="one">File ini berisi %1$d subtitel.</item>
+        <item quantity="other">File ini berisi %1$d subtitel.</item>
+    </plurals>
+    <plurals name="editor_caption_import_existing">
+        <item quantity="one">Proyek ini berisi %1$d. Ganti dengan yang ada di file, atau tambahkan ke dalamnya?</item>
+        <item quantity="other">Proyek ini berisi %1$d. Ganti dengan yang ada di file, atau tambahkan ke dalamnya?</item>
+    </plurals>
+    <plurals name="editor_captions_imported">
+        <item quantity="one">%1$d subtitel diimpor.</item>
+        <item quantity="other">%1$d subtitel diimpor.</item>
+    </plurals>
+    <plurals name="editor_captions_skipped">
+        <item quantity="one">%1$d tidak dapat dibaca.</item>
+        <item quantity="other">%1$d tidak dapat dibaca.</item>
+    </plurals>
 </resources>

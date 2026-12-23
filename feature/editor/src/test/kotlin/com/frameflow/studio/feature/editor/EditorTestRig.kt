@@ -22,6 +22,7 @@ import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeAudioPreview
+import com.frameflow.studio.core.testing.FakeDocumentStreams
 import com.frameflow.studio.core.testing.FakeFontLibrary
 import com.frameflow.studio.core.testing.FakeLookLibrary
 import com.frameflow.studio.core.testing.FakeLookPictures
@@ -35,6 +36,7 @@ import com.frameflow.studio.core.testing.FakeVoiceRecorder
 import com.frameflow.studio.core.testing.FakeWaveformSource
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.TestSessionTracker
+import com.frameflow.studio.feature.editor.captions.CaptionFiles
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +69,7 @@ abstract class EditorTestRig {
     protected val probe = FakeMediaProbe()
     protected val voice = FakeVoiceRecorder()
     protected val fonts = FakeFontLibrary()
+    protected val documents = FakeDocumentStreams()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
     protected var nextId = 0
     protected val players = mutableListOf<FakePreviewPlayer>()
@@ -98,6 +101,8 @@ abstract class EditorTestRig {
         override fun recording(number: Int): String = "Voice $number"
 
         override fun newText(): String = "Text"
+
+        override fun newCaption(): String = "Caption"
     }
 
     protected fun TestScope.eagerScope() =
@@ -136,6 +141,7 @@ abstract class EditorTestRig {
         names = names,
         fonts = fonts,
         texts = texts,
+        captionFiles = CaptionFiles(documents, main.dispatcher),
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },
         appScope = eagerScope(),

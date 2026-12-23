@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
@@ -48,14 +46,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.data.fonts.UserFont
-import com.frameflow.studio.core.designsystem.component.FfButton
-import com.frameflow.studio.core.designsystem.component.FfButtonStyle
 import com.frameflow.studio.core.designsystem.component.FfChip
-import com.frameflow.studio.core.designsystem.component.FfConfirmDialog
 import com.frameflow.studio.core.designsystem.component.FfTabs
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
@@ -69,12 +63,9 @@ import com.frameflow.studio.core.model.TextLoop
 import com.frameflow.studio.core.model.TextStyle
 import com.frameflow.studio.feature.editor.ChipRow
 import com.frameflow.studio.feature.editor.R
-import com.frameflow.studio.feature.editor.SliderRow
 import com.frameflow.studio.feature.editor.ToolPanel
 import com.frameflow.studio.feature.editor.lengthLabel
 import com.frameflow.studio.feature.editor.percentLabel
-import com.frameflow.studio.feature.editor.rememberPending
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.drop
 
@@ -204,59 +195,15 @@ private class Echoes {
 @Composable
 private fun FontTab(panel: TextPanelUi, onChange: (TextClip) -> Unit, onImport: () -> Unit, onDelete: (String) -> Unit) {
     val text = panel.text
-    val style = text.style
-    val families = remember(panel.faces) { panel.faces.mapValues { FontFamily(it.value) } }
-    var deleting by remember { mutableStateOf<UserFont?>(null) }
-    val deleteLabel = stringResource(R.string.editor_tool_delete)
-    ChipRow {
-        for (name in TextStyle.SYSTEM_FONTS) {
-            val id = "system:$name"
-            FfChip(
-                text = stringResource(systemFontLabel(name)),
-                selected = style.fontId == id,
-                onClick = { onChange(text.styled { copy(fontId = id) }) },
-                fontFamily = families[id],
-            )
-        }
-        for (font in panel.fonts) {
-            val id = TextStyle.font(font.id)
-            FfChip(
-                text = font.name,
-                selected = style.fontId == id,
-                onClick = { onChange(text.styled { copy(fontId = id) }) },
-                fontFamily = families[id],
-                onLongClick = { deleting = font },
-                onLongClickLabel = deleteLabel,
-            )
-        }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm)) {
-        FfChip(text = stringResource(R.string.editor_text_bold), selected = style.bold, onClick = { onChange(text.styled { copy(bold = !bold) }) })
-        FfChip(text = stringResource(R.string.editor_text_italic), selected = style.italic, onClick = { onChange(text.styled { copy(italic = !italic) }) })
-        Spacer(Modifier.weight(1f))
-        FfButton(
-            text = stringResource(R.string.editor_text_import_font),
-            onClick = onImport,
-            style = FfButtonStyle.Ghost,
-            icon = FfIcons.Font,
-            compact = true,
-        )
-    }
-    if (panel.missingFont) Note(stringResource(R.string.editor_text_font_missing))
-    deleting?.let { font ->
-        FfConfirmDialog(
-            title = stringResource(R.string.editor_text_delete_font, font.name),
-            message = stringResource(R.string.editor_text_delete_font_message),
-            confirmLabel = deleteLabel,
-            dismissLabel = stringResource(R.string.editor_cancel),
-            onConfirm = {
-                deleting = null
-                onDelete(font.id)
-            },
-            onDismiss = { deleting = null },
-            destructive = true,
-        )
-    }
+    FontPicker(
+        style = text.style,
+        fonts = panel.fonts,
+        faces = panel.faces,
+        missingFont = panel.missingFont,
+        onStyle = { onChange(text.copy(style = it)) },
+        onImport = onImport,
+        onDelete = onDelete,
+    )
 }
 
 private enum class StyleSection(@StringRes val label: Int) {
@@ -272,6 +219,8 @@ private enum class StyleSection(@StringRes val label: Int) {
 private fun StyleTab(text: TextClip, onPreview: (TextClip?) -> Unit, onChange: (TextClip) -> Unit) {
     var section by rememberSaveable { mutableStateOf(StyleSection.COLOR) }
     val style = text.style
+    val tryStyle: (TextStyle) -> Unit = { onPreview(text.copy(style = it)) }
+    val setStyle: (TextStyle) -> Unit = { onChange(text.copy(style = it)) }
     ChipRow {
         for (entry in StyleSection.entries) {
             FfChip(text = stringResource(entry.label), selected = section == entry, onClick = { section = entry })
@@ -290,21 +239,7 @@ private fun StyleTab(text: TextClip, onPreview: (TextClip?) -> Unit, onChange: (
                 commit = { onChange(text.copy(placement = text.placement.copy(opacity = it))) },
             )
         }
-        StyleSection.OUTLINE -> {
-            val on = style.outlineWidth > 0f && shows(style.outlineArgb)
-            ColorSwatches(
-                selectedArgb = style.outlineArgb.takeIf { on },
-                onPick = { rgb ->
-                    onChange(text.styled { copy(outlineArgb = recoloured(outlineArgb, rgb), outlineWidth = if (on) outlineWidth else OUTLINE_WIDTH) })
-                },
-                onNone = { onChange(text.styled { copy(outlineWidth = 0f) }) },
-            )
-            if (on) {
-                StyleSlider(text, "outline", R.string.editor_text_outline_width, style.outlineWidth, MIN_OUTLINE..MAX_OUTLINE, onPreview, onChange) {
-                    copy(outlineWidth = it)
-                }
-            }
-        }
+        StyleSection.OUTLINE -> OutlinePicker(text.id, style, onTry = tryStyle, onStyle = setStyle)
         StyleSection.SHADOW -> {
             val on = shows(style.shadowArgb) && (style.shadowBlur > 0f || style.shadowDistance > 0f)
             ColorSwatches(
@@ -320,99 +255,26 @@ private fun StyleTab(text: TextClip, onPreview: (TextClip?) -> Unit, onChange: (
                 onNone = { onChange(text.styled { copy(shadowArgb = shadowArgb and 0xFFFFFF) }) },
             )
             if (on) {
-                StyleSlider(text, "blur", R.string.editor_text_shadow_blur, style.shadowBlur, 0f..MAX_SHADOW, onPreview, onChange) { copy(shadowBlur = it) }
-                StyleSlider(text, "distance", R.string.editor_text_shadow_distance, style.shadowDistance, 0f..MAX_SHADOW, onPreview, onChange) {
+                StyleSlider("${text.id}:blur", R.string.editor_text_shadow_blur, style.shadowBlur, 0f..MAX_SHADOW, style, tryStyle, setStyle) { copy(shadowBlur = it) }
+                StyleSlider("${text.id}:distance", R.string.editor_text_shadow_distance, style.shadowDistance, 0f..MAX_SHADOW, style, tryStyle, setStyle) {
                     copy(shadowDistance = it)
                 }
             }
         }
-        StyleSection.BACKGROUND -> {
-            val on = shows(style.backgroundArgb)
-            ColorSwatches(
-                selectedArgb = style.backgroundArgb.takeIf { on },
-                onPick = { rgb -> onChange(text.styled { copy(backgroundArgb = recoloured(backgroundArgb, rgb)) }) },
-                onNone = { onChange(text.styled { copy(backgroundArgb = 0) }) },
-            )
-            if (on) {
-                StyleSlider(text, "fill", R.string.editor_text_opacity, (style.backgroundArgb ushr 24) / 255f, MIN_BACKGROUND_ALPHA..1f, onPreview, onChange) {
-                    copy(backgroundArgb = ((it * 255).roundToInt().coerceIn(1, 255) shl 24) or (backgroundArgb and 0xFFFFFF))
-                }
-                StyleSlider(text, "roundness", R.string.editor_text_roundness, style.backgroundRadius, 0f..1f, onPreview, onChange) {
-                    copy(backgroundRadius = it)
-                }
-            }
-        }
+        StyleSection.BACKGROUND -> BackgroundPicker(text.id, style, onTry = tryStyle, onStyle = setStyle)
         StyleSection.LAYOUT -> {
             Row(horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm)) {
                 for (align in TextAlignment.entries) {
                     AlignButton(align, selected = style.align == align, onClick = { onChange(text.styled { copy(align = align) }) })
                 }
             }
-            StyleSlider(text, "letters", R.string.editor_text_letter_spacing, style.letterSpacing, MIN_LETTERS..MAX_LETTERS, onPreview, onChange) {
+            StyleSlider("${text.id}:letters", R.string.editor_text_letter_spacing, style.letterSpacing, MIN_LETTERS..MAX_LETTERS, style, tryStyle, setStyle) {
                 copy(letterSpacing = it)
             }
-            StyleSlider(text, "lines", R.string.editor_text_line_spacing, style.lineSpacing, MIN_LINES..MAX_LINES, onPreview, onChange) {
+            StyleSlider("${text.id}:lines", R.string.editor_text_line_spacing, style.lineSpacing, MIN_LINES..MAX_LINES, style, tryStyle, setStyle) {
                 copy(lineSpacing = it)
             }
         }
-    }
-}
-
-/** A slider for one number of [text]'s style, shown as a percentage. */
-@Composable
-private fun StyleSlider(
-    text: TextClip,
-    name: String,
-    @StringRes label: Int,
-    committed: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onPreview: (TextClip?) -> Unit,
-    onChange: (TextClip) -> Unit,
-    set: TextStyle.(Float) -> TextStyle,
-) {
-    TextSlider(
-        key = "${text.id}:$name",
-        label = stringResource(label),
-        committed = committed,
-        range = range,
-        valueText = { percentLabel(it) },
-        preview = { onPreview(text.styled { set(it) }) },
-        commit = { onChange(text.styled { set(it) }) },
-    )
-}
-
-/** A labelled slider that tries its value as it moves and sets it on release. */
-@Composable
-private fun TextSlider(
-    key: String,
-    label: String,
-    committed: Float,
-    range: ClosedFloatingPointRange<Float>,
-    valueText: @Composable (Float) -> String,
-    preview: ((Float) -> Unit)?,
-    commit: (Float) -> Unit,
-) {
-    var pending by rememberPending(key, committed)
-    val value = (pending ?: committed).coerceIn(range)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = label,
-            modifier = Modifier.width(LABEL_WIDTH),
-            style = FrameflowTheme.typography.caption,
-            color = FrameflowTheme.colors.textSecondary,
-            maxLines = 2,
-        )
-        SliderRow(
-            value = value,
-            valueRange = range,
-            onValueChange = {
-                pending = it
-                preview?.invoke(it)
-            },
-            onValueChangeFinished = { pending?.let(commit) },
-            label = label,
-            valueText = valueText(value),
-        )
     }
 }
 
@@ -518,30 +380,7 @@ private fun LengthSlider(key: String, @StringRes label: Int, committedUs: Long, 
     )
 }
 
-@Composable
-private fun Note(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm)) {
-        FfIconImage(FfIcons.Warning, contentDescription = null, modifier = Modifier.size(20.dp), tint = FrameflowTheme.colors.textSecondary)
-        Text(text = text, style = FrameflowTheme.typography.bodySmall, color = FrameflowTheme.colors.textSecondary)
-    }
-}
-
 private fun TextClip.styled(change: TextStyle.() -> TextStyle): TextClip = copy(style = style.change())
-
-private fun shows(argb: Int): Boolean = argb ushr 24 != 0
-
-@StringRes
-private fun systemFontLabel(name: String): Int = when (name) {
-    "medium" -> R.string.editor_font_medium
-    "black" -> R.string.editor_font_black
-    "condensed" -> R.string.editor_font_condensed
-    "light" -> R.string.editor_font_light
-    "serif" -> R.string.editor_font_serif
-    "mono" -> R.string.editor_font_mono
-    "casual" -> R.string.editor_font_casual
-    "script" -> R.string.editor_font_script
-    else -> R.string.editor_font_sans
-}
 
 @StringRes
 private fun enterLabel(enter: TextEnter): Int = when (enter) {
@@ -579,15 +418,8 @@ private fun loopLabel(loop: TextLoop): Int = when (loop) {
 
 /** The tab content scrolls rather than push the preview off the screen. */
 private val TAB_MAX_HEIGHT = 196.dp
-private val LABEL_WIDTH = 96.dp
 private val DEFAULT = TextStyle()
-
-/** A new outline's width, as captions have. */
-private const val OUTLINE_WIDTH = 0.12f
-private const val MIN_OUTLINE = 0.02f
-private const val MAX_OUTLINE = 0.3f
 private const val MAX_SHADOW = 0.5f
-private const val MIN_BACKGROUND_ALPHA = 0.1f
 private const val MIN_LETTERS = -0.1f
 private const val MAX_LETTERS = 0.5f
 private const val MIN_LINES = -0.3f

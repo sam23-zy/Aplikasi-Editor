@@ -74,16 +74,19 @@ import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.CaptionStyle
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.Srt
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.maxTracks
+import com.frameflow.studio.feature.editor.captions.CaptionImportDialog
 import com.frameflow.studio.feature.editor.crop.CropEditor
 import com.frameflow.studio.feature.editor.photo.CompareButton
 import com.frameflow.studio.feature.editor.photo.PhotoEditor
@@ -168,6 +171,28 @@ internal fun EditorScreen(
         }
     }
 
+    val srtPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importSrtFrom(uri.toString())
+    }
+    val pickSrt = {
+        try {
+            // File apps type subtitle files in many ways, or not at all; the file is read to decide.
+            srtPicker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.editor_no_file_app)) }
+        }
+    }
+    val srtSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SRT_MIME_TYPE)) { uri ->
+        if (uri != null) viewModel.exportSrtTo(uri.toString())
+    }
+    val saveSrt = {
+        try {
+            srtSaver.launch(srtFileName(viewModel.uiState.value.name))
+        } catch (_: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.editor_no_file_app)) }
+        }
+    }
+
     val back by rememberUpdatedState(onBack)
     val addMedia by rememberUpdatedState(onAddMedia)
     val relink by rememberUpdatedState(onRelink)
@@ -176,6 +201,8 @@ internal fun EditorScreen(
     val pickMusic by rememberUpdatedState(onPickMusic)
     val pick by rememberUpdatedState(pickLut)
     val pickFontFile by rememberUpdatedState(pickFont)
+    val pickSrtFile by rememberUpdatedState(pickSrt)
+    val saveSrtFile by rememberUpdatedState(saveSrt)
     val actions = remember(viewModel) {
         ViewModelActions(
             viewModel,
@@ -187,6 +214,8 @@ internal fun EditorScreen(
             onExport = { exportProject() },
             onPickMusic = { pickMusic(it) },
             onPickFont = { pickFontFile() },
+            onPickSrt = { pickSrtFile() },
+            onSaveSrt = { saveSrtFile() },
         )
     }
     EditorContent(state = state, player = player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
@@ -296,6 +325,37 @@ internal interface EditorActions {
     /** Asks for a font file to add to the user's fonts. */
     fun importFont()
     fun deleteFont(id: String)
+
+    /** Adds a cue at the playhead and selects it. */
+    fun addCaption()
+
+    /** Selects cue [id] and goes to it. */
+    fun selectCaption(id: String)
+
+    /** The words of cue [id], once typed. */
+    fun setCaptionText(id: String, text: String)
+
+    /** Moves the start of cue [id] to the playhead. */
+    fun setCaptionStart(id: String)
+
+    /** Moves the end of cue [id] to the playhead. */
+    fun setCaptionEnd(id: String)
+    fun deleteCaption(id: String)
+
+    /** Moves every cue by [deltaUs]. */
+    fun shiftCaptions(deltaUs: Long)
+
+    /** How every cue looks, as one undo step. */
+    fun setCaptionStyle(style: CaptionStyle)
+
+    /** Asks for an SRT file to import. */
+    fun importSrt()
+
+    /** Asks where to save the captions as an SRT file. */
+    fun exportSrt()
+
+    /** Replace (true) or Add (false) for the file being imported; null imports nothing. */
+    fun answerCaptionImport(replace: Boolean?)
 }
 
 private class ViewModelActions(
@@ -308,6 +368,8 @@ private class ViewModelActions(
     private val onExport: () -> Unit,
     private val onPickMusic: (relinkAssetId: String?) -> Unit,
     private val onPickFont: () -> Unit,
+    private val onPickSrt: () -> Unit,
+    private val onSaveSrt: () -> Unit,
 ) : EditorActions {
     override fun addLayers() {
         viewModel.onAddLayers()
@@ -376,7 +438,36 @@ private class ViewModelActions(
     override fun moveText(id: String, placement: LayerPlacement) = viewModel.moveText(id, placement)
     override fun importFont() = onPickFont()
     override fun deleteFont(id: String) = viewModel.deleteFont(id)
+    override fun addCaption() = viewModel.addCaption()
+    override fun selectCaption(id: String) = viewModel.selectCaption(id)
+    override fun setCaptionText(id: String, text: String) = viewModel.setCaptionText(id, text)
+    override fun setCaptionStart(id: String) = viewModel.setCaptionStart(id)
+    override fun setCaptionEnd(id: String) = viewModel.setCaptionEnd(id)
+    override fun deleteCaption(id: String) = viewModel.deleteCaption(id)
+    override fun shiftCaptions(deltaUs: Long) = viewModel.shiftCaptions(deltaUs)
+    override fun setCaptionStyle(style: CaptionStyle) = viewModel.setCaptionStyle(style)
+    override fun importSrt() = onPickSrt()
+    override fun exportSrt() = onSaveSrt()
+    override fun answerCaptionImport(replace: Boolean?) = viewModel.answerCaptionImport(replace)
 }
+
+/** The type SRT files are saved as. */
+private const val SRT_MIME_TYPE = "application/x-subrip"
+
+/** The name offered for the captions file: the project's, without what file names cannot hold. */
+internal fun srtFileName(projectName: String): String {
+    val base = projectName
+        .map { if (it.isISOControl() || it in FILE_NAME_FORBIDDEN) '_' else it }
+        .joinToString("")
+        .trim()
+        .trimStart('.')
+        .take(MAX_FILE_BASE_NAME)
+        .trim()
+    return "${base.ifEmpty { "captions" }}.srt"
+}
+
+private const val FILE_NAME_FORBIDDEN = "/\\:*?\"<>|"
+private const val MAX_FILE_BASE_NAME = 100
 
 /**
  * The workspace for [state]; [player] is a video project's preview player and [photoPreview] a
@@ -510,6 +601,9 @@ internal fun EditorContent(
             onGo = actions::goTo,
             onDismiss = { goingToTime = false },
         )
+    }
+    state.captionImport?.takeIf { ready }?.let { ask ->
+        CaptionImportDialog(ask = ask, onAnswer = actions::answerCaptionImport)
     }
 }
 
@@ -822,6 +916,14 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.RecordingFailed -> resources.getString(R.string.editor_message_recording_failed)
     EditorMessage.RecordingLimitReached -> resources.getString(R.string.editor_message_recording_limit)
     EditorMessage.RecordingShortened -> resources.getString(R.string.editor_message_recording_shortened)
+    is EditorMessage.CaptionsImported -> listOfNotNull(
+        resources.getQuantityString(R.plurals.editor_captions_imported, imported, imported),
+        skipped.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.editor_captions_skipped, it, it) },
+    ).joinToString(" ")
+    EditorMessage.SrtTooLarge -> resources.getString(R.string.editor_srt_too_large, Srt.MAX_BYTES / (1024 * 1024))
+    EditorMessage.SrtUnreadable -> resources.getString(R.string.editor_srt_unreadable)
+    EditorMessage.CaptionsExported -> resources.getString(R.string.editor_captions_exported)
+    EditorMessage.CaptionsExportFailed -> resources.getString(R.string.editor_captions_export_failed)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

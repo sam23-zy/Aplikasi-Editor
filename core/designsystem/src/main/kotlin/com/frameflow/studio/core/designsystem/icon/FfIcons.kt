@@ -124,6 +124,14 @@ object FfIcons {
     val TextOutline = FfIcon(R.drawable.ff_ic_border_color)
     val LineSpacing = FfIcon(R.drawable.ff_ic_format_line_spacing)
 
+    // Captions
+    val Subtitles = FfIcon(R.drawable.ff_ic_subtitles)
+    val ImportFile = FfIcon(R.drawable.ff_ic_upload_file)
+    val SetStart = FfIcon(R.drawable.ff_ic_first_page)
+    val SetEnd = FfIcon(R.drawable.ff_ic_last_page)
+    val ShiftEarlier = FfIcon(R.drawable.ff_ic_keyboard_double_arrow_left)
+    val ShiftLater = FfIcon(R.drawable.ff_ic_keyboard_double_arrow_right)
+
     // AI features
     val SceneDetection = FfIcon(R.drawable.ff_ic_auto_awesome_motion)
     val SmartCrop = FfIcon(R.drawable.ff_ic_crop_free)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
@@ -56,6 +57,40 @@ fun FfConfirmDialog(
                 style = if (destructive) FfButtonStyle.Danger else FfButtonStyle.Primary,
                 compact = true,
             )
+        },
+        dismissButton = {
+            FfButton(text = dismissLabel, onClick = onDismiss, style = FfButtonStyle.Ghost, compact = true)
+        },
+    )
+}
+
+/**
+ * A question with two answers: [primaryLabel] and [secondaryLabel] each answer it, while
+ * [dismissLabel], backing out and tapping outside answer neither.
+ */
+@Composable
+fun FfChoiceDialog(
+    title: String,
+    primaryLabel: String,
+    secondaryLabel: String,
+    dismissLabel: String,
+    onPrimary: () -> Unit,
+    onSecondary: () -> Unit,
+    onDismiss: () -> Unit,
+    message: String? = null,
+) {
+    val colors = FrameflowTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface2,
+        shape = FrameflowTheme.shapes.large,
+        title = { Text(title, style = FrameflowTheme.typography.heading, color = colors.textPrimary) },
+        text = message?.let { { Text(it, style = FrameflowTheme.typography.body, color = colors.textSecondary) } },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm)) {
+                FfButton(text = secondaryLabel, onClick = onSecondary, style = FfButtonStyle.Secondary, compact = true)
+                FfButton(text = primaryLabel, onClick = onPrimary, style = FfButtonStyle.Primary, compact = true)
+            }
         },
         dismissButton = {
             FfButton(text = dismissLabel, onClick = onDismiss, style = FfButtonStyle.Ghost, compact = true)

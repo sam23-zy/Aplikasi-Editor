@@ -335,4 +335,50 @@
         <item quantity="one">You have %1$d imported font. Delete one to import another.</item>
         <item quantity="other">You have %1$d imported fonts. Delete one to import another.</item>
     </plurals>
+    <!-- Captions -->
+    <string name="editor_tool_captions">Captions</string>
+    <string name="editor_caption_new">Caption</string>
+    <string name="editor_captions_empty">No captions yet. Add one at the playhead, or import an SRT file.</string>
+    <string name="editor_caption_times">%1$s – %2$s</string>
+    <string name="editor_caption_on_screen">On screen</string>
+    <string name="editor_caption_words">Caption words</string>
+    <string name="editor_caption_add">Add</string>
+    <string name="editor_caption_set_start">Set start</string>
+    <string name="editor_caption_set_end">Set end</string>
+    <string name="editor_caption_earlier">Move every caption %1$s earlier</string>
+    <string name="editor_caption_later">Move every caption %1$s later</string>
+    <string name="editor_caption_style">Style</string>
+    <string name="editor_caption_import">Import SRT</string>
+    <string name="editor_caption_export">Export SRT</string>
+    <string name="editor_caption_style_title">Caption style</string>
+    <string name="editor_caption_section_font">Font</string>
+    <string name="editor_caption_section_position">Position</string>
+    <string name="editor_caption_size">Size</string>
+    <string name="editor_caption_offset">Offset</string>
+    <string name="editor_caption_top">Top</string>
+    <string name="editor_caption_middle">Middle</string>
+    <string name="editor_caption_bottom">Bottom</string>
+    <string name="editor_caption_import_title">Replace the captions?</string>
+    <string name="editor_caption_replace">Replace</string>
+    <string name="editor_caption_add_to">Add</string>
+    <string name="editor_srt_too_large">Subtitle files over %1$d MB can\'t be imported.</string>
+    <string name="editor_srt_unreadable">No captions could be read from this file.</string>
+    <string name="editor_captions_exported">Captions saved as an SRT file.</string>
+    <string name="editor_captions_export_failed">The captions couldn\'t be saved there.</string>
+    <plurals name="editor_caption_import_incoming">
+        <item quantity="one">The file has %1$d caption.</item>
+        <item quantity="other">The file has %1$d captions.</item>
+    </plurals>
+    <plurals name="editor_caption_import_existing">
+        <item quantity="one">This project has %1$d. Replace it with the file\'s, or add them to it?</item>
+        <item quantity="other">This project has %1$d. Replace them with the file\'s, or add the file\'s to them?</item>
+    </plurals>
+    <plurals name="editor_captions_imported">
+        <item quantity="one">%1$d caption imported.</item>
+        <item quantity="other">%1$d captions imported.</item>
+    </plurals>
+    <plurals name="editor_captions_skipped">
+        <item quantity="one">%1$d couldn\'t be read.</item>
+        <item quantity="other">%1$d couldn\'t be read.</item>
+    </plurals>
 </resources>

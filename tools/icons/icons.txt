@@ -148,3 +148,11 @@ format_color_text
 format_color_fill
 border_color
 format_line_spacing
+
+# Captions (Phase 4)
+subtitles
+upload_file
+first_page
+last_page
+keyboard_double_arrow_left
+keyboard_double_arrow_right

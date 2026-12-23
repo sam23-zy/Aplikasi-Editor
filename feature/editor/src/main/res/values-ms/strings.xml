@@ -329,4 +329,50 @@
     <plurals name="editor_fonts_full">
         <item quantity="other">Anda mempunyai %1$d fon yang diimport. Padam satu untuk mengimport yang lain.</item>
     </plurals>
+    <!-- Captions -->
+    <string name="editor_tool_captions">Sari kata</string>
+    <string name="editor_caption_new">Sari kata</string>
+    <string name="editor_captions_empty">Belum ada sari kata. Tambah satu pada kedudukan main, atau import fail SRT.</string>
+    <string name="editor_caption_times">%1$s – %2$s</string>
+    <string name="editor_caption_on_screen">Di skrin</string>
+    <string name="editor_caption_words">Perkataan sari kata</string>
+    <string name="editor_caption_add">Tambah</string>
+    <string name="editor_caption_set_start">Tetapkan mula</string>
+    <string name="editor_caption_set_end">Tetapkan akhir</string>
+    <string name="editor_caption_earlier">Alihkan semua sari kata %1$s lebih awal</string>
+    <string name="editor_caption_later">Alihkan semua sari kata %1$s lebih lewat</string>
+    <string name="editor_caption_style">Gaya</string>
+    <string name="editor_caption_import">Import SRT</string>
+    <string name="editor_caption_export">Eksport SRT</string>
+    <string name="editor_caption_style_title">Gaya sari kata</string>
+    <string name="editor_caption_section_font">Fon</string>
+    <string name="editor_caption_section_position">Kedudukan</string>
+    <string name="editor_caption_size">Saiz</string>
+    <string name="editor_caption_offset">Anjakan</string>
+    <string name="editor_caption_top">Atas</string>
+    <string name="editor_caption_middle">Tengah</string>
+    <string name="editor_caption_bottom">Bawah</string>
+    <string name="editor_caption_import_title">Gantikan sari kata?</string>
+    <string name="editor_caption_replace">Gantikan</string>
+    <string name="editor_caption_add_to">Tambah</string>
+    <string name="editor_srt_too_large">Fail sari kata melebihi %1$d MB tidak boleh diimport.</string>
+    <string name="editor_srt_unreadable">Tiada sari kata dapat dibaca daripada fail ini.</string>
+    <string name="editor_captions_exported">Sari kata disimpan sebagai fail SRT.</string>
+    <string name="editor_captions_export_failed">Sari kata tidak dapat disimpan di situ.</string>
+    <plurals name="editor_caption_import_incoming">
+        <item quantity="one">Fail ini ada %1$d sari kata.</item>
+        <item quantity="other">Fail ini ada %1$d sari kata.</item>
+    </plurals>
+    <plurals name="editor_caption_import_existing">
+        <item quantity="one">Projek ini ada %1$d. Gantikan dengan yang dalam fail, atau tambah kepadanya?</item>
+        <item quantity="other">Projek ini ada %1$d. Gantikan dengan yang dalam fail, atau tambah kepadanya?</item>
+    </plurals>
+    <plurals name="editor_captions_imported">
+        <item quantity="one">%1$d sari kata diimport.</item>
+        <item quantity="other">%1$d sari kata diimport.</item>
+    </plurals>
+    <plurals name="editor_captions_skipped">
+        <item quantity="one">%1$d tidak dapat dibaca.</item>
+        <item quantity="other">%1$d tidak dapat dibaca.</item>
+    </plurals>
 </resources>

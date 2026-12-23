@@ -105,7 +105,7 @@ class ToolPanelsTest {
         assertEquals(listOf("relink", "delete"), tools())
 
         state = nothingSelected
-        assertEquals(listOf("split", "add", "audio", "text", "ratio"), tools())
+        assertEquals(listOf("split", "add", "audio", "text", "captions", "ratio"), tools())
     }
 
     @Test
@@ -126,6 +126,28 @@ class ToolPanelsTest {
             ),
             calls,
         )
+    }
+
+    @Test
+    fun aSelectedCueHasCaptionTools() {
+        val cue = TextClip("q1", 0, 2_000_000, "Hello")
+        val item = LaneItemUi("q1", "k1", 0, 2_000_000, "Hello", clip = null, asset = null, text = cue, offline = false, trim = TrimRange(0, 2_000_000))
+        show(nothingSelected.copy(selectedClipId = "q1", selection = Selection.Caption(item)))
+        assertEquals(listOf("captions", "delete"), tools())
+
+        compose.onNodeWithTag("tool_captions").performClick()
+        compose.onNodeWithTag("tool_delete").performClick()
+
+        assertEquals(listOf("tool:CAPTIONS", "remove:q1"), calls)
+    }
+
+    @Test
+    fun captionsOpensItsPanel() {
+        show(nothingSelected)
+
+        compose.onNodeWithTag("tool_captions").performScrollTo().performClick()
+
+        assertEquals(listOf("tool:CAPTIONS"), calls)
     }
 
     @Test

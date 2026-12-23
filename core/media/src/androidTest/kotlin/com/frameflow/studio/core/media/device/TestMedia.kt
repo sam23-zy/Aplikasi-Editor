@@ -89,6 +89,12 @@ internal object TestMedia {
             .also { texture = it }
     }
 
+    /** A 320×240, 30 fps, 2 s video whose left half is [leftArgb] and right half [rightArgb], with the usual tone. */
+    fun splitVideo(context: Context, leftArgb: Int, rightArgb: Int): MediaAsset = synchronized(this) {
+        val name = "split-%08x-%08x".format(leftArgb, rightArgb)
+        solids.getOrPut(name) { make(context, name, WIDTH, HEIGHT, { writePicture(it, leftArgb, rightArgb) }, emptyList(), sourceBps = null) }
+    }
+
     /** A still 320×240 picture of mid grey whose pixels are each moved by noise, the same in every frame. */
     fun noiseVideo(context: Context): MediaAsset = noise ?: synchronized(this) {
         noise ?: make(context, "noise", WIDTH, HEIGHT, ::writeNoise, emptyList(), NOISE_SOURCE_BPS).also { noise = it }
@@ -203,13 +209,13 @@ internal object TestMedia {
         bitmap.recycle()
     }
 
-    private fun writePicture(file: File) {
+    private fun writePicture(file: File, leftArgb: Int = Color.RED, rightArgb: Int = Color.BLUE) {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint()
-        paint.color = Color.RED
+        paint.color = leftArgb
         canvas.drawRect(0f, 0f, WIDTH / 2f, HEIGHT.toFloat(), paint)
-        paint.color = Color.BLUE
+        paint.color = rightArgb
         canvas.drawRect(WIDTH / 2f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), paint)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()

@@ -18,6 +18,7 @@ import com.frameflow.studio.core.media.audio.ClipGainProcessor
 import com.frameflow.studio.core.media.audio.GainCurve
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.effects.ClipEffect
+import com.frameflow.studio.core.media.effects.KeyAndMaskEffect
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
 import com.frameflow.studio.core.media.render.ClockSequence
@@ -172,13 +173,14 @@ class CompositionFactory @Inject constructor(
     /**
      * A piece of a picture layer: its trim, speed (pitch kept) and sound; for an export, video is
      * first thinned to the frame rate; then its own picture effects (rotate, flip, crop), its colour,
-     * its effects ([ClipEffect]), the fit into the frame, its placement and [finish]. A photo lasts until its end on the millisecond grid, so
+     * its effects ([ClipEffect]), an overlay's key and mask ([KeyAndMaskEffect]), the fit into the frame, its placement and [finish]. A photo lasts until its end on the millisecond grid, so
      * photos never pull later clips early. With [fromKeyFrame], a video trimmed into its file starts
      * at the key frame before its trim and drops the frames before it ([LeadInDropEffect]).
      */
     private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String, finish: List<Effect>, fromKeyFrame: Boolean): EditedMediaItem {
         val clip = piece.clip
-        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + clipEffects(clip) + frame.fit() + placementOf(piece, frame) + finish
+        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + clipEffects(clip) + keyAndMaskOf(clip) +
+            frame.fit() + placementOf(piece, frame) + finish
         return when (piece.asset.kind) {
             MediaKind.IMAGE -> {
                 val durationMs = (msOf(piece.endUs) - msOf(piece.startUs)).coerceAtLeast(1)
@@ -243,6 +245,10 @@ class CompositionFactory @Inject constructor(
 
     /** The clip's effects in their order, timed from the clip's start so a transition's parts continue. */
     private fun clipEffects(clip: Clip): List<ClipEffect> = clip.effects.map { ClipEffect(it, clip.startUs) }
+
+    /** An overlay's chroma key and mask, which only overlays hold, on its own picture before the fit. */
+    private fun keyAndMaskOf(clip: Clip): List<KeyAndMaskEffect> =
+        if (clip.chromaKey == null && clip.mask == null) emptyList() else listOf(KeyAndMaskEffect(clip.chromaKey, clip.mask))
 
     /** The clip's colour grade, unless it changes nothing. A look missing from this device is left out. */
     private fun gradeEffects(clip: Clip): List<ColorGradeEffect> =

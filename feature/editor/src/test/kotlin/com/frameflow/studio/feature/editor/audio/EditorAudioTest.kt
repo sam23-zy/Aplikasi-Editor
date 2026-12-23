@@ -274,6 +274,23 @@ class EditorAudioTest : EditorTestRig() {
     }
 
     @Test
+    fun recordingThatFailsBeforeAnythingIsRecordedSaysTheMicrophoneCannotBeUsed() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 3_000_000)))
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.startRecording(reduceNoise = true)
+            voice.session!!.end(RecordingEnd.FAILED)
+            // Not "what was recorded is kept": nothing was.
+            assertEquals(EditorEffect.ShowMessage(EditorMessage.MicrophoneUnavailable), awaitItem())
+        }
+
+        assertNull(viewModel.uiState.value.recording)
+        assertTrue(viewModel.soundItems().isEmpty())
+        assertFalse(voice.starts.single().first.exists())
+    }
+
+    @Test
     fun recordingStopsAtTheLimitAndIsKept() = runTest {
         repository.put(threeClips())
         val viewModel = viewModel()

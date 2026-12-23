@@ -341,7 +341,10 @@ sealed interface EditorMessage {
     /** Every lane of [kind] has something at the playhead, and there can be no more of them. */
     data class NoRoom(val kind: TrackKind) : EditorMessage
 
-    /** The microphone did not start: another app has it, or it is not allowed. */
+    /**
+     * The microphone did not start, or failed before anything was recorded: another app has it, or
+     * it is not allowed.
+     */
     data object MicrophoneUnavailable : EditorMessage
 
     /** The microphone stopped while recording; what was recorded was kept. */
@@ -1867,7 +1870,7 @@ class EditorViewModel @AssistedInject constructor(
     /**
      * Puts [recorded] on a sound lane at its take's start, whole where it fits, else shortened to the
      * most room any lane has there (the file keeps all of it, to trim back). A take too short to be
-     * a clip is thrown away.
+     * a clip is thrown away; if the microphone failed, the message says it could not be used.
      */
     private fun place(ended: Take, recorded: RecordedAudio?, end: RecordingEnd?) {
         val why = when (end) {
@@ -1878,7 +1881,8 @@ class EditorViewModel @AssistedInject constructor(
         val session = session
         if (recorded == null || recorded.durationUs < MIN_CLIP_US || session == null) {
             recorded?.file?.delete()
-            why?.let(::show)
+            // Nothing is kept, so only a microphone that failed has something to say.
+            if (end == RecordingEnd.FAILED) show(EditorMessage.MicrophoneUnavailable)
             return
         }
         val existing = session.document.value.assets.count { OwnedMedia.projectFileName(it.uri)?.startsWith("$RECORDING_PREFIX-") == true }

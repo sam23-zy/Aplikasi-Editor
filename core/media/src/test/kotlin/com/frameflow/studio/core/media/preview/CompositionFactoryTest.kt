@@ -196,6 +196,41 @@ class CompositionFactoryTest {
     }
 
     @Test
+    fun layeredPreviewStartsATrimmedLayerVideoAtItsKeyFrame_andDropsWhatComesBeforeTheTrim() {
+        val composition = factory.build(joined(TransitionKind.DISSOLVE), emptySet())!!
+
+        // The rest of c2 plays 1 s into its file from 10 s. Started exactly there, Media3's preview
+        // would wait for the layer's previous clip to end first, which a layer under the clock never does.
+        val rest = composition.sequences[2].editedMediaItems.last()
+        assertEquals(1_000_000L, rest.mediaItem.clippingConfiguration.startPositionUs)
+        assertTrue(rest.mediaItem.clippingConfiguration.startsAtKeyFrame)
+        assertEquals(10_000_000L, (rest.effects.videoEffects.first() as LeadInDropEffect).firstFrameUs)
+    }
+
+    @Test
+    fun aLayerVideoFromTheStartOfItsFileIsPlayedAsItIs() {
+        val composition = factory.build(joined(TransitionKind.DISSOLVE), emptySet())!!
+
+        val fromTheStart = composition.sequences.drop(1).flatMap { it.editedMediaItems }
+            .filter { !it.isGap && it.mediaItem.clippingConfiguration.startPositionUs == 0L }
+        assertEquals(listOf(PreviewFiller.MEDIA_ID, "c2", PreviewFiller.MEDIA_ID, "c1"), fromTheStart.map { it.mediaItem.mediaId })
+        assertTrue(fromTheStart.none { it.mediaItem.clippingConfiguration.startsAtKeyFrame })
+        assertTrue(fromTheStart.flatMap { it.effects.videoEffects }.none { it is LeadInDropEffect })
+    }
+
+    @Test
+    fun exportsAndOneLayerPreviewsStartTrimmedVideosExactly() {
+        val export = factory.build(joined(TransitionKind.DISSOLVE), emptySet(), RenderTarget.Export(1080, 1920, 30))!!
+        val oneLayer = factory.build(document(assets = listOf(video1), clips = listOf(clip("c1", video1, 2_000_000, 10_000_000))), emptySet())!!
+
+        val trimmed = (export.sequences + oneLayer.sequences).flatMap { it.editedMediaItems }
+            .filter { !it.isGap && it.mediaItem.clippingConfiguration.startPositionUs > 0 }
+        assertEquals(2, trimmed.size)
+        assertTrue(trimmed.none { it.mediaItem.clippingConfiguration.startsAtKeyFrame })
+        assertTrue(trimmed.flatMap { it.effects.videoEffects }.none { it is LeadInDropEffect })
+    }
+
+    @Test
     fun layeredExportKeepsItsGaps() {
         val composition = factory.build(joined(TransitionKind.DISSOLVE), emptySet(), RenderTarget.Export(1080, 1920, 30))!!
 

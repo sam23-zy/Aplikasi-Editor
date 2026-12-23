@@ -13,7 +13,10 @@ import androidx.media3.transformer.EditedMediaItem
  * Media3's preview cannot take a layer from video to a gap or a photo. The layer's video waits for
  * the compositor to show its last frame before it lets the gap begin, and the compositor waits for
  * that same layer's next frame before it shows the last one, so the picture stops there and the
- * preview never ends. From video to video it goes straight on. The compositor hides the filler:
+ * preview never ends. From video to video one decoder goes straight on, as long as the player has
+ * no video pre-warming (see `ProjectPreviewPlayer.builder`) and the next video starts at the start
+ * of its file or at a key frame (see [LeadInDropEffect]); the filler starts at its file's start
+ * every time. The compositor hides the filler:
  * [com.frameflow.studio.core.media.render.LayerCompositorSettings] shows a layer's input only
  * where the layer has media of its kind.
  */

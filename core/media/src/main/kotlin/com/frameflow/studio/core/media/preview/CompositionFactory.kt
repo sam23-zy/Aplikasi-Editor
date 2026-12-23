@@ -54,7 +54,8 @@ import kotlin.math.roundToLong
  * a transition is blurred or glitched and then finished ([LayerFinishEffect]) after its fit. The
  * preview plays each layer's videos and photos as two inputs, its videos with [PreviewFiller] in
  * place of gaps, because Media3's preview stops for good where a layer goes from video to a gap
- * or a photo; an export has one input for each layer, with its gaps.
+ * or a photo, and starts a video trimmed into its file at its key frame ([LeadInDropEffect]); an
+ * export has one input for each layer, with its gaps, and starts every clip exactly.
  */
 // SpeedParameters is marked experimental; its behaviour is pinned by the emulator export tests.
 @OptIn(UnstableApi::class, ExperimentalApi::class)
@@ -81,12 +82,13 @@ class CompositionFactory @Inject constructor(
         val frame = frameFor(canvas, target)
         val layered = plan.isLayered
         val layers = if (layered) plan.layers else plan.layers.filter { it.role == LayerRole.MAIN }
-        val inputs = if (layered && target == RenderTarget.Preview) layers.flatMap { it.inputsByKind() } else layers.map { LayerInput(it) }
+        val layeredPreview = layered && target == RenderTarget.Preview
+        val inputs = if (layeredPreview) layers.flatMap { it.inputsByKind() } else layers.map { LayerInput(it) }
         val sequences = buildList {
             if (layered) add(ClockSequence.of(plan.lengthUs, frame.frameRate))
             for (input in inputs) {
                 val picture = { piece: MediaPiece ->
-                    pictureItem(piece, frame, projectId, finish = if (layered) layerEffects(piece, frame) else emptyList())
+                    pictureItem(piece, frame, projectId, finish = if (layered) layerEffects(piece, frame) else emptyList(), fromKeyFrame = layeredPreview)
                 }
                 add(
                     when (input.kind) {
@@ -150,9 +152,10 @@ class CompositionFactory @Inject constructor(
      * A piece of a picture layer: its trim, speed (pitch kept) and sound; for an export, video is
      * first thinned to the frame rate; then its own picture effects (rotate, flip, crop), its colour,
      * the fit into the frame and [finish]. A photo lasts until its end on the millisecond grid, so
-     * photos never pull later clips early.
+     * photos never pull later clips early. With [fromKeyFrame], a video trimmed into its file starts
+     * at the key frame before its trim and drops the frames before it ([LeadInDropEffect]).
      */
-    private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String, finish: List<Effect>): EditedMediaItem {
+    private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String, finish: List<Effect>, fromKeyFrame: Boolean): EditedMediaItem {
         val clip = piece.clip
         val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + frame.fit() + finish
         return when (piece.asset.kind) {
@@ -163,9 +166,13 @@ class CompositionFactory @Inject constructor(
                     .setEffects(Effects(emptyList(), pictureEffects))
                     .build()
             }
-            else -> timed(piece, projectId)
-                .setEffects(Effects(gainOf(piece), frame.thinning() + pictureEffects))
-                .build()
+            else -> {
+                val leadIn = fromKeyFrame && piece.sourceStartUs > 0
+                val drop = if (leadIn) listOf(LeadInDropEffect(firstFrameUs = piece.startUs)) else emptyList()
+                timed(piece, projectId, fromKeyFrame = leadIn)
+                    .setEffects(Effects(gainOf(piece), drop + frame.thinning() + pictureEffects))
+                    .build()
+            }
         }
     }
 
@@ -176,11 +183,12 @@ class CompositionFactory @Inject constructor(
             .setEffects(Effects(gainOf(piece), emptyList()))
             .build()
 
-    /** [piece]'s media from its source start to its source end, at its clip's speed. */
-    private fun timed(piece: MediaPiece, projectId: String): EditedMediaItem.Builder {
+    /** [piece]'s media from its source start (or the key frame before it) to its source end, at its clip's speed. */
+    private fun timed(piece: MediaPiece, projectId: String, fromKeyFrame: Boolean = false): EditedMediaItem.Builder {
         val trim = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionUs(piece.sourceStartUs)
             .setEndPositionUs(piece.sourceEndUs)
+            .setStartsAtKeyFrame(fromKeyFrame)
             .build()
         return EditedMediaItem.Builder(mediaItem(piece, projectId).setClippingConfiguration(trim).build())
             .setDurationUs(piece.asset.durationUs)

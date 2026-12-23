@@ -19,9 +19,11 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.frameflow.studio.core.media.preview.LeadInDropEffect
 import com.frameflow.studio.core.media.preview.PreviewFiller
 import com.frameflow.studio.core.media.preview.ProjectPreviewPlayer
 import com.frameflow.studio.core.media.render.ClockSequence
@@ -36,8 +38,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A diagnosis, not a check: which shapes of composition the preview plays to their end, and where
- * the threads wait when one does not. It always fails so that its findings reach the CI log.
+ * Which shapes of composition the layered preview (no video pre-warming) plays to their end, and
+ * where the threads wait when one does not: it fails, with every finding, when a shape that should
+ * end stops or one that should stop ends. A layer video started exactly at a trim into its file is
+ * expected to stop the preview; started at its key frame, with the frames before the trim dropped,
+ * it plays on.
  */
 @OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -102,20 +107,30 @@ class PreviewEndDiagnosisTest {
                     sequence(video(red), video(blue, 500_000, 2_000_000)),
                 )
             },
+            "appShapeKeyFrame" to {
+                composition(
+                    ClockSequence.of(3_500_000, 30),
+                    sequence(*filler(1_500_000), video(blue, 0, 500_000), *filler(1_500_000)),
+                    sequence(video(red), video(blue, 500_000, 2_000_000, keyFrameStartUs = 2_000_000)),
+                )
+            },
         )
+        val expectedToStop = setOf("appShapeSilent", "appShape")
+        var surprises = 0
         val findings = variants.map { (name, composition) ->
-            val finding = "$name: " + try {
+            val (ended, finding) = try {
                 playToTheEnd(name, composition())
             } catch (e: Exception) {
-                "crashed: $e"
+                false to "crashed: $e"
             }
-            Log.w(TAG, finding)
-            finding
+            if (ended == name in expectedToStop) surprises++
+            "$name (${if (name in expectedToStop) "should stop" else "should end"}): $finding".also { Log.w(TAG, it) }
         }
-        fail(findings.joinToString("\n"))
+        if (surprises > 0) fail(findings.joinToString("\n"))
     }
 
-    private fun playToTheEnd(name: String, composition: Composition): String {
+    /** Whether the preview of [composition] ended, and what was seen. */
+    private fun playToTheEnd(name: String, composition: Composition): Pair<Boolean, String> {
         DebugTraceUtil.enableTracing = name == "app"
         DebugTraceUtil.reset()
         lateinit var preview: ProjectPreviewPlayer
@@ -127,7 +142,7 @@ class PreviewEndDiagnosisTest {
         try {
             val readyBy = SystemClock.elapsedRealtime() + 10_000
             while (!preview.state.value.ready && !preview.state.value.failed && SystemClock.elapsedRealtime() < readyBy) SystemClock.sleep(50)
-            if (!preview.state.value.ready) return "not ready: ${preview.state.value}"
+            if (!preview.state.value.ready) return false to "not ready: ${preview.state.value}"
             instrumentation.runOnMainSync { preview.play() }
             val started = SystemClock.elapsedRealtime()
             var ended = false
@@ -141,7 +156,7 @@ class PreviewEndDiagnosisTest {
                 threads().forEach { Log.w(TAG, "$name thread: $it") }
                 if (name == "app") DebugTraceUtil.generateTraceSummary().chunked(3_000).forEach { Log.w(TAG, "$name trace: $it") }
             }
-            return "ended=$ended in ${SystemClock.elapsedRealtime() - started} ms, ${preview.state.value}, $inside"
+            return ended to "ended=$ended in ${SystemClock.elapsedRealtime() - started} ms, ${preview.state.value}, $inside"
         } finally {
             instrumentation.runOnMainSync { preview.release() }
             DebugTraceUtil.enableTracing = false
@@ -179,10 +194,16 @@ class PreviewEndDiagnosisTest {
         return builder.build()
     }
 
-    private fun video(asset: MediaAsset, fromUs: Long = 0, toUs: Long = asset.durationUs): EditedMediaItem {
-        val clipping = MediaItem.ClippingConfiguration.Builder().setStartPositionUs(fromUs).setEndPositionUs(toUs).build()
+    /** [asset] from [fromUs] to [toUs]; with [keyFrameStartUs], its start in the composition, from the key frame before [fromUs]. */
+    private fun video(asset: MediaAsset, fromUs: Long = 0, toUs: Long = asset.durationUs, keyFrameStartUs: Long? = null): EditedMediaItem {
+        val clipping = MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionUs(fromUs)
+            .setEndPositionUs(toUs)
+            .setStartsAtKeyFrame(keyFrameStartUs != null)
+            .build()
         return EditedMediaItem.Builder(MediaItem.Builder().setUri(asset.uri).setClippingConfiguration(clipping).build())
             .setDurationUs(asset.durationUs)
+            .apply { if (keyFrameStartUs != null) setEffects(Effects(emptyList(), listOf(LeadInDropEffect(keyFrameStartUs)))) }
             .build()
     }
 

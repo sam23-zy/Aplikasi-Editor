@@ -10,6 +10,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.MultipleInputVideoGraph
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.CompositionPlayer
+import androidx.media3.transformer.withoutVideoPrewarming
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -154,9 +155,7 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
     /** A new player for compositions of one shape, published before [old] goes. */
     private fun replace(old: CompositionPlayer?, layered: Boolean): CompositionPlayer {
         stopTicker()
-        val created = CompositionPlayer.Builder(context)
-            .apply { if (layered) setVideoGraphFactory(MultipleInputVideoGraph.Factory()) }
-            .build()
+        val created = builder(context, layered).build()
         created.addListener(listener)
         created.volume = volume()
         _player.value = created
@@ -200,7 +199,20 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
         ticker = null
     }
 
-    private companion object {
-        const val TICK_MS = 33L
+    internal companion object {
+        private const val TICK_MS = 33L
+
+        /**
+         * A player for one shape of composition: Media3's defaults for one picture layer; for
+         * layers, the multiple-input graph and no video pre-warming, without which a layer stops
+         * at its first change of clip.
+         */
+        fun builder(context: Context, layered: Boolean): CompositionPlayer.Builder =
+            CompositionPlayer.Builder(context).apply {
+                if (layered) {
+                    setVideoGraphFactory(MultipleInputVideoGraph.Factory())
+                    withoutVideoPrewarming()
+                }
+            }
     }
 }

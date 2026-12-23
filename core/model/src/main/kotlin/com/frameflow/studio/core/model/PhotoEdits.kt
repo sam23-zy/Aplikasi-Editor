@@ -68,3 +68,63 @@ fun ProjectDocument.removeImageLayer(layerId: String, nowMillis: Long): ProjectD
         updatedAtMillis = nowMillis,
     )
 }
+
+/** Puts [text] on top of the other words; refused past [PhotoText.MAX_TEXTS], for an id in use, or when not valid. */
+fun ProjectDocument.addPhotoText(text: PhotoText, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || photo.texts.size >= PhotoText.MAX_TEXTS) return this
+    if (photo.texts.any { it.id == text.id } || photo.layers.any { it.id == text.id }) return this
+    val fitted = text.fitted() ?: return this
+    return copy(photo = photo.copy(texts = photo.texts + fitted), updatedAtMillis = nowMillis)
+}
+
+/** Changes the words, style or placement of the text with [text]'s id; the placement is put in range first. */
+fun ProjectDocument.updatePhotoText(text: PhotoText, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO) return this
+    val current = photo.texts.firstOrNull { it.id == text.id } ?: return this
+    val fitted = text.fitted() ?: return this
+    if (fitted == current) return this
+    return copy(photo = photo.copy(texts = photo.texts.map { if (it.id == text.id) fitted else it }), updatedAtMillis = nowMillis)
+}
+
+/** Puts a text at [toIndex] among the texts (0 is the bottom), clamped to the list. */
+fun ProjectDocument.movePhotoText(textId: String, toIndex: Int, nowMillis: Long): ProjectDocument {
+    val from = photo.texts.indexOfFirst { it.id == textId }
+    if (from < 0) return this
+    val target = toIndex.coerceIn(0, photo.texts.lastIndex)
+    if (target == from) return this
+    val reordered = photo.texts.toMutableList().apply { add(target, removeAt(from)) }
+    return copy(photo = photo.copy(texts = reordered), updatedAtMillis = nowMillis)
+}
+
+fun ProjectDocument.removePhotoText(textId: String, nowMillis: Long): ProjectDocument {
+    if (photo.texts.none { it.id == textId }) return this
+    return copy(photo = photo.copy(texts = photo.texts.filterNot { it.id == textId }), updatedAtMillis = nowMillis)
+}
+
+/** A border drawn inside the frame, its width clamped to 0..[PhotoBorder.MAX_WIDTH]; null removes it. */
+fun ProjectDocument.setPhotoBorder(border: PhotoBorder?, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || border?.width?.isNaN() == true) return this
+    val fitted = border?.copy(width = border.width.coerceIn(0f, PhotoBorder.MAX_WIDTH))
+    if (fitted == photo.border) return this
+    return copy(photo = photo.copy(border = fitted), updatedAtMillis = nowMillis)
+}
+
+/** Only lists that areValidEffects(forPhoto = true): at most three distinct still effects. */
+fun ProjectDocument.setPhotoEffects(effects: List<EffectChoice>, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || !effects.areValidEffects(forPhoto = true) || effects == photo.effects) return this
+    return copy(photo = photo.copy(effects = effects), updatedAtMillis = nowMillis)
+}
+
+/** Both tilts clamped to -1..1; a value that is not a number counts as none. */
+fun ProjectDocument.setPhotoPerspective(perspective: Perspective, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO) return this
+    val fitted = Perspective(perspective.vertical.tilt(), perspective.horizontal.tilt())
+    if (fitted == photo.perspective) return this
+    return copy(photo = photo.copy(perspective = fitted), updatedAtMillis = nowMillis)
+}
+
+private fun Float.tilt(): Float = if (isNaN()) 0f else coerceIn(-1f, 1f)
+
+/** The text cut to [TextClip.MAX_TEXT] code points with its placement in range, or null when it is still not valid. */
+private fun PhotoText.fitted(): PhotoText? =
+    copy(text = text.cutToCodePoints(TextClip.MAX_TEXT), placement = placement.clamped()).takeIf { it.isValid }

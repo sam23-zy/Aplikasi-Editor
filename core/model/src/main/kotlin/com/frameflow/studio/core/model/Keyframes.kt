@@ -90,3 +90,18 @@ internal fun List<Keyframe>.startMovedBy(deltaUs: Long, base: LayerPlacement): L
     deltaUs > 0 -> splitAt(deltaUs, base, -deltaUs).second
     else -> map { it.copy(atUs = it.atUs - deltaUs) }
 }
+
+/**
+ * [this] played backwards: the motion over content [fromUs]..[toUs] (cut at both edges), each
+ * keyframe moved to `pivotUs − atUs`, in order. Each move keeps its easing, which moves to the
+ * keyframe that now starts it; the last keeps the first move's old end easing, so mirroring
+ * twice gives the keyframes back.
+ */
+internal fun List<Keyframe>.mirrored(fromUs: Long, toUs: Long, pivotUs: Long, base: LayerPlacement): List<Keyframe> {
+    if (isEmpty()) return this
+    val inside = splitAt(fromUs, base, 0).second.let { it.splitAt(toUs, it.placementAt(toUs, base), 0).first }
+    return inside.indices.reversed().map { k ->
+        val easing = if (k > 0) inside[k - 1].easing else inside.last().easing
+        inside[k].copy(atUs = pivotUs - inside[k].atUs, easing = easing)
+    }
+}

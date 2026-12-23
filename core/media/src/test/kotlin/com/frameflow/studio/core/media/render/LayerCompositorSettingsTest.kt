@@ -6,6 +6,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.Easing
+import com.frameflow.studio.core.model.Keyframe
+import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
@@ -133,6 +136,52 @@ class LayerCompositorSettingsTest {
         assertIdentity(settings.getOverlaySettings(2, 500_000))
         assertIdentity(settings.getOverlaySettings(1, 1_500_000))
         assertEquals(0f, settings.getOverlaySettings(2, 1_500_000).alphaScale, 0f)
+    }
+
+    @Test
+    fun overlayOpacityFollowsItsKeyframes() {
+        val photo = MediaAsset(id = "photo", uri = "content://media/external/images/media/1", kind = MediaKind.IMAGE, displayName = "photo.jpg")
+        val fading = piece(photo, startUs = 1_000_000, durationUs = 2_000_000).let {
+            it.copy(
+                clip = it.clip.copy(
+                    keyframes = listOf(
+                        Keyframe(0, LayerPlacement(opacity = 1f), Easing.LINEAR),
+                        Keyframe(2_000_000, LayerPlacement(opacity = 0f)),
+                    ),
+                ),
+            )
+        }
+        val layer = VideoLayer(LayerRole.OVERLAY, listOf(GapPiece(0, 1_000_000), fading), trackId = "ov")
+        val settings = LayerCompositorSettings(listOf(LayerInput(layer)), width = 720, height = 1280)
+
+        assertEquals(1f, settings.getOverlaySettings(1, 1_000_000).alphaScale, 1e-6f)
+        assertEquals(0.5f, settings.getOverlaySettings(1, 2_000_000).alphaScale, 1e-6f)
+        assertEquals(0.25f, settings.getOverlaySettings(1, 2_500_000).alphaScale, 1e-6f)
+        // Opacity is the only setting: the placement is drawn by the clip's own matrix.
+        val half = settings.getOverlaySettings(1, 2_000_000)
+        assertEquals(1f, half.scale.first, 0f)
+        assertEquals(0f, half.rotationDegrees, 0f)
+        assertEquals(0f, half.backgroundFrameAnchor.first, 0f)
+    }
+
+    @Test
+    fun overlayGapIsHidden() {
+        val photo = MediaAsset(id = "photo", uri = "content://media/external/images/media/1", kind = MediaKind.IMAGE, displayName = "photo.jpg")
+        val layer = VideoLayer(LayerRole.OVERLAY, listOf(GapPiece(0, 1_000_000), piece(photo, startUs = 1_000_000, durationUs = 1_000_000), GapPiece(2_000_000, 1_000_000)), "ov")
+        val settings = LayerCompositorSettings(listOf(LayerInput(layer)), width = 720, height = 1280)
+
+        assertEquals(0f, settings.getOverlaySettings(1, 500_000).alphaScale, 0f)
+        assertIdentity(settings.getOverlaySettings(1, 1_500_000))
+        assertEquals(0f, settings.getOverlaySettings(1, 2_000_000).alphaScale, 0f)
+    }
+
+    @Test
+    fun overlayAtHalfOpacityIsHalfSeen() {
+        val photo = MediaAsset(id = "photo", uri = "content://media/external/images/media/1", kind = MediaKind.IMAGE, displayName = "photo.jpg")
+        val faint = piece(photo, startUs = 0, durationUs = 1_000_000).let { it.copy(clip = it.clip.copy(placement = LayerPlacement(opacity = 0.5f))) }
+        val settings = LayerCompositorSettings(listOf(LayerInput(VideoLayer(LayerRole.OVERLAY, listOf(faint), "ov"))), width = 720, height = 1280)
+
+        assertEquals(0.5f, settings.getOverlaySettings(1, 500_000).alphaScale, 0f)
     }
 
     private fun piece(asset: MediaAsset, startUs: Long, durationUs: Long) = MediaPiece(

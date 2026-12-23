@@ -7,6 +7,7 @@ import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.StaticOverlaySettings
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.placementAt
 
 /**
  * One input of a layered composition: [layer], or only its media of [kind] when that is set. The
@@ -18,9 +19,10 @@ data class LayerInput(val layer: VideoLayer, val kind: MediaKind? = null)
  * How Media3's compositor stacks a layered composition: input 0 is the clock, which is never
  * seen, and input i is [inputs] [i − 1], the top layer first. The output is always the frame,
  * never the size of the clock. An input is hidden where its layer has a gap or media of another
- * kind, so the black placeholder of a gap, or the filler, never covers the layers beneath; a piece
- * taking part in a transition gets the transition's opacity, move, scale and turn at the frame's
- * time; anything else is drawn as it is.
+ * kind, so the black placeholder of a gap, or the filler, never covers the layers beneath; an
+ * overlay clip is drawn at its opacity at the frame's time (its matrix has already placed it); a
+ * piece taking part in a transition gets the transition's opacity, move, scale and turn at the
+ * frame's time; anything else is drawn as it is.
  */
 @OptIn(UnstableApi::class)
 class LayerCompositorSettings(
@@ -35,6 +37,7 @@ class LayerCompositorSettings(
         val input = inputs.getOrNull(inputId - 1) ?: return HIDDEN
         val piece = input.layer.pieceAt(presentationTimeUs) as? MediaPiece ?: return HIDDEN
         if (input.kind != null && piece.asset.kind != input.kind) return HIDDEN
+        if (input.layer.role == LayerRole.OVERLAY) return faded(piece.clip.placementAt(presentationTimeUs, piece.asset.kind).opacity)
         val window = piece.motion ?: return SHOWN
         return placed(TransitionMotion.look(window, presentationTimeUs))
     }
@@ -42,6 +45,10 @@ class LayerCompositorSettings(
     private companion object {
         val HIDDEN: OverlaySettings = StaticOverlaySettings.Builder().setAlphaScale(0f).build()
         val SHOWN: OverlaySettings = StaticOverlaySettings.Builder().build()
+
+        /** Drawn as it is, at [alpha]. */
+        fun faded(alpha: Float): OverlaySettings =
+            if (alpha >= 1f) SHOWN else StaticOverlaySettings.Builder().setAlphaScale(alpha.coerceIn(0f, 1f)).build()
 
         /**
          * [look] as overlay settings. A move is in NDC, two units across the frame, and Media3

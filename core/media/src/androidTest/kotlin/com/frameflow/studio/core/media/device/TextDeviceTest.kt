@@ -6,6 +6,8 @@ import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.Easing
+import com.frameflow.studio.core.model.Keyframe
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.TextAnimation
@@ -123,6 +125,29 @@ class TextDeviceTest {
         assertTrue("the corner is rgb($r, $g, $b)", r in 80..180 && b in 80..180 && g < 60)
     }
 
+    @Test
+    fun keyframedTitleMovesBetweenKeyframes() {
+        val title = TextClip(
+            "t1",
+            startUs = 0,
+            durationUs = 3_000_000,
+            text = "MM",
+            style = white.copy(size = 0.1f),
+            keyframes = listOf(
+                Keyframe(0, LayerPlacement(centerX = 0.25f), Easing.LINEAR),
+                Keyframe(2_000_000, LayerPlacement(centerX = 0.75f)),
+            ),
+        )
+        val file = export(overBlack().withText(title))
+
+        val start = DeviceMedia.frameAt(file, 100_000)
+        assertTrue(start.whiteIn(LEFT) > 0.02)
+        assertEquals(0.0, start.whiteIn(RIGHT), 0.001)
+        val end = DeviceMedia.frameAt(file, 2_000_000)
+        assertTrue(end.whiteIn(RIGHT) > 0.02)
+        assertEquals(0.0, end.whiteIn(LEFT), 0.001)
+    }
+
     private fun overBlack(): ProjectDocument = DeviceMedia.project(black, listOf(DeviceMedia.wholeClip(black)))
 
     private fun ProjectDocument.withText(text: TextClip): ProjectDocument =
@@ -162,5 +187,7 @@ class TextDeviceTest {
 
     private companion object {
         val CENTRE = Region(0.4f, 0.4f, 0.6f, 0.6f)
+        val LEFT = Region(0.05f, 0.4f, 0.45f, 0.6f)
+        val RIGHT = Region(0.55f, 0.4f, 0.95f, 0.6f)
     }
 }

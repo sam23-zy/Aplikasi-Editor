@@ -19,7 +19,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.media.preview.ProjectPreviewPlayer
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.ProjectDocument
+import com.frameflow.studio.core.model.Timeline
+import com.frameflow.studio.core.model.Track
+import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TransitionKind
 import com.frameflow.studio.core.model.setTransition
@@ -122,6 +126,32 @@ class PreviewDeviceTest {
         val preview = start(document)
         awaitState(preview, "ready") { it.ready }
         assertTrue("a transition is played as layers", preview.state.value.layered)
+
+        playToTheEnd(preview)
+
+        assertFalse(preview.state.value.failed)
+    }
+
+    @Test
+    fun previewPlaysAnOverlayCompositionToTheEnd() {
+        // Red on the main track for 2 s, with a blue video then a photo over it at half size.
+        val red = TestMedia.solidVideo(context, Color.RED, "red")
+        val blue = TestMedia.solidVideo(context, Color.BLUE, "blue", toneHz = 440.0)
+        val picture = TestMedia.twoColourPicture(context)
+        val half = LayerPlacement(scale = 0.5f)
+        val main = DeviceMedia.project(red, listOf(DeviceMedia.wholeClip(red, "c1")))
+        val overlays = Track(
+            "ov",
+            TrackKind.OVERLAY,
+            listOf(
+                Clip("o1", blue.id, startUs = 0, sourceStartUs = 0, sourceEndUs = 1_000_000, placement = half),
+                Clip("o2", picture.id, startUs = 1_000_000, sourceStartUs = 0, sourceEndUs = 1_000_000, placement = half),
+            ),
+        )
+        val document = main.copy(assets = listOf(red, blue, picture), timeline = Timeline(main.timeline.tracks + overlays))
+        val preview = start(document)
+        awaitState(preview, "ready") { it.ready }
+        assertTrue("an overlay is played as layers", preview.state.value.layered)
 
         playToTheEnd(preview)
 

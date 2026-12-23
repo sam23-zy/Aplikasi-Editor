@@ -272,6 +272,100 @@ class RenderPlannerTest {
         assertEquals(RenderPlanner.plan(doc, emptySet()), RenderPlanner.plan(moved, emptySet()))
     }
 
+    @Test
+    fun plan_overlayLanesAreLayersAboveTheMainTopLaneFirst() {
+        val doc = document(
+            listOf(c1),
+            listOf(photo("p1"), photo("p2")),
+            Track("ovA", TrackKind.OVERLAY, listOf(Clip("o1", "p1", 0, 0, 1_000_000))),
+            Track("ovB", TrackKind.OVERLAY, listOf(Clip("o2", "p2", 0, 0, 1_000_000))),
+        )
+
+        val plan = RenderPlanner.plan(doc, emptySet())
+
+        // Later overlay tracks are higher layers, as the timeline draws them.
+        assertEquals(listOf(LayerRole.OVERLAY, LayerRole.OVERLAY, LayerRole.MAIN), plan.layers.map { it.role })
+        assertEquals(listOf("ovB", "ovA", null), plan.layers.map { it.trackId })
+        assertEquals(
+            listOf(MediaPiece(0, 1_000_000, Clip("o2", "p2", 0, 0, 1_000_000), photo("p2"), 0, 1_000_000, null, emptyList(), false), GapPiece(1_000_000, 2_000_000)),
+            plan.layers[0].pieces,
+        )
+    }
+
+    @Test
+    fun plan_hiddenOverlayLaneIsNoLayer() {
+        val doc = document(listOf(c1), listOf(photo("p1")), Track("ov", TrackKind.OVERLAY, listOf(Clip("o1", "p1", 0, 0, 1_000_000)), hidden = true))
+
+        val plan = RenderPlanner.plan(doc, emptySet())
+
+        assertEquals(listOf(LayerRole.MAIN), plan.layers.map { it.role })
+        assertFalse(plan.isLayered)
+    }
+
+    @Test
+    fun plan_cutsAnOverlayAtTheEnd() {
+        val long = video("v4", 20_000_000)
+        val overlay = Clip("o1", "v4", 3_000_000, 1_000_000, 11_000_000, speed = 2f)
+        val doc = document(listOf(c2.copy(sourceEndUs = 6_000_000)), listOf(long), Track("ov", TrackKind.OVERLAY, listOf(overlay)))
+        assertEquals(8_000_000L, overlay.endUs)
+
+        val pieces = RenderPlanner.plan(doc, emptySet()).layers.first().pieces
+
+        assertEquals(listOf(GapPiece(0, 3_000_000), MediaPiece(3_000_000, 3_000_000, overlay, long, 1_000_000, 7_000_000, null, emptyList(), true)), pieces)
+    }
+
+    @Test
+    fun plan_offlineOverlayLeavesAGap() {
+        val doc = document(
+            listOf(c1),
+            listOf(photo("p1"), photo("p2")),
+            Track("ov", TrackKind.OVERLAY, listOf(Clip("o1", "p1", 0, 0, 1_000_000), Clip("o2", "p2", 1_000_000, 0, 1_000_000))),
+        )
+
+        val plan = RenderPlanner.plan(doc, offlineAssetIds = setOf("p1"))
+
+        assertEquals(
+            listOf(GapPiece(0, 1_000_000), MediaPiece(1_000_000, 1_000_000, Clip("o2", "p2", 1_000_000, 0, 1_000_000), photo("p2"), 0, 1_000_000, null, emptyList(), false), GapPiece(2_000_000, 1_000_000)),
+            plan.layers.first().pieces,
+        )
+        assertEquals("nothing to show is no layer", listOf(LayerRole.MAIN), RenderPlanner.plan(doc, offlineAssetIds = setOf("p1", "p2")).layers.map { it.role })
+    }
+
+    @Test
+    fun plan_leavesOutAnExcludedOverlay() {
+        val doc = document(listOf(c1), listOf(photo("p1")), Track("ov", TrackKind.OVERLAY, listOf(Clip("o1", "p1", 0, 0, 1_000_000))))
+
+        assertEquals(listOf(LayerRole.MAIN), RenderPlanner.plan(doc, emptySet(), excludedIds = setOf("o1")).layers.map { it.role })
+    }
+
+    @Test
+    fun plan_projectWithAnOverlayIsLayered() {
+        val doc = document(listOf(c1), listOf(photo("p1")), Track("ov", TrackKind.OVERLAY, listOf(Clip("o1", "p1", 0, 0, 1_000_000))))
+
+        val plan = RenderPlanner.plan(doc, emptySet())
+
+        assertTrue(plan.isLayered)
+        assertEquals(listOf(LayerRole.OVERLAY, LayerRole.MAIN), plan.layers.map { it.role })
+        assertFalse(plan.isEmpty)
+    }
+
+    @Test
+    fun plan_overlaySoundIsAudibleUnlessSilenced() {
+        val sounding = Clip("o1", "v3", 0, 0, 1_000_000)
+        val heard = document(listOf(c1), tracks = arrayOf(Track("ov", TrackKind.OVERLAY, listOf(sounding))))
+        val silenced = document(listOf(c1), tracks = arrayOf(Track("ov", TrackKind.OVERLAY, listOf(sounding.copy(volume = 0f)))))
+        val mainMuted = heard.copy(timeline = Timeline(heard.timeline.tracks.map { if (it.kind == TrackKind.MAIN) it.copy(muted = true) else it }))
+
+        assertTrue((RenderPlanner.plan(heard, emptySet()).layers.first().pieces.first() as MediaPiece).audible)
+        assertFalse((RenderPlanner.plan(silenced, emptySet()).layers.first().pieces.first() as MediaPiece).audible)
+        // Muting the main track silences only the main track.
+        assertTrue((RenderPlanner.plan(mainMuted, emptySet()).layers.first().pieces.first() as MediaPiece).audible)
+        assertTrue(RenderPlanner.plan(mainMuted, emptySet()).hasSound)
+    }
+
+    private fun photo(id: String) =
+        MediaAsset(id, "content://media/external/images/media/$id", MediaKind.IMAGE, "$id.jpg", width = 1000, height = 1000)
+
     private fun video(id: String, durationUs: Long) =
         MediaAsset(id, "content://media/external/video/media/$id", MediaKind.VIDEO, "$id.mp4", durationUs = durationUs, width = 1920, height = 1080, hasAudio = true)
 

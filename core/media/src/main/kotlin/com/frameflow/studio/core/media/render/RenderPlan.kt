@@ -8,7 +8,7 @@ import com.frameflow.studio.core.model.TransitionKind
 
 /**
  * What a project renders, the same for preview and export: [layers] of picture from the top one
- * down, [audio] lanes of sound beside the main track's own, and [texts] from the bottom one up,
+ * down (overlay tracks, then the transition layer, then the main track), [audio] lanes of sound beside the main track's own, and [texts] from the bottom one up,
  * captions last. Every layer and audio lane covers 0 until [lengthUs] with pieces and gaps.
  */
 data class RenderPlan(
@@ -28,10 +28,14 @@ data class RenderPlan(
     val isEmpty: Boolean get() = layers.none { layer -> layer.role == LayerRole.MAIN && layer.pieces.any { it is MediaPiece } }
 }
 
-/** What a layer of picture holds: the heads of clips entering by a transition sit above the main track. */
-enum class LayerRole { TRANSITION, MAIN }
+/**
+ * What a layer of picture holds: an overlay track's clips, top layer first, sit above the heads of
+ * main clips entering by a transition, which sit above the main track.
+ */
+enum class LayerRole { OVERLAY, TRANSITION, MAIN }
 
-data class VideoLayer(val role: LayerRole, val pieces: List<Piece>)
+/** A layer of picture; an OVERLAY layer is the overlay track [trackId]. */
+data class VideoLayer(val role: LayerRole, val pieces: List<Piece>, val trackId: String? = null)
 
 /** A stretch of a layer or lane, in timeline time. */
 sealed interface Piece {

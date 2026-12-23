@@ -7,6 +7,7 @@ import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.lanesInScreenOrder
 import kotlin.math.roundToLong
 
 /** Works out what a project renders; see [RenderPlan]. Pure, so preview and export always agree. */
@@ -22,7 +23,11 @@ object RenderPlanner {
         val usable = { assetId: String -> document.asset(assetId)?.takeUnless { it.id in offlineAssetIds } }
         val tracks = document.timeline.tracks
         val main = document.timeline.mainTrack
-        val layers = if (main == null || lengthUs <= 0) emptyList() else videoLayers(main, usable, lengthUs)
+        val layers = if (main == null || lengthUs <= 0) {
+            emptyList()
+        } else {
+            overlayLayers(document, usable, lengthUs, excludedIds) + videoLayers(main, usable, lengthUs)
+        }
         val audio = tracks.filter { it.kind == TrackKind.AUDIO && !it.muted }.mapNotNull { audioLane(it, usable, lengthUs) }
         val textTracks = tracks.filter { it.kind == TrackKind.TEXT } + tracks.filter { it.kind == TrackKind.CAPTIONS }
         val texts = textTracks.filterNot { it.hidden }.mapNotNull { textLane(it, lengthUs, excludedIds) }
@@ -55,6 +60,25 @@ object RenderPlanner {
             .filter { layer -> layer.pieces.any { it is MediaPiece } }
             .map { it.copy(pieces = padded(it.pieces, lengthUs)) }
     }
+
+    /**
+     * One layer for each overlay track that is not hidden, the top one first, holding its clips
+     * before the end (the one crossing it cut there) with their sound; a track with nothing to
+     * show is no layer. Clips in [excludedIds] (an overlay being moved on the preview) are left out.
+     */
+    private fun overlayLayers(document: ProjectDocument, usable: (String) -> MediaAsset?, lengthUs: Long, excludedIds: Set<String>): List<VideoLayer> =
+        document.timeline.lanesInScreenOrder()
+            .filter { it.kind == TrackKind.OVERLAY && !it.hidden }
+            .mapNotNull { track ->
+                val pieces = track.clips.sortedBy { it.startUs }
+                    .filter { it.id !in excludedIds && it.startUs < lengthUs }
+                    .mapNotNull { clip ->
+                        val asset = usable(clip.assetId)?.takeIf { it.isVisual } ?: return@mapNotNull null
+                        val endUs = minOf(clip.endUs, lengthUs)
+                        piece(clip, asset, clip.startUs, endUs, endUs, motion = null, muted = false)
+                    }
+                if (pieces.isEmpty()) null else VideoLayer(LayerRole.OVERLAY, padded(pieces, lengthUs), track.id)
+            }
 
     /** A sound lane's clips before the end, the one crossing it cut there; null when nothing on it is heard. */
     private fun audioLane(track: Track, usable: (String) -> MediaAsset?, lengthUs: Long): AudioLane? {

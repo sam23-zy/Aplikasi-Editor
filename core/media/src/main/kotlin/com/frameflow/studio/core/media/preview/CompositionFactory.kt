@@ -28,6 +28,7 @@ import com.frameflow.studio.core.media.render.LayerInput
 import com.frameflow.studio.core.media.render.LayerRole
 import com.frameflow.studio.core.media.render.MediaPiece
 import com.frameflow.studio.core.media.render.Piece
+import com.frameflow.studio.core.media.render.PlacementTransformation
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.render.TransitionBlurEffect
@@ -48,7 +49,8 @@ import kotlin.math.roundToLong
  * renders, so both always agree. Each picture layer is one sequence of sound and picture, with gaps
  * where it shows nothing or media is offline, so every later clip keeps its time; each sound lane
  * is a sequence of its own, mixed under them. Every picture is fitted into the project's shape at
- * the size of the [RenderTarget].
+ * the size of the [RenderTarget], then placed where the clip's placement and keyframes put it
+ * ([PlacementTransformation]); an overlay's opacity is the compositor's.
  *
  * With one layer the main track is the picture. With more (a transition puts the clip coming in
  * on a layer over the main track), a [ClockSequence] comes first to set the output's frame times,
@@ -169,13 +171,13 @@ class CompositionFactory @Inject constructor(
     /**
      * A piece of a picture layer: its trim, speed (pitch kept) and sound; for an export, video is
      * first thinned to the frame rate; then its own picture effects (rotate, flip, crop), its colour,
-     * the fit into the frame and [finish]. A photo lasts until its end on the millisecond grid, so
+     * the fit into the frame, its placement and [finish]. A photo lasts until its end on the millisecond grid, so
      * photos never pull later clips early. With [fromKeyFrame], a video trimmed into its file starts
      * at the key frame before its trim and drops the frames before it ([LeadInDropEffect]).
      */
     private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String, finish: List<Effect>, fromKeyFrame: Boolean): EditedMediaItem {
         val clip = piece.clip
-        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + frame.fit() + finish
+        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + frame.fit() + placementOf(piece, frame) + finish
         return when (piece.asset.kind) {
             MediaKind.IMAGE -> {
                 val durationMs = (msOf(piece.endUs) - msOf(piece.startUs)).coerceAtLeast(1)
@@ -193,6 +195,14 @@ class CompositionFactory @Inject constructor(
             }
         }
     }
+
+    /** Where the clip's picture sits in the frame at each frame's time, unless it fills the frame as fitted. */
+    private fun placementOf(piece: MediaPiece, frame: Frame): List<Effect> =
+        if (PlacementTransformation.isNeeded(piece.clip)) {
+            listOf(PlacementTransformation(piece.clip, piece.asset.kind, aspect = frame.width.toFloat() / frame.height))
+        } else {
+            emptyList()
+        }
 
     /** A piece of a sound lane: a sound file, or a video's sound without its picture. */
     private fun soundItem(piece: MediaPiece, projectId: String): EditedMediaItem =

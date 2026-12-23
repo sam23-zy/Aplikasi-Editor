@@ -13,10 +13,11 @@ import com.frameflow.studio.core.media.render.TextLane
 import com.frameflow.studio.core.model.CaptionStyle
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.placementAt
 
 /**
  * Draws one text lane over the video: at each composition time, the lane's item showing then (its
- * items never overlap), placed, turned and moved as its placement and motion say. A title is drawn
+ * items never overlap), placed, turned and moved as its keyframes (or placement) and motion say. A title is drawn
  * once at the largest scale its motion reaches and only shrunk, so it stays sharp; a caption cue
  * is drawn in the lane's caption style where [CaptionLayout] puts it. With nothing to show, a
  * clear pixel is drawn instead.
@@ -65,7 +66,8 @@ class TextLaneOverlay(
 
     private fun title(item: TextClip, timeUs: Long): Shown {
         val frame = TextMotion.at(item, timeUs, graphemes)
-        val placement = item.placement
+        // The animation goes on top of where the keyframes have put it.
+        val placement = item.placementAt(timeUs)
         // Nothing to see, and a scale of 0 would leave Media3 nothing to invert.
         if (placement.opacity * frame.alpha <= INVISIBLE || placement.scale * frame.scale <= INVISIBLE) return Shown.nothing
         val drawn = renderer.render(
@@ -73,7 +75,7 @@ class TextLaneOverlay(
             item.style,
             width,
             height,
-            scale = placement.scale * TextMotion.maxScale(item.animation),
+            scale = item.largestScale() * TextMotion.maxScale(item.animation),
             visibleGraphemes = frame.visibleGraphemes,
         ) ?: return Shown.nothing
         return Shown(drawn.bitmap, settings(placement, frame, drawn.scale))
@@ -84,6 +86,9 @@ class TextLaneOverlay(
         val placement = CaptionLayout.center(captions, blockHeightFraction = drawn.blockHeight / drawn.scale / height)
         return Shown(drawn.bitmap, settings(placement, STILL, drawn.scale))
     }
+
+    /** The largest scale the title's keyframes reach, or its own: it is drawn once at that size and only shrunk. */
+    private fun TextClip.largestScale(): Float = if (keyframes.isEmpty()) placement.scale else keyframes.maxOf { it.placement.scale }
 
     /** The lane's item showing at [timeUs], found by its start: the items are in order and never overlap. */
     private fun itemAt(timeUs: Long): TextClip? {

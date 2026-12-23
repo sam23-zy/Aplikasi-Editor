@@ -42,11 +42,13 @@ fun ProjectDocument.setClipFades(clipId: String, fadeInUs: Long, fadeOutUs: Long
     }
 
 /**
- * Moves the sound of a main video clip to an audio lane at the same time, with the same media,
- * trims, speed, volume and fades, and silences the video. No file is written.
+ * Moves the sound of a video clip on the main track or an overlay lane to an audio lane at the
+ * same time, with the same media, trims, speed, volume and fades, and silences the video. No file
+ * is written.
  */
 fun ProjectDocument.extractAudio(clipId: String, newId: String, newTrackId: () -> String, nowMillis: Long): ProjectDocument {
-    val clip = timeline.mainTrack?.clips?.firstOrNull { it.id == clipId } ?: return this
+    val clip = timeline.tracks.filter { it.kind == TrackKind.MAIN || it.kind == TrackKind.OVERLAY }
+        .firstNotNullOfOrNull { track -> track.clips.firstOrNull { it.id == clipId } } ?: return this
     val asset = asset(clip.assetId) ?: return this
     if (asset.kind != MediaKind.VIDEO || !asset.hasAudio || clip.volume <= 0f) return this
     val sound = Clip(

@@ -1,10 +1,10 @@
-package com.frameflow.studio.feature.editor.text
+package com.frameflow.studio.feature.editor.stage
 
 import kotlin.test.assertEquals
 import org.junit.Test
 
-class LiveTextTest {
-    private val live = LiveText()
+class LiveItemsTest {
+    private val live = LiveItems()
 
     @Test
     fun anOpenPanelLeavesItsTextOut() {

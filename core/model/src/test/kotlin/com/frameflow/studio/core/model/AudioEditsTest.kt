@@ -84,6 +84,18 @@ class AudioEditsTest {
     }
 
     @Test
+    fun extractAudio_ofAnOverlayVideoMovesItsSoundToASoundLane() {
+        val doc = base.addOverlay(video("v2", 4_000_000, hasAudio = true), atUs = 2_000_000, newId = "o1", newTrackId = trackIds::newId, nowMillis = now)
+        val overlay = doc.timeline.clips.single { it.id == "o1" }
+
+        val extracted = doc.extractAudio("o1", "m1", trackIds::newId, now)
+
+        val sound = extracted.timeline.tracks.single { it.kind == TrackKind.AUDIO }.clips.single()
+        assertEquals(Clip("m1", "v2", overlay.startUs, overlay.sourceStartUs, overlay.sourceEndUs), sound)
+        assertEquals(0f, extracted.timeline.clips.single { it.id == "o1" }.volume, "the overlay is silenced")
+    }
+
+    @Test
     fun extractAudio_refusesAVideoWithoutSound() {
         val silent = emptyDocument().appendAssets(listOf(video("v1", 5_000_000)), 3_000_000, SequentialIds("c")::newId, 1_000)
 

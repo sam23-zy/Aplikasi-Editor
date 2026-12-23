@@ -91,6 +91,7 @@ import com.frameflow.studio.feature.editor.captions.CaptionImportDialog
 import com.frameflow.studio.feature.editor.crop.CropEditor
 import com.frameflow.studio.feature.editor.photo.CompareButton
 import com.frameflow.studio.feature.editor.photo.PhotoEditor
+import com.frameflow.studio.feature.editor.overlay.OverlayStageLayer
 import com.frameflow.studio.feature.editor.text.TextStageOverlay
 import com.frameflow.studio.feature.editor.text.TextTab
 import com.frameflow.studio.feature.editor.timeline.TimelineView
@@ -329,6 +330,15 @@ internal interface EditorActions {
     /** Where title [id] was moved to on the stage. */
     fun moveText(id: String, placement: LayerPlacement)
 
+    /** Overlay [id] starts to follow the fingers on the stage; the preview leaves it out until [setPlacement]. */
+    fun moveItemStart(id: String)
+
+    /** Where an overlay sits at the playhead, as one undo step; it ends a move on the stage. */
+    fun setPlacement(itemId: String, placement: LayerPlacement)
+
+    /** An overlay's opacity at the playhead, from 0 to 1. */
+    fun setOpacity(id: String, opacity: Float)
+
     /** Asks for a font file to add to the user's fonts. */
     fun importFont()
     fun deleteFont(id: String)
@@ -457,6 +467,9 @@ private class ViewModelActions(
     override fun setTextTab(tab: TextTab) = viewModel.setTextTab(tab)
     override fun beginTextMove(id: String) = viewModel.beginTextMove(id)
     override fun moveText(id: String, placement: LayerPlacement) = viewModel.moveText(id, placement)
+    override fun moveItemStart(id: String) = viewModel.moveItemStart(id)
+    override fun setPlacement(itemId: String, placement: LayerPlacement) = viewModel.setPlacement(itemId, placement)
+    override fun setOpacity(id: String, opacity: Float) = viewModel.setOpacity(id, opacity)
     override fun importFont() = onPickFont()
     override fun deleteFont(id: String) = viewModel.deleteFont(id)
     override fun addCaption() = viewModel.addCaption()
@@ -828,7 +841,8 @@ private fun VideoStage(
     onGoToTime: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cropped = state.selectedClip.takeIf { state.tool == EditorTool.CROP }
+    // A main clip or an overlay: Crop opens for nothing else.
+    val cropped = state.toolClip.takeIf { state.tool == EditorTool.CROP }
     val recording = state.recording != null
     BoxWithConstraints(modifier) {
         val stageHeight = maxHeight
@@ -867,6 +881,15 @@ private fun VideoStage(
                             .weight(1f)
                             .fillMaxWidth(),
                         stageOverlay = { interactive ->
+                            // Beneath the titles, as the composition puts it.
+                            OverlayStageLayer(
+                                still = state.overlayStill,
+                                playing = state.preview.isPlaying,
+                                onMoveStart = actions::moveItemStart,
+                                onMoved = actions::setPlacement,
+                                label = (state.selection as? Selection.LaneClip)?.item?.label.orEmpty(),
+                                interactive = interactive && !recording && cropped == null,
+                            )
                             TextStageOverlay(
                                 stills = state.stillTexts,
                                 selectedId = state.selectedClipId,

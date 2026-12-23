@@ -1,16 +1,17 @@
-package com.frameflow.studio.feature.editor.text
+package com.frameflow.studio.feature.editor.stage
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Which texts the stage draws over the preview instead of the preview itself. The text whose
- * panel is open, and the one being moved on the stage, are left out of the preview, so editing
- * them never waits for a new composition; their stills are drawn instead. A text let go keeps
- * its still until the preview is ready with a composition that has it again, so it never blinks.
+ * Which items (titles and overlays) the stage draws over the preview instead of the preview
+ * itself. The title whose panel is open, and the item being moved on the stage, are left out of
+ * the preview, so editing them never waits for a new composition; their stills are drawn instead.
+ * An item let go keeps its still until the preview is ready with a composition that has it again,
+ * so it never blinks.
  */
-internal class LiveText {
+internal class LiveItems {
     /** [excluded]: left out of the preview; [shown]: drawn on the stage, [excluded] and those on their way back. */
     data class State(val excluded: Set<String> = emptySet(), val shown: Set<String> = emptySet())
 
@@ -20,7 +21,7 @@ internal class LiveText {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    /** The text whose panel is open, or null as it closes. */
+    /** The title whose panel is open, or null as it closes. */
     fun edit(id: String?) {
         val before = editing
         editing = id
@@ -28,7 +29,7 @@ internal class LiveText {
         publish()
     }
 
-    /** The text being moved on the stage, or null as the fingers lift. */
+    /** The item being moved on the stage, or null as the fingers lift. */
     fun move(id: String?) {
         val before = moving
         moving = id

@@ -83,6 +83,9 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun setTextTab(tab: TextTab) { calls += "textTab:$tab" }
     override fun beginTextMove(id: String) { calls += "beginTextMove:$id" }
     override fun moveText(id: String, placement: LayerPlacement) { calls += "moveText:$id:$placement" }
+    override fun moveItemStart(id: String) { calls += "moveItemStart:$id" }
+    override fun setPlacement(itemId: String, placement: LayerPlacement) { calls += "setPlacement:$itemId:$placement" }
+    override fun setOpacity(id: String, opacity: Float) { calls += "setOpacity:$id:$opacity" }
     override fun importFont() { calls += "importFont" }
     override fun deleteFont(id: String) { calls += "deleteFont:$id" }
     override fun addCaption() { calls += "addCaption" }

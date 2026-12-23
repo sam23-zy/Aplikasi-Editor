@@ -28,21 +28,25 @@ import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.placementAt
 import com.frameflow.studio.feature.editor.audio.AudioMenuPanel
 import com.frameflow.studio.feature.editor.audio.RecordTool
 import com.frameflow.studio.feature.editor.audio.SoundsPanel
 import com.frameflow.studio.feature.editor.captions.CaptionsPanel
 import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
+import com.frameflow.studio.feature.editor.overlay.OpacityPanel
 import com.frameflow.studio.feature.editor.text.TextPanel
 import com.frameflow.studio.feature.editor.text.TextTab
 import com.frameflow.studio.feature.editor.transitions.TransitionsPanel
+import kotlin.math.roundToInt
 
 /** A tool in the row under the timeline; its test tag is `tool_<tag>`. */
 internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label: Int) {
     SPLIT("split", FfIcons.Split, R.string.editor_tool_split),
     SPEED("speed", FfIcons.Speed, R.string.editor_tool_speed),
     VOLUME("volume", FfIcons.VolumeOn, R.string.editor_tool_volume),
+    OPACITY("opacity", FfIcons.Opacity, R.string.editor_tool_opacity),
     EXTRACT_AUDIO("extract_audio", FfIcons.ExtractAudio, R.string.editor_tool_extract_audio),
     DURATION("duration", FfIcons.Timer, R.string.editor_tool_duration),
     CROP("crop", FfIcons.Crop, R.string.editor_tool_crop),
@@ -64,14 +68,18 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
 }
 
 /**
- * The tools for what is selected: a main clip's ([toolsFor] of it), a sound's on a sound lane, a
- * title's, a caption cue's, or, with nothing selected (or an item that has no tools here yet),
- * Split for the clip under the playhead and ways to add media, an overlay, sound, a title,
- * captions and a frame shape.
+ * The tools for what is selected: a main clip's ([toolsFor] of it), an overlay's, a sound's on a
+ * sound lane, a title's, a caption cue's, or, with nothing selected (or an item that has no tools
+ * here yet), Split for the clip under the playhead and ways to add media, an overlay, sound, a
+ * title, captions and a frame shape.
  */
 internal fun toolsFor(selection: Selection?): List<Tool> = when (selection) {
     is Selection.MainClip -> toolsFor(selection.clip)
-    is Selection.LaneClip -> if (selection.kind == TrackKind.AUDIO) soundToolsFor(selection.item) else NOTHING_SELECTED
+    is Selection.LaneClip -> when (selection.kind) {
+        TrackKind.AUDIO -> soundToolsFor(selection.item)
+        TrackKind.OVERLAY -> overlayToolsFor(selection.item)
+        else -> NOTHING_SELECTED
+    }
     is Selection.Text -> TITLE_TOOLS
     is Selection.Caption -> CUE_TOOLS
     else -> NOTHING_SELECTED
@@ -106,6 +114,31 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
         Tool.DELETE,
     )
     else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+}
+
+/**
+ * A photo or video over the picture: a main clip's tools with Opacity, and Extract audio after the
+ * colour tools; no Duration, as an overlay is made longer or shorter by trimming it.
+ */
+private fun overlayToolsFor(item: LaneItemUi): List<Tool> {
+    val clip = item.toClipUi() ?: return listOf(Tool.DELETE)
+    return when {
+        clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
+        clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.OPACITY, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+        else -> listOfNotNull(
+            Tool.SPLIT,
+            Tool.SPEED,
+            Tool.VOLUME.takeIf { clip.hasSound },
+            Tool.OPACITY,
+            Tool.CROP,
+            Tool.ADJUST,
+            Tool.FILTERS,
+            // Extracting moves the sound that plays; a silenced video has none to move.
+            Tool.EXTRACT_AUDIO.takeIf { clip.hasSound && clip.clip.volume > 0f },
+            Tool.DUPLICATE,
+            Tool.DELETE,
+        )
+    }
 }
 
 /** A clip on a sound lane: sound has no picture to crop or colour. */
@@ -177,6 +210,13 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             onDone = close,
             modifier = modifier,
         )
+        EditorTool.OPACITY -> OpacityPanel(
+            clipId = clip.id,
+            opacityPercent = (clip.clip.placementAt(state.playheadUs.coerceIn(clip.startUs, clip.clip.endUs), clip.kind).opacity * PERCENT).roundToInt(),
+            onCommit = { actions.setOpacity(clip.id, it) },
+            onDone = close,
+            modifier = modifier,
+        )
         EditorTool.DURATION -> DurationPanel(
             clip = clip,
             defaultUs = state.defaultPhotoDurationUs,
@@ -239,6 +279,7 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.SPLIT -> actions.split()
         Tool.SPEED -> actions.openTool(EditorTool.SPEED)
         Tool.VOLUME -> actions.openTool(EditorTool.VOLUME)
+        Tool.OPACITY -> actions.openTool(EditorTool.OPACITY)
         Tool.DURATION -> actions.openTool(EditorTool.DURATION)
         Tool.CROP -> actions.openTool(EditorTool.CROP)
         Tool.ADJUST -> actions.openTool(EditorTool.ADJUST)
@@ -308,3 +349,5 @@ internal fun ToolButton(
         )
     }
 }
+
+private const val PERCENT = 100

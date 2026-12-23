@@ -69,6 +69,7 @@
     <string name="editor_tool_split">Split</string>
     <string name="editor_tool_speed">Speed</string>
     <string name="editor_tool_volume">Volume</string>
+    <string name="editor_tool_opacity">Opacity</string>
     <string name="editor_tool_crop">Crop</string>
     <string name="editor_tool_duplicate">Duplicate</string>
     <string name="editor_tool_delete">Delete</string>
@@ -256,6 +257,7 @@
     <string name="editor_tool_text">Text</string>
     <string name="editor_text_new">Text</string>
     <string name="editor_text_description">Text %1$s</string>
+    <string name="editor_overlay_description">Overlay %1$s</string>
     <string name="editor_text_tab_edit">Edit</string>
     <string name="editor_text_tab_font">Font</string>
     <string name="editor_text_tab_style">Style</string>

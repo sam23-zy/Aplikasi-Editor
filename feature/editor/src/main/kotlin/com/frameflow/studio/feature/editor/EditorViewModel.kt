@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor
 
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import androidx.annotation.OptIn
 import androidx.lifecycle.SavedStateHandle
@@ -51,16 +52,19 @@ import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.text.TextRenderer
+import com.frameflow.studio.core.media.thumbnail.ClipStillSource
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.CaptionStyle
+import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Cue
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.MediaAsset
@@ -87,6 +91,7 @@ import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canAddCaption
 import com.frameflow.studio.core.model.canSplitItem
 import com.frameflow.studio.core.model.captions
+import com.frameflow.studio.core.model.contentUsAt
 import com.frameflow.studio.core.model.defaultOffset
 import com.frameflow.studio.core.model.duplicateItem
 import com.frameflow.studio.core.model.extractAudio
@@ -97,6 +102,7 @@ import com.frameflow.studio.core.model.moveClip
 import com.frameflow.studio.core.model.moveImageLayer
 import com.frameflow.studio.core.model.moveItem
 import com.frameflow.studio.core.model.placeClip
+import com.frameflow.studio.core.model.placementAt
 import com.frameflow.studio.core.model.relinkAsset
 import com.frameflow.studio.core.model.removeImageLayer
 import com.frameflow.studio.core.model.removeItem
@@ -111,6 +117,7 @@ import com.frameflow.studio.core.model.setClipGrade
 import com.frameflow.studio.core.model.setClipSpeed
 import com.frameflow.studio.core.model.setClipTransform
 import com.frameflow.studio.core.model.setClipVolume
+import com.frameflow.studio.core.model.setItemPlacement
 import com.frameflow.studio.core.model.setPhotoGrade
 import com.frameflow.studio.core.model.setPhotoTransform
 import com.frameflow.studio.core.model.setTrackOff
@@ -131,12 +138,15 @@ import com.frameflow.studio.feature.editor.captions.CaptionImportUi
 import com.frameflow.studio.feature.editor.captions.CaptionsUi
 import com.frameflow.studio.feature.editor.color.LookPicture
 import com.frameflow.studio.feature.editor.color.LookShelf
+import com.frameflow.studio.feature.editor.color.LookThumbnails
 import com.frameflow.studio.feature.editor.color.LooksUi
 import com.frameflow.studio.feature.editor.crop.stillFrameTimeUs
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
+import com.frameflow.studio.feature.editor.overlay.OverlayStill
+import com.frameflow.studio.feature.editor.overlay.keyedAndMasked
 import com.frameflow.studio.feature.editor.photo.PhotoCoverRenderer
-import com.frameflow.studio.feature.editor.text.LiveText
+import com.frameflow.studio.feature.editor.stage.LiveItems
 import com.frameflow.studio.feature.editor.text.StillText
 import com.frameflow.studio.feature.editor.text.TextPanelUi
 import com.frameflow.studio.feature.editor.text.TextTab
@@ -159,6 +169,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -276,6 +287,8 @@ data class EditorUiState(
     val textPanel: TextPanelUi? = null,
     /** Titles drawn for the stage: the selected one, to frame it, and those it draws for the preview ([StillText.shown]). */
     val stillTexts: List<StillText> = emptyList(),
+    /** The selected overlay's picture, while the preview is paused with the playhead in it, for the stage to frame and move. */
+    val overlayStill: OverlayStill? = null,
     /** The Captions panel's cues, selection and look while it is open. */
     val captions: CaptionsUi? = null,
     /** An SRT file read while the project has captions, waiting for Replace or Add. */
@@ -299,11 +312,11 @@ data class EditorUiState(
     /** The selected main clip; null when another item or nothing is selected. */
     val selectedClip: ClipUi? get() = clips.firstOrNull { it.id == selectedClipId }
 
-    /** The selected clip the tools work on: a main clip, or sound on a sound lane; null for anything else. */
+    /** The selected clip the tools work on: a main clip, an overlay, or sound on a sound lane; null for anything else. */
     val toolClip: ClipUi?
         get() = when (val selected = selection) {
             is Selection.MainClip -> selected.clip
-            is Selection.LaneClip -> if (selected.kind == TrackKind.AUDIO) selected.item.toClipUi() else null
+            is Selection.LaneClip -> selected.item.toClipUi()
             else -> null
         }
 }
@@ -400,6 +413,7 @@ class EditorViewModel @AssistedInject constructor(
     private val covers: PhotoCoverRenderer,
     private val looks: LookLibrary,
     pictures: LookPictureSource,
+    private val stills: ClipStillSource,
     private val waveforms: WaveformSource,
     private val probe: MediaProbe,
     private val recorder: VoiceRecorder,
@@ -482,8 +496,11 @@ class EditorViewModel @AssistedInject constructor(
     /** Plays the built-in sounds in the Sounds panel; made when first needed. */
     private var soundPreview: AudioPreview? = null
 
-    /** Which titles the stage draws instead of the preview. */
-    private val live = LiveText()
+    /** Which titles and overlays the stage draws instead of the preview. */
+    private val live = LiveItems()
+
+    /** The selected overlay's picture as last loaded for the stage, with what it was loaded for. */
+    private val overlayPicture = MutableStateFlow<OverlayPicture?>(null)
 
     /** A title as a slider still being dragged would make it: the stage shows it; the project does not have it yet. */
     private val trying = MutableStateFlow<TextClip?>(null)
@@ -761,6 +778,33 @@ class EditorViewModel @AssistedInject constructor(
         live.move(null)
     }
 
+    /** Overlay [id] starts to follow the fingers on the stage: playback stops, and the stage draws it instead of the preview. */
+    fun moveItemStart(id: String) {
+        if (take != null || session?.document?.value?.timeline?.trackOf(id)?.kind != TrackKind.OVERLAY) return
+        _previewPlayer.value?.pause()
+        live.move(id)
+    }
+
+    /**
+     * Where an overlay or a title sits at the playhead, held to the item ([setItemPlacement]: with
+     * keyframes, the one there), as one undo step. A move on the stage ends with it.
+     */
+    fun setPlacement(itemId: String, placement: LayerPlacement) {
+        applyEdit { document ->
+            val timeUs = document.placementTimeOf(itemId) ?: return@applyEdit document
+            document.setItemPlacement(itemId, placement, timeUs, clock.nowMillis())
+        }
+        live.move(null)
+    }
+
+    /** An overlay's opacity where the playhead is, from 0 to 1, through [setPlacement]. */
+    fun setOpacity(id: String, opacity: Float) {
+        val document = session?.document?.value ?: return
+        if (document.timeline.trackOf(id)?.kind != TrackKind.OVERLAY) return
+        val placement = document.placementTimeOf(id)?.let { document.placementAt(id, it) } ?: return
+        setPlacement(id, placement.copy(opacity = opacity))
+    }
+
     /** Copies the font file at [uri] into the app's fonts, and puts it on the title whose panel is open, or on the captions. */
     fun importFont(uri: String, displayName: String?) {
         viewModelScope.launch {
@@ -990,7 +1034,7 @@ class EditorViewModel @AssistedInject constructor(
         applyEdit { it.setClipFades(clipId, fadeInUs, fadeOutUs, clock.nowMillis()) }
     }
 
-    /** Moves a main video's sound to a sound lane, silencing the video, as one undo step; the sound is selected. */
+    /** Moves a video's sound (main or overlay) to a sound lane, silencing the video, as one undo step; the sound is selected. */
     fun extractAudio(clipId: String) {
         if (isOffline(clipId)) return
         val soundId = ids.newId()
@@ -1395,6 +1439,20 @@ class EditorViewModel @AssistedInject constructor(
                         val stills = withContext(compute) { draw(wanted) }
                         _uiState.update { it.copy(stillTexts = stills) }
                     }
+            }
+            viewModelScope.launch {
+                val playing = player.state.map { it.isPlaying }.distinctUntilChanged()
+                combine(opened.document, readable, playing) { document, readable, isPlaying ->
+                    if (isPlaying) null else stillRequestOf(document, offlineIds(document, readable))
+                }
+                    .distinctUntilChanged()
+                    .collectLatest(::loadOverlayStill)
+            }
+            viewModelScope.launch {
+                val playing = player.state.map { it.isPlaying }.distinctUntilChanged()
+                combine(overlayPicture, opened.document, live.state, playing, ::overlayStillOf)
+                    .distinctUntilChanged()
+                    .collect { still -> _uiState.update { it.copy(overlayStill = still) } }
             }
             viewModelScope.launch {
                 fonts.fonts.collect {
@@ -1835,7 +1893,7 @@ class EditorViewModel @AssistedInject constructor(
      * selected one, to frame it. A title on a hidden lane is not drawn; one being tried has its
      * look from [trying].
      */
-    private fun stillsOf(document: ProjectDocument, live: LiveText.State, trying: TextClip?): Stills {
+    private fun stillsOf(document: ProjectDocument, live: LiveItems.State, trying: TextClip?): Stills {
         val selected = document.editorState.selectedClipId?.takeIf { document.titleOf(it) != null }
         val ids = (live.shown + listOfNotNull(selected)).distinct()
         val texts = ids.mapNotNull { id ->
@@ -1856,6 +1914,64 @@ class EditorViewModel @AssistedInject constructor(
                 ?: return@mapNotNull null
             StillText(text = text, bitmap = drawn.bitmap, renderScale = drawn.scale, frameWidth = frame.width, shown = shown)
         }
+    }
+
+    /**
+     * What the stage's still of the selected overlay is drawn from, while the playhead is in it: an
+     * overlay on a lane that shows, whose media can be opened. Null otherwise.
+     */
+    private fun stillRequestOf(document: ProjectDocument, offline: Set<String>): StillRequest? {
+        val id = document.editorState.selectedClipId ?: return null
+        val track = document.timeline.trackOf(id)?.takeIf { it.kind == TrackKind.OVERLAY && !it.hidden } ?: return null
+        val clip = track.clips.firstOrNull { it.id == id } ?: return null
+        val asset = document.asset(clip.assetId)?.takeIf { it.isVisual && it.id !in offline } ?: return null
+        val playheadUs = document.editorState.playheadUs
+        if (playheadUs < clip.startUs || playheadUs >= clip.endUs) return null
+        val sourceUs = if (asset.kind == MediaKind.VIDEO) clip.contentUsAt(playheadUs, asset.kind) else 0L
+        return StillRequest(clip.id, asset, clip.transform, sourceUs, clip.grade, clip.chromaKey, clip.mask)
+    }
+
+    /**
+     * Loads the still [request] asks for once the playhead has rested on it for [STILL_SETTLE_MS];
+     * the one shown stays meanwhile if it is of the same overlay. Null, or media that cannot be
+     * read, takes it away.
+     */
+    private suspend fun loadOverlayStill(request: StillRequest?) {
+        val shown = overlayPicture.value
+        if (request == null) {
+            overlayPicture.value = null
+            return
+        }
+        if (shown?.request == request) return
+        if (shown != null && shown.request.clipId != request.clipId) overlayPicture.value = null
+        delay(STILL_SETTLE_MS)
+        val located = request.asset.copy(uri = locator.uriOf(request.asset, route.projectId))
+        val still = stills.still(located, request.transform, request.sourceUs, STILL_MAX_SIDE_PX)
+        if (still == null) {
+            overlayPicture.value = null
+            return
+        }
+        overlayPicture.value = withContext(compute) {
+            val lut = request.grade.filter?.let { filter ->
+                looks.warm(listOf(filter))
+                looks.lut(filter)
+            }
+            // The composition colours the picture before it keys it, so the key is picked from this.
+            val picture = LookThumbnails.render(still, request.grade, lut, maxPx = maxOf(still.width, still.height))
+            OverlayPicture(request, picture, keyedAndMasked(picture, request.key, request.mask))
+        }
+    }
+
+    /** The stage's still of the overlay [loaded] is of, while it is selected, the preview paused and the playhead in it. */
+    private fun overlayStillOf(loaded: OverlayPicture?, document: ProjectDocument, live: LiveItems.State, playing: Boolean): OverlayStill? {
+        if (loaded == null || playing) return null
+        val id = loaded.request.clipId
+        if (document.editorState.selectedClipId != id) return null
+        val clip = document.timeline.clips.firstOrNull { it.id == id } ?: return null
+        val playheadUs = document.editorState.playheadUs
+        if (playheadUs < clip.startUs || playheadUs >= clip.endUs) return null
+        val placement = document.placementAt(id, playheadUs) ?: return null
+        return OverlayStill(id, loaded.picture, loaded.shownPicture, placement, shown = id in live.shown)
     }
 
     /** Adds sound [asset] at the playhead and selects it; says so when every sound lane is taken there. */
@@ -2003,7 +2119,7 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /** What the preview is worked out from; null until every asset's availability is known. */
-    private fun renderInputs(document: ProjectDocument, readable: Map<String, Boolean>, live: LiveText.State): RenderInputs? {
+    private fun renderInputs(document: ProjectDocument, readable: Map<String, Boolean>, live: LiveItems.State): RenderInputs? {
         if (document.assets.any { it.uri !in readable }) return null
         return RenderInputs(document, offlineIds(document, readable), live.excluded)
     }
@@ -2030,6 +2146,20 @@ class EditorViewModel @AssistedInject constructor(
 
     /** The titles the stage draws, each with whether it is [StillText.shown], for a frame of [canvas]. */
     private data class Stills(val texts: List<Pair<TextClip, Boolean>>, val canvas: Canvas)
+
+    /** What an overlay's still is drawn from: its media at [sourceUs] (0 for a photo), framed, coloured, keyed and masked as the clip is. */
+    private data class StillRequest(
+        val clipId: String,
+        val asset: MediaAsset,
+        val transform: ClipTransform,
+        val sourceUs: Long,
+        val grade: ColorGrade,
+        val key: ChromaKey?,
+        val mask: LayerMask?,
+    )
+
+    /** An overlay's still as [request] asked for it: [picture] coloured, [shownPicture] keyed and masked too. */
+    private class OverlayPicture(val request: StillRequest, val picture: Bitmap, val shownPicture: Bitmap)
 
     /** The title Text added and the project from before it, the undo step the add made. */
     private class AddedText(val id: String, val before: ProjectDocument)
@@ -2072,6 +2202,7 @@ class EditorViewModel @AssistedInject constructor(
             return when (tool) {
                 EditorTool.SPEED -> asset.kind == MediaKind.VIDEO
                 EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
+                EditorTool.OPACITY -> track.kind == TrackKind.OVERLAY && asset.isVisual
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION -> false
@@ -2086,6 +2217,12 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The player reports its position in whole milliseconds. */
         const val PLAYER_STEP_US = 1_000L
+
+        /** How long the playhead rests before the selected overlay's still is loaded for it. */
+        const val STILL_SETTLE_MS = 150L
+
+        /** The longest side of an overlay's still: the stage draws it at most this large on a phone. */
+        const val STILL_MAX_SIDE_PX = 720
 
         /** How much of each clip a transition is played with, before and after it. */
         const val TRANSITION_LEAD_US = 500_000L
@@ -2177,3 +2314,10 @@ private fun MediaAsset.toPhotoUi(offline: Boolean) = PhotoUi(
 /** The ids of the clips on the overlay lanes, lane by lane. */
 private fun ProjectDocument.overlayIds(): List<String> =
     timeline.tracks.filter { it.kind == TrackKind.OVERLAY }.flatMap { track -> track.clips.map { it.id } }
+
+/** The playhead held to item [itemId], a clip or a title: where its placement is read and set. Null when there is no such item. */
+private fun ProjectDocument.placementTimeOf(itemId: String): Long? {
+    val clip = timeline.clips.firstOrNull { it.id == itemId }
+    val span = clip?.let { it.startUs..it.endUs } ?: titleOf(itemId)?.let { it.startUs..it.endUs } ?: return null
+    return editorState.playheadUs.coerceIn(span)
+}

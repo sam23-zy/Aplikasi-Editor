@@ -38,39 +38,44 @@ class MediaLookPictures @Inject constructor(
 ) : LookPictureSource {
 
     override suspend fun photo(image: PhotoImage, transform: ClipTransform, maxPx: Int): Bitmap? = withContext(io) {
-        val stored = image.storedSize
-        if (stored.width <= 0 || stored.height <= 0) return@withContext null
-        val needed = decodeSide(transform, maxPx)
-        val sample = MediaBitmaps.sampleSizeFor(stored.width, stored.height, needed)
-        val decoded = PhotoDecoder(context).decode(image.uri, sample) ?: return@withContext null
-        try {
-            framed(decoded, image.rotationDegrees, transform, PhotoGeometry.croppedSize(image, transform), maxPx)
-        } finally {
-            decoded.recycle()
-        }
+        framedPhoto(context, image, transform, maxPx)
     }
 
     override suspend fun videoFrame(uri: String, atUs: Long, transform: ClipTransform, maxPx: Int): Bitmap? = withContext(io) {
         val frame = MediaBitmaps.videoFrame(context, uri.toUri(), atUs, decodeSide(transform, maxPx)) ?: return@withContext null
-        try {
-            val upright = PhotoImage(uri, rotationDegrees = 0, storedSize = PixelSize(frame.width, frame.height))
-            framed(frame, rotationDegrees = 0, transform, PhotoGeometry.croppedSize(upright, transform), maxPx)
-        } finally {
-            frame.recycle()
-        }
+        framedFrame(frame, uri, transform, maxPx)
     }
+}
 
-    private companion object {
-        /** The most a whole picture is decoded at, so that a small crop cannot ask for a large bitmap. */
-        const val MAX_DECODE_SIDE = 512
+/** The most a whole picture is decoded at, so that a small crop cannot ask for a large bitmap. */
+private const val MAX_DECODE_SIDE = 512
 
-        /** The long side a whole picture needs for its crop to come out [maxPx] across. */
-        fun decodeSide(transform: ClipTransform, maxPx: Int): Int {
-            val crop = transform.crop
-            val kept = min(crop.right - crop.left, crop.bottom - crop.top).coerceIn(1e-3f, 1f)
-            return ceil(maxPx / kept).toInt().coerceIn(1, max(maxPx, MAX_DECODE_SIDE))
-        }
+/** The long side a whole picture needs for its crop to come out [maxPx] across. */
+internal fun decodeSide(transform: ClipTransform, maxPx: Int): Int {
+    val crop = transform.crop
+    val kept = min(crop.right - crop.left, crop.bottom - crop.top).coerceIn(1e-3f, 1f)
+    return ceil(maxPx / kept).toInt().coerceIn(1, max(maxPx, MAX_DECODE_SIDE))
+}
+
+/** [image] decoded no larger than it needs to be and [framed]; null when it cannot be read. */
+internal fun framedPhoto(context: Context, image: PhotoImage, transform: ClipTransform, maxPx: Int): Bitmap? {
+    val stored = image.storedSize
+    if (stored.width <= 0 || stored.height <= 0) return null
+    val sample = MediaBitmaps.sampleSizeFor(stored.width, stored.height, decodeSide(transform, maxPx))
+    val decoded = PhotoDecoder(context).decode(image.uri, sample) ?: return null
+    return try {
+        framed(decoded, image.rotationDegrees, transform, PhotoGeometry.croppedSize(image, transform), maxPx)
+    } finally {
+        decoded.recycle()
     }
+}
+
+/** An upright video [frame] of [uri], [framed]; the frame is recycled. */
+internal fun framedFrame(frame: Bitmap, uri: String, transform: ClipTransform, maxPx: Int): Bitmap = try {
+    val upright = PhotoImage(uri, rotationDegrees = 0, storedSize = PixelSize(frame.width, frame.height))
+    framed(frame, rotationDegrees = 0, transform, PhotoGeometry.croppedSize(upright, transform), maxPx)
+} finally {
+    frame.recycle()
 }
 
 /**

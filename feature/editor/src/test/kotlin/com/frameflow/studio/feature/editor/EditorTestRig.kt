@@ -22,6 +22,7 @@ import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeAudioPreview
+import com.frameflow.studio.core.testing.FakeClipStillSource
 import com.frameflow.studio.core.testing.FakeDocumentStreams
 import com.frameflow.studio.core.testing.FakeFontLibrary
 import com.frameflow.studio.core.testing.FakeLookLibrary
@@ -65,6 +66,7 @@ abstract class EditorTestRig {
     protected val settings = FakeSettingsRepository()
     protected val looks = FakeLookLibrary()
     protected val pictures = FakeLookPictures()
+    protected val stills = FakeClipStillSource()
     protected val waveforms = FakeWaveformSource()
     protected val probe = FakeMediaProbe()
     protected val voice = FakeVoiceRecorder()
@@ -132,6 +134,7 @@ abstract class EditorTestRig {
         },
         looks = looks,
         pictures = pictures,
+        stills = stills,
         waveforms = waveforms,
         settings = settings,
         probe = probe,

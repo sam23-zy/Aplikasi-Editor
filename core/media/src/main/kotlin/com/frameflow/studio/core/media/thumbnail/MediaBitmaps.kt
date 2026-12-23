@@ -47,6 +47,13 @@ internal object MediaBitmaps {
         withRetriever(context, uri) { retriever -> retriever.frameFitting(atUs, maxSizePx) }
 
     /**
+     * The video frame shown at [atUs] (decoded on from the key frame before it, so slower than
+     * [videoFrame]), upright and fitted into a [maxSizePx] square.
+     */
+    fun exactVideoFrame(context: Context, uri: Uri, atUs: Long, maxSizePx: Int): Bitmap? =
+        withRetriever(context, uri) { retriever -> retriever.frameFitting(atUs, maxSizePx, MediaMetadataRetriever.OPTION_CLOSEST) }
+
+    /**
      * The video frame nearest [atUs] (on a key frame), upright and just large enough to cover a
      * [widthPx]×[heightPx] box, for views that crop it to fill the box.
      */
@@ -75,11 +82,15 @@ internal object MediaBitmaps {
         return ceil(maxOf(frameWidth, frameHeight) * scale).toInt()
     }
 
-    private fun MediaMetadataRetriever.frameFitting(atUs: Long, maxSizePx: Int): Bitmap? {
+    private fun MediaMetadataRetriever.frameFitting(
+        atUs: Long,
+        maxSizePx: Int,
+        option: Int = MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+    ): Bitmap? {
         val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            getScaledFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, maxSizePx, maxSizePx)
+            getScaledFrameAtTime(atUs, option, maxSizePx, maxSizePx)
         } else {
-            getFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            getFrameAtTime(atUs, option)
         }
         return frame?.let { fitAndRotate(it, maxSizePx, rotationDegrees = 0) }
     }

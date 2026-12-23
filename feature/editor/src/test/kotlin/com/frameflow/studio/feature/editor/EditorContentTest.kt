@@ -304,7 +304,7 @@ class EditorContentTest {
 
     @Test
     fun crop_opensOverThePreview_andDoneAppliesOnce() {
-        show(ready.copy(selectedClipId = "c1", tool = EditorTool.CROP))
+        show(ready.copy(selectedClipId = "c1", selection = Selection.MainClip(ready.clips.first()), tool = EditorTool.CROP))
 
         compose.onNodeWithTag("crop_stage").assertIsDisplayed()
         compose.onNodeWithTag("timeline").assertDoesNotExist()
@@ -317,7 +317,7 @@ class EditorContentTest {
 
     @Test
     fun touchesOnTheCropEditor_doNotReachThePreviewUnderIt() {
-        show(ready.copy(selectedClipId = "c1", tool = EditorTool.CROP))
+        show(ready.copy(selectedClipId = "c1", selection = Selection.MainClip(ready.clips.first()), tool = EditorTool.CROP))
 
         // Its heading and its stage lie over the preview's time and picture.
         compose.onNodeWithText("Crop").performClick()
@@ -328,7 +328,7 @@ class EditorContentTest {
 
     @Test
     fun back_leavesTheCropWithoutApplyingIt() {
-        show(ready.copy(selectedClipId = "c1", tool = EditorTool.CROP))
+        show(ready.copy(selectedClipId = "c1", selection = Selection.MainClip(ready.clips.first()), tool = EditorTool.CROP))
         compose.onNodeWithText("Flip horizontal").performClick()
 
         pressBack()

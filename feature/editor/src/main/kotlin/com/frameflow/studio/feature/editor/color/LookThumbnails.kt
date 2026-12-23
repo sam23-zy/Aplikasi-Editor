@@ -14,9 +14,9 @@ internal object LookThumbnails {
     /** The long side of a thumbnail, in pixels. */
     const val MAX_PX = 96
 
-    /** [source] at most [MAX_PX] on its long side, coloured by [grade], whose look's table is [lut]. [source] is left as it was. */
-    fun render(source: Bitmap, grade: ColorGrade, lut: Lut3d?): Bitmap {
-        val scale = minOf(1f, MAX_PX.toFloat() / max(source.width, source.height))
+    /** [source] at most [maxPx] on its long side, coloured by [grade], whose look's table is [lut]. [source] is left as it was. */
+    fun render(source: Bitmap, grade: ColorGrade, lut: Lut3d?, maxPx: Int = MAX_PX): Bitmap {
+        val scale = minOf(1f, maxPx.toFloat() / max(source.width, source.height))
         val width = max(1, (source.width * scale).roundToInt())
         val height = max(1, (source.height * scale).roundToInt())
         val small = if (scale < 1f) source.scale(width, height) else source
@@ -34,7 +34,7 @@ internal object LookThumbnails {
                     pixel[0] = ((color shr 16) and 0xFF) / 255f
                     pixel[1] = ((color shr 8) and 0xFF) / 255f
                     pixel[2] = (color and 0xFF) / 255f
-                    // Sharpening is left out: at this size it shows nothing.
+                    // Sharpening is left out: on a thumbnail, or a still the stage shows, it changes little.
                     ColorMath.apply(pixel, (x + 0.5f) / width, (y + 0.5f) / height, prepared)
                     pixels[i] = (color and 0xFF000000.toInt()) or
                         (channel(pixel[0]) shl 16) or (channel(pixel[1]) shl 8) or channel(pixel[2])

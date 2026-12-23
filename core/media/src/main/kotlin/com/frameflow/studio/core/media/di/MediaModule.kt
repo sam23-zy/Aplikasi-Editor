@@ -30,7 +30,9 @@ import com.frameflow.studio.core.media.store.AndroidAudioStoreSource
 import com.frameflow.studio.core.media.store.AndroidMediaStoreSource
 import com.frameflow.studio.core.media.store.AudioStoreSource
 import com.frameflow.studio.core.media.store.MediaStoreSource
+import com.frameflow.studio.core.media.thumbnail.AndroidClipStillSource
 import com.frameflow.studio.core.media.thumbnail.AndroidProjectThumbnailGenerator
+import com.frameflow.studio.core.media.thumbnail.ClipStillSource
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
 import dagger.Binds
 import dagger.Module
@@ -85,6 +87,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun videoReverser(impl: MediaCodecReverser): VideoReverser
+
+    @Binds
+    abstract fun clipStills(impl: AndroidClipStillSource): ClipStillSource
 }
 
 @Module

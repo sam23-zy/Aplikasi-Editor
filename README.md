@@ -199,5 +199,5 @@ it, in [`docs/superpowers/specs`](docs/superpowers/specs) and
 [`docs/superpowers/plans`](docs/superpowers/plans): Phase 1 in the `2026-12-21-frameflow-phase1*`
 files, Phase 2 in the `2026-12-22-frameflow-phase2*` files, Phase 3 in the
 `2026-12-22-frameflow-phase3*` files, and Phase 4 in the `2026-12-22-frameflow-phase4*` files (Part
-A's plan is `phase4a`). The owner's product brief is
+A's plan and decisions are the `phase4a` ones). The owner's product brief is
 [`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

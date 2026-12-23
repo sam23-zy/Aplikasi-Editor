@@ -32,13 +32,6 @@ class TimelineGeometryTest {
     }
 
     @Test
-    fun snap_pullsAnEdgeToThePlayheadWithinTheThreshold() {
-        assertEquals(5_000_000L, snapToPlayhead(5_050_000, playheadUs = 5_000_000, hundred, thresholdPx = 8f))
-        assertEquals(5_000_000L, snapToPlayhead(4_950_000, playheadUs = 5_000_000, hundred, thresholdPx = 8f))
-        assertEquals(5_100_000L, snapToPlayhead(5_100_000, playheadUs = 5_000_000, hundred, thresholdPx = 8f))
-    }
-
-    @Test
     fun dropIndex_usesClipMidpoints() {
         val clips = listOf(clip("a", 0, 2_000_000), clip("b", 2_000_000, 2_000_000), clip("c", 4_000_000, 2_000_000))
 

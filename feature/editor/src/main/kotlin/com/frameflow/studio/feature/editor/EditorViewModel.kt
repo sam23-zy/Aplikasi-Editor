@@ -56,6 +56,7 @@ import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canSplitItem
 import com.frameflow.studio.core.model.duplicateItem
 import com.frameflow.studio.core.model.moveClip
+import com.frameflow.studio.core.model.moveItem
 import com.frameflow.studio.core.model.moveImageLayer
 import com.frameflow.studio.core.model.removeItem
 import com.frameflow.studio.core.model.mainClipAt
@@ -71,6 +72,7 @@ import com.frameflow.studio.core.model.setPhotoTransform
 import com.frameflow.studio.core.model.setTrackOff
 import com.frameflow.studio.core.model.splitItem
 import com.frameflow.studio.core.model.trimClip
+import com.frameflow.studio.core.model.trimItem
 import com.frameflow.studio.core.model.updateImageLayer
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.feature.editor.color.LookPicture
@@ -439,6 +441,20 @@ class EditorViewModel @AssistedInject constructor(
 
     fun move(clipId: String, toIndex: Int) {
         applyEdit { it.moveClip(clipId, toIndex, clock.nowMillis()) }
+    }
+
+    /**
+     * Moves a lane item to [startUs]: onto lane [trackId] when it is of the item's kind and has room,
+     * else where the model finds room (its own lane, another of its kind, or a new one).
+     */
+    fun moveItem(itemId: String, startUs: Long, trackId: String?) {
+        applyEdit { it.moveItem(itemId, startUs, trackId, ids::newId, clock.nowMillis()) }
+    }
+
+    /** Moves an edge of a lane item by [deltaUs] of timeline, within its neighbours and its source. */
+    fun trimItem(itemId: String, edge: TrimEdge, deltaUs: Long) {
+        if (isOffline(itemId)) return
+        applyEdit { it.trimItem(itemId, edge, deltaUs, clock.nowMillis()) }
     }
 
     fun setSpeed(clipId: String, speed: Float) {

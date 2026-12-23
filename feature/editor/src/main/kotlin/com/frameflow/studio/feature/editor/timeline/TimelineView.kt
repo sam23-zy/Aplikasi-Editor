@@ -89,8 +89,8 @@ private val HandleWidth = 16.dp
 /** How far past a handle a touch still takes it. */
 private val HandleReach = 12.dp
 
-/** A dragged edge closer than this to the playhead lands on it. */
-private val SnapDistance = 8.dp
+/** A dragged edge or item closer than this to a snap target lands on it. */
+private val SnapDistance = 10.dp
 
 /** Items this far outside the screen are composed too, so frames are ready when they scroll in. */
 private val OffscreenMargin = 64.dp
@@ -104,10 +104,12 @@ private val AddButtonSize = 36.dp
  * above and below it the captions, titles, overlays and sound. Dragging sideways scrubs (and a
  * fling carries on), dragging up or down scrolls the lanes when they do not all fit under the
  * fixed ruler, pinching zooms, a tap selects or deselects an item, and a tap on a lane's gutter
- * mutes or hides the lane. The selected main clip's handles trim it with the result shown live
- * and reported on release (snapping to the playhead), and a long press lifts a main clip so it
- * can be dropped elsewhere. Only what is on screen is composed, so a two-hour project costs no
- * more than a short one.
+ * mutes or hides the lane. The selected item's handles trim it with the result shown live and
+ * reported on release; a long press lifts a main clip so it can be dropped between the others, or
+ * a lane item so it can be carried along its lane and onto another of its kind. Trims and moves
+ * snap to the playhead, zero, the end, main clip boundaries and other items' edges within
+ * [SnapDistance]. Only what is on screen is composed, so a two-hour project costs no more than a
+ * short one.
  *
  * [lanes] come in screen order with the main lane among them (one is put in when it is missing);
  * [clips] are the main lane's. [dpPerSecond] is the saved zoom; 0 fits the whole project in the
@@ -128,6 +130,8 @@ internal fun TimelineView(
     onSelect: (String?) -> Unit,
     onTrim: (String, TrimEdge, Long) -> Unit,
     onMove: (String, Int) -> Unit,
+    onMoveItem: (String, Long, String?) -> Unit,
+    onTrimItem: (String, TrimEdge, Long) -> Unit,
     onSetTrackOff: (String, Boolean) -> Unit,
     onAddMedia: () -> Unit,
     modifier: Modifier = Modifier,
@@ -139,7 +143,9 @@ internal fun TimelineView(
     val interaction = remember { TimelineInteraction() }
     // A pinch shows its zoom at once; the saved zoom takes over once it arrives.
     LaunchedEffect(dpPerSecond) { interaction.pinchPxPerSecond = null }
-    val actions by rememberUpdatedState(TimelineActions(onScrub, onScrubEnd, onZoom, onSelect, onTrim, onMove, onSetTrackOff))
+    val actions by rememberUpdatedState(
+        TimelineActions(onScrub, onScrubEnd, onZoom, onSelect, onTrim, onMove, onMoveItem, onTrimItem, onSetTrackOff),
+    )
     val playheadLabel = stringResource(R.string.editor_playhead)
     val shownLanes = remember(lanes) { withMainLane(lanes) }
     val chrome = RulerHeight + TrackGap + BottomSpace
@@ -253,6 +259,10 @@ internal class TimelineInteraction {
     var trim by mutableStateOf<TrimDrag?>(null)
     var lift by mutableStateOf<Lift?>(null)
 
+    /** A lane item being trimmed by a handle, or carried after a long press. */
+    var itemTrim by mutableStateOf<TrimDrag?>(null)
+    var itemLift by mutableStateOf<ItemLift?>(null)
+
     /** How far the lanes are scrolled up; null until they are first scrolled, which shows the main lane. */
     var scrollPx by mutableStateOf<Float?>(null)
     var fling: Job? = null
@@ -263,6 +273,9 @@ internal data class TrimDrag(val clipId: String, val edge: TrimEdge, val deltaUs
 
 internal data class Lift(val clipId: String, val offsetPx: Float)
 
+/** A lane item carried to [startUs] on lane [trackId], where it is drawn until the drop. */
+internal data class ItemLift(val item: LaneItemUi, val startUs: Long, val trackId: String)
+
 private class TimelineActions(
     val onScrub: (Long) -> Unit,
     val onScrubEnd: () -> Unit,
@@ -270,6 +283,8 @@ private class TimelineActions(
     val onSelect: (String?) -> Unit,
     val onTrim: (String, TrimEdge, Long) -> Unit,
     val onMove: (String, Int) -> Unit,
+    val onMoveItem: (String, Long, String?) -> Unit,
+    val onTrimItem: (String, TrimEdge, Long) -> Unit,
     val onSetTrackOff: (String, Boolean) -> Unit,
 )
 
@@ -381,6 +396,8 @@ internal sealed interface Hit {
 
     class OnItem(val item: LaneItemUi) : Hit
 
+    class OnItemHandle(val item: LaneItemUi, val edge: TrimEdge) : Hit
+
     class OnGutter(val lane: LaneUi) : Hit
 }
 
@@ -413,6 +430,10 @@ internal class TimelineFrame(
         val lane = lanes.lanes[index]
         if (position.x <= lanes.gutterPx && lane.hasGutter) return Hit.OnGutter(lane)
         if (lane.kind == TrackKind.MAIN) return hitMain(position)
+        val selected = lane.items.firstOrNull { it.id == selectedClipId }?.takeUnless { it.offline }
+        if (selected != null) {
+            handleAt(xOf(selected.startUs), xOf(selected.endUs), position.x)?.let { return Hit.OnItemHandle(selected, it) }
+        }
         return lane.items.itemAt(timeAt(position.x))?.let(Hit::OnItem) ?: Hit.Empty
     }
 
@@ -420,22 +441,55 @@ internal class TimelineFrame(
         val selectedIndex = clips.indexOfFirst { it.id == selectedClipId }
         val selected = clips.getOrNull(selectedIndex)?.takeUnless { it.offline }
         if (selected != null) {
-            // The handles sit just outside the clip's edges; on a tiny clip the nearer one wins.
-            val left = xOf(mainSpans[selectedIndex].first)
-            val right = xOf(mainSpans[selectedIndex].last + 1)
-            val width = metrics.handleWidthPx
-            val reach = metrics.handleReachPx
-            val onStart = position.x >= left - width - reach && position.x <= left + reach
-            val onEnd = position.x >= right - reach && position.x <= right + width + reach
-            if (onStart || onEnd) {
-                val startIsNearer = abs(position.x - (left - width / 2)) <= abs(position.x - (right + width / 2))
-                val edge = if (onStart && (!onEnd || startIsNearer)) TrimEdge.START else TrimEdge.END
-                return Hit.OnHandle(selected, edge)
-            }
+            val edge = handleAt(xOf(mainSpans[selectedIndex].first), xOf(mainSpans[selectedIndex].last + 1), position.x)
+            if (edge != null) return Hit.OnHandle(selected, edge)
         }
         val timeUs = timeAt(position.x)
         val index = mainSpans.indexOfFirst { timeUs in it }
         return if (index < 0) Hit.Empty else Hit.OnClip(clips[index])
+    }
+
+    /**
+     * The handle at screen [x] of an item drawn from [left] to [right]: the handles sit just outside
+     * its edges, and on a tiny item the nearer one wins.
+     */
+    private fun handleAt(left: Float, right: Float, x: Float): TrimEdge? {
+        val width = metrics.handleWidthPx
+        val reach = metrics.handleReachPx
+        val onStart = x >= left - width - reach && x <= left + reach
+        val onEnd = x >= right - reach && x <= right + width + reach
+        if (!onStart && !onEnd) return null
+        val startIsNearer = abs(x - (left - width / 2)) <= abs(x - (right + width / 2))
+        return if (onStart && (!onEnd || startIsNearer)) TrimEdge.START else TrimEdge.END
+    }
+
+    /** How far from a snap target, in time, a dragged edge or item lands on it. */
+    val snapUs: Long get() = scale.toUs(metrics.snapPx)
+
+    /** What a moved or trimmed lane item, [movingId], snaps to: see [snapTargets]. */
+    fun laneSnapTargets(movingId: String): List<Long> = snapTargets(lanes.lanes, mainSpans, playheadUs, durationUs, movingId)
+
+    /**
+     * What a trimmed main clip's edge snaps to: the playhead, zero and the lanes' items. The main
+     * track is packed, so its boundaries and its end move with the trim and are no targets.
+     */
+    fun mainTrimTargets(clipId: String): List<Long> = snapTargets(lanes.lanes, emptyList(), playheadUs, lengthUs = 0, movingId = clipId)
+
+    /** The lane of [kind] nearest to screen y [y]: the one under it, else the closest above or below. */
+    fun laneOfKindNear(kind: TrackKind, y: Float): LaneUi? {
+        val contentY = y - metrics.lanesTopPx + scrollPx
+        return lanes.lanes.indices
+            .filter { lanes.lanes[it].kind == kind && lanes.lanes[it].hasGutter }
+            .minByOrNull { index ->
+                val top = lanes.topsPx[index]
+                val bottom = top + lanes.heightsPx[index]
+                when {
+                    contentY < top -> top - contentY
+                    contentY > bottom -> contentY - bottom
+                    else -> 0f
+                }
+            }
+            ?.let { lanes.lanes[it] }
     }
 
     /** Where the main clip at [index] lands when dropped [offsetPx] from where it is. */
@@ -517,6 +571,10 @@ private suspend fun PointerInputScope.timelineGestures(
             trimDrag(down, hit, interaction, frame, actions, haptics)
             return@awaitEachGesture
         }
+        if (hit is Hit.OnItemHandle) {
+            itemTrimDrag(down, hit, interaction, frame, actions, haptics)
+            return@awaitEachGesture
+        }
         var position = down.position
         val gesture = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
             awaitGestureKind(down, canScroll = start.canScroll) { position = it }
@@ -530,10 +588,10 @@ private suspend fun PointerInputScope.timelineGestures(
             }
             Gesture.DRAG -> scrubThenFling(down, position, frame(), interaction, actions, ::finishScrub, ::fling)
             Gesture.SCROLL -> scrollLanes(down, position, frame(), interaction, ::flingLanes)
-            Gesture.LONG_PRESS -> if (hit is Hit.OnClip) {
-                liftDrag(down, hit.clip, interaction, frame, actions, haptics)
-            } else {
-                scrubThenFling(down, down.position, frame(), interaction, actions, ::finishScrub, ::fling)
+            Gesture.LONG_PRESS -> when (hit) {
+                is Hit.OnClip -> liftDrag(down, hit.clip, interaction, frame, actions, haptics)
+                is Hit.OnItem -> liftItem(down, hit.item, interaction, frame, actions, haptics)
+                else -> scrubThenFling(down, down.position, frame(), interaction, actions, ::finishScrub, ::fling)
             }
             Gesture.PINCH -> pinchZoom(interaction, frame, actions)
             Gesture.CANCEL -> Unit
@@ -652,8 +710,10 @@ private suspend fun AwaitPointerEventScope.trimDrag(
 ) {
     val clip = hit.clip
     val edgeUs = if (hit.edge == TrimEdge.START) clip.startUs else clip.startUs + clip.durationUs
+    val start = frame()
     // Where on the handle the finger is, so the edge does not jump to the finger.
-    val grabUs = frame().timeAt(down.position.x) - edgeUs
+    val grabUs = start.timeAt(down.position.x) - edgeUs
+    val targets = start.mainTrimTargets(clip.id)
     var dragging = false
     var snapped = false
     try {
@@ -666,8 +726,8 @@ private suspend fun AwaitPointerEventScope.trimDrag(
             change.consume()
             val now = frame()
             val wantedUs = now.timeAt(change.position.x) - grabUs
-            val targetUs = snapToPlayhead(wantedUs, now.playheadUs, now.scale, now.metrics.snapPx)
-            val isSnapped = targetUs == now.playheadUs
+            val targetUs = snapEdge(wantedUs, targets, now.snapUs)
+            val isSnapped = targetUs != wantedUs
             if (isSnapped && !snapped) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             snapped = isSnapped
             interaction.trim = TrimDrag(clip.id, hit.edge, targetUs - edgeUs)
@@ -678,6 +738,88 @@ private suspend fun AwaitPointerEventScope.trimDrag(
         }
     } finally {
         interaction.trim = null
+    }
+}
+
+/**
+ * Drags a lane item's trim handle: the edge follows the finger, snapping, within the item's
+ * neighbours and source and keeping [MIN_CLIP_US]; the trim shows live and is reported on release.
+ */
+private suspend fun AwaitPointerEventScope.itemTrimDrag(
+    down: PointerInputChange,
+    hit: Hit.OnItemHandle,
+    interaction: TimelineInteraction,
+    frame: () -> TimelineFrame,
+    actions: () -> TimelineActions,
+    haptics: HapticFeedback,
+) {
+    val item = hit.item
+    val edgeUs = if (hit.edge == TrimEdge.START) item.startUs else item.endUs
+    val start = frame()
+    val grabUs = start.timeAt(down.position.x) - edgeUs
+    val targets = start.laneSnapTargets(item.id)
+    var dragging = false
+    var snapped = false
+    try {
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) break
+            if (!dragging && abs(change.position.x - down.position.x) <= viewConfiguration.touchSlop) continue
+            dragging = true
+            change.consume()
+            val now = frame()
+            val wantedUs = now.timeAt(change.position.x) - grabUs
+            val targetUs = snapEdge(wantedUs, targets, now.snapUs)
+            val isSnapped = targetUs != wantedUs
+            if (isSnapped && !snapped) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            snapped = isSnapped
+            interaction.itemTrim = TrimDrag(item.id, hit.edge, item.trimmedEdgeUs(hit.edge, targetUs) - edgeUs)
+        }
+        val result = interaction.itemTrim
+        if (dragging && result != null && result.deltaUs != 0L) actions().onTrimItem(item.id, result.edge, result.deltaUs)
+    } finally {
+        interaction.itemTrim = null
+    }
+}
+
+/**
+ * A long-pressed lane item follows the finger along the timeline, snapping, and onto the lane of
+ * its kind nearest the finger; the drop moves it there, and the model settles where it fits.
+ */
+private suspend fun AwaitPointerEventScope.liftItem(
+    down: PointerInputChange,
+    item: LaneItemUi,
+    interaction: TimelineInteraction,
+    frame: () -> TimelineFrame,
+    actions: () -> TimelineActions,
+    haptics: HapticFeedback,
+) {
+    val start = frame()
+    val kind = start.lanes.lanes.firstOrNull { it.trackId == item.trackId }?.kind ?: return
+    val targets = start.laneSnapTargets(item.id)
+    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    interaction.itemLift = ItemLift(item, item.startUs, item.trackId)
+    var snapped = false
+    try {
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: return
+            if (!change.pressed) break
+            change.consume()
+            val now = frame()
+            val wantedUs = (item.startUs + now.scale.toUs(change.position.x - down.position.x)).coerceAtLeast(0)
+            val startUs = snap(wantedUs, item.durationUs, targets, now.snapUs)
+            val isSnapped = startUs != wantedUs
+            if (isSnapped && !snapped) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            snapped = isSnapped
+            val trackId = now.laneOfKindNear(kind, change.position.y)?.trackId ?: item.trackId
+            interaction.itemLift = ItemLift(item, startUs, trackId)
+        }
+        val lift = interaction.itemLift ?: return
+        if (lift.startUs != item.startUs || lift.trackId != item.trackId) actions().onMoveItem(item.id, lift.startUs, lift.trackId)
+    } finally {
+        interaction.itemLift = null
     }
 }
 

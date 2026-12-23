@@ -104,7 +104,7 @@ internal fun Lanes(
                     if (lane.kind == TrackKind.MAIN) {
                         MainLane(lane, frame, interaction, onSelect, laneModifier)
                     } else {
-                        ItemLane(lane, frame, heightPx = rect.height, onSelect, laneModifier)
+                        ItemLane(lane, frame, interaction, heightPx = rect.height, onSelect, laneModifier)
                     }
                 }
             }
@@ -420,19 +420,44 @@ private fun TrimHandle(edge: TrimEdge, clipId: String, modifier: Modifier) {
     }
 }
 
-/** A lane of sound, titles, captions or overlays: the items in view, drawn at half strength when the lane is off. */
+/**
+ * A lane of sound, titles, captions or overlays: the items in view, drawn at half strength when the
+ * lane is off. A running trim shows on its item, the selected item carries its trim handles, and a
+ * lifted item is drawn over the lane it would land on rather than its own.
+ */
 @Composable
-private fun ItemLane(lane: LaneUi, frame: TimelineFrame, heightPx: Float, onSelect: (String?) -> Unit, modifier: Modifier) {
+private fun ItemLane(
+    lane: LaneUi,
+    frame: TimelineFrame,
+    interaction: TimelineInteraction,
+    heightPx: Float,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier,
+) {
     val metrics = frame.metrics
     val windowStart = -metrics.marginPx
     val windowEnd = metrics.widthPx + metrics.marginPx
+    val trim = interaction.itemTrim
+    val lift = interaction.itemLift
     val inView = lane.items.indicesBetween(frame.timeAt(windowStart), frame.timeAt(windowEnd))
+    val shown = buildList {
+        for (index in inView) {
+            val item = lane.items[index]
+            if (item.id == lift?.item?.id) continue
+            add(if (item.id == trim?.clipId) item.trimmedBy(trim) else item)
+        }
+        // A trim can bring an item from out of view into it.
+        if (trim != null && none { it.id == trim.clipId }) {
+            lane.items.firstOrNull { it.id == trim.clipId }?.let { add(it.trimmedBy(trim)) }
+        }
+        if (lift != null && lift.trackId == lane.trackId) add(lift.item.copy(trackId = lane.trackId, startUs = lift.startUs))
+    }
+    val withHandles = shown.firstOrNull { it.id == frame.selectedClipId && !it.offline }?.takeIf { lift == null }
     Layout(
         modifier = modifier.then(if (lane.off) Modifier.alpha(OFF_ALPHA) else Modifier),
         measurePolicy = PlaceAtRects,
         content = {
-            for (index in inView) {
-                val item = lane.items[index]
+            for (item in shown) {
                 key(item.id) {
                     val left = frame.xOf(item.startUs)
                     val boxLeft = max(left, windowStart)
@@ -444,13 +469,34 @@ private fun ItemLane(lane: LaneUi, frame: TimelineFrame, heightPx: Float, onSele
                         fromPx = boxLeft - left,
                         shownFromPx = (0f - boxLeft).coerceIn(0f, (boxRight - boxLeft).coerceAtLeast(0f)),
                         selected = item.id == frame.selectedClipId,
+                        lifted = item.id == lift?.item?.id,
                         onTap = { onSelect(item.id.takeUnless { it == frame.selectedClipId }) },
-                        modifier = Modifier.layoutId(PxRect(boxLeft, 0f, boxRight - boxLeft, heightPx)),
+                        modifier = Modifier.layoutId(PxRect(boxLeft, 0f, (boxRight - boxLeft).coerceAtLeast(0f), heightPx)),
                     )
+                }
+            }
+            if (withHandles != null) {
+                val width = metrics.handleWidthPx
+                val left = frame.xOf(withHandles.startUs)
+                val right = frame.xOf(withHandles.endUs)
+                if (left - width <= windowEnd && left >= windowStart) {
+                    TrimHandle(TrimEdge.START, withHandles.id, Modifier.layoutId(PxRect(left - width, 0f, width, heightPx)))
+                }
+                if (right <= windowEnd && right + width >= windowStart) {
+                    TrimHandle(TrimEdge.END, withHandles.id, Modifier.layoutId(PxRect(right, 0f, width, heightPx)))
                 }
             }
         },
     )
+}
+
+/** This item as a running [trim] leaves it: a sound's waveform starts where its new source start is. */
+private fun LaneItemUi.trimmedBy(trim: TrimDrag): LaneItemUi {
+    val startUs = if (trim.edge == TrimEdge.START) startUs + trim.deltaUs else startUs
+    val endUs = if (trim.edge == TrimEdge.END) endUs + trim.deltaUs else endUs
+    val asset = asset
+    val clip = if (clip != null && asset != null) clip.trimmedBy(trim.edge, trim.deltaUs, asset) else clip
+    return copy(startUs = startUs, durationUs = endUs - startUs, clip = clip)
 }
 
 /**
@@ -466,6 +512,7 @@ private fun LaneItem(
     fromPx: Float,
     shownFromPx: Float,
     selected: Boolean,
+    lifted: Boolean,
     onTap: () -> Unit,
     modifier: Modifier,
 ) {
@@ -481,6 +528,7 @@ private fun LaneItem(
                 this.selected = selected
                 onClick { onTap(); true }
             }
+            .then(if (lifted) Modifier.shadow(8.dp, shape).alpha(0.92f) else Modifier)
             .clip(shape)
             .background(if (words) colors.surface3 else colors.surface2),
     ) {

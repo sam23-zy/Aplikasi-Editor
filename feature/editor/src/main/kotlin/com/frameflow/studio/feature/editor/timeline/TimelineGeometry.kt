@@ -1,7 +1,6 @@
 package com.frameflow.studio.feature.editor.timeline
 
 import com.frameflow.studio.core.model.Clip
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToLong
@@ -36,10 +35,6 @@ internal data class TimelineScale(val pxPerSecond: Float) {
         }
     }
 }
-
-/** [timeUs], pulled onto the playhead when it is within [thresholdPx] of it on screen. */
-internal fun snapToPlayhead(timeUs: Long, playheadUs: Long, scale: TimelineScale, thresholdPx: Float): Long =
-    if (abs(scale.toPx(timeUs - playheadUs)) <= thresholdPx) playheadUs else timeUs
 
 /**
  * Where the clip at [draggedIndex] lands when its centre is dragged to [dragCentreUs]: after

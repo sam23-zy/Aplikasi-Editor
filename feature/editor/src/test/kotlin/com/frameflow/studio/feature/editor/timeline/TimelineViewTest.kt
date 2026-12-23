@@ -84,6 +84,8 @@ class TimelineViewTest {
                     },
                     onTrim = { id, edge, deltaUs -> calls += "trim:$id:$edge:$deltaUs" },
                     onMove = { id, toIndex -> calls += "move:$id:$toIndex" },
+                    onMoveItem = { id, startUs, trackId -> calls += "moveItem:$id:$startUs:$trackId" },
+                    onTrimItem = { id, edge, deltaUs -> calls += "trimItem:$id:$edge:$deltaUs" },
                     onSetTrackOff = { trackId, off -> calls += "off:$trackId:$off" },
                     onAddMedia = { calls += "add" },
                     maxHeight = maxHeight,
@@ -207,6 +209,92 @@ class TimelineViewTest {
         }
 
         assertEquals(listOf("move:a:1"), calls)
+    }
+
+    @Test
+    fun draggingAnAudioItemMovesItWithSnap() {
+        // 0 s is at x = -50, so m1 (0–1 s) lies under x = -50..50. Lifted at 0.9 s and carried
+        // 247 px, it would start at 2.47 s, 3 px before the playhead.
+        showLanes(packed(video("a", 5)), listOf(mainLane(), lane("a1", TrackKind.AUDIO, song("m1", "a1", 0.0, 1.0))), playheadUs = 2_500_000)
+        val y = centreYOf("lane_a1")
+
+        compose.onNodeWithTag("timeline").performTouchInput {
+            down(Offset(40f, y))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            moveBy(Offset(100f, 0f))
+            moveBy(Offset(100f, 0f))
+            moveBy(Offset(47f, 0f))
+            up()
+        }
+
+        assertEquals(listOf("moveItem:m1:2500000:a1"), calls)
+    }
+
+    @Test
+    fun draggingOntoAnotherAudioLaneGivesThatTrack() {
+        showLanes(
+            packed(video("a", 5)),
+            listOf(
+                mainLane(),
+                lane("a1", TrackKind.AUDIO, song("m1", "a1", 0.0, 1.0)),
+                lane("a2", TrackKind.AUDIO, song("m2", "a2", 3.0, 1.0)),
+            ),
+            playheadUs = 2_500_000,
+        )
+        val from = centreYOf("lane_a1")
+        val to = centreYOf("lane_a2")
+
+        compose.onNodeWithTag("timeline").performTouchInput {
+            down(Offset(40f, from))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            moveBy(Offset(25f, (to - from) / 2))
+            moveBy(Offset(25f, (to - from) / 2))
+            up()
+        }
+
+        // Half a second later, on the second sound lane.
+        assertEquals(listOf("moveItem:m1:500000:a2"), calls)
+    }
+
+    @Test
+    fun trimHandleIsClampedByTheNeighbour() {
+        // m1 plays 0–2 s of a 10 s song, and may grow only until m2 starts at 3 s.
+        val m1 = song("m1", "a1", 0.0, 2.0, mediaSeconds = 10.0).copy(trim = TrimRange(0, 3_000_000))
+        showLanes(
+            packed(video("a", 5)),
+            listOf(mainLane(), lane("a1", TrackKind.AUDIO, m1, song("m2", "a1", 3.0, 2.0))),
+            selected = "m1",
+            playheadUs = 1_000_000,
+        )
+
+        compose.onNodeWithTag("trim_end_m1").performTouchInput {
+            down(center)
+            moveBy(Offset(100f, 0f))
+            moveBy(Offset(100f, 0f))
+            up()
+        }
+
+        assertEquals(listOf("trimItem:m1:END:1000000"), calls)
+    }
+
+    @Test
+    fun mainTrimSnapsToTheMusicEnd() {
+        // a ends at 2 s; dragged 50 px it reaches 2.5 s, 3 px from where the song ends.
+        showLanes(
+            packed(video("a", 2, mediaSeconds = 5), video("b", 3)),
+            listOf(mainLane(), lane("a1", TrackKind.AUDIO, song("m1", "a1", 0.0, 2.53))),
+            selected = "a",
+            playheadUs = 1_000_000,
+        )
+
+        compose.onNodeWithTag("trim_end_a").performTouchInput {
+            down(center)
+            moveBy(Offset(25f, 0f))
+            moveBy(Offset(25f, 0f))
+            up()
+        }
+
+        assertEquals(listOf("trim:a:END:530000"), calls)
     }
 
     @Test
@@ -393,7 +481,14 @@ class TimelineViewTest {
     private fun lane(id: String, kind: TrackKind, vararg items: LaneItemUi, off: Boolean = false) =
         LaneUi(trackId = id, kind = kind, off = off, items = items.toList())
 
-    private fun song(id: String, trackId: String, startSeconds: Double, seconds: Double, name: String = "Song"): LaneItemUi {
+    private fun song(
+        id: String,
+        trackId: String,
+        startSeconds: Double,
+        seconds: Double,
+        name: String = "Song",
+        mediaSeconds: Double = seconds,
+    ): LaneItemUi {
         val startUs = (startSeconds * 1_000_000).toLong()
         val durationUs = (seconds * 1_000_000).toLong()
         val asset = MediaAsset(
@@ -401,7 +496,7 @@ class TimelineViewTest {
             uri = "file:///sounds/$id.m4a",
             kind = MediaKind.AUDIO,
             displayName = "$name.m4a",
-            durationUs = durationUs,
+            durationUs = (mediaSeconds * 1_000_000).toLong(),
             hasAudio = true,
         )
         return LaneItemUi(

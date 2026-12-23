@@ -187,6 +187,12 @@ internal interface EditorActions {
     fun trim(clipId: String, edge: TrimEdge, deltaUs: Long)
     fun duplicate(clipId: String)
     fun move(clipId: String, toIndex: Int)
+
+    /** Moves a lane item to [startUs], onto lane [trackId] when it is of the item's kind and has room. */
+    fun moveItem(itemId: String, startUs: Long, trackId: String?)
+
+    /** Moves an edge of a lane item by [deltaUs] of timeline, as far as its neighbours and source allow. */
+    fun trimItem(itemId: String, edge: TrimEdge, deltaUs: Long)
     fun setSpeed(clipId: String, speed: Float)
     fun setVolume(clipId: String, volume: Float)
     fun setPhotoDuration(clipId: String, durationUs: Long)
@@ -261,6 +267,8 @@ private class ViewModelActions(
     override fun trim(clipId: String, edge: TrimEdge, deltaUs: Long) = viewModel.trim(clipId, edge, deltaUs)
     override fun duplicate(clipId: String) = viewModel.duplicate(clipId)
     override fun move(clipId: String, toIndex: Int) = viewModel.move(clipId, toIndex)
+    override fun moveItem(itemId: String, startUs: Long, trackId: String?) = viewModel.moveItem(itemId, startUs, trackId)
+    override fun trimItem(itemId: String, edge: TrimEdge, deltaUs: Long) = viewModel.trimItem(itemId, edge, deltaUs)
     override fun setSpeed(clipId: String, speed: Float) = viewModel.setSpeed(clipId, speed)
     override fun setVolume(clipId: String, volume: Float) = viewModel.setVolume(clipId, volume)
     override fun setPhotoDuration(clipId: String, durationUs: Long) = viewModel.setPhotoDuration(clipId, durationUs)
@@ -649,6 +657,8 @@ private fun VideoStage(
                     onSelect = actions::selectClip,
                     onTrim = actions::trim,
                     onMove = actions::move,
+                    onMoveItem = actions::moveItem,
+                    onTrimItem = actions::trimItem,
                     onSetTrackOff = actions::setTrackOff,
                     onAddMedia = actions::addMedia,
                     // The lanes scroll rather than take more than 40% of the workspace.

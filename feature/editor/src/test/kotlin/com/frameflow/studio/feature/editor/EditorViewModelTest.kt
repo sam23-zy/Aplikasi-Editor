@@ -1430,6 +1430,35 @@ class EditorViewModelTest {
         assertEquals(listOf("c1", "c2", "c3"), viewModel.clipIds())
     }
 
+    @Test
+    fun movingALaneItemIsOneUndoStep() = runTest {
+        repository.put(layered())
+        val viewModel = viewModel()
+
+        viewModel.moveItem("m1", startUs = 6_000_000, trackId = null)
+
+        assertEquals(6_000_000L, viewModel.uiState.value.lanes.single { it.trackId == "s1" }.items.single().startUs)
+        viewModel.undo()
+        assertEquals(1_000_000L, viewModel.uiState.value.lanes.single { it.trackId == "s1" }.items.single().startUs)
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun trimmingALaneItemStaysWithinItsSource() = runTest {
+        repository.put(layered())
+        val viewModel = viewModel()
+
+        // The song plays whole from 1 s: its end cannot grow, its start can move in.
+        viewModel.trimItem("m1", TrimEdge.END, deltaUs = 2_000_000)
+        viewModel.trimItem("m1", TrimEdge.START, deltaUs = 500_000)
+
+        val song = viewModel.uiState.value.lanes.single { it.trackId == "s1" }.items.single()
+        assertEquals(1_500_000L, song.startUs)
+        assertEquals(3_500_000L, song.durationUs)
+        viewModel.undo()
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
     private fun videoUri(n: Int) = "content://media/external/video/media/$n"
 
     private fun songUri(n: Int) = "content://media/external/audio/media/$n"

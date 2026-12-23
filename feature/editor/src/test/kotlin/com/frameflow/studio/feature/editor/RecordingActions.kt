@@ -30,6 +30,8 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun trim(clipId: String, edge: TrimEdge, deltaUs: Long) { calls += "trim:$clipId:$edge:$deltaUs" }
     override fun duplicate(clipId: String) { calls += "duplicate:$clipId" }
     override fun move(clipId: String, toIndex: Int) { calls += "move:$clipId:$toIndex" }
+    override fun moveItem(itemId: String, startUs: Long, trackId: String?) { calls += "moveItem:$itemId:$startUs:$trackId" }
+    override fun trimItem(itemId: String, edge: TrimEdge, deltaUs: Long) { calls += "trimItem:$itemId:$edge:$deltaUs" }
     override fun setSpeed(clipId: String, speed: Float) { calls += "speed:$clipId:$speed" }
     override fun setVolume(clipId: String, volume: Float) { calls += "volume:$clipId:$volume" }
     override fun setPhotoDuration(clipId: String, durationUs: Long) { calls += "duration:$clipId:$durationUs" }

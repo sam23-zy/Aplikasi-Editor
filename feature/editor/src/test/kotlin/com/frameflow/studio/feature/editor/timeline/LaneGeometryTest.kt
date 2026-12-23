@@ -1,9 +1,12 @@
 package com.frameflow.studio.feature.editor.timeline
 
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TransitionKind
+import com.frameflow.studio.core.model.TrimRange
+import com.frameflow.studio.feature.editor.LaneItemUi
 import com.frameflow.studio.feature.editor.LaneUi
 import kotlin.test.assertEquals
 import org.junit.Test
@@ -45,5 +48,61 @@ class LaneGeometryTest {
         assertEquals(216f, lanesHeight(lanes))
     }
 
-    private fun lane(id: String, kind: TrackKind) = LaneUi(trackId = id, kind = kind, off = false, items = emptyList())
+    @Test
+    fun snapPrefersTheNearerEdge() {
+        // The start (1 s) is 50 ms from one target and the end (3 s) 20 ms from another: the end meets its target.
+        assertEquals(1_020_000L, snap(startUs = 1_000_000, durationUs = 2_000_000, targets = listOf(950_000, 3_020_000), thresholdUs = 100_000))
+        // With the end's target 80 ms away, the start meets its own.
+        assertEquals(950_000L, snap(startUs = 1_000_000, durationUs = 2_000_000, targets = listOf(950_000, 3_080_000), thresholdUs = 100_000))
+        assertEquals(2_150_000L, snapEdge(edgeUs = 2_100_000, targets = listOf(1_900_000, 2_150_000), thresholdUs = 100_000))
+    }
+
+    @Test
+    fun nothingWithinTheThresholdLeavesItAlone() {
+        assertEquals(1_000_000L, snap(startUs = 1_000_000, durationUs = 2_000_000, targets = listOf(800_000, 3_300_000), thresholdUs = 100_000))
+        assertEquals(2_000_000L, snapEdge(edgeUs = 2_000_000, targets = listOf(2_200_000), thresholdUs = 100_000))
+        assertEquals(2_000_000L, snapEdge(edgeUs = 2_000_000, targets = emptyList(), thresholdUs = 100_000))
+    }
+
+    @Test
+    fun snapNeverMovesTheStartBeforeZero() {
+        // The end (1.05 s) is 60 ms from 0.99 s, which it could meet only by starting before zero.
+        assertEquals(50_000L, snap(startUs = 50_000, durationUs = 1_000_000, targets = listOf(990_000), thresholdUs = 100_000))
+    }
+
+    @Test
+    fun snapTargetsSkipTheMovingItem() {
+        val lanes = listOf(
+            lane("t1", TrackKind.TEXT, item("x1", "t1", 3_200_000, 600_000)),
+            lane("main", TrackKind.MAIN),
+            lane("a1", TrackKind.AUDIO, item("m1", "a1", 1_000_000, 1_000_000), item("m2", "a1", 5_000_000, 1_500_000)),
+        )
+
+        val targets = snapTargets(
+            lanes,
+            mainSpans = listOf(0L until 4_000_000L, 4_000_000L until 9_000_000L),
+            playheadUs = 2_500_000,
+            lengthUs = 9_000_000,
+            movingId = "m2",
+        )
+
+        // In order, once each: zero, m1, the playhead, x1, the main boundary, the end; never m2's 5 s or 6.5 s.
+        assertEquals(listOf(0L, 1_000_000L, 2_000_000L, 2_500_000L, 3_200_000L, 3_800_000L, 4_000_000L, 9_000_000L), targets)
+    }
+
+    private fun lane(id: String, kind: TrackKind, vararg items: LaneItemUi) =
+        LaneUi(trackId = id, kind = kind, off = false, items = items.toList())
+
+    private fun item(id: String, trackId: String, startUs: Long, durationUs: Long) = LaneItemUi(
+        id = id,
+        trackId = trackId,
+        startUs = startUs,
+        durationUs = durationUs,
+        label = id,
+        clip = null,
+        asset = null,
+        text = TextClip(id, startUs = startUs, durationUs = durationUs, text = id),
+        offline = false,
+        trim = TrimRange(0, startUs + durationUs),
+    )
 }

@@ -1,9 +1,12 @@
 package com.frameflow.studio.feature.editor.timeline
 
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.feature.editor.LaneItemUi
 import com.frameflow.studio.feature.editor.LaneUi
+import kotlin.math.abs
 
 /*
  * Pure layout maths for the timeline's lanes. Heights are in dp; times are microseconds.
@@ -65,6 +68,61 @@ internal fun List<LaneItemUi>.indicesBetween(fromUs: Long, toUs: Long): IntRange
     while (end < size && this[end].startUs <= toUs) end++
     return low until end
 }
+
+/**
+ * The times an edge dragged on the timeline is drawn to, in order, once each: the playhead, zero,
+ * the project's end, the main clips' boundaries as [mainSpans] draw them, and the start and end of
+ * every lane item but [movingId].
+ */
+internal fun snapTargets(lanes: List<LaneUi>, mainSpans: List<LongRange>, playheadUs: Long, lengthUs: Long, movingId: String): List<Long> {
+    val targets = HashSet<Long>()
+    targets += playheadUs
+    targets += 0L
+    targets += lengthUs
+    for (span in mainSpans) {
+        targets += span.first
+        targets += span.last + 1
+    }
+    for (lane in lanes) {
+        for (item in lane.items) {
+            if (item.id == movingId) continue
+            targets += item.startUs
+            targets += item.endUs
+        }
+    }
+    return targets.sorted()
+}
+
+/**
+ * [startUs] of an item lasting [durationUs], moved so that whichever of its start and end is nearer
+ * a target meets it, when one is within [thresholdUs]; never before zero. Else [startUs] unchanged.
+ */
+internal fun snap(startUs: Long, durationUs: Long, targets: List<Long>, thresholdUs: Long): Long {
+    var best: Long? = null
+    for (target in targets) {
+        for (shift in longArrayOf(target - startUs, target - (startUs + durationUs))) {
+            if (abs(shift) > thresholdUs || startUs + shift < 0) continue
+            if (best == null || abs(shift) < abs(best)) best = shift
+        }
+    }
+    return startUs + (best ?: 0L)
+}
+
+/**
+ * Where edge [edge] of this item lands when dragged to [edgeUs]: within its [LaneItemUi.trim]
+ * range and keeping it [MIN_CLIP_US] long, by the rule the model trims with, so what a drag shows
+ * is what it commits.
+ */
+internal fun LaneItemUi.trimmedEdgeUs(edge: TrimEdge, edgeUs: Long): Long = when (edge) {
+    TrimEdge.START -> edgeUs.clampedTo(trim.earliestStartUs, endUs - MIN_CLIP_US)
+    TrimEdge.END -> edgeUs.clampedTo(startUs + MIN_CLIP_US, trim.latestEndUs)
+}
+
+private fun Long.clampedTo(low: Long, high: Long): Long = if (high < low) low else coerceIn(low, high)
+
+/** [edgeUs] on the nearest target within [thresholdUs], else unchanged. */
+internal fun snapEdge(edgeUs: Long, targets: List<Long>, thresholdUs: Long): Long =
+    targets.minByOrNull { abs(it - edgeUs) }?.takeIf { abs(it - edgeUs) <= thresholdUs } ?: edgeUs
 
 /** The item playing at [timeUs] on a lane, if any. */
 internal fun List<LaneItemUi>.itemAt(timeUs: Long): LaneItemUi? =

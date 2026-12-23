@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import android.system.ErrnoException
 import android.system.OsConstants
 import com.frameflow.studio.core.common.Clock
@@ -27,7 +28,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Takes the exact frame with [MediaMetadataRetriever], which returns frames upright, at full size
- * and in ARGB_8888 where the device lets it choose, and writes it as a PNG: first to
+ * and in ARGB_8888 from Android 11, where the caller can ask for it, and writes it as a PNG: first to
  * `<name>.part`, renamed when complete, so a half-written picture never has the final name.
  */
 class RetrieverFrameStills @Inject constructor(
@@ -38,7 +39,7 @@ class RetrieverFrameStills @Inject constructor(
 ) : FrameStills {
 
     override suspend fun still(projectId: String, asset: MediaAsset, sourceUs: Long, newAssetId: String): MediaAsset = withContext(io) {
-        val frame = frameOf(Uri.parse(locator.uriOf(asset, projectId)), sourceUs)
+        val frame = frameOf(locator.uriOf(asset, projectId).toUri(), sourceUs)
         try {
             val file = locator.newProjectFile(projectId, PREFIX, EXTENSION, newAssetId)
             write(frame, file)
@@ -69,10 +70,11 @@ class RetrieverFrameStills @Inject constructor(
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(context, uri)
-            val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val params = MediaMetadataRetriever.BitmapParams().apply { preferredConfig = Bitmap.Config.ARGB_8888 }
                 retriever.getFrameAtTime(sourceUs, MediaMetadataRetriever.OPTION_CLOSEST, params)
             } else {
+                // The platform picks the pixel format here; it may be 16-bit on some versions.
                 retriever.getFrameAtTime(sourceUs, MediaMetadataRetriever.OPTION_CLOSEST)
             }
             return frame ?: throw FreezeException(FreezeException.Reason.SOURCE_UNREADABLE)

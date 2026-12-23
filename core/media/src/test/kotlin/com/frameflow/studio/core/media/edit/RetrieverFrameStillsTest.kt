@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.common.Clock
@@ -23,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 
@@ -61,6 +63,19 @@ class RetrieverFrameStillsTest {
         val png = BitmapFactory.decodeFile(file.path)
         assertEquals(Color.RED, png.getPixel(10, 10))
         assertEquals(listOf("freeze-a1.png"), mediaDir().list()!!.toList())
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun androidNineTakesTheFrameWithTheCallItHas() = runTest {
+        // Android 9 has BitmapParams, but not getFrameAtTime with them.
+        ShadowMediaMetadataRetriever.addFrame(context, uri, 1_000_000, Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) })
+
+        val still = stills.still("p1", video, 1_000_000, "a4")
+
+        val png = BitmapFactory.decodeFile(File(mediaDir(), "freeze-a4.png").path)
+        assertEquals(Color.BLUE, png.getPixel(10, 10))
+        assertEquals(64 to 48, still.width to still.height)
     }
 
     @Test

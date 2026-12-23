@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -192,6 +193,9 @@ internal interface EditorActions {
     fun setAspect(ratio: AspectRatio)
     fun setTransform(clipId: String, transform: ClipTransform)
     fun removeClip(clipId: String)
+
+    /** Mutes the main or a sound lane, or hides any other, when [off]. */
+    fun setTrackOff(trackId: String, off: Boolean)
     fun undo()
     fun redo()
     fun setTimelineZoom(dpPerSecond: Float)
@@ -263,6 +267,7 @@ private class ViewModelActions(
     override fun setAspect(ratio: AspectRatio) = viewModel.setAspect(ratio)
     override fun setTransform(clipId: String, transform: ClipTransform) = viewModel.setTransform(clipId, transform)
     override fun removeClip(clipId: String) = viewModel.removeClip(clipId)
+    override fun setTrackOff(trackId: String, off: Boolean) = viewModel.setTrackOff(trackId, off)
     override fun undo() = viewModel.undo()
     override fun redo() = viewModel.redo()
     override fun setTimelineZoom(dpPerSecond: Float) = viewModel.setTimelineZoom(dpPerSecond)
@@ -602,7 +607,8 @@ private fun VideoStage(
     modifier: Modifier = Modifier,
 ) {
     val cropped = state.selectedClip.takeIf { state.tool == EditorTool.CROP }
-    Box(modifier) {
+    BoxWithConstraints(modifier) {
+        val stageHeight = maxHeight
         Column(
             Modifier
                 .fillMaxSize()
@@ -631,6 +637,8 @@ private fun VideoStage(
                 FfDivider()
                 TimelineView(
                     clips = state.clips,
+                    lanes = state.lanes,
+                    waveforms = state.waveforms,
                     selectedClipId = state.selectedClipId,
                     playheadUs = state.playheadUs,
                     durationUs = state.durationUs,
@@ -641,7 +649,10 @@ private fun VideoStage(
                     onSelect = actions::selectClip,
                     onTrim = actions::trim,
                     onMove = actions::move,
+                    onSetTrackOff = actions::setTrackOff,
                     onAddMedia = actions::addMedia,
+                    // The lanes scroll rather than take more than 40% of the workspace.
+                    maxHeight = stageHeight * 0.4f,
                 )
                 FfDivider()
                 EditorTools(state = state, actions = actions)

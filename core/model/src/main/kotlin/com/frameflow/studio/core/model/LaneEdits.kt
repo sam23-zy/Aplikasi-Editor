@@ -44,19 +44,73 @@ fun ProjectDocument.trimRange(itemId: String): TrimRange? {
     val track = timeline.trackOf(itemId) ?: return null
     val item = track.spans().first { it.id == itemId }
     val clip = track.clips.firstOrNull { it.id == itemId }
-    val asset = clip?.let { asset(it.assetId) }
-    val (ownEarliestUs, ownLatestUs) = if (clip == null || asset == null || asset.kind == MediaKind.IMAGE) {
-        (item.endUs - MAX_ITEM_US) to (item.startUs + MAX_ITEM_US)
-    } else {
-        val speed = clip.speed.toDouble()
-        val mediaEndUs = if (asset.durationUs > 0) asset.durationUs else clip.sourceEndUs
-        (clip.startUs - (clip.sourceStartUs / speed).toLong()) to (clip.endUs + ((mediaEndUs - clip.sourceEndUs) / speed).toLong())
-    }
-    if (track.kind == TrackKind.MAIN) return TrimRange(ownEarliestUs, ownLatestUs)
+    val own = ownTrimRange(item, clip, clip?.let { asset(it.assetId) })
+    if (track.kind == TrackKind.MAIN) return own
     val others = track.spans().filter { it.id != itemId }
     val beforeUs = others.filter { it.endUs <= item.startUs }.maxOfOrNull { it.endUs } ?: 0L
     val afterUs = others.filter { it.startUs >= item.endUs }.minOfOrNull { it.startUs }
-    return TrimRange(maxOf(ownEarliestUs, beforeUs, 0L), afterUs?.let { minOf(it, ownLatestUs) } ?: ownLatestUs)
+    return own.within(beforeUs, afterUs)
+}
+
+/**
+ * [trimRange] of every item on [track], by id, worked out together: a caption track of thousands
+ * of cues takes two sorts rather than a search of the track for each cue.
+ */
+fun ProjectDocument.trimRanges(track: Track): Map<String, TrimRange> {
+    val spans = track.spans()
+    val ends = LongArray(spans.size) { spans[it].endUs }.apply { sort() }
+    val starts = LongArray(spans.size) { spans[it].startUs }.apply { sort() }
+    val media = assets.associateBy { it.id }
+    val ranges = LinkedHashMap<String, TrimRange>(spans.size * 2)
+    val clips = track.clips.associateBy { it.id }
+    for (item in spans) {
+        val clip = clips[item.id]
+        val own = ownTrimRange(item, clip, clip?.let { media[it.assetId] })
+        ranges[item.id] = if (track.kind == TrackKind.MAIN) {
+            own
+        } else {
+            // An item's own end is never at or before its start, nor its start at or after its end.
+            val before = ends.lastAtMost(item.startUs) ?: 0L
+            own.within(before, starts.firstAtLeast(item.endUs))
+        }
+    }
+    return ranges
+}
+
+/** How far [item] could reach by its source alone: a photo or a text lasts at most [MAX_ITEM_US]. */
+private fun ownTrimRange(item: Span, clip: Clip?, asset: MediaAsset?): TrimRange {
+    if (clip == null || asset == null || asset.kind == MediaKind.IMAGE) {
+        return TrimRange(item.endUs - MAX_ITEM_US, item.startUs + MAX_ITEM_US)
+    }
+    val speed = clip.speed.toDouble()
+    val mediaEndUs = if (asset.durationUs > 0) asset.durationUs else clip.sourceEndUs
+    return TrimRange(clip.startUs - (clip.sourceStartUs / speed).toLong(), clip.endUs + ((mediaEndUs - clip.sourceEndUs) / speed).toLong())
+}
+
+/** This range kept after the lane's item ending at [beforeUs] and before the one starting at [afterUs], and after zero. */
+private fun TrimRange.within(beforeUs: Long, afterUs: Long?): TrimRange =
+    TrimRange(maxOf(earliestStartUs, beforeUs, 0L), afterUs?.let { minOf(it, latestEndUs) } ?: latestEndUs)
+
+/** The largest value at most [limit] in this sorted array, or null. */
+private fun LongArray.lastAtMost(limit: Long): Long? {
+    var low = 0
+    var high = size
+    while (low < high) {
+        val mid = (low + high) ushr 1
+        if (this[mid] <= limit) low = mid + 1 else high = mid
+    }
+    return if (low == 0) null else this[low - 1]
+}
+
+/** The smallest value at least [limit] in this sorted array, or null. */
+private fun LongArray.firstAtLeast(limit: Long): Long? {
+    var low = 0
+    var high = size
+    while (low < high) {
+        val mid = (low + high) ushr 1
+        if (this[mid] < limit) low = mid + 1 else high = mid
+    }
+    return if (low == size) null else this[low]
 }
 
 /**

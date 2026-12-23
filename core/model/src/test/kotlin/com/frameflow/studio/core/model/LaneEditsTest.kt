@@ -176,6 +176,19 @@ class LaneEditsTest {
     }
 
     @Test
+    fun trimRanges_giveEveryItemOfALaneItsTrimRange() {
+        val clip = Clip("m1", "s1", 30_000_000, 10_000_000, 20_000_000, speed = 2f)
+        val sound = Track("a1", TrackKind.AUDIO, listOf(music("m0", 27_000_000, 1_000_000), clip, music("m2", 40_000_000, 1_000_000)))
+        val titles = Track("x1", TrackKind.TEXT, texts = listOf(title("t1", 1_000_000), title("t2", 5_000_000)))
+        val doc = base.with(sound, titles)
+
+        for (track in doc.timeline.tracks) {
+            val each = (track.clips.map { it.id } + track.texts.map { it.id }).associateWith { doc.trimRange(it) }
+            assertEquals(each, doc.trimRanges(track), track.id)
+        }
+    }
+
+    @Test
     fun trimRange_ofATextIsLimitedByTheLongestItem() {
         val doc = base.with(Track("x1", TrackKind.TEXT, texts = listOf(title("t1", 1_000_000))))
 

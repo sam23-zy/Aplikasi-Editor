@@ -36,6 +36,7 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun setAspect(ratio: AspectRatio) { calls += "aspect:$ratio" }
     override fun setTransform(clipId: String, transform: ClipTransform) { calls += "transform:$clipId:$transform" }
     override fun removeClip(clipId: String) { calls += "remove:$clipId" }
+    override fun setTrackOff(trackId: String, off: Boolean) { calls += "trackOff:$trackId:$off" }
     override fun undo() { calls += "undo" }
     override fun redo() { calls += "redo" }
     override fun setTimelineZoom(dpPerSecond: Float) { calls += "zoom" }

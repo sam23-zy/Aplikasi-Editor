@@ -182,4 +182,22 @@
     <string name="editor_flip_vertical">Balik menegak</string>
     <string name="editor_crop_area">Kawasan pangkas</string>
     <string name="editor_export">Eksport</string>
+    <string name="editor_item_audio">Audio</string>
+    <string name="editor_item_text">Teks</string>
+    <string name="editor_item_caption">Kapsyen</string>
+    <string name="editor_item_overlay">Tindanan</string>
+    <string name="editor_item_description">%1$s, %2$s, %3$s hingga %4$s</string>
+    <string name="editor_item_offline">%1$s, luar talian</string>
+    <string name="editor_item_past_end">%1$s, melepasi penghujung</string>
+    <string name="editor_lane_main">Lorong utama</string>
+    <string name="editor_lane_audio">Lorong audio</string>
+    <string name="editor_lane_text">Lorong teks</string>
+    <string name="editor_lane_captions">Lorong kapsyen</string>
+    <string name="editor_lane_overlay">Lorong tindanan</string>
+    <string name="editor_lane_muted">Disenyapkan</string>
+    <string name="editor_lane_hidden">Disembunyikan</string>
+    <string name="editor_lane_mute">Senyapkan</string>
+    <string name="editor_lane_unmute">Nyahsenyap</string>
+    <string name="editor_lane_hide">Sembunyikan</string>
+    <string name="editor_lane_show">Tunjukkan</string>
 </resources>

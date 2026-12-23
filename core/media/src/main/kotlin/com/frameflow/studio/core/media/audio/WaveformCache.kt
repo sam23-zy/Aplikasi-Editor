@@ -32,7 +32,7 @@ class WaveformCache @Inject constructor(
     private val dirs: MediaDirectories,
     private val locator: MediaLocator,
     @param:IoDispatcher private val io: CoroutineDispatcher,
-) {
+) : WaveformSource {
     private val memory = object : LruCache<String, Waveform>(MEMORY_BYTES) {
         override fun sizeOf(key: String, value: Waveform): Int = value.peaks.size.coerceAtLeast(1)
     }
@@ -46,7 +46,7 @@ class WaveformCache @Inject constructor(
      * The waveform of [asset], of project [projectId]; null when it cannot be decoded (no sound,
      * no decoder for it, not media at all) or cannot be found.
      */
-    suspend fun waveform(asset: MediaAsset, projectId: String): Waveform? {
+    override suspend fun waveform(asset: MediaAsset, projectId: String): Waveform? {
         val key = keyOf(asset)
         memory.get(key)?.let { return it }
         if (key in soundless) return null

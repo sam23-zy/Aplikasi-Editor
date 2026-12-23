@@ -8,21 +8,34 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.TrimRange
 import com.frameflow.studio.feature.editor.ClipUi
+import com.frameflow.studio.feature.editor.LaneItemUi
+import com.frameflow.studio.feature.editor.LaneUi
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -40,12 +53,24 @@ class TimelineViewTest {
     private val calls = mutableListOf<String>()
     private val scrubs = mutableListOf<Long>()
 
-    private fun show(clips: List<ClipUi>, selected: String? = null, playheadUs: Long = 0, dpPerSecond: Float = 100f) {
+    private fun show(clips: List<ClipUi>, selected: String? = null, playheadUs: Long = 0, dpPerSecond: Float = 100f) =
+        showLanes(clips, listOf(mainLane()), selected, playheadUs, dpPerSecond)
+
+    private fun showLanes(
+        clips: List<ClipUi>,
+        lanes: List<LaneUi>,
+        selected: String? = null,
+        playheadUs: Long = 0,
+        dpPerSecond: Float = 100f,
+        maxHeight: Dp = Dp.Unspecified,
+    ) {
         compose.setContent {
             var selection by remember { mutableStateOf(selected) }
             FrameflowTheme {
                 TimelineView(
                     clips = clips,
+                    lanes = lanes,
+                    waveforms = emptyMap(),
                     selectedClipId = selection,
                     playheadUs = playheadUs,
                     durationUs = clips.lastOrNull()?.let { it.startUs + it.durationUs } ?: 0,
@@ -59,7 +84,9 @@ class TimelineViewTest {
                     },
                     onTrim = { id, edge, deltaUs -> calls += "trim:$id:$edge:$deltaUs" },
                     onMove = { id, toIndex -> calls += "move:$id:$toIndex" },
+                    onSetTrackOff = { trackId, off -> calls += "off:$trackId:$off" },
                     onAddMedia = { calls += "add" },
+                    maxHeight = maxHeight,
                 )
             }
         }
@@ -244,6 +271,171 @@ class TimelineViewTest {
         val frames = compose.onAllNodes(tagStartsWith("timeline_frame")).fetchSemanticsNodes().size
 
         assertTrue(frames in 1..20, "$frames frames composed")
+    }
+
+    @Test
+    fun lanesAppearInScreenOrder() {
+        val order = listOf(
+            lane("cc", TrackKind.CAPTIONS, caption("q1", 0.0, 1.0)),
+            lane("t1", TrackKind.TEXT, title("x1", 0.0, 2.0)),
+            mainLane(),
+            lane("a1", TrackKind.AUDIO, song("m1", "a1", 0.0, 3.0)),
+            lane("a2", TrackKind.AUDIO, song("m2", "a2", 1.0, 1.0)),
+        )
+        showLanes(packed(video("a", 5)), order)
+
+        val tops = order.map { compose.onNodeWithTag("lane_${it.trackId}").fetchSemanticsNode().boundsInRoot.top }
+
+        assertEquals(tops.sorted(), tops)
+        assertEquals(order.size, tops.distinct().size)
+        compose.onNodeWithTag("item_x1").assertContentDescriptionEquals("Text, Hello, 0:00 to 0:02")
+        compose.onNodeWithTag("item_q1").assertContentDescriptionEquals("Caption, Hello, 0:00 to 0:01")
+    }
+
+    @Test
+    fun tappingAnAudioItemSelectsIt() {
+        showLanes(packed(video("a", 5)), listOf(mainLane(), lane("a1", TrackKind.AUDIO, song("m1", "a1", 0.0, 3.0))), playheadUs = 1_000_000)
+
+        compose.onNodeWithTag("item_m1").performClick()
+
+        compose.onNodeWithTag("item_m1").assertIsSelected()
+        assertEquals(listOf("select:m1"), calls)
+    }
+
+    @Test
+    fun tappingEmptySpaceClearsTheSelection() {
+        showLanes(
+            packed(video("a", 5)),
+            listOf(mainLane(), lane("a1", TrackKind.AUDIO, song("m1", "a1", 0.0, 1.0))),
+            selected = "m1",
+            playheadUs = 3_000_000,
+        )
+        val y = centreYOf("lane_a1")
+
+        // 3.5 s on the sound lane: nothing is there.
+        compose.onNodeWithTag("timeline").performTouchInput { click(Offset(250f, y)) }
+
+        assertEquals(listOf("select:null"), calls)
+    }
+
+    @Test
+    fun gutterTogglesTheLane() {
+        showLanes(
+            packed(video("a", 5)),
+            listOf(
+                mainLane(),
+                lane("a1", TrackKind.AUDIO, song("m1", "a1", 0.0, 3.0)),
+                lane("a2", TrackKind.AUDIO, song("m2", "a2", 0.0, 3.0), off = true),
+            ),
+        )
+
+        compose.onNodeWithTag("gutter_a1").performClick()
+        compose.onNodeWithTag("gutter_a2").performClick()
+
+        assertEquals(listOf("off:a1:true", "off:a2:false"), calls)
+    }
+
+    @Test
+    fun offLaneIsAnnounced() {
+        showLanes(
+            packed(video("a", 5)),
+            listOf(
+                lane("t1", TrackKind.TEXT, title("x1", 0.0, 2.0), off = true),
+                mainLane(),
+                lane("a1", TrackKind.AUDIO, song("m1", "a1", 0.0, 3.0), off = true),
+                lane("a2", TrackKind.AUDIO, song("m2", "a2", 0.0, 3.0)),
+            ),
+        )
+
+        compose.onNodeWithTag("gutter_a1").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Muted"))
+        compose.onNodeWithTag("gutter_t1").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Hidden"))
+        compose.onNodeWithTag("gutter_a2").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    fun itemPastTheEndIsDimmed() {
+        // The project is 5 s long; the song runs from 3 s to 8 s, the jingle from 1 s to 2 s.
+        showLanes(
+            packed(video("a", 5)),
+            listOf(
+                mainLane(),
+                lane("a1", TrackKind.AUDIO, song("m1", "a1", 3.0, 5.0)),
+                lane("a2", TrackKind.AUDIO, song("m2", "a2", 1.0, 1.0, name = "Jingle")),
+            ),
+            playheadUs = 4_000_000,
+        )
+
+        compose.onNodeWithTag("item_m1").assertContentDescriptionEquals("Audio, Song, 0:03 to 0:08, past the end")
+        compose.onNodeWithTag("item_m2").assertContentDescriptionEquals("Audio, Jingle, 0:01 to 0:02")
+    }
+
+    @Test
+    fun manyLanesScroll() {
+        val sound = (1..7).map { lane("a$it", TrackKind.AUDIO, song("m$it", "a$it", 0.0, 3.0)) }
+        showLanes(packed(video("a", 5)), listOf(mainLane()) + sound, maxHeight = 200.dp)
+        compose.onNodeWithTag("timeline").assertHeightIsEqualTo(200.dp)
+        compose.onNodeWithTag("lane_a7").assertIsNotDisplayed()
+
+        compose.onNodeWithTag("timeline").performTouchInput { swipeUp(startY = height - 20f, endY = 30f) }
+
+        compose.onNodeWithTag("lane_a7").assertIsDisplayed()
+        // Scrolling the lanes is not scrubbing.
+        assertTrue(scrubs.isEmpty(), scrubs.toString())
+    }
+
+    private fun centreYOf(tag: String): Float {
+        val timeline = compose.onNodeWithTag("timeline").fetchSemanticsNode().boundsInRoot
+        return compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center.y - timeline.top
+    }
+
+    private fun mainLane() = LaneUi(trackId = "main", kind = TrackKind.MAIN, off = false, items = emptyList())
+
+    private fun lane(id: String, kind: TrackKind, vararg items: LaneItemUi, off: Boolean = false) =
+        LaneUi(trackId = id, kind = kind, off = off, items = items.toList())
+
+    private fun song(id: String, trackId: String, startSeconds: Double, seconds: Double, name: String = "Song"): LaneItemUi {
+        val startUs = (startSeconds * 1_000_000).toLong()
+        val durationUs = (seconds * 1_000_000).toLong()
+        val asset = MediaAsset(
+            id = "asset-$id",
+            uri = "file:///sounds/$id.m4a",
+            kind = MediaKind.AUDIO,
+            displayName = "$name.m4a",
+            durationUs = durationUs,
+            hasAudio = true,
+        )
+        return LaneItemUi(
+            id = id,
+            trackId = trackId,
+            startUs = startUs,
+            durationUs = durationUs,
+            label = name,
+            clip = Clip(id, asset.id, startUs = startUs, sourceStartUs = 0, sourceEndUs = durationUs),
+            asset = asset,
+            text = null,
+            offline = false,
+            trim = TrimRange(0, startUs + durationUs),
+        )
+    }
+
+    private fun title(id: String, startSeconds: Double, seconds: Double) = words(id, "t1", startSeconds, seconds)
+
+    private fun caption(id: String, startSeconds: Double, seconds: Double) = words(id, "cc", startSeconds, seconds)
+
+    private fun words(id: String, trackId: String, startSeconds: Double, seconds: Double): LaneItemUi {
+        val text = TextClip(id, startUs = (startSeconds * 1_000_000).toLong(), durationUs = (seconds * 1_000_000).toLong(), text = "Hello")
+        return LaneItemUi(
+            id = id,
+            trackId = trackId,
+            startUs = text.startUs,
+            durationUs = text.durationUs,
+            label = text.text,
+            clip = null,
+            asset = null,
+            text = text,
+            offline = false,
+            trim = TrimRange(0, text.endUs),
+        )
     }
 
     private fun trackCentreY(): Float {

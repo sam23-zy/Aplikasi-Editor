@@ -14,6 +14,7 @@ import com.frameflow.studio.core.data.project.ProjectUnavailableException
 import com.frameflow.studio.core.data.project.RecoverySource
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
+import com.frameflow.studio.core.media.audio.Waveform
 import com.frameflow.studio.core.media.color.BuiltInLooks
 import com.frameflow.studio.core.media.color.BuiltInLutSource
 import com.frameflow.studio.core.media.color.InvalidLutException
@@ -25,6 +26,7 @@ import com.frameflow.studio.core.model.Adjustments
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
+import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.EditorState
@@ -36,27 +38,40 @@ import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.Transition
+import com.frameflow.studio.core.model.TransitionKind
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.core.model.TrimRange
+import com.frameflow.studio.core.model.addAudio
+import com.frameflow.studio.core.model.addCaption
 import com.frameflow.studio.core.model.addImageLayers
+import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.appendAssets
+import com.frameflow.studio.core.model.placeClip
+import com.frameflow.studio.core.model.setTransition
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeLookLibrary
 import com.frameflow.studio.core.testing.FakeLookPictures
 import com.frameflow.studio.core.testing.FakeMediaAccess
-import com.frameflow.studio.core.testing.testMediaLocator
 import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.FakeSettingsRepository
+import com.frameflow.studio.core.testing.FakeWaveformSource
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.TestSessionTracker
+import com.frameflow.studio.core.testing.testMediaLocator
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import java.io.IOException
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -86,6 +101,7 @@ class EditorViewModelTest {
     private val settings = FakeSettingsRepository()
     private val looks = FakeLookLibrary()
     private val pictures = FakeLookPictures()
+    private val waveforms = FakeWaveformSource()
     private var nextId = 0
     private val players = mutableListOf<FakePreviewPlayer>()
     private val player: FakePreviewPlayer get() = players.single()
@@ -120,6 +136,7 @@ class EditorViewModelTest {
         },
         looks = looks,
         pictures = pictures,
+        waveforms = waveforms,
         settings = settings,
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },
@@ -1253,7 +1270,189 @@ class EditorViewModelTest {
         }
     }
 
+    @Test
+    fun lanesFollowTheDocumentInScreenOrder() = runTest {
+        repository.put(layered())
+        val viewModel = viewModel()
+
+        val lanes = viewModel.uiState.value.lanes
+        assertEquals(listOf("cc", "t1", "v1", "main", "s1"), lanes.map { it.trackId })
+        assertEquals(
+            listOf(TrackKind.CAPTIONS, TrackKind.TEXT, TrackKind.OVERLAY, TrackKind.MAIN, TrackKind.AUDIO),
+            lanes.map { it.kind },
+        )
+        // The main lane holds the main track's clips, named after their files.
+        val main = lanes.single { it.kind == TrackKind.MAIN }.items
+        assertEquals(listOf("c1", "c2", "c3"), main.map { it.id })
+        assertEquals("VID_1", main.first().label)
+        val song = lanes.single { it.trackId == "s1" }.items.single()
+        assertEquals("m1", song.id)
+        assertEquals("s1", song.trackId)
+        assertEquals(1_000_000L to 4_000_000L, song.startUs to song.durationUs)
+        assertEquals("Song", song.label)
+        assertEquals("s10", song.asset?.id)
+        assertEquals(TrimRange(1_000_000, 5_000_000), song.trim)
+        assertFalse(song.offline)
+        val title = lanes.single { it.trackId == "t1" }.items.single()
+        assertEquals("Hello", title.label)
+        assertEquals("x1", title.text?.id)
+        assertNull(title.clip)
+        assertEquals("Hi", lanes.single { it.trackId == "cc" }.items.single().label)
+    }
+
+    @Test
+    fun selectingAnAudioClipGivesALaneSelection() = runTest {
+        repository.put(layered())
+        val viewModel = viewModel()
+
+        viewModel.selectClip("m1")
+
+        assertEquals("m1", assertIs<Selection.LaneClip>(viewModel.uiState.value.selection).item.id)
+        assertEquals("m1", viewModel.uiState.value.selectedClipId)
+        // Main-clip tools are not offered for it.
+        assertNull(viewModel.uiState.value.selectedClip)
+
+        viewModel.selectClip("x1")
+        assertEquals("x1", assertIs<Selection.Text>(viewModel.uiState.value.selection).item.id)
+        viewModel.selectClip("q1")
+        assertEquals("q1", assertIs<Selection.Caption>(viewModel.uiState.value.selection).item.id)
+        viewModel.selectClip("o1")
+        assertEquals("o1", assertIs<Selection.LaneClip>(viewModel.uiState.value.selection).item.id)
+        viewModel.selectClip("c2")
+        assertEquals("c2", assertIs<Selection.MainClip>(viewModel.uiState.value.selection).clip.id)
+        viewModel.selectClip("nothing")
+        assertEquals("c2", viewModel.uiState.value.selectedClipId)
+        viewModel.selectClip(null)
+        assertNull(viewModel.uiState.value.selection)
+    }
+
+    @Test
+    fun splitActsOnTheSelectedLaneItem() = runTest {
+        repository.put(layered(EditorState(playheadUs = 3_000_000, selectedClipId = "m1")))
+        val viewModel = viewModel()
+        assertTrue(viewModel.uiState.value.canSplit)
+
+        viewModel.split()
+
+        val sound = viewModel.uiState.value.lanes.single { it.trackId == "s1" }.items
+        assertEquals(listOf("m1", "n1"), sound.map { it.id })
+        assertEquals(listOf(1_000_000L, 3_000_000L), sound.map { it.startUs })
+        assertEquals("n1", viewModel.uiState.value.selectedClipId)
+        assertEquals(listOf("c1", "c2", "c3"), viewModel.clipIds())
+
+        // A title at 1 s: the second part says the same.
+        viewModel.selectClip("x1")
+        viewModel.seekTo(1_000_000)
+        viewModel.split()
+
+        val titles = viewModel.uiState.value.lanes.single { it.trackId == "t1" }.items
+        assertEquals(listOf("x1", "n2"), titles.map { it.id })
+        assertEquals(listOf("Hello", "Hello"), titles.map { it.label })
+    }
+
+    @Test
+    fun splitWithNothingSelectedSkipsTransitionOverlaps() = runTest {
+        // c1 (0–5 s) and c2 (4–7 s) are joined by a 1 s dissolve, so both play at 4–5 s.
+        val joined = threeClips(EditorState(playheadUs = 4_500_000))
+            .setTransition("c2", Transition(TransitionKind.DISSOLVE, 1_000_000), nowMillis = 2)
+        repository.put(joined)
+        val viewModel = viewModel()
+        assertNull(viewModel.uiState.value.selection)
+        assertFalse(viewModel.uiState.value.canSplit)
+
+        viewModel.split()
+        assertEquals(listOf("c1", "c2", "c3"), viewModel.clipIds())
+
+        // Past the dissolve c2 plays alone, and Split cuts it.
+        viewModel.seekTo(5_500_000)
+        assertTrue(viewModel.uiState.value.canSplit)
+        viewModel.split()
+        assertEquals(listOf("c1", "c2", "n1", "c3"), viewModel.clipIds())
+    }
+
+    @Test
+    fun waveformsLoadForAudioLanes() = runTest {
+        val peaks = Waveform(byteArrayOf(10, 20, 30))
+        waveforms.waveforms["s10"] = peaks
+        repository.put(layered())
+        val viewModel = viewModel()
+
+        assertSame(peaks, viewModel.uiState.value.waveforms["s10"])
+        // Only sound lanes draw waveforms: the main track's and the overlay's videos are not read.
+        assertEquals(listOf("s10"), waveforms.requested)
+    }
+
+    @Test
+    fun anOfflineSongHasNoWaveformUntilItCanBeRead() = runTest {
+        access.unreadable += songUri(10)
+        repository.put(layered())
+        val viewModel = viewModel()
+
+        assertTrue(viewModel.uiState.value.lanes.single { it.trackId == "s1" }.items.single().offline)
+        assertTrue(waveforms.requested.isEmpty())
+    }
+
+    @Test
+    fun setTrackOffIsOneUndoStepAndRebuildsThePreview() = runTest {
+        repository.put(threeClips().addAudio(song(10, seconds = 4), atUs = 0, newId = "m1", newTrackId = { "s1" }, nowMillis = 2))
+        val viewModel = viewModel()
+        // The main track and the sound lane.
+        assertEquals(2, player.compositions.last()!!.sequences.size)
+
+        viewModel.setTrackOff("s1", true)
+
+        assertTrue(viewModel.uiState.value.lanes.single { it.trackId == "s1" }.off)
+        assertEquals(1, player.compositions.last()!!.sequences.size)
+        assertTrue(viewModel.uiState.value.canUndo)
+
+        viewModel.undo()
+
+        assertFalse(viewModel.uiState.value.lanes.single { it.trackId == "s1" }.off)
+        assertEquals(2, player.compositions.last()!!.sequences.size)
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun duplicateAndRemoveActOnLaneItems() = runTest {
+        repository.put(layered())
+        val viewModel = viewModel()
+
+        viewModel.duplicate("m1")
+
+        val sound = viewModel.uiState.value.lanes.single { it.trackId == "s1" }.items
+        assertEquals(listOf("m1", "n1"), sound.map { it.id })
+        assertEquals(5_000_000L, sound[1].startUs)
+        assertEquals("n1", viewModel.uiState.value.selectedClipId)
+
+        viewModel.removeClip("x1")
+
+        assertTrue(viewModel.uiState.value.lanes.none { it.trackId == "t1" })
+        assertEquals(listOf("c1", "c2", "c3"), viewModel.clipIds())
+    }
+
     private fun videoUri(n: Int) = "content://media/external/video/media/$n"
+
+    private fun songUri(n: Int) = "content://media/external/audio/media/$n"
+
+    private fun song(n: Int, seconds: Int) = MediaAsset(
+        id = "s$n",
+        uri = songUri(n),
+        kind = MediaKind.AUDIO,
+        displayName = "Song.mp3",
+        mimeType = "audio/mpeg",
+        durationUs = seconds * 1_000_000L,
+        hasAudio = true,
+    )
+
+    /**
+     * Three clips (10 s) under a caption, a title and an overlay, with a 4 s song from 1 s:
+     * lanes cc, t1, v1, main and s1 from the top.
+     */
+    private fun layered(editorState: EditorState = EditorState()) = threeClips(editorState)
+        .addAudio(song(10, seconds = 4), atUs = 1_000_000, newId = "m1", newTrackId = { "s1" }, nowMillis = 2)
+        .addText(TextClip("x1", startUs = 0, durationUs = 2_000_000, text = "Hello"), newTrackId = { "t1" }, nowMillis = 2)
+        .addCaption(0, newId = "q1", text = "Hi", newTrackId = { "cc" }, nowMillis = 2)
+        .placeClip(TrackKind.OVERLAY, Clip("o1", "a2", startUs = 0, sourceStartUs = 0, sourceEndUs = 1_000_000), newTrackId = { "v1" }, nowMillis = 2)
 
     private fun video(n: Int, seconds: Int) = MediaAsset(
         id = "a$n",

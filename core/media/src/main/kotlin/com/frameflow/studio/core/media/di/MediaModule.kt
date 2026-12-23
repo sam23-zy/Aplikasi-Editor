@@ -5,6 +5,8 @@ import com.frameflow.studio.core.media.audio.AndroidVoiceRecorder
 import com.frameflow.studio.core.media.audio.AudioPreviewFactory
 import com.frameflow.studio.core.media.audio.ExoAudioPreviewFactory
 import com.frameflow.studio.core.media.audio.VoiceRecorder
+import com.frameflow.studio.core.media.audio.WaveformCache
+import com.frameflow.studio.core.media.audio.WaveformSource
 import com.frameflow.studio.core.media.capabilities.AndroidEncoderCatalog
 import com.frameflow.studio.core.media.capabilities.AndroidVideoEncoderCapabilities
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
@@ -70,6 +72,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun audioPreviewFactory(impl: ExoAudioPreviewFactory): AudioPreviewFactory
+
+    @Binds
+    abstract fun waveformSource(impl: WaveformCache): WaveformSource
 }
 
 @Module

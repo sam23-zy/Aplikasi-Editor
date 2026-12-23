@@ -126,3 +126,7 @@ thermostat
 colorize
 details
 vignette
+
+# Timeline lanes (Phase 4)
+visibility
+visibility_off

@@ -79,6 +79,8 @@ object FfIcons {
     val Pause = FfIcon(R.drawable.ff_ic_pause)
     val VolumeOn = FfIcon(R.drawable.ff_ic_volume_up)
     val VolumeOff = FfIcon(R.drawable.ff_ic_volume_off)
+    val Visible = FfIcon(R.drawable.ff_ic_visibility)
+    val Hidden = FfIcon(R.drawable.ff_ic_visibility_off)
     val NewVideo = FfIcon(R.drawable.ff_ic_video_camera_back_add)
     val NewPhoto = FfIcon(R.drawable.ff_ic_add_photo_alternate)
     val FullScreen = FfIcon(R.drawable.ff_ic_fullscreen)

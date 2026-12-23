@@ -18,6 +18,8 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.data.session.SessionTracker
 import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.media.audio.Waveform
+import com.frameflow.studio.core.media.audio.WaveformSource
 import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.color.LookPictureSource
 import com.frameflow.studio.core.media.gl.PixelSize
@@ -47,14 +49,16 @@ import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.TimeFormat
+import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.basePhoto
-import com.frameflow.studio.core.model.canSplit
-import com.frameflow.studio.core.model.duplicateClip
+import com.frameflow.studio.core.model.canSplitItem
+import com.frameflow.studio.core.model.duplicateItem
 import com.frameflow.studio.core.model.moveClip
 import com.frameflow.studio.core.model.moveImageLayer
-import com.frameflow.studio.core.model.removeClip
+import com.frameflow.studio.core.model.removeItem
+import com.frameflow.studio.core.model.mainClipAt
 import com.frameflow.studio.core.model.removeImageLayer
 import com.frameflow.studio.core.model.renamed
 import com.frameflow.studio.core.model.setCanvasAspect
@@ -64,7 +68,8 @@ import com.frameflow.studio.core.model.setClipTransform
 import com.frameflow.studio.core.model.setClipVolume
 import com.frameflow.studio.core.model.setPhotoGrade
 import com.frameflow.studio.core.model.setPhotoTransform
-import com.frameflow.studio.core.model.splitClip
+import com.frameflow.studio.core.model.setTrackOff
+import com.frameflow.studio.core.model.splitItem
 import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.updateImageLayer
 import com.frameflow.studio.core.model.withEditorState
@@ -162,7 +167,14 @@ data class EditorUiState(
     val frameRate: Int = 30,
     val saveState: SaveState = SaveState.Saved,
     val clips: List<ClipUi> = emptyList(),
+    /** Every lane in screen order, top to bottom, the main track's included; its items are [clips]. */
+    val lanes: List<LaneUi> = emptyList(),
+    /** The selected item on any lane: a main clip, a lane clip, a title or a caption cue. */
     val selectedClipId: String? = null,
+    /** The selected item with what it is; null when nothing is selected. */
+    val selection: Selection? = null,
+    /** The waveforms of the sound on sound lanes, by asset id, as each is read. */
+    val waveforms: Map<String, Waveform> = emptyMap(),
     val offlineAssetIds: Set<String> = emptySet(),
     val preview: PreviewState = PreviewState(),
     /** The project had to be recovered from a backup or an earlier version when it was opened. */
@@ -174,7 +186,7 @@ data class EditorUiState(
     val history: List<SnapshotInfo>? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-    /** Split can cut the selected clip, or else the clip under the playhead, at the playhead. */
+    /** Split can cut the selected item, or else the main clip playing alone at the playhead, at the playhead. */
     val canSplit: Boolean = false,
     /** The open panel; null shows the tools. */
     val tool: EditorTool? = null,
@@ -202,6 +214,7 @@ data class EditorUiState(
             ProjectType.PHOTO -> photo != null
         }
 
+    /** The selected main clip, whose tools the tool row offers; null when another item or nothing is selected. */
     val selectedClip: ClipUi? get() = clips.firstOrNull { it.id == selectedClipId }
 }
 
@@ -256,6 +269,7 @@ class EditorViewModel @AssistedInject constructor(
     private val covers: PhotoCoverRenderer,
     private val looks: LookLibrary,
     pictures: LookPictureSource,
+    private val waveforms: WaveformSource,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -306,6 +320,12 @@ class EditorViewModel @AssistedInject constructor(
      */
     private var seen: ProjectDocument? = null
     private var panel: OpenPanel? = null
+
+    /** The lanes last drawn, kept while the timeline, the media and what is known of it stay the same. */
+    private var lanes: Lanes? = null
+
+    /** The file each waveform was read from, by asset id: a relinked file is read again. */
+    private val waveformUris = HashMap<String, String>()
     private var scrubbing = false
     private var recordOpened: Job? = null
     private var stopped = false
@@ -364,10 +384,10 @@ class EditorViewModel @AssistedInject constructor(
         return true
     }
 
-    /** Selects a clip, or clears the selection with null. The playhead stays where it is. */
+    /** Selects an item on any lane, or clears the selection with null. The playhead stays where it is. */
     fun selectClip(clipId: String?) {
         val session = session ?: return
-        if (clipId != null && session.document.value.timeline.clips.none { it.id == clipId }) return
+        if (clipId != null && session.document.value.timeline.trackOf(clipId) == null) return
         session.updateEditorState { it.copy(selectedClipId = clipId) }
     }
 
@@ -392,13 +412,16 @@ class EditorViewModel @AssistedInject constructor(
         _uiState.update { it.copy(tool = opened?.tool) }
     }
 
-    /** Cuts the selected clip, or else the clip under the playhead, at the playhead; the right part is selected. */
+    /**
+     * Cuts the selected item, or else the main clip playing alone at the playhead, at the playhead;
+     * the right part is selected.
+     */
     fun split() {
         val document = session?.document?.value ?: return
-        val clipId = splitTarget(document, offlineIds(document, readable.value)) ?: return
+        val itemId = splitTarget(document, offlineIds(document, readable.value)) ?: return
         val newId = ids.newId()
         applyEdit { current ->
-            current.splitClip(clipId, current.editorState.playheadUs, newId, clock.nowMillis()).selecting(newId)
+            current.splitItem(itemId, current.editorState.playheadUs, newId, clock.nowMillis()).selecting(newId)
         }
     }
 
@@ -407,11 +430,11 @@ class EditorViewModel @AssistedInject constructor(
         applyEdit { it.trimClip(clipId, edge, deltaUs, clock.nowMillis()) }
     }
 
-    /** Puts a copy right after the clip and selects it. */
+    /** Puts a copy right after the item (on a lane: on another lane when it does not fit there) and selects it. */
     fun duplicate(clipId: String) {
         if (isOffline(clipId)) return
         val newId = ids.newId()
-        applyEdit { it.duplicateClip(clipId, newId, clock.nowMillis()).selecting(newId) }
+        applyEdit { it.duplicateItem(clipId, newId, ids::newId, clock.nowMillis()).selecting(newId) }
     }
 
     fun move(clipId: String, toIndex: Int) {
@@ -456,8 +479,14 @@ class EditorViewModel @AssistedInject constructor(
         applyEdit { it.setCanvasAspect(ratio, clock.nowMillis()) }
     }
 
+    /** Removes an item from any lane; a lane left empty goes with it. */
     fun removeClip(clipId: String) {
-        if (applyEdit { it.removeClip(clipId, clock.nowMillis()) }) _effects.trySend(EditorEffect.ClipRemoved(clipId))
+        if (applyEdit { it.removeItem(clipId, clock.nowMillis()) }) _effects.trySend(EditorEffect.ClipRemoved(clipId))
+    }
+
+    /** Mutes the main or a sound lane, or hides any other, as one undo step. */
+    fun setTrackOff(trackId: String, off: Boolean) {
+        applyEdit { it.setTrackOff(trackId, off, clock.nowMillis()) }
     }
 
     /** Turns, flips or crops a photo project's photo. */
@@ -704,6 +733,11 @@ class EditorViewModel @AssistedInject constructor(
             val asset = document.asset(clip.assetId) ?: return@mapNotNull null
             ClipUi(clip = clip, asset = asset, offline = asset.id in offline)
         }
+        // Lanes are worked out again only when what they show changes, not on each playhead tick.
+        val drawn = lanes?.takeIf { it.areOf(document, readable) } ?: Lanes.of(document, offline, readable).also {
+            lanes = it
+            loadWaveforms(document, readable)
+        }
         val photo = if (document.type == ProjectType.PHOTO) {
             document.basePhoto?.let { it.toPhotoUi(offline = it.id in offline) }
         } else {
@@ -719,7 +753,9 @@ class EditorViewModel @AssistedInject constructor(
                 frameRate = document.canvas.frameRate,
                 // Keep the same instances when nothing changed, so the strip is not redrawn on every playhead tick.
                 clips = if (clips == state.clips) state.clips else clips,
+                lanes = drawn.lanes,
                 selectedClipId = document.editorState.selectedClipId,
+                selection = drawn.selectionOf(document.editorState.selectedClipId, clips),
                 offlineAssetIds = if (offline == state.offlineAssetIds) state.offlineAssetIds else offline,
                 photo = photo,
                 photoEditor = photoEditor,
@@ -731,6 +767,36 @@ class EditorViewModel @AssistedInject constructor(
                 durationUs = document.durationUs,
                 timelineDpPerSecond = document.editorState.timelineDpPerSecond,
             )
+        }
+    }
+
+    /**
+     * Reads the waveform of each sound on a sound lane that can be opened, once per file; those no
+     * longer on a lane, or no longer readable, are let go.
+     */
+    private fun loadWaveforms(document: ProjectDocument, readable: Map<String, Boolean>) {
+        val wanted = HashMap<String, MediaAsset>()
+        for (track in document.timeline.tracks) {
+            if (track.kind != TrackKind.AUDIO) continue
+            for (clip in track.clips) {
+                val asset = document.asset(clip.assetId) ?: continue
+                if (readable[asset.uri] == true) wanted[asset.id] = asset
+            }
+        }
+        val gone = waveformUris.keys.filter { id -> wanted[id]?.uri != waveformUris[id] }
+        if (gone.isNotEmpty()) {
+            waveformUris.keys.removeAll(gone.toSet())
+            _uiState.update { it.copy(waveforms = it.waveforms - gone.toSet()) }
+        }
+        for ((id, asset) in wanted) {
+            if (waveformUris[id] == asset.uri) continue
+            waveformUris[id] = asset.uri
+            viewModelScope.launch {
+                val waveform = waveforms.waveform(asset, route.projectId) ?: return@launch
+                // The file was relinked or left the lanes meanwhile.
+                if (waveformUris[id] != asset.uri) return@launch
+                _uiState.update { it.copy(waveforms = it.waveforms + (id to waveform)) }
+            }
         }
     }
 
@@ -944,7 +1010,8 @@ class EditorViewModel @AssistedInject constructor(
             }
             if (tool == EditorTool.RATIO) return true
             if (clipId == null || document.editorState.selectedClipId != clipId) return false
-            val clip = document.timeline.clips.firstOrNull { it.id == clipId } ?: return false
+            // A clip on any lane; titles and captions have no panels here yet.
+            val clip = document.timeline.trackOf(clipId)?.clips?.firstOrNull { it.id == clipId } ?: return false
             val asset = document.asset(clip.assetId) ?: return false
             if (asset.id in offline) return false
             return when (tool) {
@@ -983,26 +1050,32 @@ private val ProjectDocument.content: Content get() = Content(timeline, assets, c
  */
 private fun ProjectDocument.withContentOf(target: ProjectDocument): ProjectDocument {
     val restored = copy(timeline = target.timeline, assets = target.assets, canvas = target.canvas, photo = target.photo)
-    val selection = target.editorState.selectedClipId?.takeIf { id -> target.timeline.clips.any { it.id == id } }
+    val selection = target.editorState.selectedClipId?.takeIf { id -> target.timeline.trackOf(id) != null }
     return restored.withEditorState(
         editorState.copy(selectedClipId = selection, playheadUs = editorState.playheadUs.coerceIn(0, restored.durationUs)),
     )
 }
 
-/** This document with [clipId] selected, or this same document when nothing was edited. */
-private fun ProjectDocument.selecting(clipId: String): ProjectDocument =
-    if (timeline.clips.none { it.id == clipId }) this else withEditorState(editorState.copy(selectedClipId = clipId))
+/** This document with item [itemId] selected, or this same document when nothing was edited. */
+private fun ProjectDocument.selecting(itemId: String): ProjectDocument =
+    if (timeline.trackOf(itemId) == null) this else withEditorState(editorState.copy(selectedClipId = itemId))
 
 private fun offlineIds(document: ProjectDocument, readable: Map<String, Boolean>): Set<String> =
     document.assets.filter { readable[it.uri] == false }.mapTo(mutableSetOf()) { it.id }
 
-/** The clip Split cuts: the selected one, else the one under the playhead, if it is online and can be cut there. */
+/**
+ * The item Split cuts: the selected one, else the main clip playing alone at the playhead (not two
+ * clips in a transition), if its media is online and it can be cut there.
+ */
 private fun splitTarget(document: ProjectDocument, offline: Set<String>): String? {
     val playheadUs = document.editorState.playheadUs
-    val clip = document.editorState.selectedClipId?.let { id -> document.timeline.clips.firstOrNull { it.id == id } }
-        ?: document.timeline.mainTrack?.clips?.firstOrNull { playheadUs >= it.startUs && playheadUs < it.endUs }
+    val timeline = document.timeline
+    val itemId = document.editorState.selectedClipId?.takeIf { timeline.trackOf(it) != null }
+        ?: timeline.mainClipAt(playheadUs)?.id
         ?: return null
-    return clip.id.takeIf { clip.assetId !in offline && document.canSplit(clip.id, playheadUs) }
+    val clip = timeline.clips.firstOrNull { it.id == itemId }
+    if (clip != null && clip.assetId in offline) return null
+    return itemId.takeIf { document.canSplitItem(it, playheadUs) }
 }
 
 /** The photo editor for [document], a photo project; the photo is drawn only while it can be opened. */

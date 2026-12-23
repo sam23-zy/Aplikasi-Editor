@@ -381,4 +381,32 @@
         <item quantity="one">%1$d couldn\'t be read.</item>
         <item quantity="other">%1$d couldn\'t be read.</item>
     </plurals>
+
+    <!-- Transitions -->
+    <string name="editor_tool_transition">Transition</string>
+    <string name="editor_transition_marker">Transition: %1$s</string>
+    <string name="editor_transition_none">None</string>
+    <string name="editor_transition_dissolve">Dissolve</string>
+    <string name="editor_transition_dip_black">Dip to black</string>
+    <string name="editor_transition_dip_white">Dip to white</string>
+    <string name="editor_transition_slide_left">Slide left</string>
+    <string name="editor_transition_slide_right">Slide right</string>
+    <string name="editor_transition_slide_up">Slide up</string>
+    <string name="editor_transition_slide_down">Slide down</string>
+    <string name="editor_transition_push_left">Push left</string>
+    <string name="editor_transition_push_right">Push right</string>
+    <string name="editor_transition_push_up">Push up</string>
+    <string name="editor_transition_push_down">Push down</string>
+    <string name="editor_transition_zoom_in">Zoom in</string>
+    <string name="editor_transition_zoom_out">Zoom out</string>
+    <string name="editor_transition_spin">Spin</string>
+    <string name="editor_transition_wipe_left">Wipe left</string>
+    <string name="editor_transition_wipe_right">Wipe right</string>
+    <string name="editor_transition_wipe_up">Wipe up</string>
+    <string name="editor_transition_wipe_down">Wipe down</string>
+    <string name="editor_transition_circle">Circle</string>
+    <string name="editor_transition_blur">Blur</string>
+    <string name="editor_transition_glitch">Glitch</string>
+    <string name="editor_transition_limit">Up to %1$s</string>
+    <string name="editor_transition_apply_all">Apply to all</string>
 </resources>

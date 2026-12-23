@@ -375,4 +375,32 @@
         <item quantity="one">%1$d tidak dapat dibaca.</item>
         <item quantity="other">%1$d tidak dapat dibaca.</item>
     </plurals>
+
+    <!-- Transitions -->
+    <string name="editor_tool_transition">Peralihan</string>
+    <string name="editor_transition_marker">Peralihan: %1$s</string>
+    <string name="editor_transition_none">Tiada</string>
+    <string name="editor_transition_dissolve">Larut</string>
+    <string name="editor_transition_dip_black">Pudar ke hitam</string>
+    <string name="editor_transition_dip_white">Pudar ke putih</string>
+    <string name="editor_transition_slide_left">Luncur ke kiri</string>
+    <string name="editor_transition_slide_right">Luncur ke kanan</string>
+    <string name="editor_transition_slide_up">Luncur ke atas</string>
+    <string name="editor_transition_slide_down">Luncur ke bawah</string>
+    <string name="editor_transition_push_left">Tolak ke kiri</string>
+    <string name="editor_transition_push_right">Tolak ke kanan</string>
+    <string name="editor_transition_push_up">Tolak ke atas</string>
+    <string name="editor_transition_push_down">Tolak ke bawah</string>
+    <string name="editor_transition_zoom_in">Zum masuk</string>
+    <string name="editor_transition_zoom_out">Zum keluar</string>
+    <string name="editor_transition_spin">Putar</string>
+    <string name="editor_transition_wipe_left">Sapu ke kiri</string>
+    <string name="editor_transition_wipe_right">Sapu ke kanan</string>
+    <string name="editor_transition_wipe_up">Sapu ke atas</string>
+    <string name="editor_transition_wipe_down">Sapu ke bawah</string>
+    <string name="editor_transition_circle">Bulatan</string>
+    <string name="editor_transition_blur">Kabur</string>
+    <string name="editor_transition_glitch">Glitch</string>
+    <string name="editor_transition_limit">Hingga %1$s</string>
+    <string name="editor_transition_apply_all">Guna pada semua</string>
 </resources>

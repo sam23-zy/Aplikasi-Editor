@@ -338,6 +338,7 @@ internal fun SliderRow(
     label: String,
     valueText: String,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    enabled: Boolean = true,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.md)) {
         FfSlider(
@@ -348,12 +349,13 @@ internal fun SliderRow(
             valueText = valueText,
             valueRange = valueRange,
             onValueChangeFinished = onValueChangeFinished,
+            enabled = enabled,
         )
         Text(
             text = valueText,
             modifier = Modifier.widthIn(min = 56.dp),
             style = FrameflowTheme.typography.numeric,
-            color = FrameflowTheme.colors.textPrimary,
+            color = if (enabled) FrameflowTheme.colors.textPrimary else FrameflowTheme.colors.textTertiary,
             textAlign = TextAlign.End,
             maxLines = 1,
         )

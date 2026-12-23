@@ -10,6 +10,7 @@ import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TimeFormat
+import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.feature.editor.text.TextTab
 
@@ -94,4 +95,10 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun importSrt() { calls += "importSrt" }
     override fun exportSrt() { calls += "exportSrt" }
     override fun answerCaptionImport(replace: Boolean?) { calls += "answerCaptionImport:$replace" }
+    override fun openTransition(clipId: String) { calls += "openTransition:$clipId" }
+    override fun setTransition(clipId: String, transition: Transition?) { calls += "transition:$clipId:${transition.described()}" }
+    override fun applyTransitionToAll(transition: Transition?) { calls += "transitionAll:${transition.described()}" }
+    override fun previewTransition(clipId: String) { calls += "previewTransition:$clipId" }
+
+    private fun Transition?.described(): String = this?.let { "${it.kind}:${it.durationUs}" } ?: "null"
 }

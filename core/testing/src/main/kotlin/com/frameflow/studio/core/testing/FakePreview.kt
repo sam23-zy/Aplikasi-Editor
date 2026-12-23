@@ -32,12 +32,15 @@ class FakePreviewPlayer : PreviewPlayer {
     var muted = false
         private set
 
+    /** Whether a composition handed over is ready at once; when false, [state] stays not ready until a test makes it so. */
+    var readyOnLoad = true
+
     private val hasComposition: Boolean get() = compositions.lastOrNull() != null
 
     override fun setComposition(composition: Composition?, startUs: Long) {
         compositions += composition
         startPositions += startUs
-        state.value = if (composition == null) PreviewState() else PreviewState(positionUs = startUs, ready = true)
+        state.value = if (composition == null) PreviewState() else PreviewState(positionUs = startUs, ready = readyOnLoad)
     }
 
     override fun setMuted(muted: Boolean) {

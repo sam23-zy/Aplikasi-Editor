@@ -78,6 +78,7 @@ import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.addAudio
 import com.frameflow.studio.core.model.addCaption
@@ -113,8 +114,11 @@ import com.frameflow.studio.core.model.setClipVolume
 import com.frameflow.studio.core.model.setPhotoGrade
 import com.frameflow.studio.core.model.setPhotoTransform
 import com.frameflow.studio.core.model.setTrackOff
+import com.frameflow.studio.core.model.setTransition
+import com.frameflow.studio.core.model.setTransitionForAll
 import com.frameflow.studio.core.model.shiftCaptions
 import com.frameflow.studio.core.model.splitItem
+import com.frameflow.studio.core.model.transitionLimitUs
 import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.trimItem
 import com.frameflow.studio.core.model.updateImageLayer
@@ -139,6 +143,7 @@ import com.frameflow.studio.feature.editor.text.TextTab
 import com.frameflow.studio.feature.editor.text.editingTimeUs
 import com.frameflow.studio.feature.editor.text.newTitleSpan
 import com.frameflow.studio.feature.editor.text.titleOf
+import com.frameflow.studio.feature.editor.transitions.TransitionPanelUi
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -275,6 +280,8 @@ data class EditorUiState(
     val captions: CaptionsUi? = null,
     /** An SRT file read while the project has captions, waiting for Replace or Add. */
     val captionImport: CaptionImportUi? = null,
+    /** The Transition panel's boundary while it is open. */
+    val transitionPanel: TransitionPanelUi? = null,
 ) {
     /** A video project with nothing on its timeline. */
     val isEmpty: Boolean get() = status == EditorStatus.READY && type == ProjectType.VIDEO && clips.isEmpty()
@@ -484,6 +491,15 @@ class EditorViewModel @AssistedInject constructor(
     /** What the composition the preview has was built from. */
     private var handed: Playable? = null
 
+    /** What the preview shows, once its composition is ready to play. */
+    private val loaded = MutableStateFlow<Loading?>(null)
+
+    /** A transition being played through its boundary, to pause at the end of it. */
+    private var transitionPreview: Job? = null
+
+    /** The Transition panel last worked out, with the timeline it was worked out from. */
+    private var shownTransition: Pair<Timeline, TransitionPanelUi>? = null
+
     /** An SRT file waiting for Replace or Add while [EditorUiState.captionImport] asks. */
     private var pendingCaptions: SrtFile? = null
 
@@ -502,6 +518,7 @@ class EditorViewModel @AssistedInject constructor(
 
     fun togglePlay() {
         if (take != null) return
+        stopTransitionPreview()
         val player = _previewPlayer.value ?: return
         if (player.state.value.isPlaying) {
             player.pause()
@@ -513,6 +530,12 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Moves the playhead to [positionUs] on the timeline and shows that point in the preview. */
     fun seekTo(positionUs: Long) {
+        stopTransitionPreview()
+        moveTo(positionUs)
+    }
+
+    /** [seekTo], leaving a transition being played to go on. */
+    private fun moveTo(positionUs: Long) {
         if (take != null) return
         val session = session ?: return
         val document = session.document.value
@@ -566,7 +589,8 @@ class EditorViewModel @AssistedInject constructor(
      * project: for the photo); null closes it. A recording keeps its panel open until it ends.
      */
     fun openTool(tool: EditorTool?) {
-        if (take != null) return
+        // A transition is opened at its boundary (openTransition), not for the selection.
+        if (take != null || tool == EditorTool.TRANSITION) return
         val document = session?.document?.value ?: return
         val forProject = document.type == ProjectType.PHOTO || tool?.isForProject == true
         val clipId = if (forProject) null else document.editorState.selectedClipId
@@ -588,7 +612,69 @@ class EditorViewModel @AssistedInject constructor(
         if (opened?.tool == EditorTool.TEXT && previous?.clipId != opened.clipId) startText(document, opened.clipId)
         if (opened?.tool == EditorTool.CAPTIONS && previous?.tool != EditorTool.CAPTIONS) startCaptions(document)
         val now = session?.document?.value ?: document
-        _uiState.update { it.copy(tool = opened?.tool, textPanel = textPanelOf(now, opened), captions = captionsOf(now, opened)) }
+        _uiState.update {
+            it.copy(tool = opened?.tool, textPanel = textPanelOf(now, opened), captions = captionsOf(now, opened), transitionPanel = null)
+        }
+    }
+
+    /**
+     * Opens the Transition panel for the boundary before main clip [clipId], when a transition fits
+     * there. The boundary is not saved as the selection: whatever was selected is let go, and
+     * selecting anything closes the panel.
+     */
+    fun openTransition(clipId: String) {
+        if (take != null) return
+        val session = session ?: return
+        val document = session.document.value
+        if (document.type != ProjectType.VIDEO || document.transitionLimitUs(clipId) < Transition.MIN_US) return
+        openTool(null)
+        val opened = OpenPanel(EditorTool.TRANSITION, clipId)
+        panel = opened
+        session.updateEditorState { it.copy(selectedClipId = null) }
+        val now = session.document.value
+        _uiState.update { it.copy(tool = EditorTool.TRANSITION, transitionPanel = transitionPanelOf(now, opened)) }
+    }
+
+    /** The transition into main clip [clipId], cut to what its boundary holds; null makes it a cut. One undo step. */
+    fun setTransition(clipId: String, transition: Transition?) {
+        applyEdit { it.setTransition(clipId, transition, clock.nowMillis()) }
+    }
+
+    /** [transition] at every boundary between main clips, each cut to what it holds, as one undo step; null makes them all cuts. */
+    fun applyTransitionToAll(transition: Transition?) {
+        applyEdit { it.setTransitionForAll(transition, clock.nowMillis()) }
+    }
+
+    /**
+     * Plays the boundary before main clip [clipId], from [TRANSITION_LEAD_US] before its overlap
+     * to as long after it, then pauses. It starts once the preview has the project as it is now, so a
+     * transition just chosen is the one seen; playing, pausing or moving the playhead meanwhile ends it.
+     */
+    fun previewTransition(clipId: String) {
+        if (take != null) return
+        val session = session ?: return
+        val player = _previewPlayer.value ?: return
+        val document = session.document.value
+        val clip = document.timeline.mainTrack?.clips?.firstOrNull { it.id == clipId } ?: return
+        val wanted = renderInputs(document, readable.value, live.state.value)?.loading() ?: return
+        val fromUs = (clip.startUs - TRANSITION_LEAD_US).coerceAtLeast(0)
+        val toUs = (clip.startUs + (clip.transitionIn?.durationUs ?: 0L) + TRANSITION_LEAD_US).coerceAtMost(document.durationUs)
+        stopTransitionPreview()
+        transitionPreview = viewModelScope.launch {
+            loaded.first { it == wanted }
+            if (take != null) return@launch
+            stopSoundPreview()
+            moveTo(fromUs)
+            player.play()
+            player.state.first { it.isPlaying }
+            player.state.first { !it.isPlaying || it.positionUs >= toUs }
+            if (take == null && player.state.value.isPlaying) player.pause()
+        }
+    }
+
+    private fun stopTransitionPreview() {
+        transitionPreview?.cancel()
+        transitionPreview = null
     }
 
     /**
@@ -979,6 +1065,7 @@ class EditorViewModel @AssistedInject constructor(
             return
         }
         stopSoundPreview()
+        stopTransitionPreview()
         val file = locator.newProjectFile(route.projectId, RECORDING_PREFIX, RECORDING_EXTENSION, ids.newId())
         val recording = try {
             recorder.start(file, reduceNoise)
@@ -1382,6 +1469,7 @@ class EditorViewModel @AssistedInject constructor(
                 tool = openPanel?.tool,
                 textPanel = textPanelOf(document, openPanel),
                 captions = captionsOf(document, openPanel),
+                transitionPanel = transitionPanelOf(document, openPanel),
                 playheadUs = document.editorState.playheadUs,
                 durationUs = document.durationUs,
                 timelineDpPerSecond = document.editorState.timelineDpPerSecond,
@@ -1622,6 +1710,24 @@ class EditorViewModel @AssistedInject constructor(
         return TextPanelUi(tab = textTab, text = title, fonts = userFonts, missingFont = !isKnownFont(title.style.fontId, userFonts), faces = faces)
     }
 
+    /** The Transition panel's boundary, while it is open. */
+    private fun transitionPanelOf(document: ProjectDocument, open: OpenPanel?): TransitionPanelUi? {
+        if (open?.tool != EditorTool.TRANSITION) return null
+        val clipId = open.clipId ?: return null
+        // Worked out again when the clips change, not on each playhead tick.
+        shownTransition?.let { (timeline, shown) -> if (timeline === document.timeline && shown.clipId == clipId) return shown }
+        val clip = document.timeline.mainTrack?.clips?.firstOrNull { it.id == clipId } ?: return null
+        val all = document.setTransitionForAll(clip.transitionIn, document.updatedAtMillis)
+        val shown = TransitionPanelUi(
+            clipId = clipId,
+            current = clip.transitionIn,
+            limitUs = document.transitionLimitUs(clipId),
+            canApplyToAll = all.timeline != document.timeline,
+        )
+        shownTransition = document.timeline to shown
+        return shown
+    }
+
     /** The Captions panel's cues, selection and look, while it is open. */
     private fun captionsOf(document: ProjectDocument, open: OpenPanel?): CaptionsUi? {
         if (open?.tool != EditorTool.CAPTIONS) return null
@@ -1858,12 +1964,14 @@ class EditorViewModel @AssistedInject constructor(
             if (composition == null) {
                 // Nothing plays: the stage has nothing to draw titles over either.
                 live.previewHas(loading.excluded)
+                loaded.value = loading
                 return
             }
         }
         // Titles let go are drawn by the stage until the preview can draw them itself.
         player.state.first { it.ready }
         live.previewHas(loading.excluded)
+        loaded.value = loading
     }
 
     /** What the preview is worked out from; null until every asset's availability is known. */
@@ -1920,6 +2028,10 @@ class EditorViewModel @AssistedInject constructor(
                 }
             }
             if (tool.isForProject) return true
+            // A boundary, not the selection: it closes when anything is selected or no transition fits it any more.
+            if (tool == EditorTool.TRANSITION) {
+                return clipId != null && document.editorState.selectedClipId == null && document.transitionLimitUs(clipId) >= Transition.MIN_US
+            }
             if (clipId == null || document.editorState.selectedClipId != clipId) return false
             // Text is for titles; Captions is for the whole caption track (isForProject).
             if (tool == EditorTool.TEXT) return document.titleOf(clipId) != null
@@ -1934,7 +2046,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
-                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT -> false
+                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS -> true
             }
         }
@@ -1946,6 +2058,9 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The player reports its position in whole milliseconds. */
         const val PLAYER_STEP_US = 1_000L
+
+        /** How much of each clip a transition is played with, before and after it. */
+        const val TRANSITION_LEAD_US = 500_000L
 
         const val CUBE_SUFFIX = ".cube"
 

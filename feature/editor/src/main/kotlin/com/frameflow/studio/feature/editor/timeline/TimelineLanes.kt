@@ -1,6 +1,7 @@
 package com.frameflow.studio.feature.editor.timeline
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -53,6 +57,7 @@ import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.trimmedBy
 import com.frameflow.studio.core.ui.MediaThumbnail
@@ -62,6 +67,7 @@ import com.frameflow.studio.feature.editor.LaneUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.isSound
 import com.frameflow.studio.feature.editor.speedLabel
+import com.frameflow.studio.feature.editor.transitions.transitionName
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -71,6 +77,9 @@ private const val OFF_ALPHA = 0.5f
 
 /** How what lies past the project's end is drawn: it is neither played nor exported. */
 private const val PAST_END_ALPHA = 0.4f
+
+/** How much of the frames under a transition marker its disc hides. */
+private const val MARKER_DISC_ALPHA = 0.85f
 
 /**
  * Every lane, scrolled up by the frame's scroll, then a veil over what lies past the project's
@@ -82,6 +91,7 @@ internal fun Lanes(
     interaction: TimelineInteraction,
     onSelect: (String?) -> Unit,
     onSetTrackOff: (String, Boolean) -> Unit,
+    onOpenTransition: (String) -> Unit,
     onScrollTo: (Float) -> Unit,
     modifier: Modifier,
 ) {
@@ -102,7 +112,7 @@ internal fun Lanes(
                     val rect = PxRect(0f, layout.topsPx[index] - frame.scrollPx, frame.metrics.widthPx, layout.heightsPx[index])
                     val laneModifier = Modifier.layoutId(rect).testTag("lane_${lane.trackId}")
                     if (lane.kind == TrackKind.MAIN) {
-                        MainLane(lane, frame, interaction, onSelect, laneModifier)
+                        MainLane(lane, frame, interaction, onSelect, onOpenTransition, laneModifier)
                     } else {
                         ItemLane(lane, frame, interaction, heightPx = rect.height, onSelect, laneModifier)
                     }
@@ -181,22 +191,34 @@ internal val PlaceAtRects = MeasurePolicy { measurables: List<Measurable>, const
     }
 }
 
-/** The main lane: the clips' frames, the selected clip's trim handles and, while one is lifted, where it would land. */
+/**
+ * The main lane: the clips' frames, the selected clip's trim handles, the markers of the
+ * boundaries that can hold a transition and, while a clip is lifted, where it would land.
+ */
 @Composable
 private fun MainLane(
     lane: LaneUi,
     frame: TimelineFrame,
     interaction: TimelineInteraction,
     onSelect: (String?) -> Unit,
+    onOpenTransition: (String) -> Unit,
     modifier: Modifier,
 ) {
     val metrics = frame.metrics
     val trim = interaction.trim
     val lift = interaction.lift
     val shown = remember(frame.clips, trim) { shownClips(frame.clips, trim) }
-    val spans = remember(shown) { mainClipSpans(shown.map { it.clip.copy(startUs = it.startUs) }) }
+    val shownClips = remember(shown) { shown.map { it.clip.copy(startUs = it.startUs) } }
+    val spans = remember(shownClips) { mainClipSpans(shownClips) }
     val windowStart = -metrics.marginPx
     val windowEnd = metrics.widthPx + metrics.marginPx
+    // A lifted clip leaves its boundaries; they come back where it is dropped.
+    val markers = if (lift != null) {
+        emptyList()
+    } else {
+        boundaryMarkers(shownClips, spans, frame.selectedClipId, frame::xOf, metrics.markerPx, metrics.markerReachPx)
+            .filter { it.x + metrics.markerPx >= windowStart && it.x - metrics.markerPx <= windowEnd }
+    }
     val placed = shown.mapIndexedNotNull { index, clip ->
         val offsetPx = if (lift?.clipId == clip.ui.id) lift.offsetPx else 0f
         val left = frame.xOf(spans[index].first) + offsetPx
@@ -239,6 +261,19 @@ private fun MainLane(
                     TrimHandle(TrimEdge.END, id, Modifier.layoutId(PxRect(withHandles.right, 0f, width, height)))
                 }
             }
+            for (marker in markers) {
+                key("boundary", marker.clipId) {
+                    val size = metrics.markerPx
+                    TransitionMarker(
+                        transition = marker.transition,
+                        open = marker.clipId == frame.openTransitionId,
+                        onOpen = { onOpenTransition(marker.clipId) },
+                        modifier = Modifier
+                            .layoutId(PxRect(marker.x - size / 2, (height - size) / 2, size, size))
+                            .testTag("boundary_${marker.clipId}"),
+                    )
+                }
+            }
             if (lift != null) {
                 dropMarkerX(frame, lift)?.let { x ->
                     val width = with(LocalDensity.current) { 3.dp.toPx() }
@@ -252,6 +287,45 @@ private fun MainLane(
             }
         },
     )
+}
+
+/**
+ * The marker of a boundary between main clips: ◇ for a cut, ◆ for a transition, in the accent
+ * while its transition is open. Taps reach it through the timeline's gestures; TalkBack clicks it.
+ */
+@Composable
+private fun TransitionMarker(transition: Transition?, open: Boolean, onOpen: () -> Unit, modifier: Modifier) {
+    val colors = FrameflowTheme.colors
+    val description = stringResource(R.string.editor_transition_marker, stringResource(transitionName(transition?.kind)))
+    val tint = if (open) colors.accent else colors.textPrimary
+    Canvas(
+        modifier.semantics {
+            contentDescription = description
+            role = Role.Button
+            selected = open
+            onClick {
+                onOpen()
+                true
+            }
+        },
+    ) {
+        // A disc in the canvas colour keeps the diamond clear of the frames under it.
+        drawCircle(colors.canvas.copy(alpha = MARKER_DISC_ALPHA))
+        if (open) drawCircle(tint, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+        val half = size.minDimension * 0.26f
+        val diamond = Path().apply {
+            moveTo(center.x, center.y - half)
+            lineTo(center.x + half, center.y)
+            lineTo(center.x, center.y + half)
+            lineTo(center.x - half, center.y)
+            close()
+        }
+        if (transition != null) {
+            drawPath(diamond, tint)
+        } else {
+            drawPath(diamond, tint, style = Stroke(1.5.dp.toPx(), join = StrokeJoin.Round))
+        }
+    }
 }
 
 /** Where a lifted clip would land now: between the other clips, which keep their places until the drop. */

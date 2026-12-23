@@ -2,11 +2,14 @@ package com.frameflow.studio.feature.editor.timeline
 
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MIN_CLIP_US
+import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.feature.editor.LaneItemUi
 import com.frameflow.studio.feature.editor.LaneUi
 import kotlin.math.abs
+import kotlin.math.min
 
 /*
  * Pure layout maths for the timeline's lanes. Heights are in dp; times are microseconds.
@@ -51,6 +54,39 @@ internal fun mainClipSpans(clips: List<Clip>): List<LongRange> {
         val endUs = if (index + 1 < clips.size) boundaryUs(index + 1) else clips[index].endUs
         startUs until endUs.coerceAtLeast(startUs)
     }
+}
+
+/** A boundary between main clips that shows a transition marker: [clipId] is the clip after it, drawn from [x]. */
+internal class BoundaryMarker(val clipId: String, val transition: Transition?, val x: Float, val reachPx: Float)
+
+/**
+ * The boundaries between main [clips], drawn over [spans] at [xOf], that show a transition
+ * marker: those that hold [Transition.MIN_US] or more, are not an edge of the selected clip (its
+ * trim handles are there), and whose two clips are each at least [markerPx] wide on screen. A tap
+ * within [reachPx] of one opens it, or within a third of its narrower clip when that is less, so
+ * the middle of a narrow clip still selects it.
+ */
+internal fun boundaryMarkers(
+    clips: List<Clip>,
+    spans: List<LongRange>,
+    selectedId: String?,
+    xOf: (Long) -> Float,
+    markerPx: Float,
+    reachPx: Float,
+): List<BoundaryMarker> {
+    if (clips.size < 2) return emptyList()
+    val track = Track(id = "", kind = TrackKind.MAIN, clips = clips)
+    val markers = ArrayList<BoundaryMarker>()
+    for (index in 1 until clips.size) {
+        val clip = clips[index]
+        if (clip.id == selectedId || clips[index - 1].id == selectedId) continue
+        if (track.transitionLimitUs(index) < Transition.MIN_US) continue
+        val x = xOf(spans[index].first)
+        val narrowerPx = min(x - xOf(spans[index - 1].first), xOf(spans[index].last + 1) - x)
+        if (narrowerPx < markerPx) continue
+        markers += BoundaryMarker(clip.id, clip.transitionIn, x, min(reachPx, narrowerPx / 3))
+    }
+    return markers
 }
 
 /**

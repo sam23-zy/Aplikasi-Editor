@@ -35,6 +35,27 @@ class LaneGeometryTest {
     }
 
     @Test
+    fun aMarkerNeedsRoomOnScreen() {
+        // Clips of 2 s, 0.5 s and 2 s back to back: at 48 px a second the 0.5 s clip is 24 px wide.
+        val clips = listOf(
+            Clip("a", "x", startUs = 0, sourceStartUs = 0, sourceEndUs = 2_000_000),
+            Clip("b", "x", startUs = 2_000_000, sourceStartUs = 0, sourceEndUs = 500_000),
+            Clip("c", "x", startUs = 2_500_000, sourceStartUs = 0, sourceEndUs = 2_000_000),
+        )
+        val spans = mainClipSpans(clips)
+        fun markers(pxPerSecond: Float) =
+            boundaryMarkers(clips, spans, selectedId = null, xOf = { it / 1e6f * pxPerSecond }, markerPx = 20f, reachPx = 20f)
+
+        // 24 px is room for a 20 px marker, and the middle third of the clip still selects it.
+        assertEquals(listOf("b" to 8f, "c" to 8f), markers(48f).map { it.clipId to it.reachPx })
+        assertEquals(96f, markers(48f).first().x)
+        // At 36 px a second it is 18 px wide: no room.
+        assertEquals(emptyList(), markers(36f))
+        // Zoomed in, the whole reach.
+        assertEquals(listOf(20f, 20f), markers(400f).map { it.reachPx })
+    }
+
+    @Test
     fun laneTopsStackInScreenOrder() {
         val lanes = listOf(
             lane("cc", TrackKind.CAPTIONS),

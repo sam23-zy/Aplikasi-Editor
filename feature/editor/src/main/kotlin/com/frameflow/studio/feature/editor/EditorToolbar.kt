@@ -36,6 +36,7 @@ import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
 import com.frameflow.studio.feature.editor.text.TextPanel
 import com.frameflow.studio.feature.editor.text.TextTab
+import com.frameflow.studio.feature.editor.transitions.TransitionsPanel
 
 /** A tool in the row under the timeline; its test tag is `tool_<tag>`. */
 internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label: Int) {
@@ -156,6 +157,9 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
         EditorTool.CAPTIONS -> state.captions?.let { captions ->
             return CaptionsPanel(captions = captions, playheadUs = state.playheadUs, actions = actions, modifier = modifier)
         }
+        EditorTool.TRANSITION -> state.transitionPanel?.let { panel ->
+            return TransitionsPanel(panel = panel, actions = actions, modifier = modifier)
+        }
         else -> Unit
     }
     val tool = state.tool
@@ -202,7 +206,9 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             modifier = modifier,
         )
         // Shown above; photo tools a video project never opens (OpenPanel.isValidIn).
-        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.CAPTIONS, EditorTool.LAYERS, EditorTool.INFO ->
+        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.CAPTIONS, EditorTool.TRANSITION,
+        EditorTool.LAYERS, EditorTool.INFO,
+        ->
             ToolRow(state, clip, actions, modifier)
     }
 }

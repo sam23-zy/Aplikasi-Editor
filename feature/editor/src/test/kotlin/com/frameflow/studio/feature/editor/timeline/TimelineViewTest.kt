@@ -32,6 +32,8 @@ import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.Transition
+import com.frameflow.studio.core.model.TransitionKind
 import com.frameflow.studio.core.model.TrimRange
 import com.frameflow.studio.feature.editor.ClipUi
 import com.frameflow.studio.feature.editor.LaneItemUi
@@ -53,8 +55,13 @@ class TimelineViewTest {
     private val calls = mutableListOf<String>()
     private val scrubs = mutableListOf<Long>()
 
-    private fun show(clips: List<ClipUi>, selected: String? = null, playheadUs: Long = 0, dpPerSecond: Float = 100f) =
-        showLanes(clips, listOf(mainLane()), selected, playheadUs, dpPerSecond)
+    private fun show(
+        clips: List<ClipUi>,
+        selected: String? = null,
+        playheadUs: Long = 0,
+        dpPerSecond: Float = 100f,
+        openTransition: String? = null,
+    ) = showLanes(clips, listOf(mainLane()), selected, playheadUs, dpPerSecond, openTransition = openTransition)
 
     private fun showLanes(
         clips: List<ClipUi>,
@@ -63,6 +70,7 @@ class TimelineViewTest {
         playheadUs: Long = 0,
         dpPerSecond: Float = 100f,
         maxHeight: Dp = Dp.Unspecified,
+        openTransition: String? = null,
     ) {
         compose.setContent {
             var selection by remember { mutableStateOf(selected) }
@@ -88,6 +96,8 @@ class TimelineViewTest {
                     onTrimItem = { id, edge, deltaUs -> calls += "trimItem:$id:$edge:$deltaUs" },
                     onSetTrackOff = { trackId, off -> calls += "off:$trackId:$off" },
                     onAddMedia = { calls += "add" },
+                    onOpenTransition = { calls += "transition:$it" },
+                    openTransitionId = openTransition,
                     maxHeight = maxHeight,
                 )
             }
@@ -476,6 +486,54 @@ class TimelineViewTest {
         return compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center.y - timeline.top
     }
 
+    @Test
+    fun markersOnlyWhereATransitionFits() {
+        // At 200 dp per second, with the playhead at 1.6 s, the screen shows 0.6 s to 2.6 s. Clip c
+        // is 0.15 s: no transition fits on either side of it.
+        show(
+            packed(
+                shortVideo("a", 1_000_000),
+                shortVideo("b", 500_000, Transition(TransitionKind.DISSOLVE, 200_000)),
+                shortVideo("c", 150_000),
+                shortVideo("d", 1_000_000),
+                shortVideo("e", 1_000_000),
+            ),
+            playheadUs = 1_600_000,
+            dpPerSecond = 200f,
+        )
+
+        compose.onNodeWithTag("boundary_b").assertIsDisplayed().assertContentDescriptionEquals("Transition: Dissolve")
+        compose.onNodeWithTag("boundary_e").assertIsDisplayed().assertContentDescriptionEquals("Transition: None")
+        for (id in listOf("a", "c", "d")) compose.onNodeWithTag("boundary_$id").assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingAMarkerOpensTheTransition() {
+        show(packed(video("a", 5), video("b", 3)), playheadUs = 4_000_000)
+
+        compose.onNodeWithTag("boundary_b").performClick()
+
+        assertEquals(listOf("transition:b"), calls)
+    }
+
+    @Test
+    fun theOpenTransitionsMarkerIsSelected() {
+        show(packed(video("a", 2), video("b", 2), video("c", 2)), playheadUs = 3_000_000, openTransition = "c")
+
+        compose.onNodeWithTag("boundary_c").assertIsSelected()
+        compose.onNodeWithTag("boundary_b").assertIsNotSelected()
+    }
+
+    @Test
+    fun theSelectedClipsEdgesHaveItsHandlesNotMarkers() {
+        // At 50 dp per second the boundaries are at x = 150, 250 and 350.
+        show(packed(video("a", 2), video("b", 2), video("c", 2), video("d", 2)), selected = "b", playheadUs = 3_000_000, dpPerSecond = 50f)
+
+        compose.onNodeWithTag("boundary_b").assertDoesNotExist()
+        compose.onNodeWithTag("boundary_c").assertDoesNotExist()
+        compose.onNodeWithTag("boundary_d").assertIsDisplayed()
+    }
+
     private fun mainLane() = LaneUi(trackId = "main", kind = TrackKind.MAIN, off = false, items = emptyList())
 
     private fun lane(id: String, kind: TrackKind, vararg items: LaneItemUi, off: Boolean = false) =
@@ -555,8 +613,16 @@ class TimelineViewTest {
         offline = offline,
     )
 
+    private fun shortVideo(id: String, durationUs: Long, transition: Transition? = null) = video(id, seconds = 10).let { ui ->
+        ui.copy(clip = ui.clip.copy(sourceEndUs = durationUs, transitionIn = transition))
+    }
+
+    /** Back to back, each clip overlapping the one before by its transition. */
     private fun packed(vararg clips: ClipUi): List<ClipUi> {
-        var startUs = 0L
-        return clips.map { ui -> ui.copy(clip = ui.clip.copy(startUs = startUs)).also { startUs += it.durationUs } }
+        var endUs = 0L
+        return clips.mapIndexed { index, ui ->
+            val startUs = if (index == 0) 0L else endUs - (ui.clip.transitionIn?.durationUs ?: 0L)
+            ui.copy(clip = ui.clip.copy(startUs = startUs)).also { endUs = startUs + it.durationUs }
+        }
     }
 }

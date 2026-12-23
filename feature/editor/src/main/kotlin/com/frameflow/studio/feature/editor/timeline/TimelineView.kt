@@ -92,6 +92,10 @@ private val HandleReach = 12.dp
 /** A dragged edge or item closer than this to a snap target lands on it. */
 private val SnapDistance = 10.dp
 
+/** A transition marker's size, and how far to each side of its boundary a tap opens it. */
+private val MarkerSize = 20.dp
+private val MarkerReach = 20.dp
+
 /** Items this far outside the screen are composed too, so frames are ready when they scroll in. */
 private val OffscreenMargin = 64.dp
 private val RulerLabelSpacing = 72.dp
@@ -104,8 +108,9 @@ private val AddButtonSize = 36.dp
  * above and below it the captions, titles, overlays and sound. Dragging sideways scrubs (and a
  * fling carries on), dragging up or down scrolls the lanes when they do not all fit under the
  * fixed ruler, pinching zooms, a tap selects or deselects an item, and a tap on a lane's gutter
- * mutes or hides the lane. The selected item's handles trim it with the result shown live and
- * reported on release; a long press lifts a main clip so it can be dropped between the others, or
+ * mutes or hides the lane. A marker sits on each boundary between main clips that can hold a
+ * transition, and a tap on it opens the transition there. The selected item's handles trim it
+ * with the result shown live and reported on release; a long press lifts a main clip so it can be dropped between the others, or
  * a lane item so it can be carried along its lane and onto another of its kind. Trims and moves
  * snap to the playhead, zero, the end, main clip boundaries and other items' edges within
  * [SnapDistance]. Only what is on screen is composed, so a two-hour project costs no more than a
@@ -113,7 +118,8 @@ private val AddButtonSize = 36.dp
  *
  * [lanes] come in screen order with the main lane among them (one is put in when it is missing);
  * [clips] are the main lane's. [dpPerSecond] is the saved zoom; 0 fits the whole project in the
- * width. The timeline is as tall as its lanes, but no taller than [maxHeight].
+ * width. The timeline is as tall as its lanes, but no taller than [maxHeight]. The marker before
+ * [openTransitionId], whose transition is open in its panel, shows as selected.
  */
 @Composable
 internal fun TimelineView(
@@ -134,8 +140,10 @@ internal fun TimelineView(
     onTrimItem: (String, TrimEdge, Long) -> Unit,
     onSetTrackOff: (String, Boolean) -> Unit,
     onAddMedia: () -> Unit,
+    onOpenTransition: (String) -> Unit,
     modifier: Modifier = Modifier,
     maxHeight: Dp = Dp.Unspecified,
+    openTransitionId: String? = null,
 ) {
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
@@ -144,7 +152,7 @@ internal fun TimelineView(
     // A pinch shows its zoom at once; the saved zoom takes over once it arrives.
     LaunchedEffect(dpPerSecond) { interaction.pinchPxPerSecond = null }
     val actions by rememberUpdatedState(
-        TimelineActions(onScrub, onScrubEnd, onZoom, onSelect, onTrim, onMove, onMoveItem, onTrimItem, onSetTrackOff),
+        TimelineActions(onScrub, onScrubEnd, onZoom, onSelect, onTrim, onMove, onMoveItem, onTrimItem, onSetTrackOff, onOpenTransition),
     )
     val playheadLabel = stringResource(R.string.editor_playhead)
     val shownLanes = remember(lanes) { withMainLane(lanes) }
@@ -169,6 +177,7 @@ internal fun TimelineView(
             lanes = layout,
             waveforms = waveforms,
             selectedClipId = selectedClipId,
+            openTransitionId = openTransitionId,
             playheadUs = interaction.scrubUs ?: playheadUs,
             durationUs = durationUs.coerceAtLeast(0),
             scale = timelineScale(interaction.pinchPxPerSecond, dpPerSecond, density.density, durationUs, widthPx),
@@ -208,6 +217,7 @@ internal fun TimelineView(
                 interaction = interaction,
                 onSelect = { actions.onSelect(it) },
                 onSetTrackOff = { trackId, off -> actions.onSetTrackOff(trackId, off) },
+                onOpenTransition = { actions.onOpenTransition(it) },
                 onScrollTo = { interaction.scrollPx = currentFrame.lanes.clampScroll(it) },
                 modifier = Modifier
                     .fillMaxSize()
@@ -286,6 +296,7 @@ private class TimelineActions(
     val onMoveItem: (String, Long, String?) -> Unit,
     val onTrimItem: (String, TrimEdge, Long) -> Unit,
     val onSetTrackOff: (String, Boolean) -> Unit,
+    val onOpenTransition: (String) -> Unit,
 )
 
 internal class TimelineMetrics(
@@ -299,6 +310,8 @@ internal class TimelineMetrics(
     val marginPx: Float,
     val snapPx: Float,
     val minFlingPx: Float,
+    val markerPx: Float,
+    val markerReachPx: Float,
 ) {
     val centrePx: Float get() = widthPx / 2f
 }
@@ -313,6 +326,8 @@ private fun Density.timelineMetrics(widthPx: Float) = TimelineMetrics(
     marginPx = OffscreenMargin.toPx(),
     snapPx = SnapDistance.toPx(),
     minFlingPx = MinFlingVelocity.toPx(),
+    markerPx = MarkerSize.toPx(),
+    markerReachPx = MarkerReach.toPx(),
 )
 
 /**
@@ -399,6 +414,9 @@ internal sealed interface Hit {
     class OnItemHandle(val item: LaneItemUi, val edge: TrimEdge) : Hit
 
     class OnGutter(val lane: LaneUi) : Hit
+
+    /** On the transition marker of the boundary before main clip [clipId], over the clip [under]. */
+    class OnBoundary(val clipId: String, val under: ClipUi?) : Hit
 }
 
 /** The timeline as it is drawn now: where every time and lane is on screen, and what a touch lands on. */
@@ -407,6 +425,7 @@ internal class TimelineFrame(
     val lanes: LaneLayout,
     val waveforms: Map<String, Waveform>,
     val selectedClipId: String?,
+    val openTransitionId: String?,
     val playheadUs: Long,
     val durationUs: Long,
     val scale: TimelineScale,
@@ -415,6 +434,11 @@ internal class TimelineFrame(
 ) {
     /** Where each main clip is drawn: back to back, through transitions. */
     private val mainSpans: List<LongRange> by lazy(LazyThreadSafetyMode.NONE) { mainClipSpans(clips.map { it.clip }) }
+
+    /** The boundaries a tap opens the transition of; MainLane draws their markers from the clips as shown. */
+    private val markers: List<BoundaryMarker> by lazy(LazyThreadSafetyMode.NONE) {
+        boundaryMarkers(clips.map { it.clip }, mainSpans, selectedClipId, ::xOf, metrics.markerPx, metrics.markerReachPx)
+    }
 
     /** Whether the lanes are taller than their window. */
     val canScroll: Boolean get() = lanes.maxScrollPx > 0f
@@ -445,8 +469,9 @@ internal class TimelineFrame(
             if (edge != null) return Hit.OnHandle(selected, edge)
         }
         val timeUs = timeAt(position.x)
-        val index = mainSpans.indexOfFirst { timeUs in it }
-        return if (index < 0) Hit.Empty else Hit.OnClip(clips[index])
+        val under = clips.getOrNull(mainSpans.indexOfFirst { timeUs in it })
+        markers.firstOrNull { abs(position.x - it.x) <= it.reachPx }?.let { return Hit.OnBoundary(it.clipId, under) }
+        return if (under == null) Hit.Empty else Hit.OnClip(under)
     }
 
     /**
@@ -582,6 +607,7 @@ private suspend fun PointerInputScope.timelineGestures(
         when (gesture) {
             Gesture.TAP -> when {
                 hit is Hit.OnGutter -> actions().onSetTrackOff(hit.lane.trackId, !hit.lane.off)
+                hit is Hit.OnBoundary -> actions().onOpenTransition(hit.clipId)
                 hit is Hit.OnClip -> actions().onSelect(hit.clip.id.takeUnless { it == start.selectedClipId })
                 hit is Hit.OnItem -> actions().onSelect(hit.item.id.takeUnless { it == start.selectedClipId })
                 start.selectedClipId != null -> actions().onSelect(null)
@@ -590,6 +616,15 @@ private suspend fun PointerInputScope.timelineGestures(
             Gesture.SCROLL -> scrollLanes(down, position, frame(), interaction, ::flingLanes)
             Gesture.LONG_PRESS -> when (hit) {
                 is Hit.OnClip -> liftDrag(down, hit.clip, interaction, frame, actions, haptics)
+                // A marker opens on a tap; held, the clip under it is lifted as anywhere else on it.
+                is Hit.OnBoundary -> {
+                    val under = hit.under
+                    if (under != null) {
+                        liftDrag(down, under, interaction, frame, actions, haptics)
+                    } else {
+                        scrubThenFling(down, down.position, frame(), interaction, actions, ::finishScrub, ::fling)
+                    }
+                }
                 is Hit.OnItem -> liftItem(down, hit.item, interaction, frame, actions, haptics)
                 else -> scrubThenFling(down, down.position, frame(), interaction, actions, ::finishScrub, ::fling)
             }

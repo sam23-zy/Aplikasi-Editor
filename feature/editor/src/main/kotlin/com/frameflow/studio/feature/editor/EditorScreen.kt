@@ -84,6 +84,7 @@ import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.Srt
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.maxTracks
 import com.frameflow.studio.feature.editor.captions.CaptionImportDialog
@@ -356,6 +357,18 @@ internal interface EditorActions {
 
     /** Replace (true) or Add (false) for the file being imported; null imports nothing. */
     fun answerCaptionImport(replace: Boolean?)
+
+    /** Opens the transition at the boundary before main clip [clipId], from its marker. */
+    fun openTransition(clipId: String)
+
+    /** The transition into main clip [clipId]; null makes the boundary a cut. */
+    fun setTransition(clipId: String, transition: Transition?)
+
+    /** [transition] at every boundary between main clips, as one undo step. */
+    fun applyTransitionToAll(transition: Transition?)
+
+    /** Plays the boundary before main clip [clipId] through its transition, then pauses. */
+    fun previewTransition(clipId: String)
 }
 
 private class ViewModelActions(
@@ -449,6 +462,10 @@ private class ViewModelActions(
     override fun importSrt() = onPickSrt()
     override fun exportSrt() = onSaveSrt()
     override fun answerCaptionImport(replace: Boolean?) = viewModel.answerCaptionImport(replace)
+    override fun openTransition(clipId: String) = viewModel.openTransition(clipId)
+    override fun setTransition(clipId: String, transition: Transition?) = viewModel.setTransition(clipId, transition)
+    override fun applyTransitionToAll(transition: Transition?) = viewModel.applyTransitionToAll(transition)
+    override fun previewTransition(clipId: String) = viewModel.previewTransition(clipId)
 }
 
 /** The type SRT files are saved as. */
@@ -873,8 +890,10 @@ private fun VideoStage(
                             onTrimItem = actions::trimItem,
                             onSetTrackOff = actions::setTrackOff,
                             onAddMedia = actions::addMedia,
+                            onOpenTransition = actions::openTransition,
                             // The lanes scroll rather than take more than 40% of the workspace.
                             maxHeight = stageHeight * 0.4f,
+                            openTransitionId = state.transitionPanel?.clipId,
                         )
                     }
                 }

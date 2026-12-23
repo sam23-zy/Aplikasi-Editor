@@ -35,7 +35,11 @@ class PcmDecoder(private val context: Context) {
         fun accept(samples: ShortArray, count: Int, sampleRate: Int, channels: Int)
     }
 
-    suspend fun decode(uri: Uri, sink: Sink): Result {
+    /**
+     * Decodes [uri]'s sound into [sink]. With a range, only the samples from [fromUs] until [toUs]
+     * reach it, and decoding stops at [toUs].
+     */
+    suspend fun decode(uri: Uri, fromUs: Long = 0, toUs: Long = Long.MAX_VALUE, sink: Sink): Result {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -48,12 +52,13 @@ class PcmDecoder(private val context: Context) {
                 extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")
             } ?: return Result.NO_SOUND
             extractor.selectTrack(track)
+            if (fromUs > 0) extractor.seekTo(fromUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val format = extractor.getTrackFormat(track)
             val decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec = decoder
             decoder.configure(format, null, null, 0)
             decoder.start()
-            return pump(extractor, decoder, Output(format), sink)
+            return pump(extractor, decoder, Output(format), Range(fromUs, toUs), sink)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -68,7 +73,7 @@ class PcmDecoder(private val context: Context) {
         }
     }
 
-    private suspend fun pump(extractor: MediaExtractor, decoder: MediaCodec, output: Output, sink: Sink): Result {
+    private suspend fun pump(extractor: MediaExtractor, decoder: MediaCodec, output: Output, range: Range, sink: Sink): Result {
         val info = MediaCodec.BufferInfo()
         var inputDone = false
         var produced = false
@@ -95,13 +100,19 @@ class PcmDecoder(private val context: Context) {
                 output.read(decoder.outputFormat)
                 progressed = true
             } else if (index >= 0) {
+                if (range.limited && info.size > 0 && info.presentationTimeUs >= range.toUs) {
+                    // Everything from here on is past the range.
+                    decoder.releaseOutputBuffer(index, false)
+                    return if (produced) Result.DECODED else Result.NO_SOUND
+                }
                 if (info.size > 0) {
                     val buffer = decoder.getOutputBuffer(index)!!
                     buffer.position(info.offset)
                     buffer.limit(info.offset + info.size)
                     val count = output.convert(buffer) ?: return Result.NO_SOUND
-                    if (count > 0) {
-                        sink.accept(output.samples, count, output.sampleRate, output.channels)
+                    val kept = range.keep(output, count, info.presentationTimeUs)
+                    if (kept > 0) {
+                        sink.accept(output.samples, kept, output.sampleRate, output.channels)
                         produced = true
                     }
                 }
@@ -114,6 +125,23 @@ class PcmDecoder(private val context: Context) {
             idle = if (progressed) 0 else idle + 1
             // A decoder that takes nothing and gives nothing for seconds is stuck.
             if (idle > MAX_IDLE_ROUNDS) return Result.NO_SOUND
+        }
+    }
+
+    /** The time range asked for; without one, every sample is kept as the decoder gives it. */
+    private class Range(val fromUs: Long, val toUs: Long) {
+        val limited = fromUs > 0 || toUs != Long.MAX_VALUE
+
+        /** Moves the samples of [output]'s first [count] that fall in the range to its start; their count. */
+        fun keep(output: Output, count: Int, startUs: Long): Int {
+            if (!limited || count <= 0) return count
+            val channels = output.channels
+            val kept = PcmRange.kept(startUs, count / channels, output.sampleRate, fromUs, toUs)
+            if (kept.isEmpty()) return 0
+            val first = kept.first * channels
+            val samples = (kept.last + 1 - kept.first) * channels
+            if (first > 0) System.arraycopy(output.samples, first, output.samples, 0, samples)
+            return samples
         }
     }
 

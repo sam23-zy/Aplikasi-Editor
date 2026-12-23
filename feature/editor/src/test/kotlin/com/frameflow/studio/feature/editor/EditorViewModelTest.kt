@@ -6,7 +6,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.media3.transformer.Composition
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
-import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.looks.LutImport
 import com.frameflow.studio.core.data.looks.SavedLut
 import com.frameflow.studio.core.data.project.ProjectSession
@@ -16,16 +15,13 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.media.audio.Waveform
 import com.frameflow.studio.core.media.color.BuiltInLooks
-import com.frameflow.studio.core.media.color.BuiltInLutSource
 import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
 import com.frameflow.studio.core.media.photo.PhotoSpec
-import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.model.Adjustments
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
-import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
@@ -35,9 +31,7 @@ import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.PhotoEdit
-import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
-import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
@@ -51,18 +45,6 @@ import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.placeClip
 import com.frameflow.studio.core.model.setTransition
-import com.frameflow.studio.core.model.withEditorState
-import com.frameflow.studio.core.testing.FakeLookLibrary
-import com.frameflow.studio.core.testing.FakeLookPictures
-import com.frameflow.studio.core.testing.FakeMediaAccess
-import com.frameflow.studio.core.testing.FakePhotoPreview
-import com.frameflow.studio.core.testing.FakePreviewPlayer
-import com.frameflow.studio.core.testing.FakeProjectRepository
-import com.frameflow.studio.core.testing.FakeSettingsRepository
-import com.frameflow.studio.core.testing.FakeWaveformSource
-import com.frameflow.studio.core.testing.MainDispatcherRule
-import com.frameflow.studio.core.testing.TestSessionTracker
-import com.frameflow.studio.core.testing.testMediaLocator
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import java.io.IOException
@@ -73,76 +55,16 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.job
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
-class EditorViewModelTest {
-    @get:Rule
-    val main = MainDispatcherRule()
-
-    @get:Rule
-    val tmp = TemporaryFolder()
-
-    private val repository = FakeProjectRepository()
-    private val access = FakeMediaAccess()
-    private val settings = FakeSettingsRepository()
-    private val looks = FakeLookLibrary()
-    private val pictures = FakeLookPictures()
-    private val waveforms = FakeWaveformSource()
-    private var nextId = 0
-    private val players = mutableListOf<FakePreviewPlayer>()
-    private val player: FakePreviewPlayer get() = players.single()
-    private val photoPreviews = mutableListOf<FakePhotoPreview>()
-    private val covers = mutableListOf<PhotoSpec>()
-    private var coverJpeg: ByteArray? = byteArrayOf(1, 2, 3)
-    private var sessions: TestSessionTracker? = null
-
-    private fun TestScope.eagerScope() =
-        CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job(backgroundScope.coroutineContext.job))
-
-    private fun TestScope.recorder(): TestSessionTracker =
-        sessions ?: TestSessionTracker(tmp.root, eagerScope()).also { sessions = it }
-
-    private fun TestScope.viewModel(
-        route: EditorRoute = EditorRoute("p1"),
-        savedState: SavedStateHandle = SavedStateHandle(),
-    ) = EditorViewModel(
-        route = route,
-        savedState = savedState,
-        repository = repository,
-        tracker = recorder().tracker,
-        access = access,
-        locator = testMediaLocator(tmp.root),
-        compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root)),
-        playerFactory = { FakePreviewPlayer().also(players::add) },
-        compute = main.dispatcher,
-        photoPreviews = { FakePhotoPreview().also(photoPreviews::add) },
-        covers = { spec ->
-            covers += spec
-            coverJpeg
-        },
-        looks = looks,
-        pictures = pictures,
-        waveforms = waveforms,
-        settings = settings,
-        ids = IdGenerator { "n${++nextId}" },
-        clock = { repository.now },
-        appScope = eagerScope(),
-    )
-
+class EditorViewModelTest : EditorTestRig() {
     @Test
     fun opening_restoresThePlayheadAndSelection_andRecordsTheOpenProject() = runTest {
         repository.put(threeClips(EditorState(playheadUs = 4_000_000, selectedClipId = "c2")))
@@ -155,7 +77,7 @@ class EditorViewModelTest {
         assertEquals(listOf(5_000_000L, 3_000_000L, 2_000_000L), state.clips.map { it.durationUs })
         assertEquals("c2", state.selectedClipId)
         assertEquals(listOf(4_000_000L), player.startPositions)
-        assertEquals("p1", recorder().recordedProjectId())
+        assertEquals("p1", sessions().recordedProjectId())
 
         viewModel.onStop()
         assertEquals(4_000_000L, repository.stored("p1")!!.editorState.playheadUs)
@@ -338,7 +260,7 @@ class EditorViewModelTest {
         viewModel.close()
 
         assertEquals(3_000_000L, repository.stored("p1")!!.editorState.playheadUs)
-        assertNull(recorder().recordedProjectId())
+        assertNull(sessions().recordedProjectId())
         assertTrue(player.released)
     }
 
@@ -842,7 +764,7 @@ class EditorViewModelTest {
         val viewModel = viewModel()
 
         assertEquals(EditorStatus.UNAVAILABLE, viewModel.uiState.value.status)
-        assertNull(recorder().recordedProjectId())
+        assertNull(sessions().recordedProjectId())
         assertTrue(players.isEmpty())
     }
 
@@ -1264,10 +1186,13 @@ class EditorViewModelTest {
         repository.put(threeClips(EditorState(selectedClipId = "c2")))
         val viewModel = viewModel()
 
-        EditorTool.entries.filter { it != EditorTool.RATIO }.forEach { tool ->
+        // Ratio and the sound panels are for the project, whatever is selected.
+        EditorTool.entries.filterNot { it.isForProject }.forEach { tool ->
             viewModel.openTool(tool)
             assertNull(viewModel.uiState.value.tool, tool.name)
         }
+        viewModel.openTool(EditorTool.AUDIO)
+        assertEquals(EditorTool.AUDIO, viewModel.uiState.value.tool)
     }
 
     @Test
@@ -1459,20 +1384,6 @@ class EditorViewModelTest {
         assertFalse(viewModel.uiState.value.canUndo)
     }
 
-    private fun videoUri(n: Int) = "content://media/external/video/media/$n"
-
-    private fun songUri(n: Int) = "content://media/external/audio/media/$n"
-
-    private fun song(n: Int, seconds: Int) = MediaAsset(
-        id = "s$n",
-        uri = songUri(n),
-        kind = MediaKind.AUDIO,
-        displayName = "Song.mp3",
-        mimeType = "audio/mpeg",
-        durationUs = seconds * 1_000_000L,
-        hasAudio = true,
-    )
-
     /**
      * Three clips (10 s) under a caption, a title and an overlay, with a 4 s song from 1 s:
      * lanes cc, t1, v1, main and s1 from the top.
@@ -1482,18 +1393,6 @@ class EditorViewModelTest {
         .addText(TextClip("x1", startUs = 0, durationUs = 2_000_000, text = "Hello"), newTrackId = { "t1" }, nowMillis = 2)
         .addCaption(0, newId = "q1", text = "Hi", newTrackId = { "cc" }, nowMillis = 2)
         .placeClip(TrackKind.OVERLAY, Clip("o1", "a2", startUs = 0, sourceStartUs = 0, sourceEndUs = 1_000_000), newTrackId = { "v1" }, nowMillis = 2)
-
-    private fun video(n: Int, seconds: Int) = MediaAsset(
-        id = "a$n",
-        uri = videoUri(n),
-        kind = MediaKind.VIDEO,
-        displayName = "VID_$n.mp4",
-        mimeType = "video/mp4",
-        durationUs = seconds * 1_000_000L,
-        width = 1920,
-        height = 1080,
-        hasAudio = true,
-    )
 
     private fun photo(n: Int) = MediaAsset(
         id = "a$n",
@@ -1512,33 +1411,6 @@ class EditorViewModelTest {
     private fun EditorViewModel.photoEdit(): PhotoEdit = uiState.value.photoEditor!!.edit
 
     private fun EditorViewModel.photoGrade(): ColorGrade = uiState.value.photoEditor!!.edit.grade
-
-    private fun EditorViewModel.clip(id: String): ClipUi = uiState.value.clips.single { it.id == id }
-
-    private fun EditorViewModel.clipIds(): List<String> = uiState.value.clips.map { it.id }
-
-    private fun document(type: ProjectType = ProjectType.VIDEO, name: String = "Trip") = ProjectDocument(
-        id = "p1",
-        name = name,
-        type = type,
-        canvas = Canvas(AspectRatio.Portrait9x16, ResolutionPreset.P1080, frameRate = 30),
-        createdAtMillis = 1,
-        updatedAtMillis = 1,
-    )
-
-    private fun project(vararg assets: MediaAsset, name: String = "Trip", editorState: EditorState = EditorState()): ProjectDocument {
-        var clip = 0
-        return document(name = name)
-            .appendAssets(assets.toList(), photoDurationUs = 3_000_000, newId = { "c${++clip}" }, nowMillis = 1)
-            .withEditorState(editorState)
-    }
-
-    private fun threeClips(editorState: EditorState = EditorState()) =
-        project(video(1, seconds = 5), video(2, seconds = 3), video(3, seconds = 2), editorState = editorState)
-
-    /** The main track's clips the preview plays; gaps have no media. */
-    private fun Composition.clipIds(): List<String> =
-        sequences.first().editedMediaItems.filter { it.mediaItem.localConfiguration != null }.map { it.mediaItem.mediaId }
 
     private fun Composition.gradeEffectsOf(clipId: String): Int = sequences.single().editedMediaItems
         .single { it.mediaItem.mediaId == clipId }

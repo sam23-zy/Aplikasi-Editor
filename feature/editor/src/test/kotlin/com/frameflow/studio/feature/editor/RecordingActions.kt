@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor
 
+import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
@@ -61,4 +62,12 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun deleteLut(id: String) { calls += "deleteLut:$id" }
     override fun renamePreset(id: String, name: String) { calls += "renamePreset:$id:$name" }
     override fun deletePreset(id: String) { calls += "deletePreset:$id" }
+    override fun addMusic() { calls += "addMusic" }
+    override fun addSound(sound: Sound) { calls += "addSound:$sound" }
+    override fun previewSound(sound: Sound) { calls += "previewSound:$sound" }
+    override fun startRecording(reduceNoise: Boolean) { calls += "startRecording:$reduceNoise" }
+    override fun stopRecording() { calls += "stopRecording" }
+    override fun cancelRecording() { calls += "cancelRecording" }
+    override fun setFades(clipId: String, fadeInUs: Long, fadeOutUs: Long) { calls += "fades:$clipId:$fadeInUs:$fadeOutUs" }
+    override fun extractAudio(clipId: String) { calls += "extractAudio:$clipId" }
 }

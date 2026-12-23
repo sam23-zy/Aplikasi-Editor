@@ -13,13 +13,16 @@ import kotlin.math.tan
 import kotlin.math.tanh
 import kotlin.random.Random
 
-/** The app's own sound effects, made by [SoundSynth]. [id] names one in `ff-sound:` URIs. */
+/**
+ * The app's own sound effects, made by [SoundSynth]. [id] names one in `ff-sound:` URIs. Each lasts
+ * at least the shortest clip, so it can be put on the timeline: Click and Tap end in silence.
+ */
 enum class Sound(val id: String, val durationUs: Long) {
     WHOOSH("whoosh", 800_000),
     SWISH("swish", 350_000),
     POP("pop", 120_000),
-    CLICK("click", 30_000),
-    TAP("tap", 80_000),
+    CLICK("click", 100_000),
+    TAP("tap", 100_000),
     DING("ding", 1_200_000),
     CHIME("chime", 1_600_000),
     RISE("rise", 1_500_000),

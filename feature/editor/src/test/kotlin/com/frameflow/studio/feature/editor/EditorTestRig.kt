@@ -1,0 +1,188 @@
+package com.frameflow.studio.feature.editor
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.media3.transformer.Composition
+import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.media.audio.Sound
+import com.frameflow.studio.core.media.audio.SoundLibrary
+import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.files.MediaLocator
+import com.frameflow.studio.core.media.photo.PhotoSpec
+import com.frameflow.studio.core.media.preview.CompositionFactory
+import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.Canvas
+import com.frameflow.studio.core.model.EditorState
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ProjectDocument
+import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.model.appendAssets
+import com.frameflow.studio.core.model.withEditorState
+import com.frameflow.studio.core.testing.FakeAudioPreview
+import com.frameflow.studio.core.testing.FakeLookLibrary
+import com.frameflow.studio.core.testing.FakeLookPictures
+import com.frameflow.studio.core.testing.FakeMediaAccess
+import com.frameflow.studio.core.testing.FakeMediaProbe
+import com.frameflow.studio.core.testing.FakePhotoPreview
+import com.frameflow.studio.core.testing.FakePreviewPlayer
+import com.frameflow.studio.core.testing.FakeProjectRepository
+import com.frameflow.studio.core.testing.FakeSettingsRepository
+import com.frameflow.studio.core.testing.FakeVoiceRecorder
+import com.frameflow.studio.core.testing.FakeWaveformSource
+import com.frameflow.studio.core.testing.MainDispatcherRule
+import com.frameflow.studio.core.testing.TestSessionTracker
+import com.frameflow.studio.feature.editor.audio.AudioNames
+import com.frameflow.studio.feature.editor.navigation.EditorRoute
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+
+/**
+ * The editor's view model on fakes, and the projects its tests open. Files the app makes live under
+ * [tmp]; coroutines run eagerly on the test's scheduler.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+abstract class EditorTestRig {
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    protected val repository = FakeProjectRepository()
+    protected val access = FakeMediaAccess()
+    protected val settings = FakeSettingsRepository()
+    protected val looks = FakeLookLibrary()
+    protected val pictures = FakeLookPictures()
+    protected val waveforms = FakeWaveformSource()
+    protected val probe = FakeMediaProbe()
+    protected val voice = FakeVoiceRecorder()
+    protected val audioPreviews = mutableListOf<FakeAudioPreview>()
+    protected var nextId = 0
+    protected val players = mutableListOf<FakePreviewPlayer>()
+    protected val player: FakePreviewPlayer get() = players.single()
+    protected val photoPreviews = mutableListOf<FakePhotoPreview>()
+    protected val covers = mutableListOf<PhotoSpec>()
+    protected var coverJpeg: ByteArray? = byteArrayOf(1, 2, 3)
+    private var sessionTracker: TestSessionTracker? = null
+
+    /** Where the app keeps its own media in these tests. */
+    protected val directories: MediaDirectories by lazy {
+        MediaDirectories(
+            projects = File(tmp.root, "projects"),
+            sounds = File(tmp.root, "sounds"),
+            fonts = File(tmp.root, "fonts"),
+            waveforms = File(tmp.root, "waveforms"),
+        )
+    }
+    protected val locator: MediaLocator by lazy { MediaLocator(directories) }
+    protected val sounds: SoundLibrary by lazy { SoundLibrary(directories, main.dispatcher) }
+
+    /** Names as the English strings give them. */
+    protected val names = object : AudioNames {
+        override fun sound(sound: Sound): String = sound.id.replaceFirstChar { it.uppercase() }
+
+        override fun recording(number: Int): String = "Voice $number"
+    }
+
+    protected fun TestScope.eagerScope() =
+        CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job(backgroundScope.coroutineContext.job))
+
+    /** What the app records as open, as the next launch would read it. */
+    protected fun TestScope.sessions(): TestSessionTracker =
+        sessionTracker ?: TestSessionTracker(tmp.root, eagerScope()).also { sessionTracker = it }
+
+    protected fun TestScope.viewModel(
+        route: EditorRoute = EditorRoute("p1"),
+        savedState: SavedStateHandle = SavedStateHandle(),
+    ) = EditorViewModel(
+        route = route,
+        savedState = savedState,
+        repository = repository,
+        tracker = sessions().tracker,
+        access = access,
+        locator = locator,
+        compositions = CompositionFactory(BuiltInLutSource(), locator),
+        playerFactory = { FakePreviewPlayer().also(players::add) },
+        compute = main.dispatcher,
+        photoPreviews = { FakePhotoPreview().also(photoPreviews::add) },
+        covers = { spec ->
+            covers += spec
+            coverJpeg
+        },
+        looks = looks,
+        pictures = pictures,
+        waveforms = waveforms,
+        settings = settings,
+        probe = probe,
+        recorder = voice,
+        sounds = sounds,
+        audioPreviews = { FakeAudioPreview().also(audioPreviews::add) },
+        names = names,
+        ids = IdGenerator { "n${++nextId}" },
+        clock = { repository.now },
+        appScope = eagerScope(),
+    )
+
+    protected fun videoUri(n: Int) = "content://media/external/video/media/$n"
+
+    protected fun songUri(n: Int) = "content://media/external/audio/media/$n"
+
+    protected fun song(n: Int, seconds: Int) = MediaAsset(
+        id = "s$n",
+        uri = songUri(n),
+        kind = MediaKind.AUDIO,
+        displayName = "Song.mp3",
+        mimeType = "audio/mpeg",
+        durationUs = seconds * 1_000_000L,
+        hasAudio = true,
+    )
+
+    protected fun video(n: Int, seconds: Int, sound: Boolean = true) = MediaAsset(
+        id = "a$n",
+        uri = videoUri(n),
+        kind = MediaKind.VIDEO,
+        displayName = "VID_$n.mp4",
+        mimeType = "video/mp4",
+        durationUs = seconds * 1_000_000L,
+        width = 1920,
+        height = 1080,
+        hasAudio = sound,
+    )
+
+    protected fun document(type: ProjectType = ProjectType.VIDEO, name: String = "Trip") = ProjectDocument(
+        id = "p1",
+        name = name,
+        type = type,
+        canvas = Canvas(AspectRatio.Portrait9x16, ResolutionPreset.P1080, frameRate = 30),
+        createdAtMillis = 1,
+        updatedAtMillis = 1,
+    )
+
+    protected fun project(vararg assets: MediaAsset, name: String = "Trip", editorState: EditorState = EditorState()): ProjectDocument {
+        var clip = 0
+        return document(name = name)
+            .appendAssets(assets.toList(), photoDurationUs = 3_000_000, newId = { "c${++clip}" }, nowMillis = 1)
+            .withEditorState(editorState)
+    }
+
+    /** Clips c1, c2 and c3 of 5 s, 3 s and 2 s: 10 s. */
+    protected fun threeClips(editorState: EditorState = EditorState()) =
+        project(video(1, seconds = 5), video(2, seconds = 3), video(3, seconds = 2), editorState = editorState)
+
+    protected fun EditorViewModel.clip(id: String): ClipUi = uiState.value.clips.single { it.id == id }
+
+    protected fun EditorViewModel.clipIds(): List<String> = uiState.value.clips.map { it.id }
+
+    /** The main track's clips the preview plays; gaps have no media. */
+    protected fun Composition.clipIds(): List<String> =
+        sequences.first().editedMediaItems.filter { it.mediaItem.localConfiguration != null }.map { it.mediaItem.mediaId }
+}

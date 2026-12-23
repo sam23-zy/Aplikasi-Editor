@@ -27,6 +27,10 @@ import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.feature.editor.audio.AudioMenuPanel
+import com.frameflow.studio.feature.editor.audio.RecordTool
+import com.frameflow.studio.feature.editor.audio.SoundsPanel
 import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
 
@@ -35,6 +39,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     SPLIT("split", FfIcons.Split, R.string.editor_tool_split),
     SPEED("speed", FfIcons.Speed, R.string.editor_tool_speed),
     VOLUME("volume", FfIcons.VolumeOn, R.string.editor_tool_volume),
+    EXTRACT_AUDIO("extract_audio", FfIcons.ExtractAudio, R.string.editor_tool_extract_audio),
     DURATION("duration", FfIcons.Timer, R.string.editor_tool_duration),
     CROP("crop", FfIcons.Crop, R.string.editor_tool_crop),
     ADJUST("adjust", FfIcons.Adjust, R.string.editor_tool_adjust),
@@ -43,39 +48,96 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     DELETE("delete", FfIcons.Delete, R.string.editor_tool_delete),
     RELINK("relink", FfIcons.Link, R.string.editor_relink),
     ADD("add", FfIcons.Add, R.string.editor_add_media),
+    AUDIO("audio", FfIcons.Music, R.string.editor_tool_audio),
     RATIO("ratio", FfIcons.AspectRatio, R.string.editor_tool_ratio),
 }
 
 /**
- * The tools for [clip]: photos get Duration where videos get Speed and Volume, a video without
- * sound gets no Volume, an offline clip can only be relinked or deleted, and with nothing
- * selected Split cuts the clip under the playhead.
+ * The tools for what is selected: a main clip's ([toolsFor] of it), a sound's on a sound lane,
+ * or, with nothing selected (or an item that has no tools here yet), Split for the clip under the
+ * playhead and ways to add media, sound and a frame shape.
  */
-internal fun toolsFor(clip: ClipUi?): List<Tool> = when {
-    clip == null -> listOf(Tool.SPLIT, Tool.ADD, Tool.RATIO)
+internal fun toolsFor(selection: Selection?): List<Tool> = when (selection) {
+    is Selection.MainClip -> toolsFor(selection.clip)
+    is Selection.LaneClip -> if (selection.kind == TrackKind.AUDIO) soundToolsFor(selection.item) else NOTHING_SELECTED
+    else -> NOTHING_SELECTED
+}
+
+private val NOTHING_SELECTED = listOf(Tool.SPLIT, Tool.ADD, Tool.AUDIO, Tool.RATIO)
+
+/**
+ * A main clip's tools: photos get Duration where videos get Speed and Volume, a video without
+ * sound gets no Volume, one whose sound plays can have it extracted, and an offline clip can only
+ * be relinked or deleted.
+ */
+internal fun toolsFor(clip: ClipUi): List<Tool> = when {
     clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
     clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.DURATION, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
-    clip.hasSound -> listOf(Tool.SPLIT, Tool.SPEED, Tool.VOLUME, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+    clip.hasSound -> listOfNotNull(
+        Tool.SPLIT,
+        Tool.SPEED,
+        Tool.VOLUME,
+        // Extracting moves the sound that plays; a silenced video has none to move.
+        Tool.EXTRACT_AUDIO.takeIf { clip.clip.volume > 0f },
+        Tool.CROP,
+        Tool.ADJUST,
+        Tool.FILTERS,
+        Tool.DUPLICATE,
+        Tool.DELETE,
+    )
     else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
 }
+
+/** A clip on a sound lane: sound has no picture to crop or colour. */
+private fun soundToolsFor(item: LaneItemUi): List<Tool> =
+    if (item.offline) listOf(Tool.RELINK, Tool.DELETE) else listOf(Tool.SPLIT, Tool.VOLUME, Tool.SPEED, Tool.DUPLICATE, Tool.DELETE)
 
 /** The tool row for what is selected, or the open tool's panel in its place. */
 @Composable
 internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier: Modifier = Modifier) {
-    val clip = state.selectedClip
+    val clip = state.toolClip
     val close = { actions.openTool(null) }
-    val tool = state.tool
-    if (tool == EditorTool.RATIO) {
-        RatioPanel(state.aspect, originalAspect(state.clips), onRatio = actions::setAspect, onDone = close, modifier = modifier)
-        return
+    when (state.tool) {
+        EditorTool.RATIO -> return RatioPanel(state.aspect, originalAspect(state.clips), onRatio = actions::setAspect, onDone = close, modifier = modifier)
+        EditorTool.AUDIO -> return AudioMenuPanel(
+            onMusic = actions::addMusic,
+            onSounds = { actions.openTool(EditorTool.SOUNDS) },
+            onRecord = { actions.openTool(EditorTool.RECORD) },
+            onDone = close,
+            modifier = modifier,
+        )
+        EditorTool.SOUNDS -> return SoundsPanel(
+            playing = state.playingSound,
+            onPlay = actions::previewSound,
+            onAdd = actions::addSound,
+            onDone = close,
+            modifier = modifier,
+        )
+        EditorTool.RECORD -> return RecordTool(
+            recording = state.recording,
+            canReduceNoise = state.canReduceNoise,
+            onStart = actions::startRecording,
+            onStop = actions::stopRecording,
+            onCancel = actions::cancelRecording,
+            onDone = close,
+            modifier = modifier,
+        )
+        else -> Unit
     }
+    val tool = state.tool
     if (tool == null || clip == null) {
         ToolRow(state, clip, actions, modifier)
         return
     }
     when (tool) {
         EditorTool.SPEED -> SpeedPanel(clip, onSpeed = { actions.setSpeed(clip.id, it) }, onDone = close, modifier = modifier)
-        EditorTool.VOLUME -> VolumePanel(clip, onVolume = { actions.setVolume(clip.id, it) }, onDone = close, modifier = modifier)
+        EditorTool.VOLUME -> VolumePanel(
+            clip = clip,
+            onVolume = { actions.setVolume(clip.id, it) },
+            onFades = { fadeInUs, fadeOutUs -> actions.setFades(clip.id, fadeInUs, fadeOutUs) },
+            onDone = close,
+            modifier = modifier,
+        )
         EditorTool.DURATION -> DurationPanel(
             clip = clip,
             defaultUs = state.defaultPhotoDurationUs,
@@ -85,7 +147,6 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
         )
         // Crop opens over the whole workspace (VideoWorkspace), so the tools stay as they are.
         EditorTool.CROP -> ToolRow(state, clip, actions, modifier)
-        EditorTool.RATIO -> Unit
         // Video clips change colour on release: the preview is rebuilt with each step.
         EditorTool.ADJUST -> AdjustPanel(
             grade = clip.clip.grade,
@@ -106,8 +167,9 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             onClose = close,
             modifier = modifier,
         )
-        // Photo tools; a video project never opens them (OpenPanel.isValidIn).
-        EditorTool.LAYERS, EditorTool.INFO -> ToolRow(state, clip, actions, modifier)
+        // Shown above; photo tools a video project never opens (OpenPanel.isValidIn).
+        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.LAYERS, EditorTool.INFO ->
+            ToolRow(state, clip, actions, modifier)
     }
 }
 
@@ -123,7 +185,7 @@ private fun ToolRow(state: EditorUiState, clip: ClipUi?, actions: EditorActions,
                 .padding(horizontal = spacing.sm, vertical = spacing.xs),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            for (tool in toolsFor(clip)) {
+            for (tool in toolsFor(state.selection)) {
                 ToolItem(tool, enabled = tool != Tool.SPLIT || state.canSplit) { use(tool, clip, actions) }
             }
         }
@@ -139,8 +201,10 @@ private fun use(tool: Tool, clip: ClipUi?, actions: EditorActions) {
         Tool.CROP -> actions.openTool(EditorTool.CROP)
         Tool.ADJUST -> actions.openTool(EditorTool.ADJUST)
         Tool.FILTERS -> actions.openTool(EditorTool.FILTERS)
+        Tool.EXTRACT_AUDIO -> clip?.let { actions.extractAudio(it.id) }
         Tool.RATIO -> actions.openTool(EditorTool.RATIO)
         Tool.ADD -> actions.addMedia()
+        Tool.AUDIO -> actions.openTool(EditorTool.AUDIO)
         Tool.DUPLICATE -> clip?.let { actions.duplicate(it.id) }
         Tool.DELETE -> clip?.let { actions.removeClip(it.id) }
         Tool.RELINK -> clip?.let { actions.relink(it.assetId, it.kind) }

@@ -52,7 +52,9 @@ fun NavController.navigateToEditor(
 
 /**
  * [onAddMedia] opens the gallery to add to the project; [onRelink] to replace an offline
- * asset with media of the same [MediaKind]; [onExport] opens the project's Export screen.
+ * photo or video with media of the same [MediaKind]; [onExport] opens the project's Export
+ * screen; [onPickMusic] opens the music picker to add sound, or to replace missing sound
+ * [relinkAssetId], answering with [AUDIO_PICK_RESULT].
  */
 fun NavGraphBuilder.editorScreen(
     onBack: () -> Unit,
@@ -60,6 +62,7 @@ fun NavGraphBuilder.editorScreen(
     onRelink: (projectId: String, assetId: String, kind: MediaKind) -> Unit,
     onAddLayers: (projectId: String) -> Unit,
     onExport: (projectId: String) -> Unit,
+    onPickMusic: (projectId: String, relinkAssetId: String?) -> Unit,
 ) {
     composable<EditorRoute> { entry ->
         val route = entry.toRoute<EditorRoute>()
@@ -74,6 +77,14 @@ fun NavGraphBuilder.editorScreen(
                 viewModel.onMediaAdded(skipped)
             }
         }
+        LaunchedEffect(entry, viewModel) {
+            val results = entry.savedStateHandle
+            results.getStateFlow<ArrayList<String>?>(AUDIO_PICK_RESULT, null).filterNotNull().collect { picked ->
+                results[AUDIO_PICK_RESULT] = null
+                val uri = picked.getOrNull(0) ?: return@collect
+                viewModel.onAudioPicked(uri, picked.getOrNull(1)?.takeIf { it.isNotEmpty() })
+            }
+        }
         EditorScreen(
             viewModel = viewModel,
             onBack = onBack,
@@ -81,6 +92,7 @@ fun NavGraphBuilder.editorScreen(
             onRelink = { assetId, kind -> onRelink(route.projectId, assetId, kind) },
             onAddLayers = { onAddLayers(route.projectId) },
             onExport = { onExport(route.projectId) },
+            onPickMusic = { onPickMusic(route.projectId, it) },
         )
     }
 }

@@ -36,14 +36,21 @@ data class LaneItemUi(
     val trim: TrimRange,
 ) {
     val endUs: Long get() = startUs + durationUs
+
+    /** This clip as the panels edit it; null for a title or caption. */
+    fun toClipUi(): ClipUi? {
+        val clip = clip ?: return null
+        val asset = asset ?: return null
+        return ClipUi(clip, asset, offline)
+    }
 }
 
 /** What is selected on the timeline, with what it is. */
 sealed interface Selection {
     data class MainClip(val clip: ClipUi) : Selection
 
-    /** A clip on a sound or overlay lane. */
-    data class LaneClip(val item: LaneItemUi) : Selection
+    /** A clip on a lane of [kind]: a sound lane or an overlay lane. */
+    data class LaneClip(val item: LaneItemUi, val kind: TrackKind) : Selection
 
     data class Text(val item: LaneItemUi) : Selection
 
@@ -123,7 +130,7 @@ internal class Lanes(
         val (kind, item) = byId[itemId ?: return null] ?: return null
         return when (kind) {
             TrackKind.MAIN -> clips.firstOrNull { it.id == itemId }?.let(Selection::MainClip)
-            TrackKind.OVERLAY, TrackKind.AUDIO -> Selection.LaneClip(item)
+            TrackKind.OVERLAY, TrackKind.AUDIO -> Selection.LaneClip(item, kind)
             TrackKind.TEXT -> Selection.Text(item)
             TrackKind.CAPTIONS -> Selection.Caption(item)
         }

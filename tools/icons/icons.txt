@@ -130,3 +130,9 @@ vignette
 # Timeline lanes (Phase 4)
 visibility
 visibility_off
+
+# Audio tools (Phase 4)
+mic
+stop
+graphic_eq
+music_video

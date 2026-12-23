@@ -1,5 +1,6 @@
 package com.frameflow.studio.core.media.audio
 
+import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.OwnedMedia
 import kotlin.math.PI
 import kotlin.math.abs
@@ -20,6 +21,12 @@ class SoundSynthTest {
         assertEquals(12, Sound.entries.map { it.id }.toSet().size)
         // Each id makes a built-in sound URI.
         Sound.entries.forEach { OwnedMedia.soundUri(it.id) }
+    }
+
+    @Test
+    fun everySoundIsLongEnoughToBeAClip() {
+        // A shorter sound could not be put on the timeline.
+        Sound.entries.forEach { assertTrue(it.name, it.durationUs >= MIN_CLIP_US) }
     }
 
     @Test

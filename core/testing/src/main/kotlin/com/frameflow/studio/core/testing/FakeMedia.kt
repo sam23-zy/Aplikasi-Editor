@@ -17,12 +17,13 @@ import com.frameflow.studio.core.media.store.MediaStoreSource
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
-import java.io.File
-import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.File
+import java.io.IOException
 
 /** A device library held in memory. */
 class FakeMediaStoreSource(media: List<DeviceMedia> = emptyList()) : MediaStoreSource {
@@ -153,6 +154,9 @@ class FakeRecordingSession(private val output: File) : RecordingSession {
     var cancelled = false
         private set
 
+    /** When set, [stop] waits for it, as the recorder waits while it finishes the file. */
+    var finishing: CompletableDeferred<Unit>? = null
+
     /** Records [us] more at [level], as the microphone would. */
     fun advance(us: Long, level: Float = 0.5f) {
         elapsedUs.value += us
@@ -166,6 +170,7 @@ class FakeRecordingSession(private val output: File) : RecordingSession {
 
     override suspend fun stop(): RecordedAudio? {
         if (ended.value == null) ended.value = RecordingEnd.STOPPED
+        finishing?.await()
         if (cancelled || elapsedUs.value == 0L) {
             output.delete()
             return null

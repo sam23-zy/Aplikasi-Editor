@@ -75,6 +75,7 @@ class ToolPanelsTest {
         projectId = "p1",
         clips = listOf(clip),
         selectedClipId = clip.id,
+        selection = Selection.MainClip(clip),
         tool = tool,
         canSplit = true,
     )
@@ -90,7 +91,7 @@ class ToolPanelsTest {
     @Test
     fun toolsMatchTheSelectedClip() {
         show(editing(video(1, 10)))
-        assertEquals(listOf("split", "speed", "volume", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "volume", "extract_audio", "crop", "adjust", "filters", "duplicate", "delete"), tools())
 
         state = editing(photo(2, 3_000_000))
         assertEquals(listOf("split", "duration", "crop", "adjust", "filters", "duplicate", "delete"), tools())
@@ -102,7 +103,7 @@ class ToolPanelsTest {
         assertEquals(listOf("relink", "delete"), tools())
 
         state = nothingSelected
-        assertEquals(listOf("split", "add", "ratio"), tools())
+        assertEquals(listOf("split", "add", "audio", "ratio"), tools())
     }
 
     @Test
@@ -133,7 +134,7 @@ class ToolPanelsTest {
     fun theToolsDoWhatTheySay() {
         show(editing(video(1, 10)))
         // More tools than fit across scroll sideways.
-        for (tool in listOf("split", "speed", "volume", "crop", "adjust", "filters", "duplicate", "delete")) {
+        for (tool in listOf("split", "speed", "volume", "extract_audio", "crop", "adjust", "filters", "duplicate", "delete")) {
             compose.onNodeWithTag("tool_$tool").performScrollTo().performClick()
         }
 
@@ -145,7 +146,10 @@ class ToolPanelsTest {
         compose.onNodeWithTag("tool_ratio").performClick()
 
         assertEquals(
-            listOf("split", "tool:SPEED", "tool:VOLUME", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "duplicate:c1", "remove:c1", "relink:a4:VIDEO", "add", "tool:RATIO"),
+            listOf(
+                "split", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "duplicate:c1", "remove:c1",
+                "relink:a4:VIDEO", "add", "tool:RATIO",
+            ),
             calls,
         )
     }

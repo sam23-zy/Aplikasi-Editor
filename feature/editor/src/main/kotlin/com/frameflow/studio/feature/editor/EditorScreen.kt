@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -52,8 +53,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import com.frameflow.studio.core.data.looks.LookLibrary
 import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.designsystem.component.FfButton
@@ -68,6 +67,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.model.AspectRatio
@@ -76,12 +76,16 @@ import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.core.model.maxTracks
 import com.frameflow.studio.feature.editor.crop.CropEditor
 import com.frameflow.studio.feature.editor.photo.CompareButton
 import com.frameflow.studio.feature.editor.photo.PhotoEditor
 import com.frameflow.studio.feature.editor.timeline.TimelineView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -94,6 +98,7 @@ internal fun EditorScreen(
     onRelink: (assetId: String, kind: MediaKind) -> Unit,
     onAddLayers: () -> Unit,
     onExport: () -> Unit,
+    onPickMusic: (relinkAssetId: String?) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
@@ -150,6 +155,7 @@ internal fun EditorScreen(
     val relink by rememberUpdatedState(onRelink)
     val addLayers by rememberUpdatedState(onAddLayers)
     val exportProject by rememberUpdatedState(onExport)
+    val pickMusic by rememberUpdatedState(onPickMusic)
     val pick by rememberUpdatedState(pickLut)
     val actions = remember(viewModel) {
         ViewModelActions(
@@ -160,6 +166,7 @@ internal fun EditorScreen(
             onAddLayers = { addLayers() },
             onPickLut = { pick() },
             onExport = { exportProject() },
+            onPickMusic = { pickMusic(it) },
         )
     }
     EditorContent(state = state, player = player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
@@ -195,6 +202,22 @@ internal interface EditorActions {
     fun trimItem(itemId: String, edge: TrimEdge, deltaUs: Long)
     fun setSpeed(clipId: String, speed: Float)
     fun setVolume(clipId: String, volume: Float)
+
+    /** How long a clip with sound fades in and out. */
+    fun setFades(clipId: String, fadeInUs: Long, fadeOutUs: Long)
+
+    /** Moves a main video's sound onto a sound lane. */
+    fun extractAudio(clipId: String)
+
+    /** Asks the music picker for a sound file to add at the playhead. */
+    fun addMusic()
+    fun addSound(sound: Sound)
+
+    /** Plays [sound] in the Sounds panel, or stops it when it is the one playing. */
+    fun previewSound(sound: Sound)
+    fun startRecording(reduceNoise: Boolean)
+    fun stopRecording()
+    fun cancelRecording()
     fun setPhotoDuration(clipId: String, durationUs: Long)
     fun setAspect(ratio: AspectRatio)
     fun setTransform(clipId: String, transform: ClipTransform)
@@ -240,6 +263,7 @@ private class ViewModelActions(
     private val onAddLayers: () -> Unit,
     private val onPickLut: () -> Unit,
     private val onExport: () -> Unit,
+    private val onPickMusic: (relinkAssetId: String?) -> Unit,
 ) : EditorActions {
     override fun addLayers() {
         viewModel.onAddLayers()
@@ -271,6 +295,14 @@ private class ViewModelActions(
     override fun trimItem(itemId: String, edge: TrimEdge, deltaUs: Long) = viewModel.trimItem(itemId, edge, deltaUs)
     override fun setSpeed(clipId: String, speed: Float) = viewModel.setSpeed(clipId, speed)
     override fun setVolume(clipId: String, volume: Float) = viewModel.setVolume(clipId, volume)
+    override fun setFades(clipId: String, fadeInUs: Long, fadeOutUs: Long) = viewModel.setFades(clipId, fadeInUs, fadeOutUs)
+    override fun extractAudio(clipId: String) = viewModel.extractAudio(clipId)
+    override fun addMusic() = onPickMusic(null)
+    override fun addSound(sound: Sound) = viewModel.addSound(sound)
+    override fun previewSound(sound: Sound) = viewModel.previewSound(sound)
+    override fun startRecording(reduceNoise: Boolean) = viewModel.startRecording(reduceNoise)
+    override fun stopRecording() = viewModel.stopRecording()
+    override fun cancelRecording() = viewModel.cancelRecording()
     override fun setPhotoDuration(clipId: String, durationUs: Long) = viewModel.setPhotoDuration(clipId, durationUs)
     override fun setAspect(ratio: AspectRatio) = viewModel.setAspect(ratio)
     override fun setTransform(clipId: String, transform: ClipTransform) = viewModel.setTransform(clipId, transform)
@@ -280,7 +312,8 @@ private class ViewModelActions(
     override fun redo() = viewModel.redo()
     override fun setTimelineZoom(dpPerSecond: Float) = viewModel.setTimelineZoom(dpPerSecond)
     override fun addMedia() = onAddMedia()
-    override fun relink(assetId: String, kind: MediaKind) = onRelink(assetId, kind)
+    // Missing sound is found again in the music picker; pictures in the gallery.
+    override fun relink(assetId: String, kind: MediaKind) = if (kind == MediaKind.AUDIO) onPickMusic(assetId) else onRelink(assetId, kind)
     override fun openHistory() = viewModel.loadHistory()
     override fun restoreVersion(fileName: String) = viewModel.restoreVersion(fileName)
     override fun setPhotoTransform(transform: ClipTransform) = viewModel.setPhotoTransform(transform)
@@ -320,6 +353,9 @@ internal fun EditorContent(
         state.photoEditor?.spec != null && state.tool != EditorTool.CROP
     val comparing = comparingAsked && canCompare
     BackHandler(enabled = ready && !fullScreen && state.tool != null) { actions.openTool(null) }
+    // Back during a voice-over stops it, and keeps it; the editor stays open.
+    val recording = state.recording != null
+    BackHandler(enabled = recording) { actions.stopRecording() }
 
     Box(
         modifier
@@ -330,7 +366,7 @@ internal fun EditorContent(
             if (!fullScreen) {
                 EditorTopBar(
                     state = state,
-                    onBack = actions::back,
+                    onBack = if (recording) actions::stopRecording else actions::back,
                     onRename = { renaming = true },
                     onRetrySave = actions::retrySave,
                     onOpenHistory = { historyOpen = true },
@@ -435,6 +471,8 @@ private fun EditorTopBar(
     onExport: (() -> Unit)?,
 ) {
     val ready = state.status == EditorStatus.READY
+    // During a voice-over only its Stop and Cancel work.
+    val free = state.recording == null
     FfTopBar(
         title = null,
         onBack = onBack,
@@ -444,6 +482,7 @@ private fun EditorTopBar(
                     Text(
                         text = state.name,
                         modifier = Modifier.clickable(
+                            enabled = free,
                             onClickLabel = stringResource(R.string.editor_menu_rename),
                             role = Role.Button,
                             onClick = onRename,
@@ -460,13 +499,14 @@ private fun EditorTopBar(
         actions = {
             if (ready) {
                 compare?.invoke()
-                FfIconButton(FfIcons.Undo, stringResource(R.string.editor_undo), onClick = onUndo, enabled = state.canUndo)
-                FfIconButton(FfIcons.Redo, stringResource(R.string.editor_redo), onClick = onRedo, enabled = state.canRedo)
+                FfIconButton(FfIcons.Undo, stringResource(R.string.editor_undo), onClick = onUndo, enabled = free && state.canUndo)
+                FfIconButton(FfIcons.Redo, stringResource(R.string.editor_redo), onClick = onRedo, enabled = free && state.canRedo)
                 if (onExport != null) {
                     FfIconButton(
                         FfIcons.Export,
                         stringResource(R.string.editor_export),
                         onClick = onExport,
+                        enabled = free,
                         tint = FrameflowTheme.colors.accent,
                     )
                 }
@@ -474,7 +514,7 @@ private fun EditorTopBar(
             if (ready) {
                 var menuOpen by remember { mutableStateOf(false) }
                 Box {
-                    FfIconButton(FfIcons.More, stringResource(R.string.editor_more), onClick = { menuOpen = true })
+                    FfIconButton(FfIcons.More, stringResource(R.string.editor_more), onClick = { menuOpen = true }, enabled = free)
                     DropdownMenu(
                         expanded = menuOpen,
                         onDismissRequest = { menuOpen = false },
@@ -615,6 +655,7 @@ private fun VideoStage(
     modifier: Modifier = Modifier,
 ) {
     val cropped = state.selectedClip.takeIf { state.tool == EditorTool.CROP }
+    val recording = state.recording != null
     BoxWithConstraints(modifier) {
         val stageHeight = maxHeight
         Column(
@@ -622,48 +663,64 @@ private fun VideoStage(
                 .fillMaxSize()
                 .then(if (cropped != null) Modifier.clearAndSetSemantics {} else Modifier),
         ) {
-            PreviewSurface(
-                player = player,
-                aspect = state.aspect,
-                frameRate = state.frameRate,
-                playheadUs = state.playheadUs,
-                durationUs = state.durationUs,
-                preview = state.preview,
-                canPlay = state.canPlay,
-                fullScreen = fullScreen,
-                onTogglePlay = actions::togglePlay,
-                onStepFrame = actions::stepFrame,
-                onGoToTime = onGoToTime,
-                onFullScreen = onFullScreen,
-                onScrub = actions::scrubTo,
-                onScrubEnd = actions::endScrub,
-                modifier = Modifier
+            // During a voice-over the picture and timeline only show where it is.
+            Box(
+                Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-            )
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (recording) Modifier.clearAndSetSemantics {} else Modifier),
+                ) {
+                    PreviewSurface(
+                        player = player,
+                        aspect = state.aspect,
+                        frameRate = state.frameRate,
+                        playheadUs = state.playheadUs,
+                        durationUs = state.durationUs,
+                        preview = state.preview,
+                        canPlay = state.canPlay,
+                        fullScreen = fullScreen,
+                        onTogglePlay = actions::togglePlay,
+                        onStepFrame = actions::stepFrame,
+                        onGoToTime = onGoToTime,
+                        onFullScreen = onFullScreen,
+                        onScrub = actions::scrubTo,
+                        onScrubEnd = actions::endScrub,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    )
+                    if (!fullScreen && cropped == null) {
+                        FfDivider()
+                        TimelineView(
+                            clips = state.clips,
+                            lanes = state.lanes,
+                            waveforms = state.waveforms,
+                            selectedClipId = state.selectedClipId,
+                            playheadUs = state.playheadUs,
+                            durationUs = state.durationUs,
+                            dpPerSecond = state.timelineDpPerSecond,
+                            onScrub = actions::scrubTo,
+                            onScrubEnd = actions::endScrub,
+                            onZoom = actions::setTimelineZoom,
+                            onSelect = actions::selectClip,
+                            onTrim = actions::trim,
+                            onMove = actions::move,
+                            onMoveItem = actions::moveItem,
+                            onTrimItem = actions::trimItem,
+                            onSetTrackOff = actions::setTrackOff,
+                            onAddMedia = actions::addMedia,
+                            // The lanes scroll rather than take more than 40% of the workspace.
+                            maxHeight = stageHeight * 0.4f,
+                        )
+                    }
+                }
+                if (recording) InputBlocker(Modifier.matchParentSize())
+            }
             if (!fullScreen && cropped == null) {
-                FfDivider()
-                TimelineView(
-                    clips = state.clips,
-                    lanes = state.lanes,
-                    waveforms = state.waveforms,
-                    selectedClipId = state.selectedClipId,
-                    playheadUs = state.playheadUs,
-                    durationUs = state.durationUs,
-                    dpPerSecond = state.timelineDpPerSecond,
-                    onScrub = actions::scrubTo,
-                    onScrubEnd = actions::endScrub,
-                    onZoom = actions::setTimelineZoom,
-                    onSelect = actions::selectClip,
-                    onTrim = actions::trim,
-                    onMove = actions::move,
-                    onMoveItem = actions::moveItem,
-                    onTrimItem = actions::trimItem,
-                    onSetTrackOff = actions::setTrackOff,
-                    onAddMedia = actions::addMedia,
-                    // The lanes scroll rather than take more than 40% of the workspace.
-                    maxHeight = stageHeight * 0.4f,
-                )
                 FfDivider()
                 EditorTools(state = state, actions = actions)
             }
@@ -689,6 +746,28 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.LutUnreadable -> resources.getString(R.string.editor_lut_unreadable)
     EditorMessage.NotALut -> resources.getString(R.string.editor_not_a_lut)
     EditorMessage.PresetsFull -> resources.getQuantityString(R.plurals.editor_presets_full, LookLibrary.MAX_PRESETS, LookLibrary.MAX_PRESETS)
+    EditorMessage.AudioUnreadable -> resources.getString(R.string.editor_message_audio_unreadable)
+    is EditorMessage.NoRoom -> if (kind == TrackKind.AUDIO) {
+        resources.getQuantityString(R.plurals.editor_message_no_room_audio, TrackKind.AUDIO.maxTracks, TrackKind.AUDIO.maxTracks)
+    } else {
+        resources.getString(R.string.editor_message_no_room)
+    }
+    EditorMessage.MicrophoneUnavailable -> resources.getString(R.string.editor_message_microphone_unavailable)
+    EditorMessage.RecordingFailed -> resources.getString(R.string.editor_message_recording_failed)
+    EditorMessage.RecordingLimitReached -> resources.getString(R.string.editor_message_recording_limit)
+    EditorMessage.RecordingShortened -> resources.getString(R.string.editor_message_recording_shortened)
+}
+
+/** Takes every touch over it, so what is under it cannot be used. */
+@Composable
+private fun InputBlocker(modifier: Modifier) {
+    Box(
+        modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent().changes.forEach { it.consume() }
+            }
+        },
+    )
 }
 
 /** Why a `.cube` file was refused, in a sentence. */

@@ -81,6 +81,10 @@ class EditorContentTest {
         offline = offline,
     )
 
+    /** [clipId] selected, as the view model reports a selected main clip. */
+    private fun EditorUiState.selecting(clipId: String) =
+        copy(selectedClipId = clipId, selection = clips.first { it.id == clipId }.let(Selection::MainClip))
+
     private val ready = EditorUiState(
         status = EditorStatus.READY,
         projectId = "p1",
@@ -146,7 +150,7 @@ class EditorContentTest {
 
     @Test
     fun theSelectedClip_canBeDeleted() {
-        show(ready.copy(selectedClipId = "c1"))
+        show(ready.selecting("c1"))
 
         compose.onNodeWithText("Delete").performClick()
 
@@ -160,9 +164,8 @@ class EditorContentTest {
             ready.copy(
                 clips = listOf(clip(1, 5), clip(2, 3, offline = true, startUs = 5_000_000)),
                 offlineAssetIds = setOf("a2"),
-                selectedClipId = "c2",
                 playheadUs = 4_000_000,
-            ),
+            ).selecting("c2"),
         )
 
         compose.onNodeWithContentDescription("Clip 2, 0:03, offline").assertIsDisplayed()

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.CanvasRules
+import com.frameflow.studio.core.model.MAX_FADE_US
 import com.frameflow.studio.core.model.MAX_SPEED
 import com.frameflow.studio.core.model.MAX_VOLUME
 import com.frameflow.studio.core.model.MIN_SPEED
@@ -134,12 +136,20 @@ internal fun SpeedPanel(clip: ClipUi, onSpeed: (Float) -> Unit, onDone: () -> Un
 }
 
 @Composable
-internal fun VolumePanel(clip: ClipUi, onVolume: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+internal fun VolumePanel(
+    clip: ClipUi,
+    onVolume: (Float) -> Unit,
+    onFades: (fadeInUs: Long, fadeOutUs: Long) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val committed = clip.clip.volume
     var pending by rememberPending(clip.id, committed)
     val volume = pending ?: committed
     val title = stringResource(R.string.editor_tool_volume)
     val muted = volume == 0f
+    // Each fade can last up to the clip's length (and 10 s); the model shares the length between both.
+    val longestFadeUs = minOf(MAX_FADE_US, clip.durationUs)
     ToolPanel(
         title = title,
         onDone = onDone,
@@ -167,6 +177,44 @@ internal fun VolumePanel(clip: ClipUi, onVolume: (Float) -> Unit, onDone: () -> 
             style = FfButtonStyle.Secondary,
             icon = if (muted) FfIcons.VolumeOn else FfIcons.VolumeOff,
             compact = true,
+        )
+        FadeRow(
+            key = "${clip.id}:in",
+            label = stringResource(R.string.editor_fade_in),
+            committedUs = clip.clip.fadeInUs,
+            longestUs = longestFadeUs,
+            onCommit = { onFades(it, clip.clip.fadeOutUs) },
+        )
+        FadeRow(
+            key = "${clip.id}:out",
+            label = stringResource(R.string.editor_fade_out),
+            committedUs = clip.clip.fadeOutUs,
+            longestUs = longestFadeUs,
+            onCommit = { onFades(clip.clip.fadeInUs, it) },
+        )
+    }
+}
+
+/** A fade's length on a slider of tenths of a second, set on release. */
+@Composable
+private fun FadeRow(key: String, label: String, committedUs: Long, longestUs: Long, onCommit: (Long) -> Unit) {
+    var pending by rememberPending(key, committedUs)
+    val fadeUs = (pending ?: committedUs).coerceIn(0, longestUs)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            modifier = Modifier.width(96.dp),
+            style = FrameflowTheme.typography.caption,
+            color = FrameflowTheme.colors.textSecondary,
+            maxLines = 2,
+        )
+        SliderRow(
+            value = fadeUs / 1_000_000f,
+            valueRange = 0f..longestUs / 1_000_000f,
+            onValueChange = { seconds -> pending = (seconds * 10).roundToLong() * 100_000 },
+            onValueChangeFinished = { pending?.let(onCommit) },
+            label = label,
+            valueText = lengthLabel(fadeUs),
         )
     }
 }
@@ -233,7 +281,8 @@ internal fun RatioPanel(
 @Composable
 internal fun ToolPanel(
     title: String,
-    onDone: () -> Unit,
+    /** Closes the panel; null hides Done, for a panel that must be finished another way. */
+    onDone: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onReset: (() -> Unit)? = null,
     canReset: Boolean = false,
@@ -264,12 +313,14 @@ internal fun ToolPanel(
                     compact = true,
                 )
             }
-            FfIconButton(
-                icon = FfIcons.Check,
-                contentDescription = stringResource(R.string.editor_done),
-                onClick = onDone,
-                tint = FrameflowTheme.colors.textPrimary,
-            )
+            if (onDone != null) {
+                FfIconButton(
+                    icon = FfIcons.Check,
+                    contentDescription = stringResource(R.string.editor_done),
+                    onClick = onDone,
+                    tint = FrameflowTheme.colors.textPrimary,
+                )
+            }
         }
         Column(
             modifier = Modifier.padding(end = spacing.screen - spacing.xs),

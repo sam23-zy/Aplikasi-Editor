@@ -18,10 +18,20 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.data.session.SessionTracker
 import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.media.audio.AudioPreview
+import com.frameflow.studio.core.media.audio.AudioPreviewFactory
+import com.frameflow.studio.core.media.audio.RecordedAudio
+import com.frameflow.studio.core.media.audio.RecordingEnd
+import com.frameflow.studio.core.media.audio.RecordingException
+import com.frameflow.studio.core.media.audio.RecordingSession
+import com.frameflow.studio.core.media.audio.Sound
+import com.frameflow.studio.core.media.audio.SoundLibrary
+import com.frameflow.studio.core.media.audio.VoiceRecorder
 import com.frameflow.studio.core.media.audio.Waveform
 import com.frameflow.studio.core.media.audio.WaveformSource
 import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.color.LookPictureSource
+import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.PixelSize
 import com.frameflow.studio.core.media.photo.PhotoImage
 import com.frameflow.studio.core.media.photo.PhotoPreview
@@ -31,8 +41,8 @@ import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayer
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
 import com.frameflow.studio.core.media.preview.PreviewState
-import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.probe.MediaAccess
+import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.model.AppSettings
@@ -43,26 +53,34 @@ import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.OwnedMedia
 import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.TimeFormat
-import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Timeline
+import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.core.model.addAudio
 import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canSplitItem
 import com.frameflow.studio.core.model.duplicateItem
-import com.frameflow.studio.core.model.moveClip
-import com.frameflow.studio.core.model.moveItem
-import com.frameflow.studio.core.model.moveImageLayer
-import com.frameflow.studio.core.model.removeItem
+import com.frameflow.studio.core.model.extractAudio
+import com.frameflow.studio.core.model.hasSound
 import com.frameflow.studio.core.model.mainClipAt
+import com.frameflow.studio.core.model.moveClip
+import com.frameflow.studio.core.model.moveImageLayer
+import com.frameflow.studio.core.model.moveItem
+import com.frameflow.studio.core.model.placeClip
+import com.frameflow.studio.core.model.relinkAsset
 import com.frameflow.studio.core.model.removeImageLayer
+import com.frameflow.studio.core.model.removeItem
 import com.frameflow.studio.core.model.renamed
 import com.frameflow.studio.core.model.setCanvasAspect
+import com.frameflow.studio.core.model.setClipFades
 import com.frameflow.studio.core.model.setClipGrade
 import com.frameflow.studio.core.model.setClipSpeed
 import com.frameflow.studio.core.model.setClipTransform
@@ -75,6 +93,9 @@ import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.trimItem
 import com.frameflow.studio.core.model.updateImageLayer
 import com.frameflow.studio.core.model.withEditorState
+import com.frameflow.studio.feature.editor.audio.AudioNames
+import com.frameflow.studio.feature.editor.audio.RecordingUi
+import com.frameflow.studio.feature.editor.audio.roomAt
 import com.frameflow.studio.feature.editor.color.LookPicture
 import com.frameflow.studio.feature.editor.color.LookShelf
 import com.frameflow.studio.feature.editor.color.LooksUi
@@ -86,11 +107,9 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.IOException
-import kotlin.math.abs
-import kotlin.math.sign
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -104,11 +123,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import kotlin.math.abs
+import kotlin.math.sign
 
 enum class EditorStatus { LOADING, READY, UNAVAILABLE }
 
@@ -127,8 +150,8 @@ data class ClipUi(
     val durationUs: Long get() = clip.durationUs
     val rotationDegrees: Int get() = asset.rotationDegrees
 
-    /** A video with a sound track: the only clips whose volume can change. */
-    val hasSound: Boolean get() = asset.kind == MediaKind.VIDEO && asset.hasAudio
+    /** Media with sound: a video with a sound track (on the main track), or sound on a sound lane. */
+    val hasSound: Boolean get() = asset.hasSound
 }
 
 /** The photo of a photo project and the details the workspace lists. */
@@ -202,6 +225,12 @@ data class EditorUiState(
     val defaultPhotoDurationUs: Long = AppSettings().photoDurationUs,
     /** The user's looks and presets for the Filters panel, with its thumbnails while it is open. */
     val looks: LooksUi = LooksUi(),
+    /** The voice-over being recorded; null when none is. While it records, only Stop and Cancel work. */
+    val recording: RecordingUi? = null,
+    /** Whether this phone can reduce background noise in a recording. */
+    val canReduceNoise: Boolean = false,
+    /** The built-in sound being heard in the Sounds panel. */
+    val playingSound: Sound? = null,
 ) {
     /** A video project with nothing on its timeline. */
     val isEmpty: Boolean get() = status == EditorStatus.READY && type == ProjectType.VIDEO && clips.isEmpty()
@@ -216,8 +245,16 @@ data class EditorUiState(
             ProjectType.PHOTO -> photo != null
         }
 
-    /** The selected main clip, whose tools the tool row offers; null when another item or nothing is selected. */
+    /** The selected main clip; null when another item or nothing is selected. */
     val selectedClip: ClipUi? get() = clips.firstOrNull { it.id == selectedClipId }
+
+    /** The selected clip the tools work on: a main clip, or sound on a sound lane; null for anything else. */
+    val toolClip: ClipUi?
+        get() = when (val selected = selection) {
+            is Selection.MainClip -> selected.clip
+            is Selection.LaneClip -> if (selected.kind == TrackKind.AUDIO) selected.item.toClipUi() else null
+            else -> null
+        }
 }
 
 sealed interface EditorEffect {
@@ -246,6 +283,24 @@ sealed interface EditorMessage {
     data object NotALut : EditorMessage
 
     data object PresetsFull : EditorMessage
+
+    /** The picked file is not sound this app can use, or too short to be a clip. */
+    data object AudioUnreadable : EditorMessage
+
+    /** Every lane of [kind] has something at the playhead, and there can be no more of them. */
+    data class NoRoom(val kind: TrackKind) : EditorMessage
+
+    /** The microphone did not start: another app has it, or it is not allowed. */
+    data object MicrophoneUnavailable : EditorMessage
+
+    /** The microphone stopped while recording; what was recorded was kept. */
+    data object RecordingFailed : EditorMessage
+
+    /** A recording reached the longest a recording can be, and was kept. */
+    data object RecordingLimitReached : EditorMessage
+
+    /** A recording was longer than the room on the sound lanes, and was put there shortened. */
+    data object RecordingShortened : EditorMessage
 }
 
 /**
@@ -272,6 +327,11 @@ class EditorViewModel @AssistedInject constructor(
     private val looks: LookLibrary,
     pictures: LookPictureSource,
     private val waveforms: WaveformSource,
+    private val probe: MediaProbe,
+    private val recorder: VoiceRecorder,
+    private val sounds: SoundLibrary,
+    private val audioPreviews: AudioPreviewFactory,
+    private val names: AudioNames,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -283,7 +343,7 @@ class EditorViewModel @AssistedInject constructor(
         fun create(route: EditorRoute): EditorViewModel
     }
 
-    private val _uiState = MutableStateFlow(EditorUiState(projectId = route.projectId))
+    private val _uiState = MutableStateFlow(EditorUiState(projectId = route.projectId, canReduceNoise = recorder.canReduceNoise))
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<EditorEffect>(Channel.BUFFERED)
@@ -333,6 +393,15 @@ class EditorViewModel @AssistedInject constructor(
     private var stopped = false
     private var closed = false
 
+    /** The voice-over being recorded; null when none is. */
+    private var take: Take? = null
+
+    /** A take being stopped and put on a sound lane; the project closes only after it. */
+    private var placing: Job? = null
+
+    /** Plays the built-in sounds in the Sounds panel; made when first needed. */
+    private var soundPreview: AudioPreview? = null
+
     init {
         viewModelScope.launch { open() }
         viewModelScope.launch { shelf.state.collect { shelved -> _uiState.update { it.copy(looks = shelved) } } }
@@ -344,12 +413,19 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     fun togglePlay() {
+        if (take != null) return
         val player = _previewPlayer.value ?: return
-        if (player.state.value.isPlaying) player.pause() else player.play()
+        if (player.state.value.isPlaying) {
+            player.pause()
+        } else {
+            stopSoundPreview()
+            player.play()
+        }
     }
 
     /** Moves the playhead to [positionUs] on the timeline and shows that point in the preview. */
     fun seekTo(positionUs: Long) {
+        if (take != null) return
         val session = session ?: return
         val document = session.document.value
         val target = positionUs.coerceIn(0, document.durationUs)
@@ -359,6 +435,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** The timeline is being dragged: playback pauses and the preview follows the finger. */
     fun scrubTo(positionUs: Long) {
+        if (take != null) return
         scrubbing = true
         _previewPlayer.value?.let { player -> if (player.state.value.isPlaying) player.pause() }
         seekTo(positionUs)
@@ -371,6 +448,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Pauses and moves exactly one frame at the project's frame rate; [direction] is +1 or -1. */
     fun stepFrame(direction: Int) {
+        if (take != null) return
         val document = session?.document?.value ?: return
         val fps = document.canvas.frameRate
         _previewPlayer.value?.pause()
@@ -380,6 +458,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Goes to a typed time ([TimeFormat.parse]); false, and nothing moves, when it is not a time. */
     fun goTo(text: String): Boolean {
+        if (take != null) return false
         val document = session?.document?.value ?: return false
         val target = TimeFormat.parse(text, document.canvas.frameRate) ?: return false
         seekTo(target)
@@ -388,18 +467,20 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Selects an item on any lane, or clears the selection with null. The playhead stays where it is. */
     fun selectClip(clipId: String?) {
+        if (take != null) return
         val session = session ?: return
         if (clipId != null && session.document.value.timeline.trackOf(clipId) == null) return
         session.updateEditorState { it.copy(selectedClipId = clipId) }
     }
 
     /**
-     * Opens a panel for the selected clip ([EditorTool.RATIO]: for the project; in a photo project:
-     * for the photo); null closes it.
+     * Opens a panel for the selected clip ([EditorTool.isForProject]: for the project; in a photo
+     * project: for the photo); null closes it. A recording keeps its panel open until it ends.
      */
     fun openTool(tool: EditorTool?) {
+        if (take != null) return
         val document = session?.document?.value ?: return
-        val forProject = document.type == ProjectType.PHOTO || tool == EditorTool.RATIO
+        val forProject = document.type == ProjectType.PHOTO || tool?.isForProject == true
         val clipId = if (forProject) null else document.editorState.selectedClipId
         // Filters shows its looks on the clip's frame at the playhead as the panel opens.
         val frameUs = document.timeline.clips.firstOrNull { it.id == clipId }
@@ -411,6 +492,7 @@ class EditorViewModel @AssistedInject constructor(
         shelf.show(filtersTargetOf(document, opened))
         // Crop is edited on a still frame that covers the preview, so playback stops.
         if (opened?.tool == EditorTool.CROP) _previewPlayer.value?.pause()
+        if (opened?.tool != EditorTool.SOUNDS) stopSoundPreview()
         _uiState.update { it.copy(tool = opened?.tool) }
     }
 
@@ -465,6 +547,140 @@ class EditorViewModel @AssistedInject constructor(
     fun setVolume(clipId: String, volume: Float) {
         if (isOffline(clipId)) return
         applyEdit { it.setClipVolume(clipId, volume, clock.nowMillis()) }
+    }
+
+    /** How long a clip with sound fades in and out; the two are fitted to the clip. */
+    fun setFades(clipId: String, fadeInUs: Long, fadeOutUs: Long) {
+        if (isOffline(clipId)) return
+        applyEdit { it.setClipFades(clipId, fadeInUs, fadeOutUs, clock.nowMillis()) }
+    }
+
+    /** Moves a main video's sound to a sound lane, silencing the video, as one undo step; the sound is selected. */
+    fun extractAudio(clipId: String) {
+        if (isOffline(clipId)) return
+        val soundId = ids.newId()
+        applyEdit { it.extractAudio(clipId, soundId, ids::newId, clock.nowMillis()).selecting(soundId) }
+    }
+
+    /**
+     * A sound file was picked in Music. It goes at the playhead, for as long as it or the rest of the
+     * project lasts, and the Audio menu closes; with [relinkAssetId] it replaces that missing sound.
+     */
+    fun onAudioPicked(uri: String, relinkAssetId: String?) {
+        if (take != null) return
+        viewModelScope.launch {
+            val asset = probe.probe(uri).getOrNull()?.takeIf { it.kind == MediaKind.AUDIO && it.durationUs >= MIN_CLIP_US }
+            if (asset == null) {
+                show(EditorMessage.AudioUnreadable)
+                return@launch
+            }
+            if (relinkAssetId != null) {
+                // Still a sound of the project: it may have been removed while the file was read.
+                applyEdit { document ->
+                    if (document.asset(relinkAssetId)?.kind == MediaKind.AUDIO) document.relinkAsset(relinkAssetId, asset, clock.nowMillis()) else document
+                }
+            } else if (addAtPlayhead(asset)) {
+                openTool(null)
+            }
+        }
+    }
+
+    /** Adds a built-in sound at the playhead and selects it; the Sounds panel stays open for more. */
+    fun addSound(sound: Sound) {
+        if (take != null) return
+        addAtPlayhead(sounds.asset(sound, names.sound(sound), clock.nowMillis()))
+    }
+
+    /** Plays a built-in sound in the Sounds panel, pausing the preview; the sound already playing stops instead. */
+    fun previewSound(sound: Sound) {
+        if (take != null || closed) return
+        val preview = soundPreview ?: audioPreviews.create().also { created ->
+            soundPreview = created
+            viewModelScope.launch {
+                created.playing.collect { uri -> _uiState.update { it.copy(playingSound = uri?.let(::soundPlayingAt)) } }
+            }
+        }
+        if (_uiState.value.playingSound == sound) {
+            preview.stop()
+            return
+        }
+        _previewPlayer.value?.pause()
+        viewModelScope.launch {
+            try {
+                sounds.ensure(sound)
+            } catch (_: IOException) {
+                return@launch
+            }
+            if (soundPreview === preview) preview.play(soundFileUri(sound))
+        }
+    }
+
+    /**
+     * Starts a voice-over at the playhead: the preview plays from there without sound while the
+     * microphone records, and nothing else can change until it is stopped or cancelled.
+     */
+    fun startRecording(reduceNoise: Boolean) {
+        val session = session ?: return
+        if (take != null || closed) return
+        val saving = placing
+        if (saving != null && saving.isActive) {
+            // The last take is still going onto its lane: this one starts once it is there.
+            viewModelScope.launch {
+                saving.join()
+                startRecording(reduceNoise)
+            }
+            return
+        }
+        val document = session.document.value
+        if (document.type != ProjectType.VIDEO) return
+        val startUs = document.editorState.playheadUs
+        if (document.roomAt(TrackKind.AUDIO, startUs) < MIN_CLIP_US) {
+            show(EditorMessage.NoRoom(TrackKind.AUDIO))
+            return
+        }
+        stopSoundPreview()
+        val file = locator.newProjectFile(route.projectId, RECORDING_PREFIX, RECORDING_EXTENSION, ids.newId())
+        val recording = try {
+            recorder.start(file, reduceNoise)
+        } catch (_: RecordingException) {
+            show(EditorMessage.MicrophoneUnavailable)
+            return
+        }
+        val started = Take(recording, startUs)
+        take = started
+        _uiState.update { it.copy(recording = RecordingUi(elapsedUs = 0, level = 0f)) }
+        _previewPlayer.value?.let { player ->
+            player.setMuted(true)
+            player.play()
+        }
+        started.watch = viewModelScope.launch {
+            launch {
+                combine(recording.elapsedUs, recording.level, ::RecordingUi).collect { shown ->
+                    if (take === started) _uiState.update { it.copy(recording = shown) }
+                }
+            }
+            // At the time limit, or when the microphone fails, it ends by itself and is kept.
+            val end = recording.ended.filterNotNull().first()
+            if (take === started) finish(started, end)
+        }
+    }
+
+    /** Ends the voice-over and puts it on a sound lane where it started. */
+    fun stopRecording() {
+        take?.let { finish(it, end = null) }
+    }
+
+    /** Ends the voice-over and throws it away. */
+    fun cancelRecording() {
+        val cancelled = take ?: return
+        take = null
+        cancelled.watch?.cancel()
+        cancelled.session.cancel()
+        _uiState.update { it.copy(recording = null) }
+        _previewPlayer.value?.let { player ->
+            player.pause()
+            player.setMuted(false)
+        }
     }
 
     fun setTransform(clipId: String, transform: ClipTransform) {
@@ -566,6 +782,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Makes a saved version current. The state it replaces is kept as a version first. */
     fun restoreVersion(fileName: String) {
+        if (take != null) return
         val session = session ?: return
         viewModelScope.launch {
             val message = try {
@@ -619,6 +836,9 @@ class EditorViewModel @AssistedInject constructor(
     fun onStop() {
         stopped = true
         val session = session ?: return
+        // Leaving the app ends a recording, and keeps it.
+        take?.let { finish(it, end = null) }
+        stopSoundPreview()
         _previewPlayer.value?.pause()
         keepPlayhead(session)
         viewModelScope.launch { session.flush() }
@@ -629,16 +849,25 @@ class EditorViewModel @AssistedInject constructor(
     fun close() {
         if (closed) return
         closed = true
+        // A recording is kept: the project closes once it is on its lane.
+        take?.let { finish(it, end = null) }
         val session = session
         if (session != null) keepPlayhead(session)
         _previewPlayer.value?.release()
         _previewPlayer.value = null
         _photoPreview.value?.release()
         _photoPreview.value = null
+        soundPreview?.release()
+        soundPreview = null
         if (session == null) return
-        session.close()
+        val finishing = placing?.takeIf { it.isActive }
+        if (finishing == null) session.close()
         val opened = recordOpened
         appScope.launch {
+            if (finishing != null) {
+                finishing.join()
+                session.close()
+            }
             opened?.join()
             session.awaitClosed()
             tracker.onEditorClosed()
@@ -731,9 +960,21 @@ class EditorViewModel @AssistedInject constructor(
         val pending = if (recheck) uris else uris - readable.value.keys
         if (pending.isEmpty()) return
         val results = coroutineScope {
-            pending.map { uri -> async { uri to access.isReadable(locator.uriOf(uri, route.projectId)) } }.awaitAll()
+            pending.map { uri -> async { uri to isReadable(uri) } }.awaitAll()
         }
         readable.update { it + results }
+    }
+
+    /** Whether media stored as [uri] can be opened; a built-in sound is made into its file the first time. */
+    private suspend fun isReadable(uri: String): Boolean {
+        val soundId = OwnedMedia.soundId(uri) ?: return access.isReadable(locator.uriOf(uri, route.projectId))
+        val sound = Sound.entries.firstOrNull { it.id == soundId } ?: return false
+        return try {
+            sounds.ensure(sound)
+            true
+        } catch (_: IOException) {
+            false
+        }
     }
 
     private fun publish(document: ProjectDocument, readable: Map<String, Boolean>, layerId: String?) {
@@ -918,6 +1159,7 @@ class EditorViewModel @AssistedInject constructor(
      * edit that does not apply, or a value already set.
      */
     private fun applyEdit(edit: (ProjectDocument) -> ProjectDocument): Boolean {
+        if (take != null) return false
         val session = session ?: return false
         noticeOutsideEdit()
         val before = session.document.value
@@ -930,11 +1172,12 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /** Undo or redo: [take] gives the document to go to, whose content replaces the current one. */
-    private fun step(take: (ProjectDocument) -> ProjectDocument?) {
+    private fun step(destination: (ProjectDocument) -> ProjectDocument?) {
+        if (take != null) return
         val session = session ?: return
         noticeOutsideEdit()
         val current = session.document.value
-        val target = take(current) ?: return
+        val target = destination(current) ?: return
         val restored = current.withContentOf(target)
         seen = restored
         session.edit { restored }
@@ -949,6 +1192,98 @@ class EditorViewModel @AssistedInject constructor(
         val previous = seen
         if (previous != null && previous.content != current.content) history.record(previous)
         seen = current
+    }
+
+    private fun show(message: EditorMessage) {
+        _effects.trySend(EditorEffect.ShowMessage(message))
+    }
+
+    /** Adds sound [asset] at the playhead and selects it; says so when every sound lane is taken there. */
+    private fun addAtPlayhead(asset: MediaAsset): Boolean {
+        val clipId = ids.newId()
+        val added = applyEdit { it.addAudio(asset, it.editorState.playheadUs, clipId, ids::newId, clock.nowMillis()).selecting(clipId) }
+        if (!added) show(EditorMessage.NoRoom(TrackKind.AUDIO))
+        return added
+    }
+
+    private fun stopSoundPreview() {
+        if (_uiState.value.playingSound != null) soundPreview?.stop()
+    }
+
+    /** The file URI [sound] plays from. */
+    private fun soundFileUri(sound: Sound): String = locator.uriOf(OwnedMedia.soundUri(sound.id), route.projectId)
+
+    private fun soundPlayingAt(uri: String): Sound? = Sound.entries.firstOrNull { soundFileUri(it) == uri }
+
+    /**
+     * Ends [ended] and keeps it: the screen is free again at once, and what was recorded goes on a
+     * sound lane once the recorder has finished its file. [end] is why it ended by itself, if it did.
+     * The placing outlives the screen, so a recording ended by leaving the editor is still kept.
+     */
+    private fun finish(ended: Take, end: RecordingEnd?) {
+        take = null
+        ended.watch?.cancel()
+        _uiState.update { it.copy(recording = null) }
+        _previewPlayer.value?.let { player ->
+            player.pause()
+            player.setMuted(false)
+        }
+        placing = appScope.launch(Dispatchers.Main.immediate) { place(ended, ended.session.stop(), end) }
+    }
+
+    /**
+     * Puts [recorded] on a sound lane at its take's start, whole where it fits, else shortened to the
+     * most room any lane has there (the file keeps all of it, to trim back). A take too short to be
+     * a clip is thrown away.
+     */
+    private fun place(ended: Take, recorded: RecordedAudio?, end: RecordingEnd?) {
+        val why = when (end) {
+            RecordingEnd.FAILED -> EditorMessage.RecordingFailed
+            RecordingEnd.LIMIT_REACHED -> EditorMessage.RecordingLimitReached
+            RecordingEnd.STOPPED, null -> null
+        }
+        val session = session
+        if (recorded == null || recorded.durationUs < MIN_CLIP_US || session == null) {
+            recorded?.file?.delete()
+            why?.let(::show)
+            return
+        }
+        val existing = session.document.value.assets.count { OwnedMedia.projectFileName(it.uri)?.startsWith("$RECORDING_PREFIX-") == true }
+        val asset = MediaAsset(
+            id = ids.newId(),
+            uri = OwnedMedia.projectUri(recorded.file.name),
+            kind = MediaKind.AUDIO,
+            displayName = names.recording(existing + 1),
+            mimeType = RECORDING_MIME_TYPE,
+            durationUs = recorded.durationUs,
+            hasAudio = true,
+            sizeBytes = recorded.file.length(),
+            importedAtMillis = clock.nowMillis(),
+        )
+        val clipId = ids.newId()
+        var shortened = false
+        val placed = applyEdit { document ->
+            val now = clock.nowMillis()
+            val whole = document.addAudio(asset, ended.startUs, clipId, ids::newId, now, fitToProject = false)
+            if (whole !== document) return@applyEdit whole.selecting(clipId)
+            val roomUs = document.roomAt(TrackKind.AUDIO, ended.startUs).coerceAtMost(asset.durationUs)
+            if (roomUs < MIN_CLIP_US) return@applyEdit document
+            val withAsset = document.copy(assets = document.assets + asset)
+            val cut = withAsset.placeClip(TrackKind.AUDIO, Clip(clipId, asset.id, ended.startUs, 0, roomUs), ids::newId, now)
+            if (cut === withAsset) return@applyEdit document
+            shortened = true
+            cut.selecting(clipId)
+        }
+        if (!placed) {
+            // Every lane was taken there after all; there is nowhere to keep it.
+            recorded.file.delete()
+            show(EditorMessage.NoRoom(TrackKind.AUDIO))
+            return
+        }
+        why?.let(::show)
+        if (shortened) show(EditorMessage.RecordingShortened)
+        // Saved now if the app has left the screen, as it may be stopped.
+        if (stopped && !closed) viewModelScope.launch { session.flush() }
     }
 
     private fun isOffline(clipId: String): Boolean {
@@ -1009,6 +1344,12 @@ class EditorViewModel @AssistedInject constructor(
     /** What the preview shows and plays: equal plans need no new composition. */
     private data class Playable(val plan: RenderPlan, val canvas: Canvas)
 
+    /** A voice-over being recorded, to be put on a sound lane at [startUs]. */
+    private class Take(val session: RecordingSession, val startUs: Long) {
+        /** Follows its time and level, and ends it when the recorder stops by itself. */
+        var watch: Job? = null
+    }
+
     /** A panel open for [clipId] (null: for the project). */
     private data class OpenPanel(val tool: EditorTool, val clipId: String?, val frameUs: Long = 0) {
         /**
@@ -1024,19 +1365,22 @@ class EditorViewModel @AssistedInject constructor(
                     else -> false
                 }
             }
-            if (tool == EditorTool.RATIO) return true
+            if (tool.isForProject) return true
             if (clipId == null || document.editorState.selectedClipId != clipId) return false
             // A clip on any lane; titles and captions have no panels here yet.
-            val clip = document.timeline.trackOf(clipId)?.clips?.firstOrNull { it.id == clipId } ?: return false
+            val track = document.timeline.trackOf(clipId) ?: return false
+            val clip = track.clips.firstOrNull { it.id == clipId } ?: return false
             val asset = document.asset(clip.assetId) ?: return false
             if (asset.id in offline) return false
+            // Sound on a sound lane, even a video's: no picture to crop or colour.
+            if (track.kind == TrackKind.AUDIO) return tool == EditorTool.SPEED || tool == EditorTool.VOLUME && asset.hasSound
             return when (tool) {
                 EditorTool.SPEED -> asset.kind == MediaKind.VIDEO
                 EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
-                EditorTool.RATIO -> true
                 EditorTool.LAYERS, EditorTool.INFO -> false
+                EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD -> true
             }
         }
     }
@@ -1052,6 +1396,11 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The name of an imported look whose file names neither itself nor its title. */
         const val DEFAULT_LUT_NAME = "LUT"
+
+        /** Voice recordings are the project's own files `rec-<id>.m4a`, AAC in MPEG-4. */
+        const val RECORDING_PREFIX = "rec"
+        const val RECORDING_EXTENSION = "m4a"
+        const val RECORDING_MIME_TYPE = "audio/mp4"
     }
 }
 

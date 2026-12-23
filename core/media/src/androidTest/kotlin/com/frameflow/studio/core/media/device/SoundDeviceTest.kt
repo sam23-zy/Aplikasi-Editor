@@ -26,7 +26,7 @@ class SoundDeviceTest {
     @Test
     fun everySoundIsWrittenAndProbes() {
         dirs.sounds.deleteRecursively()
-        val library = SoundLibrary(dirs)
+        val library = SoundLibrary(dirs, Dispatchers.IO)
         val probe = AndroidMediaProbe(context, IdGenerator { "probed" }, Clock.System, Dispatchers.IO)
 
         for (sound in Sound.entries) {

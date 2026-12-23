@@ -26,6 +26,7 @@ import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
 import com.frameflow.studio.feature.gallery.navigation.galleryScreen
 import com.frameflow.studio.feature.gallery.navigation.musicScreen
+import com.frameflow.studio.feature.gallery.navigation.navigateToMusic
 import com.frameflow.studio.feature.gallery.navigation.navigateToGallery
 import com.frameflow.studio.feature.home.HomeQuickTool
 import com.frameflow.studio.feature.home.navigation.HomeRoute
@@ -129,6 +130,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             },
             onAddLayers = { projectId -> navController.navigateToGallery(GalleryMode.ADD_LAYERS, projectId) },
             onExport = { projectId -> navController.navigateToExport(projectId) },
+            onPickMusic = { projectId, relinkAssetId -> navController.navigateToMusic(projectId, relinkAssetId) },
         )
         exportScreen(onBack = { navController.popBackStack() })
         compressScreen(onBack = { navController.popBackStack() })

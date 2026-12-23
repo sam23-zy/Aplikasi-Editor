@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,7 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -30,6 +36,8 @@ import com.frameflow.studio.core.designsystem.component.FfButtonStyle
 import com.frameflow.studio.core.designsystem.component.FfChip
 import com.frameflow.studio.core.designsystem.component.FfIconButton
 import com.frameflow.studio.core.designsystem.component.FfSlider
+import com.frameflow.studio.core.designsystem.icon.FfIcon
+import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectRatio
@@ -368,6 +376,41 @@ internal fun ChipRow(content: @Composable () -> Unit) {
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm),
     ) { content() }
+}
+
+/** A line of text that turns a setting on and off, the whole line being the switch; [icon] leads it. */
+@Composable
+internal fun SwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, icon: FfIcon? = null) {
+    val colors = FrameflowTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(FrameflowTheme.shapes.small)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = FrameflowTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) FfIconImage(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.textSecondary)
+        Text(
+            text = text,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = if (icon != null) FrameflowTheme.spacing.sm else 0.dp, end = FrameflowTheme.spacing.sm),
+            style = FrameflowTheme.typography.body,
+            color = colors.textPrimary,
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.textSecondary,
+                uncheckedTrackColor = colors.surface3,
+                uncheckedBorderColor = colors.hairline,
+            ),
+        )
+    }
 }
 
 /**

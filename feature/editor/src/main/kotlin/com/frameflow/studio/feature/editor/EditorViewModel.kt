@@ -116,8 +116,10 @@ import com.frameflow.studio.core.model.setCaptionEnd
 import com.frameflow.studio.core.model.setCaptionStart
 import com.frameflow.studio.core.model.setCaptionStyle
 import com.frameflow.studio.core.model.setCaptionText
+import com.frameflow.studio.core.model.setClipChromaKey
 import com.frameflow.studio.core.model.setClipFades
 import com.frameflow.studio.core.model.setClipGrade
+import com.frameflow.studio.core.model.setClipMask
 import com.frameflow.studio.core.model.setClipSpeed
 import com.frameflow.studio.core.model.setClipTransform
 import com.frameflow.studio.core.model.setClipVolume
@@ -301,6 +303,8 @@ data class EditorUiState(
      * is paused with the playhead in it, for the stage to move.
      */
     val stageStill: StageStill? = null,
+    /** The Chroma key panel's eyedropper is out: a tap on the overlay on the stage picks its key's colour. */
+    val pickingKeyColour: Boolean = false,
     /** The selected item's keyframes while the playhead is in it, for the ◆ by the preview's time; null otherwise. */
     val keyframes: KeyframesUi? = null,
     /** Timeline times of the selected item's keyframes, for its diamonds on the timeline, wherever the playhead is. */
@@ -493,6 +497,9 @@ class EditorViewModel @AssistedInject constructor(
     private var seen: ProjectDocument? = null
     private var panel: OpenPanel? = null
 
+    /** The overlay the eyedropper is out for, while its Chroma key panel is open; null when it is put away. */
+    private var pickingFor: String? = null
+
     /** The lanes last drawn, kept while the timeline, the media and what is known of it stay the same. */
     private var lanes: Lanes? = null
 
@@ -648,14 +655,22 @@ class EditorViewModel @AssistedInject constructor(
             previous.clipId?.let(::endText)
         }
         shelf.show(filtersTargetOf(document, opened))
-        // Crop is edited on a still frame that covers the preview, a title on the stage, and Transform moves the clip's still: playback stops.
-        if (opened?.tool == EditorTool.CROP || opened?.tool == EditorTool.TEXT || opened?.tool == EditorTool.TRANSFORM) _previewPlayer.value?.pause()
+        // Crop is edited on a still frame that covers the preview, a title on the stage, Transform moves the clip's still and
+        // a mask's centre is dragged on the overlay's: playback stops.
+        if (opened?.tool in STILL_TOOLS) _previewPlayer.value?.pause()
         if (opened?.tool != EditorTool.SOUNDS) stopSoundPreview()
         if (opened?.tool == EditorTool.TEXT && previous?.clipId != opened.clipId) startText(document, opened.clipId)
         if (opened?.tool == EditorTool.CAPTIONS && previous?.tool != EditorTool.CAPTIONS) startCaptions(document)
         val now = session?.document?.value ?: document
+        val picking = keepPicking(now, opened)
         _uiState.update {
-            it.copy(tool = opened?.tool, textPanel = textPanelOf(now, opened), captions = captionsOf(now, opened), transitionPanel = null)
+            it.copy(
+                tool = opened?.tool,
+                textPanel = textPanelOf(now, opened),
+                captions = captionsOf(now, opened),
+                transitionPanel = null,
+                pickingKeyColour = picking,
+            )
         }
     }
 
@@ -838,6 +853,46 @@ class EditorViewModel @AssistedInject constructor(
         if (document.timeline.trackOf(id)?.kind != TrackKind.OVERLAY) return
         val placement = document.placementTimeOf(id)?.let { document.placementAt(id, it) } ?: return
         setPlacement(id, placement.copy(opacity = opacity))
+    }
+
+    /** An overlay's chroma key, or none, as one undo step. Taking the key away puts the eyedropper away. */
+    fun setChromaKey(id: String, key: ChromaKey?) {
+        applyEdit { it.setClipChromaKey(id, key, clock.nowMillis()) }
+    }
+
+    /** An overlay's mask, or none, as one undo step. */
+    fun setMask(id: String, mask: LayerMask?) {
+        applyEdit { it.setClipMask(id, mask, clock.nowMillis()) }
+    }
+
+    /**
+     * Takes the eyedropper out ([on]) for the keyed overlay whose Chroma key panel is open, or puts it
+     * away. Out, playback stops, so the stage has the overlay's still to pick from.
+     */
+    fun pickKeyColour(on: Boolean) {
+        if (take != null) return
+        val document = session?.document?.value ?: return
+        val open = panel?.takeIf { it.tool == EditorTool.CHROMA_KEY }
+        pickingFor = open?.clipId?.takeIf { on && document.keyOf(it) != null }
+        if (pickingFor != null) _previewPlayer.value?.pause()
+        _uiState.update { it.copy(pickingKeyColour = pickingFor != null) }
+    }
+
+    /**
+     * The eyedropper's tap at point (u, v) of the overlay's picture (fractions, v down): the colour of
+     * its still about there becomes its key's, the key's other values kept, as one undo step, and the
+     * eyedropper is put away. Off the picture, or on a clear part of it, nothing is picked.
+     */
+    fun pickKeyColourAt(u: Float, v: Float) {
+        val id = pickingFor ?: return
+        if (u !in 0f..1f || v !in 0f..1f) return
+        val colour = _uiState.value.stageStill?.takeIf { it.clipId == id }?.colourAt(u, v) ?: return
+        pickingFor = null
+        applyEdit { document ->
+            val key = document.keyOf(id) ?: return@applyEdit document
+            document.setClipChromaKey(id, key.copy(colorArgb = colour), clock.nowMillis())
+        }
+        _uiState.update { it.copy(pickingKeyColour = false) }
     }
 
     /** Copies the font file at [uri] into the app's fonts, and puts it on the title whose panel is open, or on the captions. */
@@ -1571,6 +1626,7 @@ class EditorViewModel @AssistedInject constructor(
         val photoEditor = if (document.type == ProjectType.PHOTO) photoEditorOf(document, offline, selected) else null
         val keyframes = keyframesUiOf(document, offline)
         val keyframeTimes = document.editorState.selectedClipId?.let(document::keyframeTimes).orEmpty()
+        val picking = keepPicking(document, openPanel)
         _uiState.update { state ->
             state.copy(
                 status = EditorStatus.READY,
@@ -1590,6 +1646,7 @@ class EditorViewModel @AssistedInject constructor(
                 canRedo = history.canRedo,
                 canSplit = splitTarget(document, offline) != null,
                 tool = openPanel?.tool,
+                pickingKeyColour = picking,
                 textPanel = textPanelOf(document, openPanel),
                 captions = captionsOf(document, openPanel),
                 transitionPanel = transitionPanelOf(document, openPanel),
@@ -2019,6 +2076,19 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /**
+     * Whether the eyedropper stays out: while the Chroma key panel it was taken out in is open on an
+     * overlay that is still keyed. Otherwise it is put away for good.
+     */
+    private fun keepPicking(document: ProjectDocument, open: OpenPanel?): Boolean {
+        val id = pickingFor ?: return false
+        val keeps = open?.tool == EditorTool.CHROMA_KEY && open.clipId == id && document.keyOf(id) != null
+        if (!keeps) pickingFor = null
+        return keeps
+    }
+
+    private fun ProjectDocument.keyOf(clipId: String): ChromaKey? = timeline.clips.firstOrNull { it.id == clipId }?.chromaKey
+
+    /**
      * The ◆ by the preview's time, for the selected item while the playhead is in it: a clip with a
      * picture whose media can be opened, or a title. Null otherwise.
      */
@@ -2262,7 +2332,8 @@ class EditorViewModel @AssistedInject constructor(
             return when (tool) {
                 EditorTool.SPEED -> asset.kind == MediaKind.VIDEO
                 EditorTool.VOLUME -> asset.kind == MediaKind.VIDEO && asset.hasAudio
-                EditorTool.OPACITY -> track.kind == TrackKind.OVERLAY && asset.isVisual
+                // Overlays only: a main clip fills the frame, with nothing beneath it to show through.
+                EditorTool.OPACITY, EditorTool.CHROMA_KEY, EditorTool.MASK -> track.kind == TrackKind.OVERLAY && asset.isVisual
                 // An overlay is moved on the stage as it is selected; a main clip, which fills the frame, under Transform.
                 EditorTool.TRANSFORM -> track.kind == TrackKind.MAIN && asset.isVisual
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS -> asset.isVisual
@@ -2279,6 +2350,9 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The player reports its position in whole milliseconds. */
         const val PLAYER_STEP_US = 1_000L
+
+        /** Panels worked on a still of the clip, on the stage or over it: playback stops as they open. */
+        val STILL_TOOLS = setOf(EditorTool.CROP, EditorTool.TEXT, EditorTool.TRANSFORM, EditorTool.MASK)
 
         /** How long the playhead rests before the selected overlay's still is loaded for it. */
         const val STILL_SETTLE_MS = 150L

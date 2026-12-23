@@ -24,7 +24,42 @@ data class StageStill(
     val placement: LayerPlacement,
     /** The stage draws it, as the preview leaves it out or has not drawn it where it is yet. */
     val shown: Boolean,
-)
+) {
+    /** Its width over its height, as the stage fits it into the frame. */
+    val aspect: Float get() = picture.width.toFloat() / picture.height.coerceAtLeast(1)
+
+    /**
+     * The colour of [picture] about point (u, v) (fractions, v down), opaque: the pixels within
+     * [PICK_RADIUS] of it, averaged by how opaque each is, so one noisy pixel does not decide it.
+     * Null where they are all clear.
+     */
+    fun colourAt(u: Float, v: Float): Int? {
+        val x = (u * picture.width).toInt().coerceIn(0, picture.width - 1)
+        val y = (v * picture.height).toInt().coerceIn(0, picture.height - 1)
+        var red = 0L
+        var green = 0L
+        var blue = 0L
+        var weight = 0L
+        for (row in (y - PICK_RADIUS).coerceAtLeast(0)..(y + PICK_RADIUS).coerceAtMost(picture.height - 1)) {
+            for (column in (x - PICK_RADIUS).coerceAtLeast(0)..(x + PICK_RADIUS).coerceAtMost(picture.width - 1)) {
+                val pixel = picture.getPixel(column, row)
+                val alpha = (pixel ushr 24).toLong()
+                red += ((pixel shr 16) and 0xFF) * alpha
+                green += ((pixel shr 8) and 0xFF) * alpha
+                blue += (pixel and 0xFF) * alpha
+                weight += alpha
+            }
+        }
+        if (weight == 0L) return null
+        fun average(sum: Long): Int = ((sum + weight / 2) / weight).toInt()
+        return (0xFF shl 24) or (average(red) shl 16) or (average(green) shl 8) or average(blue)
+    }
+
+    private companion object {
+        /** The eyedropper averages a square of this many pixels each side of the one tapped. */
+        const val PICK_RADIUS = 2
+    }
+}
 
 /**
  * [picture] keyed and masked as the composition would, at the picture's own size: the key's

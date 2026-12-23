@@ -36,6 +36,8 @@ import com.frameflow.studio.feature.editor.audio.SoundsPanel
 import com.frameflow.studio.feature.editor.captions.CaptionsPanel
 import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
+import com.frameflow.studio.feature.editor.overlay.ChromaKeyPanel
+import com.frameflow.studio.feature.editor.overlay.MaskPanel
 import com.frameflow.studio.feature.editor.overlay.OpacityPanel
 import com.frameflow.studio.feature.editor.text.TextPanel
 import com.frameflow.studio.feature.editor.text.TextTab
@@ -49,6 +51,8 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     SPEED("speed", FfIcons.Speed, R.string.editor_tool_speed),
     VOLUME("volume", FfIcons.VolumeOn, R.string.editor_tool_volume),
     OPACITY("opacity", FfIcons.Opacity, R.string.editor_tool_opacity),
+    CHROMA_KEY("chroma_key", FfIcons.ChromaKey, R.string.editor_tool_chroma_key),
+    MASK("mask", FfIcons.Mask, R.string.editor_tool_mask),
     TRANSFORM("transform", FfIcons.Transform, R.string.editor_tool_transform),
     EXTRACT_AUDIO("extract_audio", FfIcons.ExtractAudio, R.string.editor_tool_extract_audio),
     DURATION("duration", FfIcons.Timer, R.string.editor_tool_duration),
@@ -121,19 +125,24 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
 }
 
 /**
- * A photo or video over the picture: a main clip's tools with Opacity, and Extract audio after the
- * colour tools; no Duration, as an overlay is made longer or shorter by trimming it.
+ * A photo or video over the picture: a main clip's tools with Opacity, Chroma key and Mask, and
+ * Extract audio after the colour tools; no Duration, as an overlay is made longer or shorter by
+ * trimming it.
  */
 private fun overlayToolsFor(item: LaneItemUi): List<Tool> {
     val clip = item.toClipUi() ?: return listOf(Tool.DELETE)
     return when {
         clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
-        clip.kind == MediaKind.IMAGE -> listOf(Tool.SPLIT, Tool.OPACITY, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE)
+        clip.kind == MediaKind.IMAGE -> listOf(
+            Tool.SPLIT, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.DUPLICATE, Tool.DELETE,
+        )
         else -> listOfNotNull(
             Tool.SPLIT,
             Tool.SPEED,
             Tool.VOLUME.takeIf { clip.hasSound },
             Tool.OPACITY,
+            Tool.CHROMA_KEY,
+            Tool.MASK,
             Tool.CROP,
             Tool.ADJUST,
             Tool.FILTERS,
@@ -221,6 +230,20 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             onDone = close,
             modifier = modifier,
         )
+        EditorTool.CHROMA_KEY -> ChromaKeyPanel(
+            key = clip.clip.chromaKey,
+            picking = state.pickingKeyColour,
+            onKey = { actions.setChromaKey(clip.id, it) },
+            onPick = actions::pickKeyColour,
+            onDone = close,
+            modifier = modifier,
+        )
+        EditorTool.MASK -> MaskPanel(
+            mask = clip.clip.mask,
+            onMask = { actions.setMask(clip.id, it) },
+            onDone = close,
+            modifier = modifier,
+        )
         EditorTool.TRANSFORM -> {
             val placement = clip.placementAtPlayhead(state.playheadUs)
             TransformPanel(
@@ -296,6 +319,8 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.SPEED -> actions.openTool(EditorTool.SPEED)
         Tool.VOLUME -> actions.openTool(EditorTool.VOLUME)
         Tool.OPACITY -> actions.openTool(EditorTool.OPACITY)
+        Tool.CHROMA_KEY -> actions.openTool(EditorTool.CHROMA_KEY)
+        Tool.MASK -> actions.openTool(EditorTool.MASK)
         Tool.TRANSFORM -> actions.openTool(EditorTool.TRANSFORM)
         Tool.DURATION -> actions.openTool(EditorTool.DURATION)
         Tool.CROP -> actions.openTool(EditorTool.CROP)

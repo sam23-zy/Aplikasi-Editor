@@ -10,14 +10,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +42,7 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.feature.editor.R
+import com.frameflow.studio.feature.editor.SwitchRow
 import com.frameflow.studio.feature.editor.ToolButton
 import com.frameflow.studio.feature.editor.ToolPanel
 import com.frameflow.studio.feature.editor.lengthLabel
@@ -173,6 +170,7 @@ internal fun RecordPanel(
                         text = stringResource(R.string.editor_record_reduce_noise),
                         checked = reduceNoise,
                         onCheckedChange = { reduceNoise = it },
+                        icon = FfIcons.SoundEffects,
                     )
                 }
             }
@@ -253,39 +251,4 @@ private fun Explanation(message: String, action: String, onAction: () -> Unit) {
         color = FrameflowTheme.colors.textSecondary,
     )
     FfButton(text = action, onClick = onAction, style = FfButtonStyle.Secondary, compact = true)
-}
-
-/** A line of text that turns a setting on and off, the whole line being the switch. */
-@Composable
-private fun SwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    val colors = FrameflowTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(FrameflowTheme.shapes.small)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(vertical = FrameflowTheme.spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FfIconImage(FfIcons.SoundEffects, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.textSecondary)
-        Text(
-            text = text,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = FrameflowTheme.spacing.sm),
-            style = FrameflowTheme.typography.body,
-            color = colors.textPrimary,
-        )
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onAccent,
-                checkedTrackColor = colors.accent,
-                uncheckedThumbColor = colors.textSecondary,
-                uncheckedTrackColor = colors.surface3,
-                uncheckedBorderColor = colors.hairline,
-            ),
-        )
-    }
 }

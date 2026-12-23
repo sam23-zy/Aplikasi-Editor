@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.LayerPlacement
-import kotlin.math.min
+import com.frameflow.studio.feature.editor.overlay.OverlayGeometry
 import kotlin.math.roundToInt
 
 /**
@@ -37,7 +37,8 @@ import kotlin.math.roundToInt
  * lifts. Meanwhile, and until the preview draws it again ([StageStill.shown]), its picture is drawn
  * here, over [backdrop] when there is one. When [framed], a frame shows where it is while it can be
  * moved. A tap is left to the stage, which plays and pauses. TalkBack gets the same moves as
- * actions on [description]. Its parts are tagged "[tag]_stage" and "[tag]_frame".
+ * actions on [description]. Its parts are tagged "[tag]_stage" and "[tag]_frame". Not [movable],
+ * it is framed but stays where it is: a tool on the stage has the fingers.
  */
 @Composable
 internal fun BoxScope.StillLayer(
@@ -50,6 +51,7 @@ internal fun BoxScope.StillLayer(
     framed: Boolean,
     backdrop: Color? = null,
     interactive: Boolean = true,
+    movable: Boolean = true,
 ) {
     val target = still?.takeIf { interactive && !playing }
     // The placement the fingers are giving, and the one given until the still has another.
@@ -73,7 +75,7 @@ internal fun BoxScope.StillLayer(
             .testTag("${tag}_stage")
             .then(
                 // Without an item to move, touches go through to the layers beneath.
-                if (target != null) {
+                if (target != null && movable) {
                     Modifier.placementGestures(
                         target = { current?.let { Movable(it.clipId, it.placement) } },
                         onStart = { id -> start(id) },
@@ -142,11 +144,9 @@ internal fun BoxScope.StillLayer(
  * left and size, before it is turned about that centre.
  */
 private fun DrawScope.boxOf(picture: Size, placement: LayerPlacement): Pair<Offset, Size> {
-    val fit = min(size.width / picture.width.coerceAtLeast(1f), size.height / picture.height.coerceAtLeast(1f))
-    val width = picture.width * fit * placement.scale
-    val height = picture.height * fit * placement.scale
+    val box = OverlayGeometry.boxSize(size.width, size.height, placement.scale, picture.width / picture.height.coerceAtLeast(1f))
     val center = Offset(placement.centerX * size.width, placement.centerY * size.height)
-    return Offset(center.x - width / 2, center.y - height / 2) to Size(width, height)
+    return Offset(center.x - box.width / 2, center.y - box.height / 2) to box
 }
 
 /** The fingers' placement for item [id]; [from] is the still as it was when they let go. */

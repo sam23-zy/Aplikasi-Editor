@@ -75,10 +75,12 @@ import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.CaptionStyle
+import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
@@ -342,6 +344,18 @@ internal interface EditorActions {
     /** An overlay's opacity at the playhead, from 0 to 1. */
     fun setOpacity(id: String, opacity: Float)
 
+    /** An overlay's chroma key; null takes it away. */
+    fun setChromaKey(id: String, key: ChromaKey?)
+
+    /** An overlay's mask; null takes it away. */
+    fun setMask(id: String, mask: LayerMask?)
+
+    /** Takes the Chroma key panel's eyedropper out, or puts it away. */
+    fun pickKeyColour(on: Boolean)
+
+    /** The eyedropper's tap at point (u, v) of the overlay's picture, in fractions of it. */
+    fun pickKeyColourAt(u: Float, v: Float)
+
     /** Asks for a font file to add to the user's fonts. */
     fun importFont()
     fun deleteFont(id: String)
@@ -473,6 +487,10 @@ private class ViewModelActions(
     override fun setKeyframeEasing(easing: Easing) = viewModel.setKeyframeEasing(easing)
     override fun setPlacement(itemId: String, placement: LayerPlacement) = viewModel.setPlacement(itemId, placement)
     override fun setOpacity(id: String, opacity: Float) = viewModel.setOpacity(id, opacity)
+    override fun setChromaKey(id: String, key: ChromaKey?) = viewModel.setChromaKey(id, key)
+    override fun setMask(id: String, mask: LayerMask?) = viewModel.setMask(id, mask)
+    override fun pickKeyColour(on: Boolean) = viewModel.pickKeyColour(on)
+    override fun pickKeyColourAt(u: Float, v: Float) = viewModel.pickKeyColourAt(u, v)
     override fun importFont() = onPickFont()
     override fun deleteFont(id: String) = viewModel.deleteFont(id)
     override fun addCaption() = viewModel.addCaption()
@@ -892,6 +910,11 @@ private fun VideoStage(
                                 onMoved = actions::setPlacement,
                                 label = (state.selection as? Selection.LaneClip)?.item?.label.orEmpty(),
                                 interactive = interactive && !recording && cropped == null,
+                                picking = state.pickingKeyColour,
+                                onPick = actions::pickKeyColourAt,
+                                mask = state.toolClip?.clip?.mask,
+                                masking = state.tool == EditorTool.MASK,
+                                onMaskMoved = actions::setMask,
                             )
                             TextStageOverlay(
                                 stills = state.stillTexts,

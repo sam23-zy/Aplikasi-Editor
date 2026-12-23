@@ -1,10 +1,11 @@
 package com.frameflow.studio.feature.editor
 
 /**
- * The panel that replaces the tool row while it is open. Speed, Volume, Opacity, Transform,
- * Duration, Ratio, the sound panels (Audio, Sounds, Record), Text, Captions and Transition are for
- * video projects; Adjust, Filters, Layers and Info for photo projects; Crop for both. Opacity is
- * for the selected overlay; Transform for the selected main clip; Text for the selected title;
+ * The panel that replaces the tool row while it is open. Speed, Volume, Opacity, Chroma key, Mask,
+ * Transform, Duration, Ratio, the sound panels (Audio, Sounds, Record), Text, Captions and
+ * Transition are for video projects; Adjust, Filters, Layers and Info for photo projects; Crop for
+ * both. Opacity, Chroma key and Mask are for the selected overlay; Transform for the selected main
+ * clip; Text for the selected title;
  * Captions for the whole caption track; Transition for a boundary between main clips, opened from
  * its marker on the timeline.
  */
@@ -12,6 +13,8 @@ enum class EditorTool {
     SPEED,
     VOLUME,
     OPACITY,
+    CHROMA_KEY,
+    MASK,
     TRANSFORM,
     CROP,
     DURATION,

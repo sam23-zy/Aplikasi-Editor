@@ -3,10 +3,12 @@ package com.frameflow.studio.feature.editor
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.CaptionStyle
+import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TextClip
@@ -85,6 +87,10 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun moveItemStart(id: String) { calls += "moveItemStart:$id" }
     override fun setPlacement(itemId: String, placement: LayerPlacement) { calls += "setPlacement:$itemId:$placement" }
     override fun setOpacity(id: String, opacity: Float) { calls += "setOpacity:$id:$opacity" }
+    override fun setChromaKey(id: String, key: ChromaKey?) { calls += "chromaKey:$id:$key" }
+    override fun setMask(id: String, mask: LayerMask?) { calls += "mask:$id:$mask" }
+    override fun pickKeyColour(on: Boolean) { calls += "pickKeyColour:$on" }
+    override fun pickKeyColourAt(u: Float, v: Float) { calls += "pickAt:$u,$v" }
     override fun toggleKeyframe() { calls += "toggleKeyframe" }
     override fun setKeyframeEasing(easing: Easing) { calls += "easing:$easing" }
     override fun importFont() { calls += "importFont" }

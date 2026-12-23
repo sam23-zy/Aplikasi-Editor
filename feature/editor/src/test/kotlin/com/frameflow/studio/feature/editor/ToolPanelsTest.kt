@@ -22,11 +22,15 @@ import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.core.model.MaskShape
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimRange
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -82,6 +86,14 @@ class ToolPanelsTest {
         tool = tool,
         canSplit = true,
     )
+
+    /** Photo o1 on an overlay lane, selected, with its [key] and [mask]. */
+    private fun overlaySelected(key: ChromaKey?, mask: LayerMask? = null, tool: EditorTool? = null): EditorUiState {
+        val asset = MediaAsset("a9", "content://media/external/images/media/9", MediaKind.IMAGE, "IMG_9.jpg", width = 1600, height = 900)
+        val clip = Clip("o1", asset.id, startUs = 1_000_000, sourceStartUs = 0, sourceEndUs = 3_000_000, chromaKey = key, mask = mask)
+        val item = LaneItemUi("o1", "v1", clip.startUs, clip.durationUs, "IMG_9", clip, asset, text = null, offline = false, trim = TrimRange(0, 3_000_000))
+        return nothingSelected.copy(selectedClipId = "o1", selection = Selection.LaneClip(item, TrackKind.OVERLAY), tool = tool, playheadUs = 2_000_000)
+    }
 
     private val nothingSelected = EditorUiState(status = EditorStatus.READY, projectId = "p1", clips = listOf(video(1, 10)), canSplit = true)
 
@@ -219,6 +231,46 @@ class ToolPanelsTest {
         compose.onNodeWithText("Reset").performClick()
 
         assertEquals(listOf("setPlacement:c1:${LayerPlacement()}"), calls)
+    }
+
+    @Test
+    fun overlayRowOffersChromaKeyAndMaskAfterOpacity() {
+        show(overlaySelected(ChromaKey()))
+
+        assertEquals(listOf("split", "opacity", "chroma_key", "mask", "crop", "adjust", "filters", "duplicate", "delete"), tools())
+        compose.onNodeWithTag("tool_chroma_key").performClick()
+        compose.onNodeWithTag("tool_mask").performClick()
+
+        assertEquals(listOf("tool:CHROMA_KEY", "tool:MASK"), calls)
+    }
+
+    @Test
+    fun chromaKeyPanelKeysTheOverlayAndTakesTheEyedropperOut() {
+        show(overlaySelected(ChromaKey(strength = 0.6f), tool = EditorTool.CHROMA_KEY))
+
+        compose.onNodeWithText("Pick colour").performClick()
+        compose.onNodeWithText("Remove a colour").performClick()
+
+        assertEquals(listOf("pickKeyColour:true", "chromaKey:o1:null"), calls)
+    }
+
+    @Test
+    fun whilePickingTheChromaKeyPanelSaysWhatToTap() {
+        show(overlaySelected(ChromaKey(), tool = EditorTool.CHROMA_KEY).copy(pickingKeyColour = true))
+
+        compose.onNodeWithText("Tap the overlay to pick its colour").assertExists()
+        compose.onNodeWithText("Pick colour").performClick()
+
+        assertEquals(listOf("pickKeyColour:false"), calls)
+    }
+
+    @Test
+    fun maskPanelSetsTheOverlaysMask() {
+        show(overlaySelected(key = null, mask = LayerMask(MaskShape.LINEAR, centerX = 0.2f), tool = EditorTool.MASK))
+
+        compose.onNodeWithText("Circle").performClick()
+
+        assertEquals(listOf("mask:o1:${LayerMask(MaskShape.CIRCLE, centerX = 0.2f)}"), calls)
     }
 
     @Test

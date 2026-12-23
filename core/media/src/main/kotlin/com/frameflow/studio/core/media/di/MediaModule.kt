@@ -13,6 +13,8 @@ import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.capabilities.VideoEncoderCapabilities
 import com.frameflow.studio.core.media.color.LookPictureSource
 import com.frameflow.studio.core.media.color.MediaLookPictures
+import com.frameflow.studio.core.media.edit.FrameStills
+import com.frameflow.studio.core.media.edit.RetrieverFrameStills
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.photo.PhotoPreviewFactory
 import com.frameflow.studio.core.media.photo.PhotoPreviewRendererFactory
@@ -75,6 +77,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun waveformSource(impl: WaveformCache): WaveformSource
+
+    @Binds
+    abstract fun frameStills(impl: RetrieverFrameStills): FrameStills
 }
 
 @Module

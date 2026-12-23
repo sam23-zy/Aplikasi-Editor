@@ -6,6 +6,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
@@ -64,6 +68,10 @@ internal object TestMedia {
     /** Rich enough that the source keeps its noise. */
     private const val NOISE_SOURCE_BPS = 8_000_000
 
+    private const val STEP_US = 500_000L
+    private val STEPS = listOf(Color.RED to 440.0, Color.GREEN to 550.0, Color.BLUE to 660.0, Color.WHITE to 880.0)
+    private const val REMUX_BUFFER_BYTES = 4 * 1024 * 1024
+
     @Volatile
     private var twoColours: MediaAsset? = null
 
@@ -72,6 +80,9 @@ internal object TestMedia {
 
     @Volatile
     private var noise: MediaAsset? = null
+
+    @Volatile
+    private var steps: MediaAsset? = null
 
     private val solids = mutableMapOf<String, MediaAsset>()
     private val tones = mutableMapOf<String, MediaAsset>()
@@ -94,6 +105,20 @@ internal object TestMedia {
         val name = "split-%08x-%08x".format(leftArgb, rightArgb)
         solids.getOrPut(name) { make(context, name, WIDTH, HEIGHT, { writePicture(it, leftArgb, rightArgb) }, emptyList(), sourceBps = null) }
     }
+
+    /**
+     * Red, green, blue and white for 0.5 s each (2 s), with tones of 440, 550, 660 and 880 Hz: a
+     * 320×240, 30 fps video whose every half second looks and sounds different.
+     */
+    fun stepsVideo(context: Context): MediaAsset = steps ?: synchronized(this) {
+        steps ?: makeSteps(context).also { steps = it }
+    }
+
+    /** [asset]'s samples, as they are, in a file that says to show them turned 90° clockwise. */
+    fun sideways(context: Context, asset: MediaAsset): MediaAsset = remux(context, asset, "sideways", orientationDegrees = 90, keepSound = true)
+
+    /** [asset]'s video track alone, without its sound. */
+    fun silent(context: Context, asset: MediaAsset): MediaAsset = remux(context, asset, "silent", orientationDegrees = 0, keepSound = false)
 
     /** A still 320×240 picture of mid grey whose pixels are each moved by noise, the same in every frame. */
     fun noiseVideo(context: Context): MediaAsset = noise ?: synchronized(this) {
@@ -157,6 +182,60 @@ internal object TestMedia {
             postScale(1.3f + 0.2f * seconds, 1.3f + 0.2f * seconds)
             postRotate(40f * seconds)
         }
+    }
+
+    private fun makeSteps(context: Context): MediaAsset {
+        val parts = STEPS.map { (argb, hz) -> solidVideo(context, argb, "step-%08x".format(argb), toneHz = hz, durationUs = STEP_US) }
+        val items = parts.map { EditedMediaItem.Builder(MediaItem.fromUri(Uri.parse(it.uri))).build() }
+        val dir = File(context.cacheDir, "device-test-steps").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val video = File(dir, "steps.mp4")
+        DeviceMedia.render(context, Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items)).build(), video)
+        val asset = probe(context, "steps", video)
+        check(asset.width == WIDTH && asset.height == HEIGHT && asset.hasAudio && asset.durationUs > 0) { "The steps video came out wrong: $asset" }
+        return asset
+    }
+
+    private fun remux(context: Context, asset: MediaAsset, name: String, orientationDegrees: Int, keepSound: Boolean): MediaAsset = synchronized(this) {
+        val output = File(context.cacheDir, "device-test-$name-${asset.id}.mp4").apply { delete() }
+        val extractor = MediaExtractor()
+        val muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        try {
+            extractor.setDataSource(checkNotNull(Uri.parse(asset.uri).path))
+            val tracks = mutableMapOf<Int, Int>()
+            for (index in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(index)
+                val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("video/") || keepSound && mime.startsWith("audio/")) {
+                    tracks[index] = muxer.addTrack(format)
+                    extractor.selectTrack(index)
+                }
+            }
+            muxer.setOrientationHint(orientationDegrees)
+            muxer.start()
+            val buffer = ByteBuffer.allocate(REMUX_BUFFER_BYTES)
+            val info = MediaCodec.BufferInfo()
+            while (true) {
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                val key = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                info.set(0, size, extractor.sampleTime, if (key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                muxer.writeSampleData(tracks.getValue(extractor.sampleTrackIndex), buffer, info)
+                extractor.advance()
+            }
+            muxer.stop()
+        } finally {
+            muxer.release()
+            extractor.release()
+        }
+        probe(context, "$name-${asset.id}", output)
+    }
+
+    private fun probe(context: Context, id: String, file: File): MediaAsset {
+        val probe = AndroidMediaProbe(context, IdGenerator { id }, Clock.System, Dispatchers.IO)
+        return runBlocking { probe.probe(Uri.fromFile(file).toString()) }.getOrThrow()
     }
 
     private fun make(

@@ -75,11 +75,13 @@ class ProjectDocumentJsonTest {
             val timeline = root.getValue("timeline").jsonObject
             val tracks = timeline.getValue("tracks").jsonArray.map { track ->
                 val clips = track.jsonObject.getValue("clips").jsonArray.map {
-                    JsonObject(it.jsonObject - "fadeInUs" - "fadeOutUs" - "transitionIn")
+                    JsonObject(it.jsonObject - "fadeInUs" - "fadeOutUs" - "transitionIn" - PART_B_CLIP_KEYS)
                 }
                 JsonObject(track.jsonObject - "texts" - "captionStyle" + ("clips" to JsonArray(clips)))
             }
-            JsonObject(root + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))))
+            // A Phase 3 file has none of Part B's photo keys either.
+            val photo = JsonObject(root.getValue("photo").jsonObject - PART_B_PHOTO_KEYS)
+            JsonObject(root + ("timeline" to JsonObject(timeline + ("tracks" to JsonArray(tracks)))) + ("photo" to photo))
         }.toString()
         assertFalse("fadeInUs" in phase3 || "texts" in phase3 || "transitionIn" in phase3)
 
@@ -105,5 +107,10 @@ class ProjectDocumentJsonTest {
         val doc = base.copy(assets = base.assets + song, timeline = Timeline(listOf(main, text, captions, music)))
 
         assertEquals(doc, ProjectJson.decode(ProjectJson.encode(doc)))
+    }
+
+    private companion object {
+        val PART_B_CLIP_KEYS = setOf("placement", "keyframes", "effects", "chromaKey", "mask", "reversedFrom")
+        val PART_B_PHOTO_KEYS = setOf("texts", "border", "effects", "perspective")
     }
 }

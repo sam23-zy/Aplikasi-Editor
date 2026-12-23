@@ -36,11 +36,27 @@ data class Clip(
     val fadeOutUs: Long = 0,
     /** On the main track: the transition from the clip before this one. */
     val transitionIn: Transition? = null,
+    /** Where the picture sits in the frame when it has no keyframes. A main clip's opacity stays 1. */
+    val placement: LayerPlacement = LayerPlacement(),
+    /** The picture's motion, in content time (the source position for video, time since start for photos). */
+    val keyframes: List<Keyframe> = emptyList(),
+    /** Looks drawn over the picture after its colour, in order. */
+    val effects: List<EffectChoice> = emptyList(),
+    /** On an overlay track: a colour made transparent. */
+    val chromaKey: ChromaKey? = null,
+    /** On an overlay track: the part of the picture shown. */
+    val mask: LayerMask? = null,
+    /** When the clip plays a reversed copy: what it played before. */
+    val reversedFrom: ReverseSource? = null,
 ) {
     // In double precision, so hours of media keep microsecond accuracy.
     val durationUs: Long get() = ((sourceEndUs - sourceStartUs) / speed.toDouble()).toLong()
     val endUs: Long get() = startUs + durationUs
 }
+
+/** What a reversed clip showed before Reverse: its asset and trimmed source range. */
+@Serializable
+data class ReverseSource(val assetId: String, val sourceStartUs: Long, val sourceEndUs: Long)
 
 /**
  * This clip with each fade within 0..[MAX_FADE_US] and both together no longer than the clip: when

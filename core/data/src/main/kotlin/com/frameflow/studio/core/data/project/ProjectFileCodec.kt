@@ -1,6 +1,10 @@
 package com.frameflow.studio.core.data.project
 
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.core.model.PhotoText
+import com.frameflow.studio.core.model.areValidEffects
+import com.frameflow.studio.core.model.areValidKeyframes
 import com.frameflow.studio.core.model.MAX_FADE_US
 import com.frameflow.studio.core.model.MAX_SPEED
 import com.frameflow.studio.core.model.MAX_VOLUME
@@ -103,7 +107,13 @@ object ProjectFileCodec {
                     clip.fadeInUs in 0..MAX_FADE_US &&
                     clip.fadeOutUs in 0..MAX_FADE_US &&
                     clip.fadeInUs + clip.fadeOutUs <= clip.durationUs &&
-                    clip.transitionIn?.isValid != false
+                    clip.transitionIn?.isValid != false &&
+                    clip.placement.isValid &&
+                    clip.keyframes.areValidKeyframes &&
+                    clip.effects.areValidEffects(forPhoto = false) &&
+                    clip.chromaKey?.isValid != false &&
+                    clip.mask?.isValid != false &&
+                    clip.reversedFrom?.let { it.assetId in assetsById && it.sourceStartUs in 0 until it.sourceEndUs } != false
             } &&
             tracksCanBeOpened(assetsById) &&
             photoCanBeOpened()
@@ -138,21 +148,36 @@ object ProjectFileCodec {
             }
         }
         val textsFit = texts.all { it.startUs in 0..MAX_TIME_US && it.isValidFor(kind) }
+        // Keys and masks cut out overlays only; a sound has no picture to place, move or change.
+        val looksFit = clips.all { clip ->
+            (kind == TrackKind.OVERLAY || clip.chromaKey == null && clip.mask == null) &&
+                (kind != TrackKind.AUDIO || clip.keyframes.isEmpty() && clip.effects.isEmpty() && clip.placement == LayerPlacement())
+        }
         // The main track is packed on import; on every other track items are in order and apart.
         val spans = if (kind == TrackKind.MAIN) emptyList() else clips.map { it.startUs to it.endUs } + texts.map { it.startUs to it.endUs }
         val inOrderAndApart = spans.zipWithNext().all { (before, after) -> before.second <= after.first }
-        return holdsOwnItems && styleFits && transitionsFit && mediaFits && textsFit && inOrderAndApart
+        return holdsOwnItems && styleFits && transitionsFit && mediaFits && textsFit && looksFit && inOrderAndApart
     }
 
-    /** The photo's turn, crop and colour are valid, and every layer shows one of the project's images. */
+    /**
+     * The photo's turn, crop and colour are valid, every layer shows one of the project's images,
+     * texts, border, effects and perspective are in range, and layers and texts have distinct ids.
+     */
     private fun ProjectDocument.photoCanBeOpened(): Boolean {
         val images = assets.filter { it.kind == MediaKind.IMAGE }.mapTo(HashSet()) { it.id }
         val layers = photo.layers
+        val texts = photo.texts
+        val ids = layers.map { it.id } + texts.map { it.id }
         return photo.transform.isValid &&
             photo.grade.isValid &&
             layers.size <= ImageLayer.MAX_LAYERS &&
-            layers.distinctBy { it.id }.size == layers.size &&
-            layers.all { it.isValid && it.assetId in images }
+            layers.all { it.isValid && it.assetId in images } &&
+            texts.size <= PhotoText.MAX_TEXTS &&
+            texts.all { it.isValid } &&
+            ids.toSet().size == ids.size &&
+            photo.border?.isValid != false &&
+            photo.effects.areValidEffects(forPhoto = true) &&
+            photo.perspective.isValid
     }
 
     /** A safe file name for [projectName]: characters file systems reject become `_`. */

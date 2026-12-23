@@ -16,10 +16,15 @@ data class TextClip(
     val style: TextStyle = TextStyle(),
     val placement: LayerPlacement = LayerPlacement(),
     val animation: TextAnimation = TextAnimation(),
+    /** A title's motion, in time since its start. A caption cue has none. */
+    val keyframes: List<Keyframe> = emptyList(),
 ) {
     val endUs: Long get() = startUs + durationUs
 
-    /** Whether this item may sit on a track of [kind]: its times, length, look and motion are in range. */
+    /**
+     * Whether this item may sit on a track of [kind]: its times, length, look and motion are in
+     * range, and a caption cue has no keyframes.
+     */
     fun isValidFor(kind: TrackKind): Boolean {
         val maxCharacters = when (kind) {
             TrackKind.TEXT -> MAX_TEXT
@@ -31,7 +36,9 @@ data class TextClip(
             text.codePointCount(0, text.length) <= maxCharacters &&
             style.isValid &&
             placement.isValid &&
-            animation.isValid
+            animation.isValid &&
+            keyframes.areValidKeyframes &&
+            (kind != TrackKind.CAPTIONS || keyframes.isEmpty())
     }
 
     companion object {

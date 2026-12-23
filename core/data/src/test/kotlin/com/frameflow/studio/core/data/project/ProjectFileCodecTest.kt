@@ -28,6 +28,24 @@ import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TransitionKind
 import com.frameflow.studio.core.model.appendAssets
+import com.frameflow.studio.core.model.ChromaKey
+import com.frameflow.studio.core.model.Easing
+import com.frameflow.studio.core.model.EffectChoice
+import com.frameflow.studio.core.model.EffectKind
+import com.frameflow.studio.core.model.Keyframe
+import com.frameflow.studio.core.model.LayerMask
+import com.frameflow.studio.core.model.MaskShape
+import com.frameflow.studio.core.model.Perspective
+import com.frameflow.studio.core.model.PhotoBorder
+import com.frameflow.studio.core.model.PhotoText
+import com.frameflow.studio.core.model.ProjectDocument
+import com.frameflow.studio.core.model.ReverseSource
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
@@ -235,5 +253,227 @@ class ProjectFileCodecTest {
     fun decode_rejectsOtherFiles() {
         assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode("""{"hello":"world"}""") }
         assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode("not json") }
+    }
+
+    // Part B: placement, keyframes, effects, keys, masks, reversed copies and photo additions.
+
+    private val moved = LayerPlacement(centerX = 0.3f, scale = 1.5f, rotationDegrees = 10f)
+
+    /** A video project using every Part B field a video project has. */
+    private fun partBVideo(): ProjectDocument {
+        val ids = listOf("c1", "c2").iterator()
+        val doc = testDocument().appendAssets(listOf(testVideo("v1"), testImage("i1")), 3_000_000, { ids.next() }, 2_000)
+        val main = doc.timeline.mainTrack!!
+        val video = main.clips[0].copy(
+            assetId = "rv",
+            placement = moved,
+            keyframes = listOf(Keyframe(0, LayerPlacement()), Keyframe(1_000_000, moved, Easing.LINEAR)),
+            effects = listOf(EffectChoice(EffectKind.VHS, 0.8f), EffectChoice(EffectKind.WAVE)),
+            reversedFrom = ReverseSource("v1", 0, 5_000_000),
+        )
+        val overlay = Track(
+            "o1",
+            TrackKind.OVERLAY,
+            listOf(
+                Clip(
+                    "ov1", "i1", startUs = 500_000, sourceStartUs = 0, sourceEndUs = 2_000_000,
+                    placement = LayerPlacement(scale = 0.5f, opacity = 0.7f),
+                    keyframes = listOf(Keyframe(0, LayerPlacement(scale = 0.5f)), Keyframe(1_500_000, LayerPlacement(centerX = 1f, scale = 0.5f))),
+                    effects = listOf(EffectChoice(EffectKind.GLITCH, 1f)),
+                    chromaKey = ChromaKey(strength = 0.6f),
+                    mask = LayerMask(MaskShape.RECTANGLE, centerX = 0.375f, roundness = 0.3f, invert = true),
+                ),
+            ),
+        )
+        val title = TextClip("t1", 0, 2_000_000, "Hi", keyframes = listOf(Keyframe(0, LayerPlacement()), Keyframe(500_000, LayerPlacement(centerY = 0.2f))))
+        val reversed = testVideo("rv", uri = "ff-project:reverse-v1-0-5000000.mp4")
+        return doc.copy(
+            assets = doc.assets + reversed + testAudio("s1"),
+            timeline = Timeline(listOf(main.copy(clips = listOf(video, main.clips[1])), overlay, Track("x1", TrackKind.TEXT, texts = listOf(title)))),
+        )
+    }
+
+    /** A photo project using every Part B field a photo project has. */
+    private fun partBPhoto(): ProjectDocument = testDocument(type = ProjectType.PHOTO)
+        .copy(assets = listOf(testImage("base"), testImage("logo")))
+        .copy(
+            photo = PhotoEdit(
+                layers = listOf(ImageLayer(id = "L1", assetId = "logo")),
+                texts = listOf(PhotoText("T1", "Hello", TextStyle(size = 0.1f), LayerPlacement(centerY = 0.8f, rotationDegrees = -15f))),
+                border = PhotoBorder(0.1f, 0xFF112233.toInt()),
+                effects = listOf(EffectChoice(EffectKind.FILM, 0.3f), EffectChoice(EffectKind.LIGHT_LEAK)),
+                perspective = Perspective(-0.4f, 0.25f),
+            ),
+        )
+
+    private fun roundTrip(document: ProjectDocument) = ProjectFileCodec.decode(ProjectFileCodec.encode(document, exportedAtMillis = 9_000))
+
+    private fun assertRefused(document: ProjectDocument, damage: String = "") {
+        assertFailsWith<InvalidProjectFileException>(damage) { roundTrip(document) }
+    }
+
+    private fun ProjectDocument.withMainClip(change: (Clip) -> Clip) = copy(
+        timeline = Timeline(timeline.tracks.map { if (it.kind == TrackKind.MAIN) it.copy(clips = listOf(change(it.clips[0])) + it.clips.drop(1)) else it }),
+    )
+
+    private fun ProjectDocument.withOverlayClip(change: (Clip) -> Clip) = copy(
+        timeline = Timeline(timeline.tracks.map { if (it.kind == TrackKind.OVERLAY) it.copy(clips = it.clips.map(change)) else it }),
+    )
+
+    private fun ProjectDocument.withTracks(vararg extra: Track) = copy(timeline = Timeline(timeline.tracks + extra))
+
+    /** Every key Part B added, taken out of clips, titles and the photo, as a Part A file has it. */
+    private fun JsonElement.withoutPartB(): JsonElement = when (this) {
+        is JsonObject -> {
+            val dropped = buildSet {
+                add("keyframes")
+                if ("sourceStartUs" in this@withoutPartB) addAll(listOf("placement", "effects", "chromaKey", "mask", "reversedFrom"))
+            }
+            JsonObject(
+                filterKeys { it !in dropped }.mapValues { (key, value) ->
+                    if (key == "photo") JsonObject((value as JsonObject).filterKeys { it !in setOf("texts", "border", "effects", "perspective") }).withoutPartB() else value.withoutPartB()
+                },
+            )
+        }
+        is JsonArray -> JsonArray(map { it.withoutPartB() })
+        else -> this
+    }
+
+    @Test
+    fun partADocumentsOpenWithDefaults() {
+        val ids = listOf("c1", "c2").iterator()
+        val partA = testDocument().appendAssets(listOf(testVideo("v1"), testImage("i1")), 3_000_000, { ids.next() }, 2_000)
+            .withTracks(
+                Track("o1", TrackKind.OVERLAY, listOf(Clip("ov1", "i1", 0, 0, 1_000_000))),
+                Track("x1", TrackKind.TEXT, texts = listOf(TextClip("t1", 0, 2_000_000, "Hi", placement = LayerPlacement(centerY = 0.2f)))),
+            )
+        val written = Json.parseToJsonElement(ProjectFileCodec.encode(partA, exportedAtMillis = 9_000)).withoutPartB().toString()
+        for (key in listOf("keyframes", "effects", "chromaKey", "mask", "reversedFrom", "border", "perspective")) {
+            assertFalse("\"$key\"" in written, "$key is gone from the file")
+        }
+
+        val opened = ProjectFileCodec.decode(written)
+
+        assertEquals(partA, opened)
+        val clip = opened.timeline.mainTrack!!.clips[0]
+        assertEquals(LayerPlacement(), clip.placement)
+        assertTrue(clip.keyframes.isEmpty())
+        assertTrue(opened.photo.texts.isEmpty())
+        assertEquals(LayerPlacement(centerY = 0.2f), opened.timeline.texts.single().placement, "a title keeps its own placement")
+    }
+
+    @Test
+    fun partBFieldsRoundTrip() {
+        val video = partBVideo()
+        val photo = partBPhoto()
+
+        assertEquals(video, roundTrip(video))
+        assertEquals(photo, roundTrip(photo))
+    }
+
+    @Test
+    fun refusesFiftyOneKeyframes() {
+        assertRefused(partBVideo().withMainClip { it.copy(keyframes = List(51) { i -> Keyframe(i * 10_000L, LayerPlacement()) }) })
+    }
+
+    @Test
+    fun refusesUnsortedKeyframes() {
+        assertRefused(partBVideo().withMainClip { it.copy(keyframes = it.keyframes.reversed()) })
+        assertRefused(partBVideo().withOverlayClip { it.copy(keyframes = it.keyframes.reversed()) }, "on an overlay")
+    }
+
+    @Test
+    fun refusesAClipPlacedOutOfRange() {
+        assertRefused(partBVideo().withMainClip { it.copy(placement = LayerPlacement(scale = 20f)) })
+    }
+
+    @Test
+    fun refusesFourEffects() {
+        val four = listOf(EffectKind.BLUR, EffectKind.GLOW, EffectKind.VHS, EffectKind.FILM).map { EffectChoice(it) }
+        assertRefused(partBVideo().withMainClip { it.copy(effects = four) })
+    }
+
+    @Test
+    fun refusesOneEffectKindTwice() {
+        assertRefused(partBVideo().withMainClip { it.copy(effects = listOf(EffectChoice(EffectKind.BLUR), EffectChoice(EffectKind.BLUR, 0.9f))) })
+    }
+
+    @Test
+    fun refusesGlitchOnAPhoto() {
+        val photo = partBPhoto()
+        assertRefused(photo.copy(photo = photo.photo.copy(effects = listOf(EffectChoice(EffectKind.GLITCH)))))
+    }
+
+    @Test
+    fun refusesAChromaKeyOnAMainClip() {
+        assertRefused(partBVideo().withMainClip { it.copy(chromaKey = ChromaKey()) }, "a key on the main track")
+        assertRefused(partBVideo().withMainClip { it.copy(mask = LayerMask(MaskShape.CIRCLE)) }, "a mask on the main track")
+    }
+
+    @Test
+    fun refusesABrokenChromaKey() {
+        assertRefused(partBVideo().withOverlayClip { it.copy(chromaKey = ChromaKey(strength = 2f)) })
+    }
+
+    @Test
+    fun refusesANaNMask() {
+        val text = ProjectFileCodec.encode(partBVideo(), exportedAtMillis = 9_000)
+        val damaged = text.replace("\"centerX\":0.375", "\"centerX\":NaN")
+        assertNotEquals(text, damaged)
+
+        assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode(damaged) }
+    }
+
+    @Test
+    fun refusesAMaskOutOfRange() {
+        assertRefused(partBVideo().withOverlayClip { it.copy(mask = LayerMask(MaskShape.CIRCLE, width = 3f)) })
+    }
+
+    @Test
+    fun refusesAReverseSourceOfAMissingAsset() {
+        assertRefused(partBVideo().withMainClip { it.copy(reversedFrom = ReverseSource("gone", 0, 5_000_000)) }, "a missing asset")
+        assertRefused(partBVideo().withMainClip { it.copy(reversedFrom = ReverseSource("v1", 5_000_000, 1_000_000)) }, "a range that ends before it starts")
+    }
+
+    @Test
+    fun refusesKeyframesOnASound() {
+        val music = Clip("m1", "s1", 0, 0, 4_000_000)
+        val document = partBVideo()
+        assertRefused(document.withTracks(Track("a1", TrackKind.AUDIO, listOf(music.copy(keyframes = listOf(Keyframe(0, LayerPlacement())))))), "keyframes")
+        assertRefused(document.withTracks(Track("a1", TrackKind.AUDIO, listOf(music.copy(effects = listOf(EffectChoice(EffectKind.BLUR)))))), "effects")
+        assertRefused(document.withTracks(Track("a1", TrackKind.AUDIO, listOf(music.copy(placement = moved)))), "a placement")
+        assertEquals(document.withTracks(Track("a1", TrackKind.AUDIO, listOf(music))), roundTrip(document.withTracks(Track("a1", TrackKind.AUDIO, listOf(music)))))
+    }
+
+    @Test
+    fun refusesKeyframesOnACaptionCue() {
+        val cue = TextClip("q1", 0, 1_000_000, "Hey", keyframes = listOf(Keyframe(0, LayerPlacement())))
+        assertRefused(partBVideo().withTracks(Track("cc", TrackKind.CAPTIONS, texts = listOf(cue), captionStyle = CaptionStyle())))
+    }
+
+    @Test
+    fun refusesTwentyOnePhotoTexts() {
+        val photo = partBPhoto()
+        assertRefused(photo.copy(photo = photo.photo.copy(texts = List(21) { PhotoText("T$it", "Hi") })))
+    }
+
+    @Test
+    fun refusesAPhotoTextWithALayersId() {
+        val photo = partBPhoto()
+        assertRefused(photo.copy(photo = photo.photo.copy(texts = listOf(PhotoText("L1", "Hi")))), "a layer's id")
+        assertRefused(photo.copy(photo = photo.photo.copy(texts = listOf(PhotoText("T1", "Hi"), PhotoText("T1", "Yo")))), "two texts with one id")
+        assertRefused(photo.copy(photo = photo.photo.copy(texts = listOf(PhotoText("T1", " ")))), "a text with no words")
+    }
+
+    @Test
+    fun refusesABorderOverTwentyPercent() {
+        val photo = partBPhoto()
+        assertRefused(photo.copy(photo = photo.photo.copy(border = PhotoBorder(0.25f))))
+    }
+
+    @Test
+    fun refusesPerspectiveOutOfRange() {
+        val photo = partBPhoto()
+        assertRefused(photo.copy(photo = photo.photo.copy(perspective = Perspective(vertical = 1.5f))))
     }
 }

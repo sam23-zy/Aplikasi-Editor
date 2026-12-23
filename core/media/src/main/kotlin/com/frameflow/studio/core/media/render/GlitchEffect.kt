@@ -94,7 +94,7 @@ internal object GlitchPattern {
     fun split(amount: Float): Float = MAX_SPLIT * amount
 
     /** A number in 0..1 that looks random but is always the same for one step, band and salt. */
-    private fun unit(step: Long, band: Int, salt: Int): Float {
+    fun unit(step: Long, band: Int, salt: Int): Float {
         var x = step * 0x9E3779B97F4A7C15uL.toLong() + band * 0xBF58476D1CE4E5B9uL.toLong() + salt * 0x94D049BB133111EBuL.toLong()
         x = (x xor (x ushr 30)) * 0xBF58476D1CE4E5B9uL.toLong()
         x = (x xor (x ushr 27)) * 0x94D049BB133111EBuL.toLong()

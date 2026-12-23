@@ -37,7 +37,8 @@ import kotlinx.coroutines.runBlocking
  * Real media made on the device for the tests, once per run with Transformer and read back by the
  * app's own probe: a 320×240, 30 fps, 2 s video whose left half is red and right half is blue, and
  * a 640×480 one of a soft colour texture that turns and grows every frame. Both have a 1 kHz tone at
- * half scale (mono, 44.1 kHz).
+ * half scale (mono, 44.1 kHz). Also a still 320×240 video of mid grey with fixed noise, and the
+ * texture as a photo.
  */
 @OptIn(UnstableApi::class)
 internal object TestMedia {
@@ -57,11 +58,20 @@ internal object TestMedia {
     /** Squares of the texture before smoothing: about the detail of a photo, far from noise. */
     private const val TEXTURE_CELL = 4
 
+    /** How far noise moves each channel of a pixel from mid grey, at most: noise a camera might make in the dark. */
+    private const val NOISE_AMPLITUDE = 24
+
+    /** Rich enough that the source keeps its noise. */
+    private const val NOISE_SOURCE_BPS = 8_000_000
+
     @Volatile
     private var twoColours: MediaAsset? = null
 
     @Volatile
     private var texture: MediaAsset? = null
+
+    @Volatile
+    private var noise: MediaAsset? = null
 
     private val solids = mutableMapOf<String, MediaAsset>()
     private val tones = mutableMapOf<String, MediaAsset>()
@@ -77,6 +87,25 @@ internal object TestMedia {
     fun textureVideo(context: Context): MediaAsset = texture ?: synchronized(this) {
         texture ?: make(context, "texture", TEXTURE_WIDTH, TEXTURE_HEIGHT, ::writeTexture, listOf(turning()), TEXTURE_SOURCE_BPS)
             .also { texture = it }
+    }
+
+    /** A still 320×240 picture of mid grey whose pixels are each moved by noise, the same in every frame. */
+    fun noiseVideo(context: Context): MediaAsset = noise ?: synchronized(this) {
+        noise ?: make(context, "noise", WIDTH, HEIGHT, ::writeNoise, emptyList(), NOISE_SOURCE_BPS).also { noise = it }
+    }
+
+    /** The texture as a photo, standing still: a picture with detail everywhere. */
+    fun texturePicture(context: Context): MediaAsset {
+        val file = File(context.cacheDir, "device-test-texture.png").also(::writeTexture)
+        return MediaAsset(
+            id = "texture-picture",
+            uri = Uri.fromFile(file).toString(),
+            kind = MediaKind.IMAGE,
+            displayName = file.name,
+            mimeType = MimeTypes.IMAGE_PNG,
+            width = TEXTURE_WIDTH,
+            height = TEXTURE_HEIGHT,
+        )
     }
 
     /** A 320×240, 30 fps video of one colour, [argb], lasting [durationUs] (2 s), with a half-scale tone at [toneHz]. */
@@ -196,6 +225,15 @@ internal object TestMedia {
         val bitmap = Bitmap.createScaledBitmap(squares, TEXTURE_WIDTH, TEXTURE_HEIGHT, true)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         squares.recycle()
+        bitmap.recycle()
+    }
+
+    private fun writeNoise(file: File) {
+        val random = Random(11)
+        fun channel() = 128 + random.nextInt(-NOISE_AMPLITUDE, NOISE_AMPLITUDE + 1)
+        val pixels = IntArray(WIDTH * HEIGHT) { Color.rgb(channel(), channel(), channel()) }
+        val bitmap = Bitmap.createBitmap(pixels, WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
 

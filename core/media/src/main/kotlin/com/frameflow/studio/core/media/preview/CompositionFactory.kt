@@ -17,6 +17,7 @@ import androidx.media3.transformer.Effects
 import com.frameflow.studio.core.media.audio.ClipGainProcessor
 import com.frameflow.studio.core.media.audio.GainCurve
 import com.frameflow.studio.core.media.color.LutSource
+import com.frameflow.studio.core.media.effects.ClipEffect
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
 import com.frameflow.studio.core.media.render.ClockSequence
@@ -49,7 +50,7 @@ import kotlin.math.roundToLong
  * renders, so both always agree. Each picture layer is one sequence of sound and picture, with gaps
  * where it shows nothing or media is offline, so every later clip keeps its time; each sound lane
  * is a sequence of its own, mixed under them. Every picture is fitted into the project's shape at
- * the size of the [RenderTarget], then placed where the clip's placement and keyframes put it
+ * the size of the [RenderTarget] after its colour and effects, then placed where the clip's placement and keyframes put it
  * ([PlacementTransformation]); an overlay's opacity is the compositor's.
  *
  * With one layer the main track is the picture. With more (a transition puts the clip coming in
@@ -171,13 +172,13 @@ class CompositionFactory @Inject constructor(
     /**
      * A piece of a picture layer: its trim, speed (pitch kept) and sound; for an export, video is
      * first thinned to the frame rate; then its own picture effects (rotate, flip, crop), its colour,
-     * the fit into the frame, its placement and [finish]. A photo lasts until its end on the millisecond grid, so
+     * its effects ([ClipEffect]), the fit into the frame, its placement and [finish]. A photo lasts until its end on the millisecond grid, so
      * photos never pull later clips early. With [fromKeyFrame], a video trimmed into its file starts
      * at the key frame before its trim and drops the frames before it ([LeadInDropEffect]).
      */
     private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String, finish: List<Effect>, fromKeyFrame: Boolean): EditedMediaItem {
         val clip = piece.clip
-        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + frame.fit() + placementOf(piece, frame) + finish
+        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + clipEffects(clip) + frame.fit() + placementOf(piece, frame) + finish
         return when (piece.asset.kind) {
             MediaKind.IMAGE -> {
                 val durationMs = (msOf(piece.endUs) - msOf(piece.startUs)).coerceAtLeast(1)
@@ -239,6 +240,9 @@ class CompositionFactory @Inject constructor(
         if (!hasSound) return emptyList()
         return listOf(ClipGainProcessor(GainCurve(if (piece.audible) piece.clip.volume else 0f, piece.gain)))
     }
+
+    /** The clip's effects in their order, timed from the clip's start so a transition's parts continue. */
+    private fun clipEffects(clip: Clip): List<ClipEffect> = clip.effects.map { ClipEffect(it, clip.startUs) }
 
     /** The clip's colour grade, unless it changes nothing. A look missing from this device is left out. */
     private fun gradeEffects(clip: Clip): List<ColorGradeEffect> =

@@ -2,6 +2,7 @@ package com.frameflow.studio.feature.editor.stage
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
+import androidx.core.graphics.get
 import com.frameflow.studio.core.media.effects.KeyMaths
 import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.LayerMask
@@ -42,7 +43,7 @@ data class StageStill(
         var weight = 0L
         for (row in (y - PICK_RADIUS).coerceAtLeast(0)..(y + PICK_RADIUS).coerceAtMost(picture.height - 1)) {
             for (column in (x - PICK_RADIUS).coerceAtLeast(0)..(x + PICK_RADIUS).coerceAtMost(picture.width - 1)) {
-                val pixel = picture.getPixel(column, row)
+                val pixel = picture[column, row]
                 val alpha = (pixel ushr 24).toLong()
                 red += ((pixel shr 16) and 0xFF) * alpha
                 green += ((pixel shr 8) and 0xFF) * alpha

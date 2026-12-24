@@ -30,8 +30,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -45,6 +43,7 @@ import com.frameflow.studio.core.media.thumbnail.ThumbnailRequest
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.PhotoText
+import com.frameflow.studio.feature.editor.GroupHeading
 import com.frameflow.studio.feature.editor.LayerUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolButton
@@ -185,19 +184,6 @@ internal fun LayersPanel(
             )
         }
     }
-}
-
-/** The name of a group of rows: Text or Images. */
-@Composable
-private fun GroupHeading(text: String) {
-    Text(
-        text = text,
-        modifier = Modifier
-            .padding(top = FrameflowTheme.spacing.xs)
-            .semantics { heading() },
-        style = FrameflowTheme.typography.caption,
-        color = FrameflowTheme.colors.textTertiary,
-    )
 }
 
 /** A text on the photo, by its words. */

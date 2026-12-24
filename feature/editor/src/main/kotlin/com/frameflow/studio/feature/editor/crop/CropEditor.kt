@@ -67,6 +67,7 @@ import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.Perspective
 import com.frameflow.studio.feature.editor.ChipRow
 import com.frameflow.studio.feature.editor.ClipUi
+import com.frameflow.studio.feature.editor.GroupHeading
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolButton
 import com.frameflow.studio.feature.editor.ToolPanel
@@ -192,6 +193,7 @@ private fun CropControls(
         }
     }
     if (perspective != null) {
+        GroupHeading(stringResource(R.string.photo_crop_perspective))
         PerspectiveSlider(
             label = stringResource(R.string.photo_crop_vertical),
             amount = perspective.vertical,

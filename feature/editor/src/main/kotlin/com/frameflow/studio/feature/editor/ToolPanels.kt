@@ -370,6 +370,19 @@ internal fun SliderRow(
     }
 }
 
+/** The name of a group of controls or rows in a panel, read as a heading. */
+@Composable
+internal fun GroupHeading(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier
+            .padding(top = FrameflowTheme.spacing.xs)
+            .semantics { heading() },
+        style = FrameflowTheme.typography.caption,
+        color = FrameflowTheme.colors.textTertiary,
+    )
+}
+
 @Composable
 internal fun ChipRow(content: @Composable () -> Unit) {
     Row(

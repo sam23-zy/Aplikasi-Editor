@@ -153,12 +153,14 @@ class PhotoEffectsPerspectiveTest {
     @Test
     fun perspectiveSlidersShowInPhotoCropOnly() {
         show(state(EditorTool.CROP))
+        compose.onNodeWithText("Perspective").assertExists()
         compose.onNodeWithContentDescription("Vertical").assertExists()
         compose.onNodeWithContentDescription("Horizontal").assertExists()
 
         videoCrop = video()
         compose.waitForIdle()
         compose.onNodeWithTag("crop_stage").assertExists()
+        compose.onAllNodesWithText("Perspective").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Vertical").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Horizontal").assertCountEquals(0)
     }

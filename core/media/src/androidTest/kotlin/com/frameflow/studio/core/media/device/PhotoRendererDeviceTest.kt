@@ -234,7 +234,8 @@ class PhotoRendererDeviceTest {
         val out = export(pictureSpec(line).copy(perspective = Perspective(vertical = 1f)), PICTURE_SIZE)
 
         val top = (0 until out.width).map { out.getPixel(it, 0) }
-        assertTrue("the top edge shows the middle 70%, without the line", top.none { Color.green(it) > 100 })
+        val rows = "top ${out.runsOfRow(0)}; middle ${out.runsOfRow(out.height / 2)}; bottom ${out.runsOfRow(out.height - 1)}"
+        assertTrue("the top edge shows the middle 70%, without the line: $rows", top.none { Color.green(it) > 100 })
         assertEquals("the bottom edge shows the whole width", "green", out.colourAt(0.1f, 1f))
         assertEquals("red", out.colourAt(0.3f, 1f))
     }
@@ -277,6 +278,17 @@ class PhotoRendererDeviceTest {
         assertEquals("top-right", topRight, out.colourAt(0.75f, 0.25f))
         assertEquals("bottom-left", bottomLeft, out.colourAt(0.25f, 0.75f))
         assertEquals("bottom-right", bottomRight, out.colourAt(0.75f, 0.75f))
+    }
+
+    /** Row [y]'s colours as runs, such as "red×30 green×4 red×286", for a failure message. */
+    private fun Bitmap.runsOfRow(y: Int): String {
+        val names = (0 until width).map { x -> colourAt((x + 0.5f) / width, (y + 0.5f) / height) }
+        val runs = mutableListOf<Pair<String, Int>>()
+        for (name in names) {
+            val last = runs.lastOrNull()
+            if (last?.first == name) runs[runs.lastIndex] = name to last.second + 1 else runs += name to 1
+        }
+        return runs.joinToString(" ") { (name, count) -> "$name×$count" }
     }
 
     private fun assertNear(expected: List<Int>, actual: List<Int>, tolerance: Int) {

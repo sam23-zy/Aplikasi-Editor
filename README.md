@@ -1,12 +1,14 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 to 3 and
-Part A of Phase 4**: the foundation every later phase builds on — projects you can create, keep and
-resume, a custom gallery, and an honest view of what is still to come — the core video editor: a
-zoomable timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip, undo
-and redo — the photo editor, colour for photos and clips, and export: videos and photos saved to
-the gallery, shared, and compressed — and the multitrack editor: music, sounds and voice-overs
-under the picture, titles and captions over it, and transitions between clips.
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 4**: the
+foundation every later phase builds on — projects you can create, keep and resume, a custom
+gallery, and an honest view of what is still to come — the core video editor: a zoomable timeline
+under a large preview, with trim, split, speed, volume, crop, rotate, flip, undo and redo — the
+photo editor, colour for photos and clips, and export: videos and photos saved to the gallery,
+shared, and compressed — the multitrack editor: music, sounds and voice-overs under the picture,
+titles and captions over it, and transitions between clips — and the advanced tools: overlays,
+keyframes, a transform for main clips, chroma key, masks, effects, freeze frame and reverse, with
+text, a border, effects and perspective for photos.
 
 ## Install the preview APK
 
@@ -17,7 +19,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (for example `FRAMEFLOW-Studio-0.4.0-build46.apk`).
+   download its `.apk` (for example `FRAMEFLOW-Studio-0.4.1-build62.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -33,6 +35,55 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 4 (Part B) contains
+
+- **Overlays** — Overlay in the tool row adds a photo or video from the gallery at the playhead,
+  centred at half size, on an overlay lane above the main clips (up to 3 lanes): a photo for 3 s,
+  a video for its length up to the end of the project. Select one and drag, pinch and twist it on
+  the paused preview. Its tools are Split, Speed, Volume, Opacity, Chroma key, Mask, Crop, Adjust,
+  Filters, Effects, Reverse, Extract audio, Duplicate and Delete.
+- **Keyframes** — the ◆ button by the transport adds a keyframe at the playhead for the selected
+  overlay, title or main clip, holding where it is now, or removes the one there; once an item has
+  keyframes, moving it at the playhead sets one there. Between keyframes it eases, Smooth or Linear
+  (the chip beside ◆ switches it), and it holds before the first and after the last. Up to 50 per
+  item; the diamonds on the selected item take the playhead to them.
+- **Transform** — a new tool for main clips: pinch, drag and twist the clip within the frame. Two
+  keyframes make a slow zoom and pan.
+- **Chroma key** — removes a colour from an overlay: green by default, or tap the preview with the
+  eyedropper to pick one, with Strength, Softness and Spill.
+- **Mask** — Linear, Mirror, Circle or Rectangle on an overlay, its centre dragged on the preview,
+  with size, rotation, feather, roundness (Rectangle) and Invert.
+- **Effects** — up to 3 on a main clip or an overlay, each with its intensity: Blur, Glow, Glitch,
+  VHS, Film, Retro, Light leak, Shake, Wave and Noise reduction, drawn by GPU shaders written for
+  FRAMEFLOW. Tapping a tile adds it; the selected one shows its intensity, and tapping it again
+  takes it off.
+- **Freeze** — on a main video, takes the frame at the playhead at full resolution and puts it in
+  as a 3 s still between the two parts of the clip, with the clip's crop, turns, colour, effects and
+  transform.
+- **Reverse** — on a main or overlay video of up to 60 s, makes a reversed copy, picture and sound,
+  with progress and Cancel. The clip keeps its length and speed, and Reverse again puts the original
+  back.
+- **Photo editor** — **Text** adds text with the fonts and styles of titles, moved, sized and turned
+  on the photo and listed above the pictures in Layers (up to 20); **Border** draws a border inside
+  the frame, 0–20% of the shorter side, in a colour; **Effects** offers the seven that do not move
+  (Blur, Glow, VHS, Film, Retro, Light leak and Noise reduction), up to 3; and Crop gains
+  **Perspective**, Vertical and Horizontal, which keeps the crop filled.
+- **What plays is what is exported** — overlays, keyframes, effects, keys and masks come from the
+  same plan in the preview and the export, and a photo is exported with its texts, border, effects
+  and perspective as the editor shows them.
+- **Your files stay as they are** — freeze frames and reversed copies are new files in the project's
+  own folder, copied with the project and deleted with it; the videos they come from are never
+  changed.
+- **Checked on real media** — on the emulator in CI: overlays at their place and opacity, keyframed
+  moves, a main clip zoomed, every effect (no change at 0, a change at full, the animated ones over
+  time), green keyed out and the masks' shapes, freeze stills at full size and upright, reversed
+  copies (the first frame is the source's last, the sound reversed, the length kept, Cancel leaving
+  no file), and photos exported with a border, text above layers, blur, and perspective without
+  empty corners.
+
+Not yet: Auto Edit and template content (Phase 5); AI processing (Phase 6); the performance and
+compatibility pass and the Play Store release (Phase 7).
 
 ## What Phase 4 (Part A) contains
 
@@ -80,9 +131,6 @@ menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggan
   equal-power crossfade, music mixed under video and fades at double speed, titles placed and
   timed and captions at the bottom, the layered preview playing to its end, waveforms, the 12
   sounds, and microphone recordings that play back.
-
-Not yet: overlays (video and photo layers), keyframes, effects, chroma key, masks, freeze frame and
-reverse (Phase 4 Part B); Auto Edit and template content (Phase 5); AI processing (Phase 6).
 
 ## What Phase 3 contains
 
@@ -190,14 +238,27 @@ number and commit, which Settings › About shows.
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
 | `core:data` | Project storage, autosave, recovery, storage usage and the font library |
-| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, video and photo export, saving to the gallery, encoder capabilities |
+| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, video and photo export, saving to the gallery, encoder capabilities |
 | `core:testing` | Fakes and rules for tests |
-| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions), `export` (export choices, progress, Compress, the background export), `aistudio`, `templates`, `settings` |
+| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse), `export` (export choices, progress, Compress, the background export), `aistudio`, `templates`, `settings` |
+
+Packages added in Phase 4 Part B:
+
+| Package | Holds |
+| --- | --- |
+| `core.media.edit` | Freeze stills and the reverse engine: a reversed copy, picture and sound |
+| `core.media.effects` | The effect shaders, and the chroma key and mask shader with its reference maths |
+| `feature.editor.overlay` | Overlays on the stage, and the Opacity, Chroma key and Mask panels |
+| `feature.editor.keyframes` | The keyframe button, the easing chip and the diamonds |
+| `feature.editor.transform` | The Transform tool for main clips |
+| `feature.editor.effects` | The Effects panel and its tiles |
+| `feature.editor.stage` | Stills on the stage, and the drag, pinch and twist gestures |
+| `feature.editor.work` | Freeze and Reverse while they run: progress and Cancel |
 
 Each phase has a design, an implementation plan and a record of the decisions taken while building
 it, in [`docs/superpowers/specs`](docs/superpowers/specs) and
 [`docs/superpowers/plans`](docs/superpowers/plans): Phase 1 in the `2026-12-21-frameflow-phase1*`
 files, Phase 2 in the `2026-12-22-frameflow-phase2*` files, Phase 3 in the
 `2026-12-22-frameflow-phase3*` files, and Phase 4 in the `2026-12-22-frameflow-phase4*` files (Part
-A's plan and decisions are the `phase4a` ones). The owner's product brief is
+A's plan and decisions are the `phase4a` ones, Part B's the `phase4b` ones). The owner's product brief is
 [`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

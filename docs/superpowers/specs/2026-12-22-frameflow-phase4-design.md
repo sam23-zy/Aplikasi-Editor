@@ -441,9 +441,13 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
   photos for 3 s, videos for their length up to the project end.
 - **Moving an overlay.** A selected overlay moves, scales and turns on the preview with the same
   gestures as text. While it moves, a still of it follows the finger and the composition leaves
-  it out until release.
+  it out until release. (As built: as with titles, the gestures act anywhere on the paused
+  preview. The still is coloured, keyed and masked on the CPU as the composition does, at most
+  720 px a side, but without effects. An overlay on a hidden lane has no still, so it cannot be
+  moved until its lane is shown.)
 - **Overlay tools.** Split, Speed, Volume, Opacity, Chroma key, Mask, Crop, Adjust, Filters,
-  Effects, Extract audio, Duplicate and Delete.
+  Effects, Extract audio, Duplicate and Delete. (As built: a video overlay also has Reverse, and a
+  photo overlay has no Speed, Volume or Extract audio.)
 - **Keyframes** (overlays, text and main clips).
   - A ◆ button by the preview's transport, shown when the selected item is under the playhead,
     adds a keyframe with the current placement, or removes the one at the playhead.
@@ -452,12 +456,25 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
   - Between keyframes the values ease, Smooth by default or Linear per keyframe. Before the first
     and after the last they hold.
   - Keyframes show as diamonds on the selected item; tapping one moves the playhead to it.
+  - (As built: a chip before the ◆ button shows the easing of the keyframe at the playhead, and a
+    tap switches it. The ◆ button pauses playback first, so the keyframe holds the picture shown.
+    It is hidden for offline items and while recording.)
 - **Transform** (new tool for main clips): zoom, pan and turn the clip within the frame by pinching
-  and dragging the preview, with keyframes. Two keyframes make a Ken Burns move.
+  and dragging the preview, with keyframes. Two keyframes make a Ken Burns move. (As built: the
+  preview's picture is drawn into a SurfaceView, which cannot be moved with the fingers, so during
+  the gesture the stage draws a still of the clip, framed and coloured as the preview, over black
+  where the fingers put it; titles and overlays are hidden under it until release. Opening
+  Transform pauses playback, as Crop and Text do.)
 - **Chroma key.** A colour (green by default, or picked by tapping the preview with the eyedropper),
   Strength, Softness and Spill. A GPU shader keys on chroma distance in YCbCr and writes opacity.
+  (As built: the eyedropper reads the overlay's own picture, coloured as the preview shows it but
+  before its key and mask, and averages the 5×5 pixels about the tap by their opacity; a clear spot
+  picks nothing. The switch reads "Remove a colour". TalkBack has no eyedropper, so its users keep
+  green and the sliders.)
 - **Mask.** Linear, Mirror, Circle or Rectangle, with a centre (dragged on the preview), size,
-  rotation, feather, roundness (rectangle) and Invert. A GPU shader writes opacity.
+  rotation, feather, roundness (rectangle) and Invert. A GPU shader writes opacity. (As built: the
+  centre follows the finger from wherever the drag starts; the mask's outline moves live and the
+  masked picture changes on release. TalkBack moves the centre in 5% steps.)
 
 ## 11. Effects, freeze frame and reverse
 
@@ -467,15 +484,23 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
     reduction.
   - The shaders are GLSL ES 1.00 written for FRAMEFLOW. Animated ones use the frame's time.
   - The panel shows tiles. Tapping one adds or removes it, and the selected effect shows its
-    intensity slider.
+    intensity slider. (As built: tapping a tile that is off adds and selects it, tapping one that
+    is on selects it, and tapping the selected one removes it. The tiles, each with a small drawn
+    picture, are two rows that scroll sideways; with none on, the slider's place says how many may
+    be on. Reset takes them all off.)
 - **Freeze** (main video clips) takes the frame at the playhead at full resolution and saves it as
   a PNG in the project's media. It splits the clip at the playhead and puts a 3-second photo clip
   between the two parts. The still keeps the clip's crop, turns, colour, effects and transform.
+  (As built: Freeze acts on the selected clip with the playhead inside it, and selects the new
+  still. Within the shortest clip length of the clip's start or end, the still goes before or after
+  the clip instead of splitting it.)
 - **Reverse** (main and overlay video clips, up to 60 s of trimmed source).
   - It renders a reversed copy, picture and sound, into the project's media, with progress and
     Cancel.
   - The clip then uses the copy, with the same length and speed. Reverse again goes back to the
-    original.
+    original. (As built: Reverse shows as on for a reversed clip. An HDR clip is not reversed yet,
+    and the editor says so. The copy holds the frames shown in the trimmed part, and the sound is
+    reversed over the same span.)
   - The copy keeps the source's size, up to what the device's encoder can make (at most 4K). It is
     H.264 at a bitrate at least the source's, with AAC sound at 192 kb/s.
 
@@ -483,11 +508,20 @@ which is made again if missing. Every place that plays, decodes or thumbnails me
 
 - **Text**: the photo tools gain Text, using the text panel without Animation or Split. Text layers
   sit above image layers and move like them, and the Layers panel lists them in their own group.
-- **Border**: a width (0–20% of the shorter side) and a colour, drawn inside the frame.
+  (As built: Text in the tool row always adds a new text at the centre and opens its panel; a text
+  already there is taken up by tapping it on the photo, or with Edit in the Layers panel. Blank
+  words are not kept: a text left blank goes when its panel closes. A text appears once its font
+  has loaded. Up to 20 texts.)
+- **Border**: a width (0–20% of the shorter side) and a colour, drawn inside the frame. (As built:
+  a switch shows it, the width is kept in whole percent, the colours are the text panel's swatches,
+  and the border is opaque.)
 - **Effects**: the same shaders as video, without time: Blur, Glow, VHS, Film, Retro, Light leak
-  and Noise reduction.
+  and Noise reduction. (As built: up to 3, in the clips' panel.)
 - **Perspective**: Vertical and Horizontal sliders in Crop. The picture is warped by a projective
-  transform and scaled so the crop stays filled, with no empty corners.
+  transform and scaled so the crop stays filled, with no empty corners. (As built: under a
+  Perspective heading, each shown as −100 to 100. The crop stage warps as they slide, so the crop
+  box shows what the photo will; release commits, and Reset straightens it too. Compare keeps the
+  framing, perspective included.)
 
 ## 13. Live editing and selection details
 

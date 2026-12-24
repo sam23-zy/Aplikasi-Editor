@@ -71,7 +71,7 @@
     <string name="editor_tool_opacity">Kelegapan</string>
     <string name="editor_tool_chroma_key">Kunci kroma</string>
     <string name="editor_tool_mask">Topeng</string>
-    <string name="editor_tool_transform">Transformasi</string>
+    <string name="editor_tool_transform">Ubah bentuk</string>
     <string name="editor_tool_crop">Pangkas</string>
     <string name="editor_tool_duplicate">Pendua</string>
     <string name="editor_tool_delete">Padam</string>
@@ -112,7 +112,7 @@
     <string name="editor_curves_hint">Ketik untuk menambah titik. Seret titik untuk mengalihkannya, atau seret keluar dari atas atau bawah untuk membuangnya.</string>
     <string name="editor_tool_filters">Penapis</string>
     <string name="editor_tool_effects">Kesan</string>
-    <string name="editor_tool_freeze">Bekukan</string>
+    <string name="editor_tool_freeze">Beku</string>
     <string name="editor_tool_reverse">Songsang</string>
     <string name="editor_tool_state_on">Aktif</string>
     <string name="editor_filters_none">Tiada</string>
@@ -456,11 +456,12 @@
     <string name="editor_transition_limit">Hingga %1$s</string>
     <string name="editor_transition_apply_all">Guna pada semua</string>
     <!-- Photo text, border, effects and perspective (Phase 4 Part B) -->
-    <string name="photo_tool_border">Bingkai</string>
-    <string name="photo_border_on">Tunjukkan bingkai</string>
+    <string name="photo_tool_border">Sempadan</string>
+    <string name="photo_border_on">Tunjukkan sempadan</string>
     <string name="photo_border_width">Lebar</string>
     <string name="photo_layers_texts">Teks</string>
     <string name="photo_layers_images">Imej</string>
+    <string name="photo_crop_perspective">Perspektif</string>
     <string name="photo_crop_vertical">Menegak</string>
     <string name="photo_crop_horizontal">Melintang</string>
     <plurals name="photo_message_effects_full">

@@ -69,7 +69,7 @@
     <string name="editor_tool_speed">Kecepatan</string>
     <string name="editor_tool_volume">Volume</string>
     <string name="editor_tool_opacity">Opasitas</string>
-    <string name="editor_tool_chroma_key">Kunci kroma</string>
+    <string name="editor_tool_chroma_key">Chroma key</string>
     <string name="editor_tool_mask">Masker</string>
     <string name="editor_tool_transform">Transformasi</string>
     <string name="editor_tool_crop">Pangkas</string>
@@ -77,7 +77,7 @@
     <string name="editor_tool_delete">Hapus</string>
     <string name="editor_tool_duration">Durasi</string>
     <string name="editor_tool_ratio">Rasio</string>
-    <string name="editor_tool_overlay">Lapisan</string>
+    <string name="editor_tool_overlay">Overlay</string>
     <string name="editor_tool_info">Info</string>
     <string name="editor_compare">Bandingkan</string>
     <string name="editor_compare_original">Asli</string>
@@ -113,7 +113,7 @@
     <string name="editor_tool_filters">Filter</string>
     <string name="editor_tool_effects">Efek</string>
     <string name="editor_tool_freeze">Bekukan</string>
-    <string name="editor_tool_reverse">Balikkan</string>
+    <string name="editor_tool_reverse">Putar balik</string>
     <string name="editor_tool_state_on">Aktif</string>
     <string name="editor_filters_none">Tidak ada</string>
     <string name="editor_filters_intensity">Intensitas</string>
@@ -194,7 +194,7 @@
     <string name="editor_item_audio">Audio</string>
     <string name="editor_item_text">Teks</string>
     <string name="editor_item_caption">Subtitel</string>
-    <string name="editor_item_overlay">Lapisan</string>
+    <string name="editor_item_overlay">Overlay</string>
     <string name="editor_item_description">%1$s, %2$s, %3$s sampai %4$s</string>
     <string name="editor_item_offline">%1$s, offline</string>
     <string name="editor_item_past_end">%1$s, melewati akhir</string>
@@ -202,7 +202,7 @@
     <string name="editor_lane_audio">Jalur audio</string>
     <string name="editor_lane_text">Jalur teks</string>
     <string name="editor_lane_captions">Jalur subtitel</string>
-    <string name="editor_lane_overlay">Jalur lapisan</string>
+    <string name="editor_lane_overlay">Jalur overlay</string>
     <string name="editor_lane_muted">Dibisukan</string>
     <string name="editor_lane_hidden">Disembunyikan</string>
     <string name="editor_lane_mute">Bisukan</string>
@@ -259,11 +259,11 @@
     <string name="editor_tool_text">Teks</string>
     <string name="editor_text_new">Teks</string>
     <string name="editor_text_description">Teks %1$s</string>
-    <string name="editor_overlay_description">Lapisan %1$s</string>
+    <string name="editor_overlay_description">Overlay %1$s</string>
     <string name="editor_transform_hint">Cubit, seret, dan putar pratinjau</string>
     <string name="editor_chroma_on">Hapus satu warna</string>
     <string name="editor_chroma_pick">Pilih warna</string>
-    <string name="editor_chroma_pick_hint">Ketuk lapisan untuk memilih warnanya</string>
+    <string name="editor_chroma_pick_hint">Ketuk overlay untuk memilih warnanya</string>
     <string name="editor_chroma_strength">Kekuatan</string>
     <string name="editor_chroma_softness">Kelembutan</string>
     <string name="editor_chroma_spill">Limpahan</string>
@@ -294,10 +294,10 @@
         <item quantity="other">Maksimal %1$d efek per klip</item>
     </plurals>
     <string name="editor_freezing">Membekukan bingkai…</string>
-    <string name="editor_reversing">Membalikkan… %1$d%%</string>
+    <string name="editor_reversing">Memutar balik… %1$d%%</string>
     <string name="editor_message_freeze_failed">Bingkai ini tidak dapat dibekukan</string>
-    <string name="editor_message_reverse_failed">Klip ini tidak dapat dibalikkan</string>
-    <string name="editor_message_reverse_hdr">Balikkan belum dapat mempertahankan warna HDR; klip ini tetap seperti semula</string>
+    <string name="editor_message_reverse_failed">Klip ini tidak dapat diputar balik</string>
+    <string name="editor_message_reverse_hdr">Putar balik belum dapat mempertahankan warna HDR; klip ini tetap seperti semula</string>
     <string name="editor_message_no_space">Ruang penyimpanan ponsel ini tidak cukup untuk menyimpannya</string>
     <string name="editor_transform_zoom">Zoom</string>
     <string name="editor_transform_turn">Putaran</string>
@@ -461,6 +461,7 @@
     <string name="photo_border_width">Lebar</string>
     <string name="photo_layers_texts">Teks</string>
     <string name="photo_layers_images">Gambar</string>
+    <string name="photo_crop_perspective">Perspektif</string>
     <string name="photo_crop_vertical">Vertikal</string>
     <string name="photo_crop_horizontal">Horizontal</string>
     <plurals name="photo_message_effects_full">

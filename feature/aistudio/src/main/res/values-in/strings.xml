@@ -6,8 +6,13 @@
     <string name="ai_status_in_development">Dalam pengembangan</string>
     <string name="ai_status_requires_api">Memerlukan API</string>
     <string name="ai_status_in_development_phase">Dalam pengembangan · Fase %1$d</string>
-    <string name="ai_requirement_on_device">Di perangkat</string>
-    <string name="ai_requirement_cloud_api">API cloud</string>
+    <string name="ai_status_not_on_this_phone">Tidak ada di ponsel ini</string>
+    <string name="ai_legend_not_on_this_phone">Sudah dibuat, tetapi ponsel ini tidak dapat menjalankannya.</string>
+    <string name="ai_empty_not_on_this_phone_title">Tidak ada yang kurang di sini</string>
+    <string name="ai_empty_not_on_this_phone_message">Setiap fitur yang sudah dibuat berjalan di ponsel ini.</string>
+    <string name="ai_place_on_device">Di ponsel ini</string>
+    <string name="ai_place_cloud">Cloud · kunci Anda</string>
+    <string name="ai_place_both">Di ponsel ini atau cloud</string>
     <string name="ai_legend_available">Sudah berfungsi.</string>
     <string name="ai_legend_in_development">Sedang dibuat. Labelnya menunjukkan fase yang menghadirkannya.</string>
     <string name="ai_legend_requires_api">Sudah dibuat, tetapi memerlukan layanan AI yang belum terhubung.</string>

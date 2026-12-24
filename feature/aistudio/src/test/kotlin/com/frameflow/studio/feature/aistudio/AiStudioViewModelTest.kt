@@ -6,6 +6,7 @@ import com.frameflow.studio.core.model.ai.AiCategory
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureState
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
+import com.frameflow.studio.core.model.ai.AiPlace
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -32,6 +33,7 @@ class AiStudioViewModelTest {
         AiFeatureStatus.AVAILABLE to 2,
         AiFeatureStatus.IN_DEVELOPMENT to 14,
         AiFeatureStatus.REQUIRES_API to 0,
+        AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
     )
 
     @Test
@@ -97,16 +99,21 @@ class AiStudioViewModelTest {
 
     @Test
     fun aMixedCatalogueIsCountedAndFilteredByStatus() {
-        val autoEdit = AiFeatureState(AiFeatureId.AUTO_EDIT, AiFeatureStatus.AVAILABLE)
-        val captions = AiFeatureState(AiFeatureId.CAPTIONS, AiFeatureStatus.REQUIRES_API)
-        val upscaling = AiFeatureState(AiFeatureId.UPSCALING, AiFeatureStatus.REQUIRES_API)
-        val video = AiFeatureState(AiFeatureId.VIDEO_GENERATION, AiFeatureStatus.IN_DEVELOPMENT)
+        val autoEdit = AiFeatureState(AiFeatureId.AUTO_EDIT, AiFeatureStatus.AVAILABLE, AiPlace.ON_DEVICE)
+        val captions = AiFeatureState(AiFeatureId.CAPTIONS, AiFeatureStatus.REQUIRES_API, AiPlace.CLOUD)
+        val upscaling = AiFeatureState(AiFeatureId.UPSCALING, AiFeatureStatus.REQUIRES_API, AiPlace.CLOUD)
+        val video = AiFeatureState(AiFeatureId.VIDEO_GENERATION, AiFeatureStatus.IN_DEVELOPMENT, AiPlace.CLOUD)
         val catalogue = listOf(autoEdit, captions, upscaling, video)
 
         val requiresApi = aiStudioState(catalogue, AiFeatureStatus.REQUIRES_API)
 
         assertEquals(
-            mapOf(AiFeatureStatus.AVAILABLE to 1, AiFeatureStatus.IN_DEVELOPMENT to 1, AiFeatureStatus.REQUIRES_API to 2),
+            mapOf(
+                AiFeatureStatus.AVAILABLE to 1,
+                AiFeatureStatus.IN_DEVELOPMENT to 1,
+                AiFeatureStatus.REQUIRES_API to 2,
+                AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
+            ),
             requiresApi.counts,
         )
         assertEquals(
@@ -117,5 +124,30 @@ class AiStudioViewModelTest {
             listOf(AiGroup(AiCategory.VIDEO, listOf(autoEdit, captions)), AiGroup(AiCategory.PHOTO, listOf(upscaling)), AiGroup(AiCategory.GENERATIVE, listOf(video))),
             aiStudioState(catalogue, filter = null).groups,
         )
+    }
+
+    @Test
+    fun filteringByNotOnThisPhoneShowsItsRows() {
+        val crop = AiFeatureState(AiFeatureId.SMART_CROP, AiFeatureStatus.NOT_ON_THIS_PHONE, AiPlace.ON_DEVICE)
+        val retouch = AiFeatureState(AiFeatureId.PORTRAIT_ENHANCEMENT, AiFeatureStatus.NOT_ON_THIS_PHONE, AiPlace.ON_DEVICE)
+        val autoEdit = AiFeatureState(AiFeatureId.AUTO_EDIT, AiFeatureStatus.AVAILABLE, AiPlace.ON_DEVICE)
+
+        val state = aiStudioState(listOf(autoEdit, crop, retouch), AiFeatureStatus.NOT_ON_THIS_PHONE)
+
+        assertEquals(
+            listOf(AiGroup(AiCategory.VIDEO, listOf(crop)), AiGroup(AiCategory.PHOTO, listOf(retouch))),
+            state.groups,
+        )
+    }
+
+    @Test
+    fun countsIncludeTheFourthStatus() {
+        val crop = AiFeatureState(AiFeatureId.SMART_CROP, AiFeatureStatus.NOT_ON_THIS_PHONE, AiPlace.ON_DEVICE)
+
+        val state = aiStudioState(listOf(crop), filter = null)
+
+        assertEquals(1, state.counts[AiFeatureStatus.NOT_ON_THIS_PHONE])
+        assertEquals(4, state.counts.size)
+        assertEquals(1, state.total)
     }
 }

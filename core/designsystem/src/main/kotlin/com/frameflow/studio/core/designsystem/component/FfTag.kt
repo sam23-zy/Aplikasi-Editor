@@ -18,7 +18,7 @@ enum class FfTagStyle {
     /** State that matters (e.g. "Available"). The only coloured tag. */
     Accent,
 
-    /** Hairline outline (e.g. a requirement such as "Cloud API"). */
+    /** Hairline outline (e.g. a feature that is built but can't run on this phone). */
     Outline,
 
     /** De-emphasised (e.g. "Soon"). */

@@ -1,5 +1,7 @@
 package com.frameflow.studio.feature.aistudio
 
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -19,6 +21,8 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureState
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
+import com.frameflow.studio.core.model.ai.AiPlace
+import com.frameflow.studio.core.model.ai.placeWith
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,9 +50,18 @@ class AiStudioContentTest {
         }
     }
 
-    private val phaseOne = AiFeatureId.entries.map { AiFeatureState(it, AiFeatureStatus.IN_DEVELOPMENT) }
+    private fun feature(id: AiFeatureId, status: AiFeatureStatus, place: AiPlace = id.placeWith(false, false)) =
+        AiFeatureState(id, status, place)
+
+    private val phaseOne = AiFeatureId.entries.map { feature(it, AiFeatureStatus.IN_DEVELOPMENT) }
 
     private fun chip(label: String) = compose.onNode(hasText(label) and isSelectable())
+
+    /** The row matching [matcher], scrolled into view first: rows lower in the list start off screen. */
+    private fun row(matcher: SemanticsMatcher): SemanticsNodeInteraction {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+        return compose.onNode(matcher)
+    }
 
     @Test
     fun theFiltersCountEachStatus() {
@@ -58,6 +71,19 @@ class AiStudioContentTest {
         compose.onNode(hasText("Available") and hasText("0") and isSelectable()).assertIsNotSelected()
         compose.onNode(hasText("In development") and hasText("16") and isSelectable()).assertExists()
         compose.onNode(hasText("Requires API") and hasText("0") and isSelectable()).assertExists()
+        compose.onNode(hasText("Not on this phone") and hasText("0") and isSelectable()).assertExists()
+    }
+
+    @Test
+    fun fourStatusesHaveFourFilters() {
+        show(aiStudioState(phaseOne, filter = null))
+
+        for (label in listOf("Available", "In development", "Requires API", "Not on this phone")) {
+            chip(label).performScrollTo().assertIsDisplayed()
+        }
+        chip("Not on this phone").performClick()
+
+        assertEquals(listOf("filter:NOT_ON_THIS_PHONE"), calls)
     }
 
     @Test
@@ -106,11 +132,18 @@ class AiStudioContentTest {
     }
 
     @Test
+    fun theLegendExplainsNotOnThisPhone() {
+        show(aiStudioState(phaseOne, filter = null))
+
+        compose.onNode(hasText("Not on this phone") and hasText("Built, but this phone can't run it.")).assertIsDisplayed()
+    }
+
+    @Test
     fun eachFeatureShowsItsStatusPhaseAndWhereItRuns() {
         show(aiStudioState(phaseOne, filter = null))
 
-        compose.onNode(hasText("Auto Edit") and hasText("In development · Phase 5") and hasText("On-device")).assertIsDisplayed()
-        compose.onNode(hasText("Auto captions") and hasText("In development · Phase 6") and hasText("Cloud API")).assertIsDisplayed()
+        compose.onNode(hasText("Auto Edit") and hasText("In development · Phase 5") and hasText("On this phone")).assertIsDisplayed()
+        row(hasText("Auto captions") and hasText("In development · Phase 6") and hasText("On this phone or cloud")).assertIsDisplayed()
     }
 
     @Test
@@ -118,15 +151,31 @@ class AiStudioContentTest {
         show(
             aiStudioState(
                 listOf(
-                    AiFeatureState(AiFeatureId.AUTO_EDIT, AiFeatureStatus.AVAILABLE),
-                    AiFeatureState(AiFeatureId.CAPTIONS, AiFeatureStatus.REQUIRES_API),
+                    feature(AiFeatureId.AUTO_EDIT, AiFeatureStatus.AVAILABLE),
+                    feature(AiFeatureId.CAPTIONS, AiFeatureStatus.REQUIRES_API, AiPlace.CLOUD),
                 ),
                 filter = null,
             ),
         )
 
-        compose.onNode(hasText("Auto Edit") and hasText("Available") and hasText("On-device")).assertIsDisplayed()
-        compose.onNode(hasText("Auto captions") and hasText("Requires API") and hasText("Cloud API")).assertIsDisplayed()
+        compose.onNode(hasText("Auto Edit") and hasText("Available") and hasText("On this phone")).assertIsDisplayed()
+        compose.onNode(hasText("Auto captions") and hasText("Requires API") and hasText("Cloud · your key · Groq")).assertIsDisplayed()
+    }
+
+    @Test
+    fun eachRowSaysWhereItRuns() {
+        show(
+            aiStudioState(
+                listOf(
+                    feature(AiFeatureId.CAPTIONS, AiFeatureStatus.AVAILABLE, AiPlace.ON_DEVICE),
+                    feature(AiFeatureId.UPSCALING, AiFeatureStatus.REQUIRES_API, AiPlace.CLOUD),
+                ),
+                filter = null,
+            ),
+        )
+
+        compose.onNode(hasText("Auto captions") and hasText("On this phone")).assertIsDisplayed()
+        row(hasText("Upscale") and hasText("Cloud · your key · Stability AI")).assertIsDisplayed()
     }
 
     @Test
@@ -140,7 +189,7 @@ class AiStudioContentTest {
             compose.onNode(hasText(heading) and isHeading()).assertIsDisplayed()
         }
         list.performScrollToNode(hasText("Video generation"))
-        compose.onNode(hasText("Video generation") and hasText("Cloud API")).assertIsDisplayed()
+        compose.onNode(hasText("Video generation") and hasText("Cloud · your key")).assertIsDisplayed()
     }
 
     private val phaseFive = phaseOne.map {
@@ -167,7 +216,19 @@ class AiStudioContentTest {
         // Being built, though it has somewhere to go: not yet.
         compose.onNode(hasText("Smart crop") and hasText("In development · Phase 6")).assertIsDisplayed().assertHasNoClickAction()
         // Available, but with nowhere to open.
-        compose.onNode(hasText("Auto captions") and hasText("Available")).assertIsDisplayed().assertHasNoClickAction()
+        row(hasText("Auto captions") and hasText("Available")).assertIsDisplayed().assertHasNoClickAction()
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun notOnThisPhoneRowsCannotBeTapped() {
+        val noFaces = phaseFive.map {
+            if (it.id == AiFeatureId.SMART_CROP) it.copy(status = AiFeatureStatus.NOT_ON_THIS_PHONE, place = AiPlace.ON_DEVICE) else it
+        }
+        show(aiStudioState(noFaces, filter = null), opens = setOf(AiFeatureId.SMART_CROP))
+
+        compose.onNode(hasText("Smart crop") and hasText("Not on this phone")).assertIsDisplayed().assertHasNoClickAction()
+        compose.onNode(hasText("Smart crop") and hasText("Not on this phone")).performClick()
         assertEquals(emptyList(), calls)
     }
 

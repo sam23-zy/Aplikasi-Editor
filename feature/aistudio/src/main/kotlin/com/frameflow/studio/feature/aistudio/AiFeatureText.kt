@@ -6,7 +6,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.model.ai.AiCategory
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
-import com.frameflow.studio.core.model.ai.AiRequirement
+import com.frameflow.studio.core.model.ai.AiPlace
 
 @get:StringRes
 internal val AiFeatureId.title: Int
@@ -86,6 +86,7 @@ internal val AiFeatureStatus.label: Int
         AiFeatureStatus.AVAILABLE -> R.string.ai_status_available
         AiFeatureStatus.IN_DEVELOPMENT -> R.string.ai_status_in_development
         AiFeatureStatus.REQUIRES_API -> R.string.ai_status_requires_api
+        AiFeatureStatus.NOT_ON_THIS_PHONE -> R.string.ai_status_not_on_this_phone
     }
 
 @get:StringRes
@@ -94,6 +95,7 @@ internal val AiFeatureStatus.meaning: Int
         AiFeatureStatus.AVAILABLE -> R.string.ai_legend_available
         AiFeatureStatus.IN_DEVELOPMENT -> R.string.ai_legend_in_development
         AiFeatureStatus.REQUIRES_API -> R.string.ai_legend_requires_api
+        AiFeatureStatus.NOT_ON_THIS_PHONE -> R.string.ai_legend_not_on_this_phone
     }
 
 @get:StringRes
@@ -102,6 +104,7 @@ internal val AiFeatureStatus.emptyTitle: Int
         AiFeatureStatus.AVAILABLE -> R.string.ai_empty_available_title
         AiFeatureStatus.IN_DEVELOPMENT -> R.string.ai_empty_in_development_title
         AiFeatureStatus.REQUIRES_API -> R.string.ai_empty_requires_api_title
+        AiFeatureStatus.NOT_ON_THIS_PHONE -> R.string.ai_empty_not_on_this_phone_title
     }
 
 @get:StringRes
@@ -110,11 +113,14 @@ internal val AiFeatureStatus.emptyMessage: Int
         AiFeatureStatus.AVAILABLE -> R.string.ai_empty_available_message
         AiFeatureStatus.IN_DEVELOPMENT -> R.string.ai_empty_in_development_message
         AiFeatureStatus.REQUIRES_API -> R.string.ai_empty_requires_api_message
+        AiFeatureStatus.NOT_ON_THIS_PHONE -> R.string.ai_empty_not_on_this_phone_message
     }
 
+/** Where a feature runs, as the line under its description says it. */
 @get:StringRes
-internal val AiRequirement.label: Int
+internal val AiPlace.label: Int
     get() = when (this) {
-        AiRequirement.ON_DEVICE -> R.string.ai_requirement_on_device
-        AiRequirement.CLOUD_API -> R.string.ai_requirement_cloud_api
+        AiPlace.ON_DEVICE -> R.string.ai_place_on_device
+        AiPlace.CLOUD -> R.string.ai_place_cloud
+        AiPlace.BOTH -> R.string.ai_place_both
     }

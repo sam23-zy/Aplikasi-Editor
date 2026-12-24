@@ -46,7 +46,7 @@ import com.frameflow.studio.core.model.ai.AiFeatureState
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
 
 /** Wide enough for the English status tags, so the legend's explanations line up. */
-private val LEGEND_TAG_WIDTH = 124.dp
+private val LEGEND_TAG_WIDTH = 140.dp
 
 /** AI Studio, bound to its [AiStudioViewModel]; [opens] and [onOpenFeature] as for [AiStudioContent]. */
 @Composable
@@ -57,8 +57,9 @@ internal fun AiStudioScreen(viewModel: AiStudioViewModel, opens: Set<AiFeatureId
 
 /**
  * Every planned AI feature with its honest status: what works, what is being built (and in
- * which phase), and what is built but waits for an AI service. An available feature in [opens]
- * is tapped to use it, through [onOpenFeature]; no other row can be tapped.
+ * which phase), what is built but waits for an AI service, and what is built but cannot run on
+ * this phone. An available feature in [opens] is tapped to use it, through [onOpenFeature]; no
+ * other row can be tapped.
  */
 @Composable
 internal fun AiStudioContent(
@@ -194,6 +195,12 @@ private fun FeatureRow(feature: AiFeatureState, onOpen: (() -> Unit)?, modifier:
                 style = FrameflowTheme.typography.bodySmall,
                 color = colors.textSecondary,
             )
+            Text(
+                text = placeLine(feature),
+                modifier = Modifier.padding(top = spacing.xs),
+                style = FrameflowTheme.typography.caption,
+                color = colors.textTertiary,
+            )
             Row(Modifier.padding(top = spacing.sm), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 FfTag(
                     text = if (feature.status == AiFeatureStatus.IN_DEVELOPMENT) {
@@ -203,7 +210,6 @@ private fun FeatureRow(feature: AiFeatureState, onOpen: (() -> Unit)?, modifier:
                     },
                     style = feature.status.tagStyle,
                 )
-                FfTag(text = stringResource(feature.id.requirement.label), style = FfTagStyle.Outline)
             }
         }
         if (onOpen != null) {
@@ -217,10 +223,19 @@ private fun FeatureRow(feature: AiFeatureState, onOpen: (() -> Unit)?, modifier:
     }
 }
 
+/** Where the feature runs; a feature waiting for a key also names the provider it needs. */
+@Composable
+private fun placeLine(feature: AiFeatureState): String {
+    val place = stringResource(feature.place.label)
+    val provider = feature.id.cloud?.provider?.displayName
+    return if (feature.status == AiFeatureStatus.REQUIRES_API && provider != null) "$place · $provider" else place
+}
+
 /** The accent only for what works; quiet for the rest. */
 private val AiFeatureStatus.tagStyle: FfTagStyle
     get() = when (this) {
         AiFeatureStatus.AVAILABLE -> FfTagStyle.Accent
         AiFeatureStatus.IN_DEVELOPMENT -> FfTagStyle.Muted
         AiFeatureStatus.REQUIRES_API -> FfTagStyle.Neutral
+        AiFeatureStatus.NOT_ON_THIS_PHONE -> FfTagStyle.Outline
     }

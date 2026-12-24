@@ -6,8 +6,13 @@
     <string name="ai_status_in_development">In development</string>
     <string name="ai_status_requires_api">Requires API</string>
     <string name="ai_status_in_development_phase">In development · Phase %1$d</string>
-    <string name="ai_requirement_on_device">On-device</string>
-    <string name="ai_requirement_cloud_api">Cloud API</string>
+    <string name="ai_status_not_on_this_phone">Not on this phone</string>
+    <string name="ai_legend_not_on_this_phone">Built, but this phone can\'t run it.</string>
+    <string name="ai_empty_not_on_this_phone_title">Nothing is missing here</string>
+    <string name="ai_empty_not_on_this_phone_message">Every built feature runs on this phone.</string>
+    <string name="ai_place_on_device">On this phone</string>
+    <string name="ai_place_cloud">Cloud · your key</string>
+    <string name="ai_place_both">On this phone or cloud</string>
     <string name="ai_legend_available">Works now.</string>
     <string name="ai_legend_in_development">Being built. The tag says which phase brings it.</string>
     <string name="ai_legend_requires_api">Built, but needs an AI service that isn\'t connected.</string>

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.autoedit.plan.AutoEditOptions
 import com.frameflow.studio.core.autoedit.plan.AutoEditStyle
@@ -112,8 +114,9 @@ private fun musicNote(state: AutoEditUiState): Int? = when (state.musicStatus) {
     MusicStatus.NONE -> null
 }
 
+/** A row naming an option, with its [value] (cut short when long) and an arrow to its sheet. */
 @Composable
-private fun OptionRow(title: String, value: String, tag: String, note: String? = null, onClick: () -> Unit) {
+internal fun OptionRow(title: String, value: String, tag: String, note: String? = null, onClick: () -> Unit) {
     val colors = FrameflowTheme.colors
     FfListRow(
         title = title,
@@ -121,7 +124,14 @@ private fun OptionRow(title: String, value: String, tag: String, note: String? =
         modifier = Modifier.testTag(tag),
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(value, style = FrameflowTheme.typography.body, color = colors.textSecondary, maxLines = 1)
+                Text(
+                    text = value,
+                    modifier = Modifier.widthIn(max = 180.dp),
+                    style = FrameflowTheme.typography.body,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 FfIconImage(FfIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.textTertiary)
             }
         },
@@ -190,7 +200,7 @@ private fun TitleField(title: String, onTitle: (String) -> Unit) {
                     .fillMaxWidth()
                     .testTag("option_title")
                     .semantics { contentDescription = label },
-                inputTransformation = TitleLength,
+                inputTransformation = KeepFirst(AutoEditOptions.MAX_TITLE),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = FrameflowTheme.typography.body.copy(color = colors.textPrimary),
                 cursorBrush = SolidColor(colors.textPrimary),
@@ -200,11 +210,11 @@ private fun TitleField(title: String, onTitle: (String) -> Unit) {
     }
 }
 
-/** Keeps the first [AutoEditOptions.MAX_TITLE] characters, never splitting a character in two. */
-private object TitleLength : InputTransformation {
+/** Keeps the first [limit] characters of what is typed or pasted, never splitting a character in two. */
+internal class KeepFirst(private val limit: Int) : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
-        if (length <= AutoEditOptions.MAX_TITLE) return
-        var end = AutoEditOptions.MAX_TITLE
+        if (length <= limit) return
+        var end = limit
         if (Character.isHighSurrogate(charAt(end - 1))) end--
         replace(end, length, "")
     }

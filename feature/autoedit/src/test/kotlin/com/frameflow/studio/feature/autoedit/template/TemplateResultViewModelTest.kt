@@ -46,7 +46,9 @@ import com.frameflow.studio.feature.autoedit.AutoEditStage
 import com.frameflow.studio.feature.autoedit.EditMaterials
 import com.frameflow.studio.feature.autoedit.MusicStatus
 import com.frameflow.studio.feature.autoedit.navigation.SlotPick
+import com.frameflow.studio.feature.autoedit.navigation.TEMPLATE_SLOT_RESULT
 import com.frameflow.studio.feature.autoedit.navigation.TemplateResultRoute
+import com.frameflow.studio.feature.autoedit.navigation.collectSlotPicks
 import java.io.File
 import java.io.IOException
 import kotlin.test.assertEquals
@@ -55,7 +57,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Rule
@@ -345,6 +349,27 @@ class TemplateResultViewModelTest {
         assertTrue(state.slots[1].isVideo)
         assertEquals(0, state.leftOut)
         assertTrue(picked in player.compositions.last().uris())
+    }
+
+    @Test
+    fun aSlotPickFromTheGalleryReachesItsSlot() = runTest {
+        val uris = photos(3)
+        val viewModel = viewModel(uris = uris)
+        val results = SavedStateHandle()
+        backgroundScope.launch { results.collectSlotPicks(viewModel::onSlotPicked) }
+        runCurrent()
+
+        // The gallery answers on the result screen's entry; what is not a pick is dropped.
+        results[TEMPLATE_SLOT_RESULT] = "not a pick"
+        runCurrent()
+        assertNull(results.get<String>(TEMPLATE_SLOT_RESULT), "read once")
+
+        val picked = video(9)
+        results[TEMPLATE_SLOT_RESULT] = SlotPick(slot = 2, uri = picked, dateMillis = 0).toJson()
+        runCurrent()
+
+        assertNull(results.get<String>(TEMPLATE_SLOT_RESULT), "read once")
+        assertEquals(List(8) { uris[it % 3] }.toMutableList().also { it[2] = picked }, viewModel.uiState.value.slots.map { it.uri })
     }
 
     @Test

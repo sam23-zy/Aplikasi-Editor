@@ -86,4 +86,19 @@
     <string name="template_summary">%1$s · %2$s · %3$s</string>
     <string name="template_missing">Templat ini sudah tiada</string>
     <string name="template_back">Kembali</string>
+    <string name="template_result_texts">Teks</string>
+    <plurals name="template_result_text_count">
+        <item quantity="other">%d teks</item>
+    </plurals>
+    <string name="template_result_template_music">Muzik templat</string>
+    <string name="template_result_no_music">Tiada muzik</string>
+    <string name="template_result_scale">×%1$s · %2$s</string>
+    <string name="template_result_slot">Klip %1$d</string>
+    <string name="template_result_replace">Ganti klip %1$d</string>
+    <string name="template_result_card">Kad %1$d</string>
+    <string name="template_result_nothing">Tiada satu pun yang boleh mengisi templat ini</string>
+    <string name="template_result_nothing_body">Pilih foto atau video yang lebih panjang.</string>
+    <string name="template_result_fallback_name">Suntingan templat</string>
+    <string name="template_message_cannot_use">Fail itu tidak dapat digunakan</string>
+    <string name="template_message_too_short">Video itu terlalu pendek untuk klip ini</string>
 </resources>

@@ -88,4 +88,20 @@
     <string name="template_summary">%1$s · %2$s · %3$s</string>
     <string name="template_missing">This template is no longer here</string>
     <string name="template_back">Back</string>
+    <string name="template_result_texts">Texts</string>
+    <plurals name="template_result_text_count">
+        <item quantity="one">%d text</item>
+        <item quantity="other">%d texts</item>
+    </plurals>
+    <string name="template_result_template_music">Template\'s music</string>
+    <string name="template_result_no_music">No music</string>
+    <string name="template_result_scale">×%1$s · %2$s</string>
+    <string name="template_result_slot">Clip %1$d</string>
+    <string name="template_result_replace">Replace clip %1$d</string>
+    <string name="template_result_card">Card %1$d</string>
+    <string name="template_result_nothing">None of these can fill the template</string>
+    <string name="template_result_nothing_body">Pick photos or longer videos.</string>
+    <string name="template_result_fallback_name">Template edit</string>
+    <string name="template_message_cannot_use">That file cannot be used</string>
+    <string name="template_message_too_short">That video is too short for this clip</string>
 </resources>

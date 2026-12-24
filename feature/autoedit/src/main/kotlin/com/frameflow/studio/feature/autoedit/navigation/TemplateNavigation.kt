@@ -1,13 +1,19 @@
 package com.frameflow.studio.feature.autoedit.navigation
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.frameflow.studio.feature.autoedit.template.TemplateResultScreen
+import com.frameflow.studio.feature.autoedit.template.TemplateResultViewModel
 import com.frameflow.studio.feature.autoedit.template.TemplateScreen
 import com.frameflow.studio.feature.autoedit.template.TemplateViewModel
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -51,6 +57,18 @@ data class SlotPick(val slot: Int, val uri: String, val dateMillis: Long) {
 
 private val pickJson = Json { ignoreUnknownKeys = true }
 
+/**
+ * Hands each pick the gallery answers with in [TEMPLATE_SLOT_RESULT] to [onPicked], once: the
+ * result is cleared as it is read, and what does not read as a pick is dropped.
+ */
+internal suspend fun SavedStateHandle.collectSlotPicks(onPicked: (SlotPick) -> Unit) {
+    getStateFlow<String?>(TEMPLATE_SLOT_RESULT, null).filterNotNull().collect { json ->
+        // Cleared rather than removed, so the next result reaches this same flow.
+        set(TEMPLATE_SLOT_RESULT, null)
+        SlotPick.fromJson(json)?.let(onPicked)
+    }
+}
+
 /** [onUseTemplate] opens the gallery to pick up to [slots][onUseTemplate] items for the template. */
 fun NavGraphBuilder.templateScreen(onBack: () -> Unit, onUseTemplate: (templateId: String, slots: Int) -> Unit) {
     composable<TemplateRoute> { entry ->
@@ -59,5 +77,37 @@ fun NavGraphBuilder.templateScreen(onBack: () -> Unit, onUseTemplate: (templateI
             creationCallback = { factory -> factory.create(route) },
         )
         TemplateScreen(viewModel = viewModel, onBack = onBack, onUseTemplate = onUseTemplate)
+    }
+}
+
+/**
+ * [onReplaceSlot] opens the gallery for one item for a slot, to answer with [TEMPLATE_SLOT_RESULT];
+ * [onPickMusic] opens the music picker to answer with [AUTO_EDIT_MUSIC_RESULT]. [onOpenEditor] opens
+ * the saved project in the editor and [onOpenExport] its export screen over the editor.
+ */
+fun NavGraphBuilder.templateResultScreen(
+    onBack: () -> Unit,
+    onReplaceSlot: (slot: Int) -> Unit,
+    onPickMusic: () -> Unit,
+    onOpenEditor: (projectId: String) -> Unit,
+    onOpenExport: (projectId: String) -> Unit,
+) {
+    composable<TemplateResultRoute> { entry ->
+        val route = entry.toRoute<TemplateResultRoute>()
+        val viewModel = hiltViewModel<TemplateResultViewModel, TemplateResultViewModel.Factory>(
+            creationCallback = { factory -> factory.create(route) },
+        )
+        LaunchedEffect(entry, viewModel) {
+            launch { entry.savedStateHandle.collectPickedMusic(viewModel::onMusicPicked) }
+            entry.savedStateHandle.collectSlotPicks(viewModel::onSlotPicked)
+        }
+        TemplateResultScreen(
+            viewModel = viewModel,
+            onBack = onBack,
+            onReplaceSlot = onReplaceSlot,
+            onPickMusic = onPickMusic,
+            onOpenEditor = onOpenEditor,
+            onOpenExport = onOpenExport,
+        )
     }
 }

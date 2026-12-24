@@ -47,7 +47,11 @@ object BeatTracker {
 
     private fun silent() = BeatGrid(PRIOR_BPM, emptyList(), emptyList(), 0f)
 
-    /** Frames per beat: the autocorrelation peak over 40–200 BPM, weighted by a log-normal prior at 120 BPM, refined by a parabola. */
+    /**
+     * Frames per beat: the peak over 40–200 BPM of Ellis's TPS2, the autocorrelation weighted by a
+     * log-normal prior at 120 BPM plus half its value at twice the lag, refined by a parabola. The
+     * doubled lag keeps a strong backbeat on 2 and 4 from halving the tempo.
+     */
     private fun tempoPeriod(onsets: FloatArray, fps: Double): Double? {
         val minLag = floor(fps * 60 / MAX_BPM).toInt().coerceAtLeast(2)
         val maxLag = min(ceil(fps * 60 / MIN_BPM).toInt(), onsets.size - 2)
@@ -55,19 +59,22 @@ object BeatTracker {
         val mean = onsets.average()
         val centred = DoubleArray(onsets.size) { onsets[it] - mean }
         val priorLag = fps * 60 / PRIOR_BPM
-        val weighted = DoubleArray(maxLag + 2)
-        for (lag in minLag - 1..maxLag + 1) {
+        val longest = min(2 * maxLag + 3, centred.size - 1)
+        val weighted = DoubleArray(longest + 1)
+        for (lag in minLag - 1..longest) {
             var sum = 0.0
             for (t in 0 until centred.size - lag) sum += centred[t] * centred[t + lag]
             val octaves = ln(lag / priorLag) / ln(2.0)
             weighted[lag] = sum * exp(-0.5 * octaves * octaves)
         }
+        fun at(lag: Int) = if (lag <= longest) weighted[lag] else 0.0
+        fun tps2(lag: Int) = at(lag) + 0.5 * at(2 * lag) + 0.25 * at(2 * lag - 1) + 0.25 * at(2 * lag + 1)
         var best = minLag
-        for (lag in minLag..maxLag) if (weighted[lag] > weighted[best]) best = lag
-        val before = weighted[best - 1]
-        val at = weighted[best]
-        val after = weighted[best + 1]
-        val curve = before - 2 * at + after
+        for (lag in minLag..maxLag) if (tps2(lag) > tps2(best)) best = lag
+        val before = tps2(best - 1)
+        val peak = tps2(best)
+        val after = tps2(best + 1)
+        val curve = before - 2 * peak + after
         val shift = if (curve < 0) (0.5 * (before - after) / curve).coerceIn(-0.5, 0.5) else 0.0
         return best + shift
     }

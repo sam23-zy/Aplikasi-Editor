@@ -46,7 +46,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
 
       - name: Unit tests
-        run: ./gradlew :core:model:test :core:common:test testDebugUnitTest --stacktrace
+        run: ./gradlew :core:model:test :core:common:test :core:autoedit:test testDebugUnitTest --stacktrace
 
       - name: Build preview APK
         run: ./gradlew :app:assemblePreview -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} --stacktrace

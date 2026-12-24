@@ -9,11 +9,15 @@ import kotlin.math.roundToInt
  * across all samples of the request, a measure that is the same everywhere counting as 0.5:
  * - quality = 0.35·sharpness + 0.25·exposure + 0.2·colourfulness + 0.2·(1 − clipping), where
  *   exposure = 1 − 2·|luma − 0.5| before it is normalised;
- * - a sample's score = 0.6·quality + 0.3·(1 − |motion − the style's target|) + the style's sound
- *   weight × loudness, loudness mapping −50..0 dBFS to 0..1 (0 without sound).
+ * - a sample's score = 0.6·quality + 0.3·(1 − |motion − the motion target|) + the sound weight ×
+ *   loudness, loudness mapping −50..0 dBFS to 0..1 (0 without sound). Auto Edit takes both from
+ *   its style; a template uses a neutral target of 0.5 and no sound weight.
  * A sample with normalised motion over 0.7 and sharpness under 0.3 is shaky.
  */
-internal class Scoring(items: List<PlanItem>, private val style: AutoEditStyle) {
+internal class Scoring(items: List<PlanItem>, private val motionTarget: Float, private val soundWeight: Float) {
+    /** Scores for an Auto Edit in [style]: its motion target and the weight of the clips' sound. */
+    constructor(items: List<PlanItem>, style: AutoEditStyle) : this(items, style.motionTarget, style.soundWeight)
+
     private val all = items.flatMap { it.analysis?.samples.orEmpty() }
     private val sharpness = Span.over(all) { it.metrics.sharpness }
     private val exposure = Span.over(all) { exposureOf(it) }
@@ -33,7 +37,7 @@ internal class Scoring(items: List<PlanItem>, private val style: AutoEditStyle) 
                 0.2 * colour.of(sample.metrics.colourfulness) + 0.2 * (1 - clipping.of(sample.metrics.clipped))
             val moving = motion.of(sample.motion)
             val loudness = analysis.loudnessAt(sample.atUs)?.let { ((it + 50f) / 50f).coerceIn(0f, 1f) } ?: 0f
-            scores[i] = 0.6 * quality + 0.3 * (1 - abs(moving - style.motionTarget)) + style.soundWeight * loudness
+            scores[i] = 0.6 * quality + 0.3 * (1 - abs(moving - motionTarget)) + soundWeight * loudness
             shaky[i] = moving > SHAKY_MOTION && sharp < SHAKY_SHARPNESS
         }
         return Footage(

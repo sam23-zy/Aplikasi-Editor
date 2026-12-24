@@ -17,7 +17,6 @@ import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
-import com.frameflow.studio.core.model.withFadesFitted
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -67,7 +66,6 @@ object AutoEditPlanner {
     private const val BEATS_PER_BAR = 4
     private const val MICROS_PER_MINUTE = 60_000_000.0
     private const val MS = 1_000L
-    private const val MUSIC_FADE_US = 1_500_000L
     private const val MUSIC_UNDER_CLIPS = 0.35f
     private const val TITLE_START_US = 300_000L
     private const val TITLE_MAX_US = 3_000_000L
@@ -266,23 +264,9 @@ object AutoEditPlanner {
         return starts
     }
 
-    /**
-     * The music under the whole edit, from where it starts, fading out over a bar or 1.5 s; full
-     * when the clips' own sound is off, else lowered beneath them. It never reads past the file.
-     */
-    private fun musicTrack(music: PlanMusic, lengthUs: Long, clipSound: Boolean, newId: () -> String): Track {
-        val barUs = (BEATS_PER_BAR * MICROS_PER_MINUTE / music.grid.bpm).roundToLong()
-        val clip = Clip(
-            id = newId(),
-            assetId = music.asset.id,
-            startUs = 0,
-            sourceStartUs = music.startUs,
-            sourceEndUs = min(music.startUs + lengthUs, music.asset.durationUs),
-            volume = if (clipSound) MUSIC_UNDER_CLIPS else 1f,
-            fadeOutUs = min(barUs, MUSIC_FADE_US),
-        ).withFadesFitted()
-        return Track(id = newId(), kind = TrackKind.AUDIO, clips = listOf(clip))
-    }
+    /** The music under the whole edit: full when the clips' own sound is off, else lowered beneath them. */
+    private fun musicTrack(music: PlanMusic, lengthUs: Long, clipSound: Boolean, newId: () -> String): Track =
+        MusicBed.track(music, lengthUs, volume = if (clipSound) MUSIC_UNDER_CLIPS else 1f, newId)
 
     /** The title, from 0.3 s until the end of the second run (the first when there is one), at most 3 s. */
     private fun titleTrack(options: AutoEditOptions, main: Track, newId: () -> String): Track? {

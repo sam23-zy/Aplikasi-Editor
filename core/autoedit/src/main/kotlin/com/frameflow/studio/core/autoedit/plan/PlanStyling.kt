@@ -55,10 +55,23 @@ internal object PlanStyling {
         return listOf(Keyframe(0, from), Keyframe(lengthUs, to))
     }
 
-    /** The style's look, plus a basic correction measured from the [samples] the clip shows. */
+    /**
+     * The style's look, plus the [correction] measured from the [samples] the clip shows; Minimal
+     * and Memories keep their colours as they are.
+     */
     fun grade(style: AutoEditStyle, samples: List<AnalysisSample>): ColorGrade {
         val look = FilterChoice.builtin(style.look, style.lookStrength)
-        if (samples.isEmpty()) return ColorGrade(filter = look)
+        val correction = correction(samples)
+        val keepsColour = style == AutoEditStyle.MINIMAL || style == AutoEditStyle.MEMORIES
+        return ColorGrade(adjustments = if (keepsColour) correction.copy(saturation = 0f) else correction, filter = look)
+    }
+
+    /**
+     * A basic correction measured from [samples]: dark footage is lifted and bright footage
+     * lowered, flat footage gains contrast, and dull footage a little saturation. None for none.
+     */
+    fun correction(samples: List<AnalysisSample>): Adjustments {
+        if (samples.isEmpty()) return Adjustments()
         val luma = samples.map { it.metrics.meanLuma }.average().toFloat()
         val contrast = samples.map { it.metrics.contrast }.average().toFloat()
         val colour = samples.map { it.metrics.colourfulness }.average().toFloat()
@@ -68,11 +81,7 @@ internal object PlanStyling {
             else -> 0f
         }
         val lift = if (contrast < FLAT) min(0.3f, (0.18f - contrast) * 2f) else 0f
-        val saturate = colour < DULL && style != AutoEditStyle.MINIMAL && style != AutoEditStyle.MEMORIES
-        return ColorGrade(
-            adjustments = Adjustments(exposure = exposure, contrast = lift, saturation = if (saturate) 0.1f else 0f),
-            filter = look,
-        )
+        return Adjustments(exposure = exposure, contrast = lift, saturation = if (colour < DULL) 0.1f else 0f)
     }
 
     /** The style's effect at this intensity, on every clip or only on one starting at an accent. */

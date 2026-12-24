@@ -211,6 +211,28 @@ class ProjectFileCodecTest {
     }
 
     @Test
+    fun artUrisMustBeWellFormedImages() {
+        val art = listOf(
+            testImage("s1", uri = "ff-sticker:heart"),
+            testImage("s2", uri = "ff-shape:star-ffffcc00-fill"),
+            testImage("s3", uri = "ff-bg:snow-1080x1920"),
+            testImage("s4", uri = "ff-frame:instant-1080x1920"),
+        )
+        val doc = testDocument().copy(assets = art)
+        assertEquals(doc, ProjectFileCodec.decode(ProjectFileCodec.encode(doc, exportedAtMillis = 9_000)))
+
+        listOf(
+            "a sticker that is a sound" to doc.copy(assets = listOf(testAudio("s1", uri = "ff-sticker:heart"))),
+            "a sticker whose id is a path" to doc.copy(assets = listOf(testImage("s1", uri = "ff-sticker:../heart"))),
+            "a shape the app cannot draw" to doc.copy(assets = listOf(testImage("s1", uri = "ff-shape:blob-ffffffff-fill"))),
+            "a card too small to draw" to doc.copy(assets = listOf(testImage("s1", uri = "ff-bg:sunset-8x8"))),
+            "a frame with no size" to doc.copy(assets = listOf(testImage("s1", uri = "ff-frame:instant"))),
+        ).forEach { (damage, document) ->
+            assertFailsWith<InvalidProjectFileException>(damage) { ProjectFileCodec.decode(ProjectFileCodec.encode(document, exportedAtMillis = 9_000)) }
+        }
+    }
+
+    @Test
     fun decode_acceptsTransformedClips() {
         val ids = listOf("c1", "c2").iterator()
         val doc = testDocument().appendAssets(listOf(testVideo("v1"), testVideo("v2")), 3_000_000, { ids.next() }, 2_000)

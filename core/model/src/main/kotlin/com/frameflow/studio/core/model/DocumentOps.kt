@@ -5,7 +5,7 @@ package com.frameflow.studio.core.model
  * is always kept contiguous from zero.
  */
 
-private const val MAIN_TRACK_ID = "main"
+internal const val MAIN_TRACK_ID = "main"
 
 /** Adds [newAssets] and places their clips after the existing ones on the main track. */
 fun ProjectDocument.appendAssets(
@@ -86,7 +86,8 @@ fun ProjectDocument.renamed(name: String, nowMillis: Long): ProjectDocument {
 /** Editor position is not a content change, so the edit time is kept. */
 fun ProjectDocument.withEditorState(state: EditorState): ProjectDocument = copy(editorState = state)
 
-private fun Timeline.withTrack(track: Track): Timeline =
+/** [track] in place of the track with its id, or first when there is none. */
+internal fun Timeline.withTrack(track: Track): Timeline =
     if (tracks.any { it.id == track.id }) {
         copy(tracks = tracks.map { if (it.id == track.id) track else it })
     } else {

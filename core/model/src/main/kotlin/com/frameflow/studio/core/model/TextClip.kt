@@ -107,7 +107,12 @@ data class TextStyle(
         /** The id of an imported font. */
         fun font(id: String) = "font:$id"
 
-        private val FONT_ID = Regex("^(system:(sans|medium|black|condensed|light|serif|mono|casual|script)|font:[A-Za-z0-9_-]{1,64})$")
+        /** The id of a font bundled with the app. */
+        fun builtin(id: String) = "builtin:$id"
+
+        private val FONT_ID = Regex(
+            "^(system:(sans|medium|black|condensed|light|serif|mono|casual|script)|font:[A-Za-z0-9_-]{1,64}|builtin:[a-z0-9-]{1,32})$",
+        )
 
         /** New captions: Sans, bold, white, 5.5% of the shorter side, with a black outline. */
         val CAPTION_DEFAULT = TextStyle(size = 0.055f, outlineWidth = 0.12f, shadowArgb = 0)

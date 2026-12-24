@@ -119,11 +119,18 @@ object ProjectFileCodec {
             photoCanBeOpened()
     }
 
-    /** Media the app owns stays inside its project's folder, and a built-in sound or track is sound. */
+    /**
+     * Media the app owns stays inside its project's folder, a built-in sound or track is sound, and
+     * a picture the app draws is a picture it can draw.
+     */
     private fun MediaAsset.uriIsWellFormed(): Boolean = when {
         uri.startsWith(OwnedMedia.PROJECT) -> OwnedMedia.projectFileName(uri) != null
         uri.startsWith(OwnedMedia.SOUND) -> OwnedMedia.soundId(uri) != null && kind == MediaKind.AUDIO
         uri.startsWith(OwnedMedia.MUSIC) -> OwnedMedia.musicId(uri) != null && kind == MediaKind.AUDIO
+        uri.startsWith(OwnedMedia.STICKER) -> OwnedMedia.stickerId(uri) != null && kind == MediaKind.IMAGE
+        uri.startsWith(OwnedMedia.SHAPE) -> OwnedMedia.shapeSpec(uri) != null && kind == MediaKind.IMAGE
+        uri.startsWith(OwnedMedia.BACKGROUND) -> OwnedMedia.background(uri) != null && kind == MediaKind.IMAGE
+        uri.startsWith(OwnedMedia.FRAME) -> OwnedMedia.frame(uri) != null && kind == MediaKind.IMAGE
         else -> true
     }
 

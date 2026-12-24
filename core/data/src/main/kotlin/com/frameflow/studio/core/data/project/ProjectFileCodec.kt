@@ -170,6 +170,8 @@ object ProjectFileCodec {
     /**
      * The photo's turn, crop and colour are valid, every layer shows one of the project's images,
      * texts, border, effects and perspective are in range, and layers and texts have distinct ids.
+     * A cut-out uses one of the project's cut-out masks and, behind it, one of its images; a retouch
+     * holds up to ten faces in range.
      */
     private fun ProjectDocument.photoCanBeOpened(): Boolean {
         val images = assets.filter { it.kind == MediaKind.IMAGE }.mapTo(HashSet()) { it.id }
@@ -185,7 +187,9 @@ object ProjectFileCodec {
             ids.toSet().size == ids.size &&
             photo.border?.isValid != false &&
             photo.effects.areValidEffects(forPhoto = true) &&
-            photo.perspective.isValid
+            photo.perspective.isValid &&
+            photo.cutout?.let { it.isValid && (it.backgroundPhotoId?.let(images::contains) ?: true) } != false &&
+            photo.retouch?.isValid != false
     }
 
     /** A safe file name for [projectName]: characters file systems reject become `_`. */

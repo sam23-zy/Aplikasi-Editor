@@ -19,6 +19,9 @@ object OwnedMedia {
     const val BACKGROUND = "ff-bg:"
     const val FRAME = "ff-frame:"
 
+    /** The start of a cut-out's file name: `cutout-<id>.png` among the project's files. */
+    const val CUTOUT_PREFIX = "cutout"
+
     private val FILE_NAME = Regex("^[A-Za-z0-9._-]{1,100}$")
     private val SOUND_ID = Regex("^[a-z_]{1,32}$")
 
@@ -30,6 +33,7 @@ object OwnedMedia {
     private val ART_ID = Regex("^[a-z][a-z0-9-]{0,31}$")
     private val SHAPE_NAME = Regex("^([a-z]+)-([0-9a-f]{8})-(fill|outline)$")
     private val SIZED_NAME = Regex("^([a-z][a-z0-9-]{0,31})-([0-9]{1,4})x([0-9]{1,4})$")
+    private val CUTOUT_FILE = Regex("^$CUTOUT_PREFIX-[A-Za-z0-9_-]{1,64}\\.png$")
 
     fun projectUri(fileName: String): String {
         require(isFileName(fileName)) { "Not a project file name: $fileName" }
@@ -90,6 +94,9 @@ object OwnedMedia {
 
     /** The frame a frame URI names; null for any other URI. */
     fun frame(uri: String): SizedArt? = sized(FRAME, uri)
+
+    /** A project file the cut-out tool made: a subject mask, or a picture with its background cut away. */
+    fun isCutoutFile(uri: String): Boolean = projectFileName(uri)?.let(CUTOUT_FILE::matches) == true
 
     /** A sticker, shape, background card or frame the app draws. */
     fun isArt(uri: String): Boolean = isOverlayArt(uri) || background(uri) != null

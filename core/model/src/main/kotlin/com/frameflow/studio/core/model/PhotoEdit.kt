@@ -49,8 +49,9 @@ data class ImageLayer(
 
 /**
  * A photo project's edits: how the photo is turned, flipped and cropped, its colour, the image
- * layers above it (bottom to top), the texts above those (bottom to top), a border, effects and
- * perspective. The photo itself is the project's first image.
+ * layers above it (bottom to top), the texts above those (bottom to top), a border, effects,
+ * perspective, its subject cut out of the background, and portrait retouching. The photo itself
+ * is the project's first image.
  */
 @Serializable
 data class PhotoEdit(
@@ -61,6 +62,8 @@ data class PhotoEdit(
     val border: PhotoBorder? = null,
     val effects: List<EffectChoice> = emptyList(),
     val perspective: Perspective = Perspective(),
+    val cutout: PhotoCutout? = null,
+    val retouch: PhotoRetouch? = null,
 )
 
 /** Words on a photo, placed like a title: [placement]'s centre is a fraction of the output frame. */

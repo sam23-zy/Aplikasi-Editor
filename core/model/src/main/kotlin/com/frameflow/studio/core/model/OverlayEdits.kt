@@ -56,3 +56,22 @@ private fun ProjectDocument.isPictureLayer(clipId: String): Boolean {
     val clip = track.clips.firstOrNull { it.id == clipId } ?: return false
     return asset(clip.assetId)?.isVisual == true
 }
+
+/**
+ * Shows the image [asset] in photo overlay [clipId] in place of its picture, as when its background
+ * is cut away; everything else about the overlay stays. An asset of the project with the same uri
+ * is used instead of a copy, and the old picture leaves the project when nothing else uses it.
+ * Refused for a main clip, a video overlay, anything but an image, or other media whose id is
+ * already in use.
+ */
+fun ProjectDocument.swapOverlayPicture(clipId: String, asset: MediaAsset, nowMillis: Long): ProjectDocument {
+    if (asset.kind != MediaKind.IMAGE) return this
+    val track = timeline.tracks.firstOrNull { lane -> lane.kind == TrackKind.OVERLAY && lane.clips.any { it.id == clipId } } ?: return this
+    val clip = track.clips.first { it.id == clipId }
+    if (asset(clip.assetId)?.kind != MediaKind.IMAGE) return this
+    val used = assetFor(asset) ?: return this
+    if (used.id == clip.assetId) return this
+    val swapped = track.copy(clips = track.clips.map { if (it.id == clipId) it.copy(assetId = used.id) else it })
+    val edited = withAsset(used).let { it.copy(timeline = it.timeline.withTrack(swapped), updatedAtMillis = nowMillis) }
+    return edited.withoutUnused(listOf(clip.assetId))
+}

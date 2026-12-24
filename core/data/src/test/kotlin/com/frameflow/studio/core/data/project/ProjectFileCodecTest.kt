@@ -40,6 +40,13 @@ import com.frameflow.studio.core.model.PhotoBorder
 import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ReverseSource
+import com.frameflow.studio.core.model.CutoutBackground
+import com.frameflow.studio.core.model.FacePoint
+import com.frameflow.studio.core.model.FaceShape
+import com.frameflow.studio.core.model.OwnedMedia
+import com.frameflow.studio.core.model.PhotoCutout
+import com.frameflow.studio.core.model.PhotoRetouch
+import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -511,5 +518,73 @@ class ProjectFileCodecTest {
     fun refusesPerspectiveOutOfRange() {
         val photo = partBPhoto()
         assertRefused(photo.copy(photo = photo.photo.copy(perspective = Perspective(vertical = 1.5f))))
+    }
+
+    // Phase 6: the photo's cut-out and retouch.
+
+    private fun ring(points: Int, centerX: Float, centerY: Float, radius: Float) = List(points) { i ->
+        val angle = 2 * Math.PI * i / points
+        FacePoint((centerX + radius * Math.cos(angle)).toFloat(), (centerY + radius * Math.sin(angle)).toFloat())
+    }
+
+    private fun testFace(ovalPoints: Int = 36) = FaceShape(
+        oval = ring(ovalPoints, 0.5f, 0.45f, 0.2f),
+        leftEye = ring(16, 0.42f, 0.4f, 0.03f),
+        rightEye = ring(16, 0.58f, 0.4f, 0.03f),
+        leftBrow = ring(10, 0.42f, 0.34f, 0.04f),
+        rightBrow = ring(10, 0.58f, 0.34f, 0.04f),
+        outerLips = ring(20, 0.5f, 0.56f, 0.06f),
+        innerMouth = ring(18, 0.5f, 0.56f, 0.03f),
+    )
+
+    private fun cutoutPhoto(background: CutoutBackground = CutoutBackground.None): ProjectDocument {
+        val document = partBPhoto()
+        return document.copy(
+            photo = document.photo.copy(
+                cutout = PhotoCutout(OwnedMedia.projectUri("cutout-m1.png"), background, feather = 0.4f, edge = -0.2f),
+                retouch = PhotoRetouch(listOf(testFace()), smooth = 0.7f, even = 0.2f, eyes = 0.1f, teeth = 0.5f),
+            ),
+        )
+    }
+
+    private fun ProjectDocument.withCutout(change: (PhotoCutout) -> PhotoCutout) = copy(photo = photo.copy(cutout = change(photo.cutout!!)))
+
+    private fun ProjectDocument.withRetouch(change: (PhotoRetouch) -> PhotoRetouch) = copy(photo = photo.copy(retouch = change(photo.retouch!!)))
+
+    @Test
+    fun cutoutAndRetouchRoundTrip() {
+        for (background in listOf(CutoutBackground.None, CutoutBackground.Colour(0xFFF3EBDD), CutoutBackground.Blur(0.8f), CutoutBackground.Photo("logo"))) {
+            val document = cutoutPhoto(background)
+            assertEquals(document, roundTrip(document), "$background")
+        }
+    }
+
+    @Test
+    fun olderPhotoProjectsOpenWithoutCutoutOrRetouch() {
+        val written = Json.parseToJsonElement(ProjectFileCodec.encode(cutoutPhoto(), exportedAtMillis = 9_000)) as JsonObject
+        val document = written["document"] as JsonObject
+        val photo = document["photo"] as JsonObject
+        val olderPhoto = JsonObject(photo.filterKeys { it != "cutout" && it != "retouch" })
+        val older = JsonObject(written + ("document" to JsonObject(document + ("photo" to olderPhoto)))).toString()
+        assertFalse("cutout" in older)
+
+        val opened = ProjectFileCodec.decode(older)
+
+        assertNull(opened.photo.cutout)
+        assertNull(opened.photo.retouch)
+        assertEquals(partBPhoto(), opened)
+    }
+
+    @Test
+    fun badCutoutsOrRetouchAreRefused() {
+        val document = cutoutPhoto()
+        assertRefused(document.withCutout { it.copy(maskUri = OwnedMedia.projectUri("rec-1.m4a")) }, "a mask that is not a cut-out")
+        assertRefused(document.withCutout { it.copy(maskUri = "content://media/external/images/media/9") }, "a mask outside the project")
+        assertRefused(document.withCutout { it.copy(feather = 1.5f) }, "feather 1.5")
+        assertRefused(document.withCutout { it.copy(background = CutoutBackground.Photo("missing")) }, "a background photo that is not there")
+        assertRefused(document.withCutout { it.copy(background = CutoutBackground.Colour(0x00FFFFFF)) }, "a see-through colour")
+        assertRefused(document.withRetouch { it.copy(faces = listOf(testFace(ovalPoints = 65))) }, "a 65-point polygon")
+        assertRefused(document.withRetouch { it.copy(smooth = -0.1f) }, "a strength of -0.1")
+        assertRefused(document.withRetouch { it.copy(faces = List(11) { testFace() }) }, "eleven faces")
     }
 }

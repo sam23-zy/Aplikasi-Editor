@@ -103,3 +103,20 @@ private fun Clip.clampedTo(limitUs: Long): Clip {
 
 /** Shortest clip a trim may leave behind. */
 const val MIN_CLIP_US: Long = 100_000
+
+/**
+ * Whether anything shows [assetId]: a clip, the source of a reversed clip, a photo layer, a photo
+ * project's photo itself, or the photo behind a cut-out subject. Edits that drop media "when
+ * nothing else uses it" ask this.
+ */
+fun ProjectDocument.usesAsset(assetId: String): Boolean =
+    timeline.clips.any { it.assetId == assetId || it.reversedFrom?.assetId == assetId } ||
+        photo.layers.any { it.assetId == assetId } ||
+        (type == ProjectType.PHOTO && basePhoto?.id == assetId) ||
+        photo.cutout?.backgroundPhotoId == assetId
+
+/** This without those of [assetIds] that nothing uses any more. */
+internal fun ProjectDocument.withoutUnused(assetIds: List<String>): ProjectDocument {
+    val unused = assetIds.filterTo(HashSet()) { !usesAsset(it) }
+    return if (unused.isEmpty()) this else copy(assets = assets.filterNot { it.id in unused })
+}

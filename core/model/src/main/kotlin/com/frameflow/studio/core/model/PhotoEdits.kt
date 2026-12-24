@@ -60,13 +60,8 @@ fun ProjectDocument.moveImageLayer(layerId: String, toIndex: Int, nowMillis: Lon
 /** Removes a layer, and its image when nothing else shows it; the photo itself always stays. */
 fun ProjectDocument.removeImageLayer(layerId: String, nowMillis: Long): ProjectDocument {
     val layer = photo.layers.firstOrNull { it.id == layerId } ?: return this
-    val remaining = photo.layers.filterNot { it.id == layerId }
-    val keepImage = layer.assetId == basePhoto?.id || remaining.any { it.assetId == layer.assetId }
-    return copy(
-        assets = if (keepImage) assets else assets.filterNot { it.id == layer.assetId },
-        photo = photo.copy(layers = remaining),
-        updatedAtMillis = nowMillis,
-    )
+    val edited = copy(photo = photo.copy(layers = photo.layers.filterNot { it.id == layerId }), updatedAtMillis = nowMillis)
+    return edited.withoutUnused(listOf(layer.assetId))
 }
 
 /** Puts [text] on top of the other words; refused past [PhotoText.MAX_TEXTS], for an id in use, or when not valid. */
@@ -128,3 +123,54 @@ private fun Float.tilt(): Float = if (isNaN()) 0f else coerceIn(-1f, 1f)
 /** The text cut to [TextClip.MAX_TEXT] code points with its placement in range, or null when it is still not valid. */
 private fun PhotoText.fitted(): PhotoText? =
     copy(text = text.cutToCodePoints(TextClip.MAX_TEXT), placement = placement.clamped()).takeIf { it.isValid }
+
+/**
+ * Cuts the photo's subject out with [cutout], or puts the background back for null. Refused for a
+ * video project, a cut-out that is not valid, or a background photo that is not an image of the
+ * project. A background photo the old cut-out showed leaves the project when nothing else uses it.
+ */
+fun ProjectDocument.setPhotoCutout(cutout: PhotoCutout?, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || cutout == photo.cutout) return this
+    if (cutout != null) {
+        if (!cutout.isValid) return this
+        val backgroundPhoto = cutout.backgroundPhotoId
+        if (backgroundPhoto != null && asset(backgroundPhoto)?.kind != MediaKind.IMAGE) return this
+    }
+    val edited = copy(photo = photo.copy(cutout = cutout), updatedAtMillis = nowMillis)
+    return edited.withoutUnused(listOfNotNull(photo.cutout?.backgroundPhotoId))
+}
+
+/**
+ * Shows the image [asset] behind the cut-out subject, adding it to the project unless an asset
+ * with its uri is there already. Refused without a cut-out, or for anything but an image.
+ */
+fun ProjectDocument.setCutoutBackgroundPhoto(asset: MediaAsset, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || asset.kind != MediaKind.IMAGE) return this
+    val current = photo.cutout ?: return this
+    val used = assetFor(asset) ?: return this
+    if (current.backgroundPhotoId == used.id) return this
+    return withAsset(used).setPhotoCutout(current.copy(background = CutoutBackground.Photo(used.id)), nowMillis)
+}
+
+/** Retouches the faces in [retouch], or stops retouching for null; a retouch that is not valid is refused. */
+fun ProjectDocument.setPhotoRetouch(retouch: PhotoRetouch?, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || retouch == photo.retouch) return this
+    if (retouch != null && !retouch.isValid) return this
+    return copy(photo = photo.copy(retouch = retouch), updatedAtMillis = nowMillis)
+}
+
+/**
+ * Shows the image [asset] in layer [layerId] in place of its picture, as when its background is cut
+ * away. The layer keeps its id, place, width, turn and opacity; an asset of the project with the
+ * same uri is used instead of a copy, and the old picture leaves the project when nothing else
+ * uses it. Refused for anything but an image, or other media whose id is already in use.
+ */
+fun ProjectDocument.swapLayerPicture(layerId: String, asset: MediaAsset, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || asset.kind != MediaKind.IMAGE) return this
+    val layer = photo.layers.firstOrNull { it.id == layerId } ?: return this
+    val used = assetFor(asset) ?: return this
+    if (used.id == layer.assetId) return this
+    val swapped = photo.layers.map { if (it.id == layerId) it.copy(assetId = used.id) else it }
+    val edited = withAsset(used).copy(photo = photo.copy(layers = swapped), updatedAtMillis = nowMillis)
+    return edited.withoutUnused(listOf(layer.assetId))
+}

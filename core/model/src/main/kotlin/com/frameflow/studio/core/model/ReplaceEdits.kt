@@ -14,7 +14,7 @@ import kotlin.math.roundToLong
  * - Keyframes are cut at the old trim's edges and move in proportion from the old content to the
  *   new (a video's content time is its source position, a photo's the time since its start).
  * - An asset of the project with the same uri is used instead of a copy, and the old media leaves
- *   the project when no clip, reversed clip or photo layer uses it any more.
+ *   the project when nothing uses it any more ([usesAsset]).
  *
  * Null when refused: no such main clip, media that is not a picture, a video too short, or other
  * media whose id is already in use.
@@ -51,13 +51,8 @@ fun ProjectDocument.replaceClipMedia(clipId: String, asset: MediaAsset, nowMilli
     )
     val laid = main.copy(clips = main.clips.map { if (it.id == clipId) replaced else it }).packed()
     val edited = withAsset(used).let { it.copy(timeline = it.timeline.withTrack(laid), updatedAtMillis = nowMillis) }
-    val unused = listOfNotNull(clip.assetId, clip.reversedFrom?.assetId).filter { it != used.id && !edited.uses(it) }
-    return if (unused.isEmpty()) edited else edited.copy(assets = edited.assets.filterNot { it.id in unused })
+    return edited.withoutUnused(listOfNotNull(clip.assetId, clip.reversedFrom?.assetId))
 }
-
-private fun ProjectDocument.uses(assetId: String): Boolean =
-    timeline.clips.any { it.assetId == assetId || it.reversedFrom?.assetId == assetId } ||
-        photo.layers.any { it.assetId == assetId }
 
 /**
  * [this] within content [window]: the keyframes inside it, and one at each edge that motion

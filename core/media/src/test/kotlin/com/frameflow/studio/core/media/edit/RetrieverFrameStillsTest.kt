@@ -46,7 +46,7 @@ class RetrieverFrameStillsTest {
     @Before
     fun setUp() {
         val root = folder.newFolder()
-        directories = MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms"), File(root, "analysis"))
+        directories = MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms"), File(root, "analysis"), File(root, "music"))
         stills = RetrieverFrameStills(context, MediaLocator(directories), clock, Dispatchers.Unconfined)
     }
 

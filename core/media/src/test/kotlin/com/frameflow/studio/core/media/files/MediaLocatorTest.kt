@@ -2,6 +2,8 @@ package com.frameflow.studio.core.media.files
 
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.autoedit.music.MusicTrack
+import com.frameflow.studio.core.media.audio.MusicFiles
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import java.io.File
@@ -24,6 +26,7 @@ class MediaLocatorTest {
             fonts = File(folder.root, "fonts"),
             waveforms = File(folder.root, "waveforms"),
             analysis = File(folder.root, "analysis"),
+            music = File(folder.root, "music"),
         )
     }
     private val locator by lazy { MediaLocator(dirs) }
@@ -48,8 +51,26 @@ class MediaLocatorTest {
     }
 
     @Test
+    fun musicResolvesToItsFile() {
+        val track = MusicTrack.OPEN_ROAD
+
+        assertEquals(
+            Uri.fromFile(File(folder.root, "music/open-road-v${track.version}.m4a")).toString(),
+            locator.uriOf(asset("ff-music:open-road"), "p1"),
+        )
+        assertEquals(File(dirs.music, "open-road-v${track.version}.m4a"), MusicFiles.file(dirs.music, track))
+    }
+
+    @Test
     fun otherUrisPassThrough() {
-        listOf("content://media/external/audio/media/5", "file:///sdcard/a.mp3", "ff-project:../x", "ff-sound:Bad").forEach { uri ->
+        listOf(
+            "content://media/external/audio/media/5",
+            "file:///sdcard/a.mp3",
+            "ff-project:../x",
+            "ff-sound:Bad",
+            "ff-music:../x",
+            "ff-music:no-such-track",
+        ).forEach { uri ->
             assertEquals(uri, locator.uriOf(asset(uri), "p1"))
         }
     }

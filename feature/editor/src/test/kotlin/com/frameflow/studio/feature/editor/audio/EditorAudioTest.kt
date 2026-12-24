@@ -3,6 +3,7 @@ package com.frameflow.studio.feature.editor.audio
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import com.frameflow.studio.core.autoedit.music.MusicTrack
 import com.frameflow.studio.core.media.audio.RecordingEnd
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.media.files.SoundFiles
@@ -25,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -125,6 +127,35 @@ class EditorAudioTest : EditorTestRig() {
         viewModel.undo()
         viewModel.undo()
         assertEquals(emptyList(), viewModel.soundItems())
+    }
+
+    @Test
+    fun libraryMusicIsRenderedAgainWhenItsFileIsMissing() = runTest {
+        val track = MusicTrack.OPEN_ROAD
+        val song = music.asset(track, "m1", nowMillis = 1)
+        repository.put(threeClips().addAudio(song, atUs = 0, newId = "s1", newTrackId = { "a1" }, nowMillis = 1))
+
+        val viewModel = viewModel()
+
+        assertEquals(listOf(track), music.ensured)
+        assertFalse(viewModel.soundItems().single().offline)
+    }
+
+    @Test
+    fun libraryMusicThatCannotBeMadeIsOffline() = runTest {
+        music.failure = IOException("The disk is full")
+        val known = music.asset(MusicTrack.NEON_RUSH, "m1", nowMillis = 1)
+        val unknown = known.copy(id = "m2", uri = OwnedMedia.musicUri("from-a-later-version"))
+        repository.put(
+            threeClips()
+                .addAudio(known, atUs = 0, newId = "s1", newTrackId = { "a1" }, nowMillis = 1)
+                .addAudio(unknown, atUs = 0, newId = "s2", newTrackId = { "a2" }, nowMillis = 1),
+        )
+
+        val viewModel = viewModel()
+
+        assertEquals(listOf(true, true), viewModel.soundItems().map { it.offline })
+        assertEquals(listOf(MusicTrack.NEON_RUSH), music.ensured, "a track this version does not know is not made")
     }
 
     @Test

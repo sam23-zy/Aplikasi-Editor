@@ -22,7 +22,7 @@ class AnalysisCacheTest {
     private val dir by lazy { File(folder.root, "analysis") }
     private val cache by lazy {
         val root = folder.root
-        AnalysisCache(MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms"), dir))
+        AnalysisCache(MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms"), dir, File(root, "music")))
     }
 
     private val metrics = FrameMetrics(

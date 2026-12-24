@@ -1,6 +1,8 @@
 package com.frameflow.studio.core.media.files
 
 import android.net.Uri
+import com.frameflow.studio.core.autoedit.music.MusicTrack
+import com.frameflow.studio.core.media.audio.MusicFiles
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.OwnedMedia
 import java.io.File
@@ -11,7 +13,7 @@ class MediaLocator @Inject constructor(private val dirs: MediaDirectories) {
 
     /**
      * The URI a player or decoder opens for [asset] of project [projectId]: a `file://` URI for a
-     * project file or a built-in sound, else the asset's own URI.
+     * project file, a built-in sound or a built-in track this version knows, else the asset's own URI.
      */
     fun uriOf(asset: MediaAsset, projectId: String): String = uriOf(asset.uri, projectId)
 
@@ -19,6 +21,7 @@ class MediaLocator @Inject constructor(private val dirs: MediaDirectories) {
     fun uriOf(uri: String, projectId: String): String {
         OwnedMedia.projectFileName(uri)?.let { return Uri.fromFile(File(mediaDir(projectId), it)).toString() }
         OwnedMedia.soundId(uri)?.let { return Uri.fromFile(SoundFiles.file(dirs.sounds, it)).toString() }
+        OwnedMedia.musicId(uri)?.let(MusicTrack::byId)?.let { return Uri.fromFile(MusicFiles.file(dirs.music, it)).toString() }
         return uri
     }
 

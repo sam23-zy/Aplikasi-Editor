@@ -29,4 +29,24 @@ class OwnedMediaTest {
         assertNull(OwnedMedia.soundId("ff-project:whoosh"))
         assertFailsWith<IllegalArgumentException> { OwnedMedia.soundUri("Whoosh") }
     }
+
+    @Test
+    fun musicUriRoundTrips() {
+        assertEquals("ff-music:open-road", OwnedMedia.musicUri("open-road"))
+        assertEquals("open-road", OwnedMedia.musicId("ff-music:open-road"))
+        assertEquals("late-tape", OwnedMedia.musicId(OwnedMedia.musicUri("late-tape")))
+        assertEquals("a".repeat(40), OwnedMedia.musicId("ff-music:" + "a".repeat(40)))
+    }
+
+    @Test
+    fun musicIdRejectsBadNames() {
+        listOf("Open-Road", "open_road", "", "-road", "road-", "a--b", "a".repeat(41), "../x", "a/b", "a b", "a.b").forEach { id ->
+            assertNull(OwnedMedia.musicId("ff-music:$id"), id)
+        }
+        assertNull(OwnedMedia.musicId("ff-sound:whoosh"))
+        assertNull(OwnedMedia.musicId("content://media/open-road"))
+        assertNull(OwnedMedia.soundId("ff-music:open-road"))
+        assertNull(OwnedMedia.projectFileName("ff-music:open-road"))
+        assertFailsWith<IllegalArgumentException> { OwnedMedia.musicUri("../x") }
+    }
 }

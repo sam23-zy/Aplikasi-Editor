@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
+import com.frameflow.studio.core.autoedit.music.MusicTrack
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.DefaultDispatcher
@@ -25,6 +26,7 @@ import com.frameflow.studio.core.data.session.SessionTracker
 import com.frameflow.studio.core.data.settings.SettingsRepository
 import com.frameflow.studio.core.media.audio.AudioPreview
 import com.frameflow.studio.core.media.audio.AudioPreviewFactory
+import com.frameflow.studio.core.media.audio.MusicLibrary
 import com.frameflow.studio.core.media.audio.RecordedAudio
 import com.frameflow.studio.core.media.audio.RecordingEnd
 import com.frameflow.studio.core.media.audio.RecordingException
@@ -508,6 +510,7 @@ class EditorViewModel @AssistedInject constructor(
     private val probe: MediaProbe,
     private val recorder: VoiceRecorder,
     private val sounds: SoundLibrary,
+    private val music: MusicLibrary,
     private val audioPreviews: AudioPreviewFactory,
     private val names: ItemNames,
     private val fonts: FontLibrary,
@@ -1876,16 +1879,25 @@ class EditorViewModel @AssistedInject constructor(
         readable.update { it + results }
     }
 
-    /** Whether media stored as [uri] can be opened; a built-in sound is made into its file the first time. */
+    /**
+     * Whether media stored as [uri] can be opened; a built-in sound or track is made into its file
+     * when the file is missing, as on first use or after the app's files were cleared.
+     */
     private suspend fun isReadable(uri: String): Boolean {
+        OwnedMedia.musicId(uri)?.let { id ->
+            val track = MusicTrack.byId(id) ?: return false
+            return made { music.ensure(track) }
+        }
         val soundId = OwnedMedia.soundId(uri) ?: return access.isReadable(locator.uriOf(uri, route.projectId))
         val sound = Sound.entries.firstOrNull { it.id == soundId } ?: return false
-        return try {
-            sounds.ensure(sound)
-            true
-        } catch (_: IOException) {
-            false
-        }
+        return made { sounds.ensure(sound) }
+    }
+
+    private suspend fun made(make: suspend () -> Unit): Boolean = try {
+        make()
+        true
+    } catch (_: IOException) {
+        false
     }
 
     private fun publish(document: ProjectDocument, readable: Map<String, Boolean>, layerId: String?) {

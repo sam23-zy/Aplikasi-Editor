@@ -30,6 +30,7 @@ import com.frameflow.studio.core.testing.FakeLookLibrary
 import com.frameflow.studio.core.testing.FakeLookPictures
 import com.frameflow.studio.core.testing.FakeMediaAccess
 import com.frameflow.studio.core.testing.FakeMediaProbe
+import com.frameflow.studio.core.testing.FakeMusicLibrary
 import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
@@ -93,10 +94,12 @@ abstract class EditorTestRig {
             fonts = File(tmp.root, "fonts"),
             waveforms = File(tmp.root, "waveforms"),
             analysis = File(tmp.root, "analysis"),
+            music = File(tmp.root, "music"),
         )
     }
     protected val locator: MediaLocator by lazy { MediaLocator(directories) }
     protected val sounds: SoundLibrary by lazy { SoundLibrary(directories, main.dispatcher) }
+    protected val music = FakeMusicLibrary()
 
     /** Draws texts in the fonts of [fonts]; one for the preview and the stage, as in the app. */
     protected val texts: TextRenderer by lazy { TextRenderer(fonts) }
@@ -147,6 +150,7 @@ abstract class EditorTestRig {
         probe = probe,
         recorder = voice,
         sounds = sounds,
+        music = music,
         audioPreviews = { FakeAudioPreview().also(audioPreviews::add) },
         names = names,
         fonts = fonts,

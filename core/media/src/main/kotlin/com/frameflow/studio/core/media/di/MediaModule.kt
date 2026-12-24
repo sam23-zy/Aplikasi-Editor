@@ -7,7 +7,11 @@ import com.frameflow.studio.core.media.analysis.RetrieverSceneFinder
 import com.frameflow.studio.core.media.analysis.SceneFinder
 import com.frameflow.studio.core.media.audio.AndroidVoiceRecorder
 import com.frameflow.studio.core.media.audio.AudioPreviewFactory
+import com.frameflow.studio.core.media.audio.DecodingMusicBeats
 import com.frameflow.studio.core.media.audio.ExoAudioPreviewFactory
+import com.frameflow.studio.core.media.audio.MusicBeats
+import com.frameflow.studio.core.media.audio.MusicLibrary
+import com.frameflow.studio.core.media.audio.SynthMusicLibrary
 import com.frameflow.studio.core.media.audio.VoiceRecorder
 import com.frameflow.studio.core.media.audio.WaveformCache
 import com.frameflow.studio.core.media.audio.WaveformSource
@@ -100,6 +104,12 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun sceneFinder(impl: RetrieverSceneFinder): SceneFinder
+
+    @Binds
+    abstract fun musicLibrary(impl: SynthMusicLibrary): MusicLibrary
+
+    @Binds
+    abstract fun musicBeats(impl: DecodingMusicBeats): MusicBeats
 }
 
 @Module
@@ -113,6 +123,7 @@ object MediaProvidersModule {
         fonts = File(context.filesDir, "fonts"),
         waveforms = File(context.cacheDir, "waveforms"),
         analysis = File(context.cacheDir, "analysis"),
+        music = File(context.filesDir, "music"),
     )
 
     @Provides

@@ -197,6 +197,20 @@ class ProjectFileCodecTest {
     }
 
     @Test
+    fun musicMediaMustBeAudio() {
+        val doc = testDocument().copy(assets = listOf(testAudio("m1", uri = "ff-music:open-road")))
+        assertEquals(doc, ProjectFileCodec.decode(ProjectFileCodec.encode(doc, exportedAtMillis = 9_000)))
+
+        listOf(
+            "built-in music that is a picture" to doc.copy(assets = listOf(testImage("m1").copy(uri = "ff-music:open-road"))),
+            "built-in music whose id is a path" to doc.copy(assets = listOf(testAudio("m1", uri = "ff-music:../x"))),
+            "built-in music with no id" to doc.copy(assets = listOf(testAudio("m1", uri = "ff-music:"))),
+        ).forEach { (damage, document) ->
+            assertFailsWith<InvalidProjectFileException>(damage) { ProjectFileCodec.decode(ProjectFileCodec.encode(document, exportedAtMillis = 9_000)) }
+        }
+    }
+
+    @Test
     fun decode_acceptsTransformedClips() {
         val ids = listOf("c1", "c2").iterator()
         val doc = testDocument().appendAssets(listOf(testVideo("v1"), testVideo("v2")), 3_000_000, { ids.next() }, 2_000)

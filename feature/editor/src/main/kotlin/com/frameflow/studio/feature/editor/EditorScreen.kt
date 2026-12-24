@@ -58,6 +58,7 @@ import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.looks.LookLibrary
 import com.frameflow.studio.core.data.project.SaveState
+import com.frameflow.studio.core.data.templates.TemplateStore
 import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfButtonStyle
 import com.frameflow.studio.core.designsystem.component.FfDivider
@@ -125,6 +126,7 @@ internal fun EditorScreen(
     onExport: () -> Unit,
     onPickMusic: (relinkAssetId: String?) -> Unit,
     onAddOverlay: (atUs: Long) -> Unit,
+    onReplaceClip: (projectId: String, clipId: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
@@ -141,6 +143,7 @@ internal fun EditorScreen(
     }
 
     val addOverlay by rememberUpdatedState(onAddOverlay)
+    val replaceClip by rememberUpdatedState(onReplaceClip)
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.effects.collect { effect ->
@@ -158,6 +161,7 @@ internal fun EditorScreen(
                         }
                         is EditorEffect.ShowMessage -> snackbar.showSnackbar(effect.message.text(resources))
                         is EditorEffect.AddOverlay -> addOverlay(effect.atUs)
+                        is EditorEffect.ReplaceClip -> replaceClip(effect.projectId, effect.clipId)
                     }
                 }
             }
@@ -300,6 +304,16 @@ internal interface EditorActions {
     /** Asks the gallery for a photo or video to put over the picture at the playhead. */
     fun addOverlay()
     fun relink(assetId: String, kind: MediaKind)
+
+    /** Asks the gallery for a photo or video to put in place of the selected main clip's media. */
+    fun replaceClip()
+
+    /** Opens the Save as template dialog. */
+    fun openSaveAsTemplate()
+    fun dismissSaveAsTemplate()
+
+    /** Saves the project to My templates as [name]. */
+    fun saveAsTemplate(name: String)
     fun openHistory()
     fun restoreVersion(fileName: String)
     fun setPhotoTransform(transform: ClipTransform)
@@ -516,6 +530,10 @@ private class ViewModelActions(
     // Missing sound is found again in the music picker; pictures in the gallery.
     override fun relink(assetId: String, kind: MediaKind) = if (kind == MediaKind.AUDIO) onPickMusic(assetId) else onRelink(assetId, kind)
     override fun openHistory() = viewModel.loadHistory()
+    override fun replaceClip() = viewModel.replaceClip()
+    override fun openSaveAsTemplate() = viewModel.openSaveAsTemplate()
+    override fun dismissSaveAsTemplate() = viewModel.dismissSaveAsTemplate()
+    override fun saveAsTemplate(name: String) = viewModel.saveAsTemplate(name)
     override fun restoreVersion(fileName: String) = viewModel.restoreVersion(fileName)
     override fun setPhotoTransform(transform: ClipTransform) = viewModel.setPhotoTransform(transform)
     override fun setPhotoGrade(grade: ColorGrade) = viewModel.setPhotoGrade(grade)
@@ -636,6 +654,7 @@ internal fun EditorContent(
                     onRename = { renaming = true },
                     onRetrySave = actions::retrySave,
                     onOpenHistory = { historyOpen = true },
+                    onSaveAsTemplate = if (state.canSaveAsTemplate) actions::openSaveAsTemplate else null,
                     onUndo = actions::undo,
                     onRedo = actions::redo,
                     compare = if (canCompare) {
@@ -729,6 +748,9 @@ internal fun EditorContent(
     state.captionImport?.takeIf { ready }?.let { ask ->
         CaptionImportDialog(ask = ask, onAnswer = actions::answerCaptionImport)
     }
+    state.saveTemplate?.takeIf { ready }?.let { dialog ->
+        SaveAsTemplateDialog(dialog, onSave = actions::saveAsTemplate, onDismiss = actions::dismissSaveAsTemplate)
+    }
 }
 
 @Composable
@@ -738,6 +760,7 @@ private fun EditorTopBar(
     onRename: () -> Unit,
     onRetrySave: () -> Unit,
     onOpenHistory: () -> Unit,
+    onSaveAsTemplate: (() -> Unit)?,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     compare: (@Composable () -> Unit)?,
@@ -801,6 +824,12 @@ private fun EditorTopBar(
                         MenuItem(FfIcons.History, stringResource(R.string.editor_menu_history)) {
                             menuOpen = false
                             onOpenHistory()
+                        }
+                        if (onSaveAsTemplate != null) {
+                            MenuItem(FfIcons.Templates, stringResource(R.string.editor_menu_save_template)) {
+                                menuOpen = false
+                                onSaveAsTemplate()
+                            }
                         }
                     }
                 }
@@ -1093,6 +1122,10 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     is EditorMessage.ScenesSplit -> resources.getQuantityString(R.plurals.editor_message_scenes_split, count, count)
     EditorMessage.NoScenes -> resources.getString(R.string.editor_message_no_scenes)
     EditorMessage.ScenesFailed -> resources.getString(R.string.editor_message_scenes_failed)
+    EditorMessage.TemplateSaved -> resources.getString(R.string.editor_message_template_saved)
+    EditorMessage.TemplatesFull ->
+        resources.getQuantityString(R.plurals.editor_message_templates_full, TemplateStore.MAX_TEMPLATES, TemplateStore.MAX_TEMPLATES)
+    EditorMessage.TemplateSaveFailed -> resources.getString(R.string.editor_message_template_failed)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

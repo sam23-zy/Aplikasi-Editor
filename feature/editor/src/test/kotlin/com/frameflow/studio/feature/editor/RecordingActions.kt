@@ -59,6 +59,10 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun addOverlay() { calls += "addOverlay" }
     override fun relink(assetId: String, kind: MediaKind) { calls += "relink:$assetId:$kind" }
     override fun openHistory() { calls += "history" }
+    override fun replaceClip() { calls += "replace" }
+    override fun openSaveAsTemplate() { calls += "openSaveTemplate" }
+    override fun dismissSaveAsTemplate() { calls += "dismissSaveTemplate" }
+    override fun saveAsTemplate(name: String) { calls += "saveTemplate:$name" }
     override fun restoreVersion(fileName: String) { calls += "restore:$fileName" }
     override fun setPhotoTransform(transform: ClipTransform) { calls += "photoTransform:$transform" }
     override fun setPhotoGrade(grade: ColorGrade) { calls += "photoGrade:$grade" }

@@ -23,6 +23,7 @@ import com.frameflow.studio.feature.autoedit.navigation.TemplateResultRoute
 import com.frameflow.studio.feature.autoedit.navigation.templateResultScreen
 import com.frameflow.studio.feature.autoedit.navigation.templateScreen
 import com.frameflow.studio.feature.editor.navigation.AUDIO_PICK_RESULT
+import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
 import com.frameflow.studio.feature.editor.navigation.editorScreen
@@ -157,6 +158,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onExport = { projectId -> navController.navigateToExport(projectId) },
             onPickMusic = { projectId, relinkAssetId -> navController.navigateToMusic(projectId, relinkAssetId) },
             onAddOverlay = { projectId, atUs -> navController.navigateToGallery(GalleryMode.ADD_OVERLAY, projectId, atUs = atUs) },
+            onReplaceClip = { projectId, clipId -> navController.replaceClipFromEditor(projectId, clipId) },
         )
         exportScreen(onBack = { navController.popBackStack() })
         compressScreen(onBack = { navController.popBackStack() })
@@ -185,6 +187,16 @@ private val aiFeaturesThatOpen: Set<AiFeatureId> = AiFeatureId.entries.filterTo(
 internal fun NavController.openAiFeature(feature: AiFeatureId) {
     val mode = galleryModeFor(feature) ?: return
     if (currentDestination?.hasRoute<AiStudioRoute>() == true) navigateToGallery(mode)
+}
+
+/**
+ * Opens the gallery for one photo or video to put in place of main clip [clipId]'s media, once: a
+ * second tap on Replace, before the editor has gone, opens no second gallery.
+ */
+internal fun NavController.replaceClipFromEditor(projectId: String, clipId: String) {
+    if (currentDestination?.hasRoute<EditorRoute>() == true) {
+        navigateToGallery(GalleryMode.REPLACE_CLIP, projectId = projectId, clipId = clipId)
+    }
 }
 
 /** How the editor opens a project the gallery made in [mode]: ready for the quick tool, or as usual. */

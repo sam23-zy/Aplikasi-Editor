@@ -7,6 +7,7 @@
     <string name="editor_more">Pilihan lain</string>
     <string name="editor_menu_rename">Namakan semula</string>
     <string name="editor_menu_history">Sejarah versi</string>
+    <string name="editor_menu_save_template">Simpan sebagai templat</string>
     <string name="editor_recovered">Dipulihkan daripada sandaran. Perubahan terkini mungkin tiada.</string>
     <string name="editor_dismiss">Tutup</string>
     <string name="editor_unavailable_title">Projek ini tidak dapat dibuka</string>
@@ -76,6 +77,7 @@
     <string name="editor_tool_duplicate">Pendua</string>
     <string name="editor_tool_delete">Padam</string>
     <string name="editor_tool_duration">Tempoh</string>
+    <string name="editor_tool_replace">Ganti</string>
     <string name="editor_tool_ratio">Nisbah</string>
     <string name="editor_tool_overlay">Tindanan</string>
     <string name="editor_tool_info">Maklumat</string>
@@ -311,6 +313,16 @@
     </plurals>
     <string name="editor_message_no_scenes">Tiada pertukaran babak ditemui dalam klip ini</string>
     <string name="editor_message_scenes_failed">Klip ini tidak dapat diperiksa</string>
+    <!-- Save as template -->
+    <string name="editor_save_template_name">Nama</string>
+    <string name="editor_save_template_note">Templat menyimpan masa, peralihan, rupa, teks, pelekat, bunyi dan muzik aplikasi. Foto, video dan muzik anda sendiri tidak disimpan: setiap klip menjadi slot untuk diisi.</string>
+    <string name="editor_save_template_many">Hanya 16 klip pertama menjadi slot.</string>
+    <string name="editor_save_template_save">Simpan</string>
+    <string name="editor_message_template_saved">Disimpan ke Templat saya</string>
+    <plurals name="editor_message_templates_full">
+        <item quantity="other">Anda ada %1$d templat. Padam satu untuk menyimpan yang lain.</item>
+    </plurals>
+    <string name="editor_message_template_failed">Templat tidak dapat disimpan</string>
     <string name="editor_message_no_space">Ruang storan telefon ini tidak mencukupi untuk menyimpannya</string>
     <string name="editor_transform_zoom">Zum</string>
     <string name="editor_transform_turn">Putaran</string>

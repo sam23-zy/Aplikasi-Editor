@@ -167,3 +167,6 @@ ac_unit
 fast_rewind
 border_outer
 view_in_ar
+
+# Replace in the editor (Phase 5 Part B)
+swap_horiz

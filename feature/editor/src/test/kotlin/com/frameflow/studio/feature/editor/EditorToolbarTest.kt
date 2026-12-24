@@ -66,18 +66,32 @@ class EditorToolbarTest {
     fun mainVideo_offersFreezeAndReverse() {
         assertEquals(
             listOf(
-                Tool.SPLIT, Tool.SCENES, Tool.SPEED, Tool.VOLUME, Tool.EXTRACT_AUDIO, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS,
-                Tool.EFFECTS, Tool.FREEZE, Tool.REVERSE, Tool.DUPLICATE, Tool.DELETE,
+                Tool.SPLIT, Tool.SCENES, Tool.SPEED, Tool.VOLUME, Tool.EXTRACT_AUDIO, Tool.REPLACE, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST,
+                Tool.FILTERS, Tool.EFFECTS, Tool.FREEZE, Tool.REVERSE, Tool.DUPLICATE, Tool.DELETE,
             ),
             toolsFor(main(video(sound = true))),
         )
         assertEquals(
             listOf(
-                Tool.SPLIT, Tool.SCENES, Tool.SPEED, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.FREEZE, Tool.REVERSE,
-                Tool.DUPLICATE, Tool.DELETE,
+                Tool.SPLIT, Tool.SCENES, Tool.SPEED, Tool.REPLACE, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.FREEZE,
+                Tool.REVERSE, Tool.DUPLICATE, Tool.DELETE,
             ),
             toolsFor(main(video(sound = false))),
         )
+    }
+
+    @Test
+    fun mainPhoto_replacesAfterDuration_andAnOfflineClipIsRelinked() {
+        assertEquals(
+            listOf(
+                Tool.SPLIT, Tool.DURATION, Tool.REPLACE, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE,
+                Tool.DELETE,
+            ),
+            toolsFor(main(photo())),
+        )
+        // Relink finds the missing file; Replace is for media that plays.
+        assertEquals(listOf(Tool.RELINK, Tool.DELETE), toolsFor(main(video(sound = true), offline = true)))
+        assertTrue(Tool.REPLACE !in toolsFor(overlay(video(sound = true))), "an overlay is changed in the gallery's Overlay")
     }
 
     @Test

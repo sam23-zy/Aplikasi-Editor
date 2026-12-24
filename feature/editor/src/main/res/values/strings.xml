@@ -7,6 +7,7 @@
     <string name="editor_more">More options</string>
     <string name="editor_menu_rename">Rename</string>
     <string name="editor_menu_history">Version history</string>
+    <string name="editor_menu_save_template">Save as template</string>
     <string name="editor_recovered">Recovered from a backup. The most recent changes may be missing.</string>
     <string name="editor_dismiss">Dismiss</string>
     <string name="editor_unavailable_title">This project can\'t be opened</string>
@@ -77,6 +78,7 @@
     <string name="editor_tool_duplicate">Duplicate</string>
     <string name="editor_tool_delete">Delete</string>
     <string name="editor_tool_duration">Duration</string>
+    <string name="editor_tool_replace">Replace</string>
     <string name="editor_tool_ratio">Ratio</string>
     <string name="editor_tool_overlay">Overlay</string>
     <string name="editor_tool_info">Info</string>
@@ -318,6 +320,17 @@
     </plurals>
     <string name="editor_message_no_scenes">No scene changes found in this clip</string>
     <string name="editor_message_scenes_failed">Couldn\'t look through this clip</string>
+    <!-- Save as template -->
+    <string name="editor_save_template_name">Name</string>
+    <string name="editor_save_template_note">The template keeps the timing, transitions, looks, texts, stickers, sounds and the app\'s music. Your own photos, videos and music are not kept: each clip becomes a slot to fill.</string>
+    <string name="editor_save_template_many">Only the first 16 clips become slots.</string>
+    <string name="editor_save_template_save">Save</string>
+    <string name="editor_message_template_saved">Saved to My templates</string>
+    <plurals name="editor_message_templates_full">
+        <item quantity="one">You have %1$d template. Delete one to save another.</item>
+        <item quantity="other">You have %1$d templates. Delete one to save another.</item>
+    </plurals>
+    <string name="editor_message_template_failed">The template could not be saved</string>
     <string name="editor_message_no_space">Not enough free space on this phone to save it</string>
     <string name="editor_transform_zoom">Zoom</string>
     <string name="editor_transform_turn">Turn</string>

@@ -222,14 +222,14 @@ class AudioPanelsTest {
     @Test
     fun extractAudioOnlyForVideoWithSound() {
         showTools(mainSelected(video(1)))
-        assertEquals(listOf("split", "scenes", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "scenes", "speed", "volume", "extract_audio", "replace", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
         compose.onNodeWithTag("tool_extract_audio").performScrollTo().performClick()
 
         state = mainSelected(video(2, sound = false))
-        assertEquals(listOf("split", "scenes", "speed", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "scenes", "speed", "replace", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
         // Its sound already off (extracted or muted): nothing to extract.
         state = mainSelected(video(3, volume = 0f))
-        assertEquals(listOf("split", "scenes", "speed", "volume", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "scenes", "speed", "volume", "replace", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
 
         state = soundSelected(music())
         assertEquals(listOf("split", "volume", "speed", "duplicate", "delete"), tools())

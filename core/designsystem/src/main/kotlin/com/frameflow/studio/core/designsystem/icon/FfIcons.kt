@@ -94,6 +94,7 @@ object FfIcons {
 
     // Editing
     val Split = FfIcon(R.drawable.ff_ic_content_cut)
+    val Swap = FfIcon(R.drawable.ff_ic_swap_horiz)
     val RotateRight = FfIcon(R.drawable.ff_ic_rotate_right)
     val Flip = FfIcon(R.drawable.ff_ic_flip)
     val AspectRatio = FfIcon(R.drawable.ff_ic_aspect_ratio)

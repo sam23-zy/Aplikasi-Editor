@@ -63,6 +63,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     TRANSFORM("transform", FfIcons.Transform, R.string.editor_tool_transform),
     EXTRACT_AUDIO("extract_audio", FfIcons.ExtractAudio, R.string.editor_tool_extract_audio),
     DURATION("duration", FfIcons.Timer, R.string.editor_tool_duration),
+    REPLACE("replace", FfIcons.Swap, R.string.editor_tool_replace),
     CROP("crop", FfIcons.Crop, R.string.editor_tool_crop),
     ADJUST("adjust", FfIcons.Adjust, R.string.editor_tool_adjust),
     FILTERS("filters", FfIcons.Filters, R.string.editor_tool_filters),
@@ -113,15 +114,15 @@ private val CUE_TOOLS = listOf(Tool.CAPTIONS, Tool.DELETE)
 /**
  * A main clip's tools: photos get Duration where videos get Speed and Volume, a video without
  * sound gets no Volume, one whose sound plays can have it extracted, and an offline clip can only
- * be relinked or deleted. A video of at least [MIN_SCENES_CLIP_US] gets Scenes by Split. Transform,
- * which frames the clip, sits by Crop; Effects follows the colour tools, then a video's Freeze and
- * Reverse (not for more than [MAX_REVERSE_US] of source, unless it is reversed already and can go
- * back).
+ * be relinked or deleted. A video of at least [MIN_SCENES_CLIP_US] gets Scenes by Split. Replace,
+ * which puts other media in the clip's place, follows the timing tools; Transform, which frames
+ * the clip, sits by Crop; Effects follows the colour tools, then a video's Freeze and Reverse (not
+ * for more than [MAX_REVERSE_US] of source, unless it is reversed already and can go back).
  */
 internal fun toolsFor(clip: ClipUi): List<Tool> = when {
     clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
     clip.kind == MediaKind.IMAGE -> listOf(
-        Tool.SPLIT, Tool.DURATION, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE, Tool.DELETE,
+        Tool.SPLIT, Tool.DURATION, Tool.REPLACE, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE, Tool.DELETE,
     )
     clip.hasSound -> listOfNotNull(
         Tool.SPLIT,
@@ -130,6 +131,7 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
         Tool.VOLUME,
         // Extracting moves the sound that plays; a silenced video has none to move.
         Tool.EXTRACT_AUDIO.takeIf { clip.clip.volume > 0f },
+        Tool.REPLACE,
         Tool.TRANSFORM,
         Tool.CROP,
         Tool.ADJUST,
@@ -144,6 +146,7 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
         Tool.SPLIT,
         Tool.SCENES.takeIf { clip.hasScenesToFind },
         Tool.SPEED,
+        Tool.REPLACE,
         Tool.TRANSFORM,
         Tool.CROP,
         Tool.ADJUST,
@@ -386,6 +389,7 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.MASK -> actions.openTool(EditorTool.MASK)
         Tool.TRANSFORM -> actions.openTool(EditorTool.TRANSFORM)
         Tool.DURATION -> actions.openTool(EditorTool.DURATION)
+        Tool.REPLACE -> actions.replaceClip()
         Tool.CROP -> actions.openTool(EditorTool.CROP)
         Tool.ADJUST -> actions.openTool(EditorTool.ADJUST)
         Tool.FILTERS -> actions.openTool(EditorTool.FILTERS)

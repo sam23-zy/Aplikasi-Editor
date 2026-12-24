@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.autoedit.music.MusicTrack
+import com.frameflow.studio.core.autoedit.template.TemplateMaker
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.DefaultDispatcher
@@ -24,6 +25,8 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.data.session.SessionTracker
 import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.data.templates.TemplateSave
+import com.frameflow.studio.core.data.templates.TemplateStore
 import com.frameflow.studio.core.media.analysis.SceneFinder
 import com.frameflow.studio.core.media.audio.AudioPreview
 import com.frameflow.studio.core.media.audio.AudioPreviewFactory
@@ -95,6 +98,7 @@ import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.Srt
 import com.frameflow.studio.core.model.SrtFile
 import com.frameflow.studio.core.model.SrtTooLargeException
+import com.frameflow.studio.core.model.Template
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TextStyle
 import com.frameflow.studio.core.model.TimeFormat
@@ -203,6 +207,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
 import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.max
@@ -373,7 +378,16 @@ data class EditorUiState(
     val captionImport: CaptionImportUi? = null,
     /** The Transition panel's boundary while it is open. */
     val transitionPanel: TransitionPanelUi? = null,
+    /** The Save as template dialog while it is open. */
+    val saveTemplate: SaveTemplateDialog? = null,
 ) {
+    /**
+     * A video project with a photo or video of the person's on its main track, for a template's
+     * slot: the app's own cards stay cards, and a template needs one slot to fill.
+     */
+    val canSaveAsTemplate: Boolean
+        get() = status == EditorStatus.READY && type == ProjectType.VIDEO && clips.any { OwnedMedia.background(it.asset.uri) == null }
+
     /** A video project with nothing on its timeline. */
     val isEmpty: Boolean get() = status == EditorStatus.READY && type == ProjectType.VIDEO && clips.isEmpty()
 
@@ -399,9 +413,18 @@ data class EditorUiState(
         }
 }
 
+/**
+ * The Save as template dialog: [name] to start from, the project's; [tooMany] when the main track
+ * has more clips than a template has slots, so only the first [Template.MAX_SLOTS] become slots.
+ */
+data class SaveTemplateDialog(val name: String, val tooMany: Boolean)
+
 sealed interface EditorEffect {
     /** A clip was removed; offer to undo it. */
     data class ClipRemoved(val clipId: String) : EditorEffect
+
+    /** Open the gallery for one photo or video to put in place of main clip [clipId]'s media in project [projectId]. */
+    data class ReplaceClip(val projectId: String, val clipId: String) : EditorEffect
 
     data class ShowMessage(val message: EditorMessage) : EditorEffect
 
@@ -493,6 +516,14 @@ sealed interface EditorMessage {
 
     /** The clip's frames could not be read to find its scenes; nothing changed. */
     data object ScenesFailed : EditorMessage
+
+    /** The project was saved to My templates. */
+    data object TemplateSaved : EditorMessage
+
+    /** My templates holds [TemplateStore.MAX_TEMPLATES] already: one must go before another is saved. */
+    data object TemplatesFull : EditorMessage
+
+    data object TemplateSaveFailed : EditorMessage
 }
 
 /**
@@ -532,6 +563,7 @@ class EditorViewModel @AssistedInject constructor(
     private val fonts: FontLibrary,
     private val texts: TextRenderer,
     private val captionFiles: CaptionFiles,
+    private val templates: TemplateStore,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -1749,6 +1781,60 @@ class EditorViewModel @AssistedInject constructor(
         _effects.trySend(EditorEffect.AddOverlay(document.editorState.playheadUs))
     }
 
+    /**
+     * Asks the gallery for a photo or video to put in place of the selected main clip's media. The
+     * gallery replaces it through the session, which keeps it as one undo step.
+     */
+    fun replaceClip() {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.VIDEO) return
+        val clip = (uiState.value.selection as? Selection.MainClip)?.clip?.takeUnless { it.offline } ?: return
+        _effects.trySend(EditorEffect.ReplaceClip(route.projectId, clip.id))
+    }
+
+    /** Opens the Save as template dialog, named as the project is, for a project that can become one. */
+    fun openSaveAsTemplate() {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        if (!uiState.value.canSaveAsTemplate) return
+        val clips = document.timeline.mainTrack?.clips?.size ?: 0
+        _uiState.update { it.copy(saveTemplate = SaveTemplateDialog(nameFor(document.name), tooMany = clips > Template.MAX_SLOTS)) }
+    }
+
+    fun dismissSaveAsTemplate() {
+        _uiState.update { it.copy(saveTemplate = null) }
+    }
+
+    /**
+     * Saves the project as it is now to My templates as [name], with the project's thumbnail as its
+     * poster, and says how that went. The save finishes even if the editor closes meanwhile.
+     */
+    fun saveAsTemplate(name: String) {
+        if (uiState.value.saveTemplate == null) return
+        val document = session?.document?.value ?: return
+        _uiState.update { it.copy(saveTemplate = null) }
+        val id = TEMPLATE_ID_PREFIX + ids.newId()
+        // Cut here, whole characters at a time, so the template's own cut has nothing to split.
+        val cut = nameFor(name).ifEmpty { nameFor(document.name) }
+        appScope.launch {
+            val template = TemplateMaker.fromProject(document, cut, id).template
+            val result = if (template == null) {
+                TemplateSave.Failed
+            } else {
+                val poster = repository.observeSummary(route.projectId).first()?.thumbnailPath?.let(::File)
+                templates.save(template, poster)
+            }
+            show(
+                when (result) {
+                    is TemplateSave.Saved -> EditorMessage.TemplateSaved
+                    TemplateSave.Full -> EditorMessage.TemplatesFull
+                    TemplateSave.Failed -> EditorMessage.TemplateSaveFailed
+                },
+            )
+        }
+    }
+
     /** The gallery is opening for layers: the ones it adds will be those not here now. */
     fun onAddLayers() {
         layersBeforeAdding = session?.document?.value?.photo?.layers?.mapTo(HashSet()) { it.id }
@@ -2787,6 +2873,18 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The name of an imported look whose file names neither itself nor its title. */
         const val DEFAULT_LUT_NAME = "LUT"
+
+        /** The ids of templates saved from projects, apart from the app's own. */
+        const val TEMPLATE_ID_PREFIX = "mine-"
+
+        /** [name] trimmed and cut to a template name's length, never inside a character. */
+        fun nameFor(name: String): String {
+            val trimmed = name.trim()
+            if (trimmed.length <= Template.MAX_NAME) return trimmed
+            var end = Template.MAX_NAME
+            if (Character.isHighSurrogate(trimmed[end - 1])) end--
+            return trimmed.substring(0, end).trimEnd()
+        }
 
         /** Voice recordings are the project's own files `rec-<id>.m4a`, AAC in MPEG-4. */
         const val RECORDING_PREFIX = "rec"

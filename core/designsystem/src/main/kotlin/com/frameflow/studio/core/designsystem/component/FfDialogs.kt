@@ -23,6 +23,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -100,9 +102,10 @@ fun FfChoiceDialog(
 
 /**
  * Single-line text input (rename and similar). The text starts fully
- * selected; confirm is disabled while [isValid] is false. Under the field,
- * [errorFor] explains an entry that cannot be taken, and [helper] says what
- * to type while there is nothing to explain.
+ * selected; confirm is disabled while [isValid] is false. [label], when
+ * given, names the field above it. Under the field, [errorFor] explains an
+ * entry that cannot be taken, and [helper] says what to type while there is
+ * nothing to explain.
  */
 @Composable
 fun FfTextFieldDialog(
@@ -120,6 +123,7 @@ fun FfTextFieldDialog(
         capitalization = KeyboardCapitalization.Sentences,
         imeAction = ImeAction.Done,
     ),
+    label: String? = null,
 ) {
     val colors = FrameflowTheme.colors
     val state = rememberTextFieldState(initialValue, initialSelection = TextRange(0, initialValue.length))
@@ -136,12 +140,19 @@ fun FfTextFieldDialog(
         title = { Text(title, style = FrameflowTheme.typography.heading, color = colors.textPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (label != null) {
+                    // The field says its own name to accessibility services.
+                    Text(label, Modifier.clearAndSetSemantics {}, style = FrameflowTheme.typography.bodySmall, color = colors.textSecondary)
+                }
                 BasicTextField(
                     state = state,
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focus)
-                        .semantics { if (error != null) error(error) }
+                        .semantics {
+                            if (label != null) contentDescription = label
+                            if (error != null) error(error)
+                        }
                         .background(colors.surface1, FrameflowTheme.shapes.medium)
                         .border(1.dp, colors.hairline, FrameflowTheme.shapes.medium)
                         .padding(horizontal = 12.dp, vertical = 12.dp),

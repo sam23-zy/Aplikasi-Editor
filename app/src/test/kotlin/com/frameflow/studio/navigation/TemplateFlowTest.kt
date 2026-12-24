@@ -62,6 +62,27 @@ class TemplateFlowTest {
     private fun isAt(check: (androidx.navigation.NavDestination) -> Boolean): Boolean = check(nav.currentDestination!!)
 
     @Test
+    fun replaceInTheEditorOpensOneGalleryForTheClip() {
+        showTemplates()
+        go(EditorRoute("p1"))
+
+        compose.runOnIdle {
+            nav.replaceClipFromEditor("p1", "c2")
+            nav.replaceClipFromEditor("p1", "c2")
+        }
+
+        compose.runOnIdle {
+            val route = nav.currentBackStackEntry!!.toRoute<GalleryRoute>()
+            assertEquals(GalleryMode.REPLACE_CLIP, route.mode)
+            assertEquals("p1", route.projectId)
+            assertEquals("c2", route.clipId)
+            assertEquals(1, route.maxSelection)
+            nav.popBackStack()
+            assertTrue(isAt { it.hasRoute<EditorRoute>() }, "one gallery, so one Back returns to the editor")
+        }
+    }
+
+    @Test
     fun aPosterOpensItsTemplateOnce() {
         showTemplates()
 

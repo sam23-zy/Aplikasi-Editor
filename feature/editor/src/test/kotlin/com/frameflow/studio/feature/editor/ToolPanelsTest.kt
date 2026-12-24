@@ -110,13 +110,13 @@ class ToolPanelsTest {
     @Test
     fun toolsMatchTheSelectedClip() {
         show(editing(video(1, 10)))
-        assertEquals(listOf("split", "scenes", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "scenes", "speed", "volume", "extract_audio", "replace", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
 
         state = editing(photo(2, 3_000_000))
-        assertEquals(listOf("split", "duration", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "duration", "replace", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
 
         state = editing(video(3, 10, sound = false))
-        assertEquals(listOf("split", "scenes", "speed", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "scenes", "speed", "replace", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
 
         state = editing(video(4, 10, offline = true))
         assertEquals(listOf("relink", "delete"), tools())
@@ -204,7 +204,7 @@ class ToolPanelsTest {
     fun theToolsDoWhatTheySay() {
         show(editing(video(1, 10)).copy(canFreeze = true, canReverse = true))
         // More tools than fit across scroll sideways.
-        for (tool in listOf("split", "scenes", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete")) {
+        for (tool in listOf("split", "scenes", "speed", "volume", "extract_audio", "replace", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete")) {
             compose.onNodeWithTag("tool_$tool").performScrollTo().performClick()
         }
 
@@ -218,7 +218,7 @@ class ToolPanelsTest {
 
         assertEquals(
             listOf(
-                "split", "findScenes", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:TRANSFORM", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:EFFECTS", "freeze", "reverse",
+                "split", "findScenes", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "replace", "tool:TRANSFORM", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:EFFECTS", "freeze", "reverse",
                 "duplicate:c1", "remove:c1",
                 "relink:a4:VIDEO", "add", "addOverlay", "tool:RATIO",
             ),

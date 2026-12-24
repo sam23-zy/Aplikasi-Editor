@@ -426,13 +426,17 @@ class EditorContentTest {
     }
 
     @Test
-    fun workShowsItsDialog_andCancelStopsAReverse() {
+    fun workShowsItsDialog_andCancelStopsIt() {
         show(ready.copy(work = EditorWork.Reversing(0.25f)))
 
         compose.onNodeWithText("Reversing… 25%").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
 
-        assertEquals(listOf("cancelReverse"), calls)
+        current = ready.copy(work = EditorWork.FindingScenes(0.5f))
+        compose.onNodeWithText("Finding scenes… 50%").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf("cancelWork", "cancelWork"), calls)
     }
 
     @Test

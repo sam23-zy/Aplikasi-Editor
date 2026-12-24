@@ -21,6 +21,7 @@ class QuickToolsTest {
     fun theNewProjectOpensWithTheMatchingTool() {
         assertEquals(EditorStartTool.TRIM, startToolFor(GalleryMode.QUICK_TRIM))
         assertEquals(EditorStartTool.SPEED, startToolFor(GalleryMode.QUICK_SPEED))
+        assertEquals(EditorStartTool.SCENES, startToolFor(GalleryMode.QUICK_SCENES))
         assertNull(startToolFor(GalleryMode.NEW_VIDEO_PROJECT))
         assertNull(startToolFor(GalleryMode.NEW_PHOTO_PROJECT))
     }

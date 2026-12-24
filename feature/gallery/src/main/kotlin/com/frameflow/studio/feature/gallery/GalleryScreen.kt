@@ -428,6 +428,7 @@ private fun GalleryMode.titleRes(): Int = when (this) {
     GalleryMode.RELINK_IMAGE -> R.string.gallery_title_relink_photo
     GalleryMode.QUICK_TRIM -> R.string.gallery_title_quick_trim
     GalleryMode.QUICK_SPEED -> R.string.gallery_title_quick_speed
+    GalleryMode.QUICK_SCENES -> R.string.gallery_title_quick_scenes
     GalleryMode.ADD_LAYERS -> R.string.gallery_title_add_layers
     GalleryMode.COMPRESS -> R.string.gallery_title_compress
     GalleryMode.ADD_OVERLAY -> R.string.gallery_title_add_overlay
@@ -437,7 +438,7 @@ private fun GalleryMode.titleRes(): Int = when (this) {
 @StringRes
 internal fun GalleryMode.actionRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT -> R.string.gallery_action_create
-    GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.COMPRESS -> R.string.gallery_action_open
+    GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES, GalleryMode.COMPRESS -> R.string.gallery_action_open
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_action_add
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> R.string.gallery_action_replace
     GalleryMode.AUTO_EDIT -> R.string.gallery_action_next
@@ -445,7 +446,8 @@ internal fun GalleryMode.actionRes(): Int = when (this) {
 
 @StringRes
 private fun GalleryMode.finishingRes(): Int = when (this) {
-    GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED -> R.string.gallery_progress_creating
+    GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES,
+    -> R.string.gallery_progress_creating
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_progress_adding
     // Compress and Auto Edit take the picks as they are, at once, so this is never on screen for them.
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.COMPRESS, GalleryMode.AUTO_EDIT -> R.string.gallery_progress_checking

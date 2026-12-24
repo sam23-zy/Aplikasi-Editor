@@ -24,6 +24,7 @@ import com.frameflow.studio.core.data.project.SaveState
 import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.data.session.SessionTracker
 import com.frameflow.studio.core.data.settings.SettingsRepository
+import com.frameflow.studio.core.media.analysis.SceneFinder
 import com.frameflow.studio.core.media.audio.AudioPreview
 import com.frameflow.studio.core.media.audio.AudioPreviewFactory
 import com.frameflow.studio.core.media.audio.MusicLibrary
@@ -79,6 +80,8 @@ import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MAX_EFFECTS
 import com.frameflow.studio.core.model.MAX_KEYFRAMES
 import com.frameflow.studio.core.model.MIN_CLIP_US
+import com.frameflow.studio.core.model.MIN_SCENES_CLIP_US
+import com.frameflow.studio.core.model.MIN_SCENE_US
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.OwnedMedia
@@ -133,6 +136,7 @@ import com.frameflow.studio.core.model.removePhotoText
 import com.frameflow.studio.core.model.renamed
 import com.frameflow.studio.core.model.restoreReversed
 import com.frameflow.studio.core.model.reverseClip
+import com.frameflow.studio.core.model.sceneSplitTimes
 import com.frameflow.studio.core.model.setCanvasAspect
 import com.frameflow.studio.core.model.setCaptionEnd
 import com.frameflow.studio.core.model.setCaptionStart
@@ -157,6 +161,7 @@ import com.frameflow.studio.core.model.setTrackOff
 import com.frameflow.studio.core.model.setTransition
 import com.frameflow.studio.core.model.setTransitionForAll
 import com.frameflow.studio.core.model.shiftCaptions
+import com.frameflow.studio.core.model.splitClipAtAll
 import com.frameflow.studio.core.model.splitItem
 import com.frameflow.studio.core.model.takesKeyframes
 import com.frameflow.studio.core.model.toggleKeyframe
@@ -478,6 +483,15 @@ sealed interface EditorMessage {
 
     /** The clip is HDR, whose colour Reverse cannot keep yet; it stays as it is. */
     data object ReverseHdr : EditorMessage
+
+    /** Scenes split the clip into [count] parts, as one undo step. */
+    data class ScenesSplit(val count: Int) : EditorMessage
+
+    /** Scenes found no change far enough from the clip's ends to split at; nothing changed. */
+    data object NoScenes : EditorMessage
+
+    /** The clip's frames could not be read to find its scenes; nothing changed. */
+    data object ScenesFailed : EditorMessage
 }
 
 /**
@@ -506,6 +520,7 @@ class EditorViewModel @AssistedInject constructor(
     private val stills: ClipStillSource,
     private val frameStills: FrameStills,
     private val reverser: VideoReverser,
+    private val scenes: SceneFinder,
     private val waveforms: WaveformSource,
     private val probe: MediaProbe,
     private val recorder: VoiceRecorder,
@@ -1016,7 +1031,7 @@ class EditorViewModel @AssistedInject constructor(
         val copyId = ids.newId()
         startWork(EditorWork.Reversing(0f)) {
             val copy = try {
-                reverser.reverse(route.projectId, asset, clip.sourceStartUs, clip.sourceEndUs, copyId, ::showReverseProgress)
+                reverser.reverse(route.projectId, asset, clip.sourceStartUs, clip.sourceEndUs, copyId, ::showWorkProgress)
             } catch (e: ReverseException) {
                 show(if (e.reason == ReverseException.Reason.HDR) EditorMessage.ReverseHdr else EditorMessage.ReverseFailed(e.reason))
                 return@startWork null
@@ -1029,9 +1044,51 @@ class EditorViewModel @AssistedInject constructor(
         }
     }
 
-    /** Stops the clip being reversed; it stays as it was. */
-    fun cancelReverse() {
-        if (_uiState.value.work is EditorWork.Reversing) workJob?.cancel()
+    /**
+     * Splits the selected main video where its scenes change: its trimmed source is looked through
+     * while the editor waits, with the progress shown and Cancel offered, then it is cut at each
+     * change as one undo step. Changes closer than [MIN_SCENE_US] to the clip's ends or to each
+     * other are left out. A clip that cannot be read, or has no change to cut at, stays as it is.
+     */
+    fun findScenes() {
+        lookForScenes()
+    }
+
+    /** Starts [findScenes]; false when the selection is no clip Scenes can look through, or the editor is busy. */
+    private fun lookForScenes(): Boolean {
+        if (busy) return false
+        val document = session?.document?.value ?: return false
+        val clipId = scenesTarget(document, offlineIds(document, readable.value)) ?: return false
+        val clip = document.timeline.clips.first { it.id == clipId }
+        val asset = document.asset(clip.assetId) ?: return false
+        startWork(EditorWork.FindingScenes(0f)) {
+            val cutsUs = try {
+                scenes.find(asset, route.projectId, clip.sourceStartUs, clip.sourceEndUs, ::showWorkProgress)
+            } catch (_: IOException) {
+                show(EditorMessage.ScenesFailed)
+                return@startWork null
+            }
+            return@startWork { splitAtScenes(clipId, cutsUs) }
+        }
+        return true
+    }
+
+    /** Cuts clip [clipId] at the scene changes [sourceCutsUs] of its media, as one undo step, and says how it went. */
+    private fun splitAtScenes(clipId: String, sourceCutsUs: List<Long>) {
+        val clip = session?.document?.value?.timeline?.clips?.firstOrNull { it.id == clipId } ?: return
+        val timesUs = clip.sceneSplitTimes(sourceCutsUs)
+        val newIds = timesUs.map { ids.newId() }
+        if (timesUs.isEmpty() || !applyEdit { it.splitClipAtAll(clipId, timesUs, newIds, clock.nowMillis()) }) {
+            show(EditorMessage.NoScenes)
+            return
+        }
+        val clips = session?.document?.value?.timeline?.clips.orEmpty()
+        show(EditorMessage.ScenesSplit(1 + clips.count { it.id in newIds }))
+    }
+
+    /** Stops a reverse or finding scenes; the clip stays as it was. */
+    fun cancelWork() {
+        if (_uiState.value.work is EditorWork.Measured) workJob?.cancel()
     }
 
     /**
@@ -1059,12 +1116,12 @@ class EditorViewModel @AssistedInject constructor(
         job.start()
     }
 
-    /** How far Reverse has come, in whole percent; called on the thread that renders. */
-    private fun showReverseProgress(progress: Float) {
+    /** How far the work on show has come, in whole percent; called on the thread that does it. */
+    private fun showWorkProgress(progress: Float) {
         val percent = (progress.coerceIn(0f, 1f) * PERCENT).toInt()
         _uiState.update { state ->
-            val shown = state.work as? EditorWork.Reversing ?: return@update state
-            if ((shown.progress * PERCENT).roundToInt() == percent) state else state.copy(work = EditorWork.Reversing(percent / PERCENT.toFloat()))
+            val shown = state.work as? EditorWork.Measured ?: return@update state
+            if ((shown.progress * PERCENT).roundToInt() == percent) state else state.copy(work = shown.at(percent / PERCENT.toFloat()))
         }
     }
 
@@ -1868,9 +1925,9 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * Opened by a Home quick tool: the first clip is selected, so its trim handles show, and Speed
-     * opens its panel. Once only, like the import message, so a recreated editor keeps what the
-     * person did since.
+     * Opened by a quick tool: the first clip is selected, so its trim handles show; Speed opens its
+     * panel and Scenes starts looking, or says there are none in a video too short to hold two.
+     * Once only, like the import message, so a recreated editor keeps what the person did since.
      */
     private fun applyStartTool() {
         val tool = route.startTool ?: return
@@ -1878,7 +1935,11 @@ class EditorViewModel @AssistedInject constructor(
         savedState[KEY_START_TOOL_APPLIED] = true
         val first = session?.document?.value?.timeline?.clips?.firstOrNull() ?: return
         selectClip(first.id)
-        if (tool == EditorStartTool.SPEED) openTool(EditorTool.SPEED)
+        when (tool) {
+            EditorStartTool.TRIM -> Unit
+            EditorStartTool.SPEED -> openTool(EditorTool.SPEED)
+            EditorStartTool.SCENES -> if (!lookForScenes()) show(EditorMessage.NoScenes)
+        }
     }
 
     /** Checks the URIs not checked yet, or all of them when [recheck] is set. */
@@ -2787,6 +2848,15 @@ private fun freezeTarget(document: ProjectDocument, offline: Set<String>): Strin
     val clip = document.timeline.mainTrack?.clips?.firstOrNull { it.id == clipId } ?: return null
     if (clip.assetId in offline) return null
     return clipId.takeIf { document.canFreeze(it, document.editorState.playheadUs) }
+}
+
+/** The selected main video Scenes can look through: online, and at least [MIN_SCENES_CLIP_US] long. */
+private fun scenesTarget(document: ProjectDocument, offline: Set<String>): String? {
+    val clipId = document.editorState.selectedClipId ?: return null
+    val clip = document.timeline.mainTrack?.clips?.firstOrNull { it.id == clipId } ?: return null
+    val asset = document.asset(clip.assetId) ?: return null
+    if (asset.kind != MediaKind.VIDEO || asset.id in offline) return null
+    return clipId.takeIf { clip.durationUs >= MIN_SCENES_CLIP_US }
 }
 
 /**

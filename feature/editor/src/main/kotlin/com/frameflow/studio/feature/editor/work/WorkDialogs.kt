@@ -25,13 +25,13 @@ import kotlin.math.roundToInt
 
 /**
  * What the editor waits for, in front of it: a spinner while a frame is frozen, which takes a
- * moment; while a clip is reversed, how far it has come and Cancel, which back also means. A tap
- * outside does nothing, so the work is never stopped by accident.
+ * moment; while a clip is reversed or its scenes are found, how far it has come and Cancel, which
+ * back also means. A tap outside does nothing, so the work is never stopped by accident.
  */
 @Composable
 internal fun WorkDialog(work: EditorWork, onCancel: () -> Unit) {
     Dialog(
-        onDismissRequest = { if (work is EditorWork.Reversing) onCancel() },
+        onDismissRequest = { if (work is EditorWork.Measured) onCancel() },
         properties = DialogProperties(dismissOnClickOutside = false),
     ) {
         val colors = FrameflowTheme.colors
@@ -52,9 +52,13 @@ internal fun WorkDialog(work: EditorWork, onCancel: () -> Unit) {
                     FfSpinner()
                     Text(stringResource(R.string.editor_freezing), style = FrameflowTheme.typography.body, color = colors.textPrimary)
                 }
-                is EditorWork.Reversing -> {
+                is EditorWork.Measured -> {
+                    val title = when (work) {
+                        is EditorWork.Reversing -> R.string.editor_reversing
+                        is EditorWork.FindingScenes -> R.string.editor_finding_scenes
+                    }
                     Text(
-                        text = stringResource(R.string.editor_reversing, (work.progress * PERCENT).roundToInt()),
+                        text = stringResource(title, (work.progress * PERCENT).roundToInt()),
                         style = FrameflowTheme.typography.heading,
                         color = colors.textPrimary,
                     )

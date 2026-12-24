@@ -66,14 +66,14 @@ class EditorToolbarTest {
     fun mainVideo_offersFreezeAndReverse() {
         assertEquals(
             listOf(
-                Tool.SPLIT, Tool.SPEED, Tool.VOLUME, Tool.EXTRACT_AUDIO, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS,
+                Tool.SPLIT, Tool.SCENES, Tool.SPEED, Tool.VOLUME, Tool.EXTRACT_AUDIO, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS,
                 Tool.EFFECTS, Tool.FREEZE, Tool.REVERSE, Tool.DUPLICATE, Tool.DELETE,
             ),
             toolsFor(main(video(sound = true))),
         )
         assertEquals(
             listOf(
-                Tool.SPLIT, Tool.SPEED, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.FREEZE, Tool.REVERSE,
+                Tool.SPLIT, Tool.SCENES, Tool.SPEED, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.FREEZE, Tool.REVERSE,
                 Tool.DUPLICATE, Tool.DELETE,
             ),
             toolsFor(main(video(sound = false))),
@@ -108,6 +108,19 @@ class EditorToolbarTest {
     }
 
     @Test
+    fun scenesToolOnlyForLongOnlineVideos() {
+        val tools = toolsFor(main(video(sound = true)))
+        assertEquals(Tool.SCENES, tools[tools.indexOf(Tool.SPLIT) + 1], "next to Split")
+        assertTrue(Tool.SCENES in toolsFor(main(video(sound = false), sourceEndUs = 1_000_000)), "1 s exactly can be")
+        assertTrue(Tool.SCENES !in toolsFor(main(video(sound = false), sourceEndUs = 999_999)))
+        assertTrue(Tool.SCENES !in toolsFor(main(video(sound = false), sourceEndUs = 3_000_000, speed = 4f)), "3 s at 4x is 0.75 s long")
+        assertTrue(Tool.SCENES !in toolsFor(main(photo())))
+        assertTrue(Tool.SCENES !in toolsFor(main(video(sound = true), offline = true)))
+        assertTrue(Tool.SCENES !in toolsFor(overlay(video(sound = true))), "main-track clips only")
+        assertTrue(Tool.SCENES.isEnabledIn(EditorUiState()))
+    }
+
+    @Test
     fun overlayVideo_offersReverseNotFreeze() {
         val tools = toolsFor(overlay(video(sound = true)))
         assertTrue(Tool.REVERSE in tools)
@@ -132,8 +145,9 @@ class EditorToolbarTest {
         sourceEndUs: Long = 3_000_000,
         reversedFrom: ReverseSource? = null,
         offline: Boolean = false,
+        speed: Float = 1f,
     ): Selection {
-        val clip = Clip("c1", asset.id, startUs = 0, sourceStartUs = 0, sourceEndUs = sourceEndUs, reversedFrom = reversedFrom)
+        val clip = Clip("c1", asset.id, startUs = 0, sourceStartUs = 0, sourceEndUs = sourceEndUs, speed = speed, reversedFrom = reversedFrom)
         return Selection.MainClip(ClipUi(clip, asset, offline))
     }
 

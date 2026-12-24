@@ -277,7 +277,9 @@ class GalleryViewModel @AssistedInject constructor(
             _uiState.update { it.copy(importProgress = ImportProgress(done, total)) }
         }
         return when (mode) {
-            GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED -> {
+            GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED,
+            GalleryMode.QUICK_SCENES,
+            -> {
                 val type = if (mode == GalleryMode.NEW_PHOTO_PROJECT) ProjectType.PHOTO else ProjectType.VIDEO
                 val result = importer.createProject(type, items, onProgress)
                 val projectId = result.projectId ?: return GalleryEffect.ShowMessage(GalleryMessage.NothingImported)

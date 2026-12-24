@@ -103,6 +103,48 @@ class ClipEditsTest {
     }
 
     @Test
+    fun splittingAtManyTimesIsOneEdit() {
+        // A 3 s photo, then 12 s of video at 2x (6 s on the timeline, from 3 s) fading in and out.
+        val sped = project(image("i1"), video("v1", 12_000_000)).setClipSpeed("c2", 2f, now)
+        val main = sped.timeline.mainTrack!!
+        val faded = main.copy(clips = main.clips.map { if (it.id == "c2") it.copy(fadeInUs = 500_000, fadeOutUs = 400_000) else it })
+        val doc = sped.copy(timeline = Timeline(listOf(faded.packed())))
+
+        val split = doc.splitClipAtAll("c2", listOf(7_000_000, 5_000_000, 5_050_000, 8_960_000), listOf("n1", "n2", "n3", "n4"), now)
+
+        // 5.05 s is too near the cut at 5 s and 8.96 s too near the end, so they are left out.
+        val clips = split.main()
+        assertEquals(listOf("c1", "c2", "n1", "n2"), clips.map { it.id })
+        assertEquals(listOf(0L, 3_000_000L, 5_000_000L, 7_000_000L), clips.map { it.startUs })
+        assertEquals(
+            listOf(0L to 4_000_000L, 4_000_000L to 8_000_000L, 8_000_000L to 12_000_000L),
+            clips.drop(1).map { it.sourceStartUs to it.sourceEndUs },
+        )
+        assertEquals(listOf(500_000L to 0L, 0L to 0L, 0L to 400_000L), clips.drop(1).map { it.fadeInUs to it.fadeOutUs })
+        assertEquals(doc.durationUs, split.durationUs)
+        assertEquals(now, split.updatedAtMillis)
+        assertSame(doc, doc.splitClipAtAll("c2", listOf(3_050_000, 9_000_000), listOf("n1", "n2"), now), "no cut it can make")
+    }
+
+    @Test
+    fun sceneTimesMapThroughSpeedAndDropNearCuts() {
+        // 12 s of source from 2 s at 2x: 6 s on the timeline, from 10 s.
+        val clip = Clip("c1", "v1", startUs = 10_000_000, sourceStartUs = 2_000_000, sourceEndUs = 14_000_000, speed = 2f)
+
+        val times = clip.sceneSplitTimes(listOf(15_000_000, 6_600_000, 1_000_000, 6_000_000, 2_600_000, 7_200_000, 13_400_000))
+
+        // 1 s and 15 s are outside the trim; 2.6 s lands 0.3 s after the clip's start and 13.4 s
+        // 0.3 s before its end; 6.6 s lands 0.3 s after the cut at 6 s.
+        assertEquals(listOf(12_000_000L, 12_600_000L), times)
+        assertEquals(emptyList(), clip.sceneSplitTimes(emptyList()))
+
+        // At 3x, a cut maps to the first timeline time whose source is on or after it, so the part
+        // after it starts on the new shot's frame, never the frame before.
+        val fast = Clip("c1", "v1", startUs = 0, sourceStartUs = 0, sourceEndUs = 9_000_000, speed = 3f)
+        assertEquals(listOf(1_333_334L), fast.sceneSplitTimes(listOf(4_000_000)))
+    }
+
+    @Test
     fun splitClip_splitsAPhoto() {
         val clips = project(image("i1")).splitClip("c1", 1_000_000, "new", now).main()
 

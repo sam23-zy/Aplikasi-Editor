@@ -180,6 +180,30 @@ class GalleryViewModelTest {
     }
 
     @Test
+    fun quickScenesTakesOneVideo() = runTest {
+        val first = deviceMedia(1)
+        val second = deviceMedia(2)
+        library(first, second, deviceMedia(3, MediaKind.IMAGE))
+        val viewModel = viewModel(GalleryMode.QUICK_SCENES)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertEquals(listOf(GalleryTab.VIDEO, GalleryTab.ALBUM), viewModel.uiState.value.tabs)
+        assertTrue(viewModel.uiState.value.photos.isEmpty())
+
+        viewModel.toggle(first)
+        viewModel.toggle(second)
+        assertEquals(listOf(second), viewModel.uiState.value.selectedItems)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+            val document = repository.stored(effect.projectId)!!
+            assertEquals(ProjectType.VIDEO, document.type)
+            assertEquals(listOf(second.uri), document.assets.map { it.uri })
+        }
+    }
+
+    @Test
     fun compressStillHandsOverOneFile() = runTest {
         val video = deviceMedia(1)
         library(video, deviceMedia(2, MediaKind.IMAGE))

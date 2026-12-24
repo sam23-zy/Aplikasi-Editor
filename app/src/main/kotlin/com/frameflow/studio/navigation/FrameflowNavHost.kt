@@ -174,6 +174,7 @@ internal fun galleryModeFor(tool: HomeQuickTool): GalleryMode = when (tool) {
 internal fun startToolFor(mode: GalleryMode): EditorStartTool? = when (mode) {
     GalleryMode.QUICK_TRIM -> EditorStartTool.TRIM
     GalleryMode.QUICK_SPEED -> EditorStartTool.SPEED
+    GalleryMode.QUICK_SCENES -> EditorStartTool.SCENES
     else -> null
 }
 

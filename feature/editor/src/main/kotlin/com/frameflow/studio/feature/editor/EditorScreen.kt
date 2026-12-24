@@ -397,8 +397,11 @@ internal interface EditorActions {
     /** Renders the selected video backwards, or puts a reversed one back. */
     fun reverse()
 
-    /** Stops the clip being reversed. */
-    fun cancelReverse()
+    /** Splits the selected video at its scene changes. */
+    fun findScenes()
+
+    /** Stops the work that can be stopped: a reverse, or finding scenes. */
+    fun cancelWork()
 
     /** Asks for a font file to add to the user's fonts. */
     fun importFont()
@@ -548,7 +551,9 @@ private class ViewModelActions(
     override fun effectsFull() = viewModel.effectsFull()
     override fun freeze() = viewModel.freeze()
     override fun reverse() = viewModel.reverse()
-    override fun cancelReverse() = viewModel.cancelReverse()
+    override fun findScenes() = viewModel.findScenes()
+
+    override fun cancelWork() = viewModel.cancelWork()
     override fun importFont() = onPickFont()
     override fun deleteFont(id: String) = viewModel.deleteFont(id)
     override fun addCaption() = viewModel.addCaption()
@@ -690,7 +695,7 @@ internal fun EditorContent(
     }
 
     // Freezing or reversing: the editor waits behind it; only Reverse can be cancelled.
-    state.work?.let { work -> WorkDialog(work, onCancel = actions::cancelReverse) }
+    state.work?.let { work -> WorkDialog(work, onCancel = actions::cancelWork) }
     if (renaming && ready) {
         RenameDialog(
             name = state.name,
@@ -1085,6 +1090,9 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
         if (reason == ReverseException.Reason.NO_SPACE) R.string.editor_message_no_space else R.string.editor_message_reverse_failed,
     )
     EditorMessage.ReverseHdr -> resources.getString(R.string.editor_message_reverse_hdr)
+    is EditorMessage.ScenesSplit -> resources.getQuantityString(R.plurals.editor_message_scenes_split, count, count)
+    EditorMessage.NoScenes -> resources.getString(R.string.editor_message_no_scenes)
+    EditorMessage.ScenesFailed -> resources.getString(R.string.editor_message_scenes_failed)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

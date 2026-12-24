@@ -35,6 +35,7 @@ import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.FakeSettingsRepository
+import com.frameflow.studio.core.testing.FakeSceneFinder
 import com.frameflow.studio.core.testing.FakeVideoReverser
 import com.frameflow.studio.core.testing.FakeVoiceRecorder
 import com.frameflow.studio.core.testing.FakeWaveformSource
@@ -76,6 +77,7 @@ abstract class EditorTestRig {
     protected val fonts = FakeFontLibrary()
     protected val frameStills = FakeFrameStills()
     protected val reverser = FakeVideoReverser()
+    protected val scenes = FakeSceneFinder()
     protected val documents = FakeDocumentStreams()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
     protected var nextId = 0
@@ -145,6 +147,7 @@ abstract class EditorTestRig {
         stills = stills,
         frameStills = frameStills,
         reverser = reverser,
+        scenes = scenes,
         waveforms = waveforms,
         settings = settings,
         probe = probe,

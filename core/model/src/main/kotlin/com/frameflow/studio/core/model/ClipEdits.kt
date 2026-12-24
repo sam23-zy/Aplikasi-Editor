@@ -21,6 +21,12 @@ const val MAX_ITEM_US: Long = MAX_PHOTO_US
 /** Longest fade in or fade out. */
 const val MAX_FADE_US: Long = 10_000_000
 
+/** The shortest scene Scenes makes: a cut closer than this to a clip's ends or to the cut before is left out. */
+const val MIN_SCENE_US: Long = 500_000
+
+/** The shortest clip Scenes looks through. */
+const val MIN_SCENES_CLIP_US: Long = 1_000_000
+
 enum class TrimEdge { START, END }
 
 /**
@@ -78,6 +84,48 @@ fun ProjectDocument.splitClip(clipId: String, atUs: Long, newId: String, nowMill
     return editTrackOf(clipId, nowMillis) { clips ->
         clips.flatMap { clip -> if (clip.id == clipId) clip.splitAt(atUs, newId, kind) else listOf(clip) }
     }
+}
+
+/**
+ * Cuts the clip at every time of [timesUs] in one edit, the parts after the cuts taking [newIds] in
+ * order. A time [splitClip] could not cut at (too near an end, a cut or a transition) is left out
+ * without using an id; with none left, the document is this same one.
+ */
+fun ProjectDocument.splitClipAtAll(clipId: String, timesUs: List<Long>, newIds: List<String>, nowMillis: Long): ProjectDocument {
+    require(newIds.size >= timesUs.size) { "An id for each part" }
+    var document = this
+    // The part still to cut: after each cut, the one after it.
+    var cutting = clipId
+    var used = 0
+    for (atUs in timesUs.sorted().distinct()) {
+        val next = document.splitClip(cutting, atUs, newIds[used], nowMillis)
+        if (next !== document) {
+            document = next
+            cutting = newIds[used++]
+        }
+    }
+    return document
+}
+
+/**
+ * The timeline times to cut this clip at for the scene changes [sourceCutsUs] of its media: each
+ * cut inside its trimmed source, mapped through its speed to the first time whose source is on or
+ * after the cut, so the part after a cut starts on the new shot's frame. A cut closer than
+ * [MIN_SCENE_US] to the clip's ends or to the cut kept before it is left out. In order.
+ */
+fun Clip.sceneSplitTimes(sourceCutsUs: List<Long>): List<Long> {
+    val rate = speed.toDouble()
+    val kept = mutableListOf<Long>()
+    for (cutUs in sourceCutsUs.sorted()) {
+        if (cutUs <= sourceStartUs || cutUs >= sourceEndUs) continue
+        var atUs = startUs + ceil((cutUs - sourceStartUs) / rate).toLong()
+        // Split maps the time back to source as this does; rounding must never land before the cut.
+        while (sourceStartUs + ((atUs - startUs) * rate).toLong() < cutUs) atUs++
+        if (atUs - startUs < MIN_SCENE_US || endUs - atUs < MIN_SCENE_US) continue
+        if (kept.isNotEmpty() && atUs - kept.last() < MIN_SCENE_US) continue
+        kept += atUs
+    }
+    return kept
 }
 
 /** Puts a copy with [newId] right after the clip; the copy has no transition into it. */

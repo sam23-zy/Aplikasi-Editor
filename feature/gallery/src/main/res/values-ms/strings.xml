@@ -7,6 +7,7 @@
     <string name="gallery_title_relink_photo">Ganti foto yang hilang</string>
     <string name="gallery_title_quick_trim">Potong video</string>
     <string name="gallery_title_quick_speed">Tukar kelajuan video</string>
+    <string name="gallery_title_quick_scenes">Cari babak video</string>
     <string name="gallery_title_add_layers">Tambah imej sebagai lapisan</string>
     <string name="gallery_title_add_overlay">Tambah tindanan</string>
     <string name="gallery_title_compress">Mampatkan video</string>

@@ -16,18 +16,18 @@ import kotlinx.serialization.Serializable
 
 /**
  * The project workspace. [importSkipped] picked items could not be read when the project was made;
- * [startTool] is the Home quick tool it was made for.
+ * [startTool] is the quick tool it was made for.
  */
 @Serializable
 data class EditorRoute(val projectId: String, val importSkipped: Int = 0, val startTool: EditorStartTool? = null)
 
 /**
- * How a project made by a Home quick tool opens: its clip selected with the trim handles out, and
- * for [SPEED] the Speed panel open too. Kept by name because navigation looks route enums up by
- * class name.
+ * How a project made by a quick tool opens: its clip selected with the trim handles out; for
+ * [SPEED] the Speed panel open too, and for [SCENES] the clip's scenes being found. Kept by name
+ * because navigation looks route enums up by class name.
  */
 @Keep
-enum class EditorStartTool { TRIM, SPEED }
+enum class EditorStartTool { TRIM, SPEED, SCENES }
 
 /**
  * Saved-state key a screen opened from the editor (the gallery adding or relinking) sets on

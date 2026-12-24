@@ -98,13 +98,13 @@ class EditorFreezeReverseTest : EditorTestRig() {
     }
 
     @Test
-    fun cancelReverse_keepsTheClip() = runTest {
+    fun cancellingReverse_keepsTheClip() = runTest {
         repository.put(threeClips(EditorState(playheadUs = 6_000_000, selectedClipId = "c2")))
         val viewModel = viewModel()
         reverser.hold = CompletableDeferred()
         viewModel.reverse()
 
-        viewModel.cancelReverse()
+        viewModel.cancelWork()
 
         assertNull(viewModel.uiState.value.work)
         assertEquals(1, reverser.cancelled, "the render is stopped")

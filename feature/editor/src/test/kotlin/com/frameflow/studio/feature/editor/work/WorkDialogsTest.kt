@@ -47,6 +47,19 @@ class WorkDialogsTest {
     }
 
     @Test
+    fun findingScenesShowsProgressAndCancel() {
+        show(EditorWork.FindingScenes(0.4f))
+
+        compose.onNodeWithText("Finding scenes… 40%").assertIsDisplayed()
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0.4f, 0f..1f)),
+        ).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(1, cancels)
+    }
+
+    @Test
     fun freezingWaitsWithoutCancel() {
         show(EditorWork.Freezing)
 

@@ -31,6 +31,7 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.EffectKind
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MAX_REVERSE_US
+import com.frameflow.studio.core.model.MIN_SCENES_CLIP_US
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.placementAt
@@ -53,6 +54,7 @@ import kotlin.math.roundToInt
 /** A tool in the row under the timeline; its test tag is `tool_<tag>`. */
 internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label: Int) {
     SPLIT("split", FfIcons.Split, R.string.editor_tool_split),
+    SCENES("scenes", FfIcons.SceneDetection, R.string.editor_tool_scenes),
     SPEED("speed", FfIcons.Speed, R.string.editor_tool_speed),
     VOLUME("volume", FfIcons.VolumeOn, R.string.editor_tool_volume),
     OPACITY("opacity", FfIcons.Opacity, R.string.editor_tool_opacity),
@@ -111,9 +113,10 @@ private val CUE_TOOLS = listOf(Tool.CAPTIONS, Tool.DELETE)
 /**
  * A main clip's tools: photos get Duration where videos get Speed and Volume, a video without
  * sound gets no Volume, one whose sound plays can have it extracted, and an offline clip can only
- * be relinked or deleted. Transform, which frames the clip, sits by Crop; Effects follows the
- * colour tools, then a video's Freeze and Reverse (not for more than [MAX_REVERSE_US] of source,
- * unless it is reversed already and can go back).
+ * be relinked or deleted. A video of at least [MIN_SCENES_CLIP_US] gets Scenes by Split. Transform,
+ * which frames the clip, sits by Crop; Effects follows the colour tools, then a video's Freeze and
+ * Reverse (not for more than [MAX_REVERSE_US] of source, unless it is reversed already and can go
+ * back).
  */
 internal fun toolsFor(clip: ClipUi): List<Tool> = when {
     clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
@@ -122,6 +125,7 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
     )
     clip.hasSound -> listOfNotNull(
         Tool.SPLIT,
+        Tool.SCENES.takeIf { clip.hasScenesToFind },
         Tool.SPEED,
         Tool.VOLUME,
         // Extracting moves the sound that plays; a silenced video has none to move.
@@ -138,6 +142,7 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
     )
     else -> listOfNotNull(
         Tool.SPLIT,
+        Tool.SCENES.takeIf { clip.hasScenesToFind },
         Tool.SPEED,
         Tool.TRANSFORM,
         Tool.CROP,
@@ -150,6 +155,10 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
         Tool.DELETE,
     )
 }
+
+/** A video Scenes looks through: one at least [MIN_SCENES_CLIP_US] long on the timeline. */
+private val ClipUi.hasScenesToFind: Boolean
+    get() = kind == MediaKind.VIDEO && clip.durationUs >= MIN_SCENES_CLIP_US
 
 /** A video Reverse is offered for: one already reversed, or one showing at most [MAX_REVERSE_US] of source. */
 private val ClipUi.isReversible: Boolean
@@ -369,6 +378,7 @@ private fun ToolRow(state: EditorUiState, clip: ClipUi?, actions: EditorActions,
 private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorActions) {
     when (tool) {
         Tool.SPLIT -> actions.split()
+        Tool.SCENES -> actions.findScenes()
         Tool.SPEED -> actions.openTool(EditorTool.SPEED)
         Tool.VOLUME -> actions.openTool(EditorTool.VOLUME)
         Tool.OPACITY -> actions.openTool(EditorTool.OPACITY)

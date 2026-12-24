@@ -18,6 +18,9 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
     QUICK_TRIM(setOf(MediaKind.VIDEO), 1),
     QUICK_SPEED(setOf(MediaKind.VIDEO), 1),
 
+    /** AI Studio's Scene detection: one video becomes a new project, opened with its scenes being found. */
+    QUICK_SCENES(setOf(MediaKind.VIDEO), 1),
+
     /** Photos to put over a photo project's photo, one layer each. */
     ADD_LAYERS(setOf(MediaKind.IMAGE), 10),
 

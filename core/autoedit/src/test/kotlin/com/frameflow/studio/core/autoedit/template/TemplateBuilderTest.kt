@@ -589,7 +589,9 @@ class TemplateBuilderTest {
         val pinned = build(template(even(3, beats = 4f)), items, pinned = mapOf(1 to pin))
         val refused = build(template(even(3, beats = 4f)), items, pinned = mapOf(1 to tooShort))
 
-        assertEquals(listOf(items[0], pin, items[1]), pinned.fills.map { it.item })
+        // The pin takes the place of the second video; the slot after it keeps the first one's next window.
+        assertEquals(listOf(items[0], pin, items[0]), pinned.fills.map { it.item })
+        assertEquals(listOf(LeftOut(items[1].asset.id, LeftOutReason.NO_ROOM)), pinned.leftOut)
         assertTrue(pin.asset in pinned.document.assets)
         assertEquals(listOf(LeftOut(tooShort.asset.id, LeftOutReason.TOO_SHORT)), refused.leftOut)
         assertEquals(listOf(items[0], items[1], items[0]), refused.fills.map { it.item })

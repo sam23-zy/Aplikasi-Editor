@@ -24,7 +24,11 @@ internal object SlotFilling {
      */
     class Assignment(val items: List<PlanItem?>, val leftOut: List<LeftOut>)
 
-    /** Fills [slots] with [items]; [fits] says whether an item can fill a slot, by its index. */
+    /**
+     * Fills [slots] with [items]; [fits] says whether an item can fill a slot, by its index. A slot in
+     * [pinned] keeps its pin, and the item it would have had sits that round out, so a pin changes
+     * only its own slot: the slots after it keep the items they had without it.
+     */
     fun assign(slots: List<TemplateSlot>, items: List<PlanItem>, pinned: Map<Int, PlanItem>, fits: (PlanItem, Int) -> Boolean): Assignment {
         val chosen = arrayOfNulls<PlanItem>(slots.size)
         val takesMedia = BooleanArray(slots.size) { slots[it].art == null }
@@ -42,7 +46,7 @@ internal object SlotFilling {
         val usedThisRound = BooleanArray(items.size)
         val placed = BooleanArray(items.size)
         for (slot in slots.indices) {
-            if (!takesMedia[slot] || chosen[slot] != null) continue
+            if (!takesMedia[slot]) continue
             var pick = next(slots[slot].hint, items, usable, usedThisRound, slot, fits)
             if (pick < 0) {
                 // Every item that could fill this slot has had its turn: a new round begins.
@@ -51,6 +55,7 @@ internal object SlotFilling {
             }
             if (pick < 0) continue
             usedThisRound[pick] = true
+            if (chosen[slot] != null) continue
             placed[pick] = true
             chosen[slot] = items[pick]
         }

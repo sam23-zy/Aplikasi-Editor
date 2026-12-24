@@ -68,13 +68,26 @@ class SlotFillingTest {
 
     @Test
     fun pinnedSlotsKeepTheirItem() {
+        // A pin takes the place of the item its slot would have had, so the slots after it keep theirs.
         val items = listOf(video(), video())
         val pin = photo()
 
         val assignment = SlotFilling.assign(slots(3), items, mapOf(1 to pin), always)
 
-        assertEquals(listOf(items[0], pin, items[1]), assignment.items)
-        assertEquals(emptyList(), assignment.leftOut)
+        assertEquals(listOf(items[0], pin, items[0]), assignment.items)
+        assertEquals(listOf(items[1].leftOut(LeftOutReason.NO_ROOM)), assignment.leftOut)
+    }
+
+    @Test
+    fun aPinChangesOnlyItsOwnSlot() {
+        val items = listOf(video(), photo(), video(), photo())
+        val pin = photo()
+        val hinted = slots(MediaHint.ANY, MediaHint.PREFER_PHOTO, MediaHint.PREFER_VIDEO, MediaHint.ANY, MediaHint.ANY)
+
+        val natural = SlotFilling.assign(hinted, items, emptyMap(), always)
+        val pinned = SlotFilling.assign(hinted, items, mapOf(2 to pin), always)
+
+        assertEquals(natural.items.toMutableList().also { it[2] = pin }, pinned.items)
     }
 
     @Test

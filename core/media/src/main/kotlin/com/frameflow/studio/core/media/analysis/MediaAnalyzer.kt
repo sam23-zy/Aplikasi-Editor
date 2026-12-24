@@ -16,6 +16,7 @@ import com.frameflow.studio.core.media.thumbnail.MediaBitmaps
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -95,7 +96,12 @@ class RetrieverMediaAnalyzer @Inject constructor(
         val times = SampleTimes.choose(sampler.keyFrameTimes(asset.uri), durationUs)
         val samples = ArrayList<AnalysisSample>(times.size)
         val series = ArrayList<TimedFrame>(times.size * 2)
-        sampler.open(asset.uri).use { reader ->
+        val reader = try {
+            sampler.open(asset.uri)
+        } catch (e: IOException) {
+            return null
+        }
+        reader.use {
             for (time in times) {
                 currentCoroutineContext().ensureActive()
                 val frame = (if (time.keyFrame) reader.keyFrame(time.atUs, KEY_WIDTH_PX) else reader.exactFrame(time.atUs, KEY_WIDTH_PX))

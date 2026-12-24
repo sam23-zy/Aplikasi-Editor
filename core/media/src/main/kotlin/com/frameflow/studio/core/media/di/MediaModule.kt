@@ -3,6 +3,8 @@ package com.frameflow.studio.core.media.di
 import android.content.Context
 import com.frameflow.studio.core.media.analysis.MediaAnalyzer
 import com.frameflow.studio.core.media.analysis.RetrieverMediaAnalyzer
+import com.frameflow.studio.core.media.analysis.RetrieverSceneFinder
+import com.frameflow.studio.core.media.analysis.SceneFinder
 import com.frameflow.studio.core.media.audio.AndroidVoiceRecorder
 import com.frameflow.studio.core.media.audio.AudioPreviewFactory
 import com.frameflow.studio.core.media.audio.ExoAudioPreviewFactory
@@ -95,6 +97,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun mediaAnalyzer(impl: RetrieverMediaAnalyzer): MediaAnalyzer
+
+    @Binds
+    abstract fun sceneFinder(impl: RetrieverSceneFinder): SceneFinder
 }
 
 @Module

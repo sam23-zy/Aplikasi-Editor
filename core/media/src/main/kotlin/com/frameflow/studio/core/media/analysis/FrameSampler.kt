@@ -11,6 +11,7 @@ import com.frameflow.studio.core.autoedit.analysis.SampleTimes
 import com.frameflow.studio.core.media.thumbnail.MediaBitmaps
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.Closeable
+import java.io.IOException
 import javax.inject.Inject
 
 /** A frame's pixels as ARGB, row by row. The bitmap it came from is already recycled. */
@@ -62,25 +63,25 @@ class FrameSampler @Inject constructor(@param:ApplicationContext private val con
         }
     }
 
-    /** A reader of [uri]'s frames; one whose file cannot be opened reads nothing. */
+    /** A reader of [uri]'s frames. Throws [IOException] when the file cannot be opened. */
     fun open(uri: String): FrameReader {
         val retriever = MediaMetadataRetriever()
-        return try {
+        try {
             retriever.setDataSource(context, uri.toUri())
-            RetrieverFrameReader(retriever)
         } catch (e: Exception) {
+            // The retriever reports a missing or unreadable file with runtime exceptions.
             release(retriever)
-            RetrieverFrameReader(null)
+            throw IOException("Cannot open $uri", e)
         }
+        return RetrieverFrameReader(retriever)
     }
 
-    private class RetrieverFrameReader(private val retriever: MediaMetadataRetriever?) : FrameReader {
+    private class RetrieverFrameReader(private val retriever: MediaMetadataRetriever) : FrameReader {
         override fun keyFrame(atUs: Long, widthPx: Int): IntFrame? = read(atUs, widthPx, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
 
         override fun exactFrame(atUs: Long, widthPx: Int): IntFrame? = read(atUs, widthPx, MediaMetadataRetriever.OPTION_CLOSEST)
 
         private fun read(atUs: Long, widthPx: Int, option: Int): IntFrame? {
-            val retriever = retriever ?: return null
             val bitmap = try {
                 val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                     retriever.getScaledFrameAtTime(atUs, option, widthPx, widthPx)
@@ -97,7 +98,7 @@ class FrameSampler @Inject constructor(@param:ApplicationContext private val con
         }
 
         override fun close() {
-            retriever?.let(::release)
+            release(retriever)
         }
     }
 

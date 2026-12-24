@@ -68,7 +68,7 @@ class StorageViewModelTest {
         file(temp, "import.tmp", 50)
         analysisDir = folder.newFolder("analysis")
         val others = folder.newFolder("other")
-        val analysis = AnalysisCache(MediaDirectories(others, others, others, others, analysisDir, others))
+        val analysis = AnalysisCache(MediaDirectories(others, others, others, others, analysisDir, others, others, others, others))
         analysisFiles.forEach { (name, size) -> file(analysisDir, name, size) }
         val vm = StorageViewModel(StorageRepository(projects, temp, cache, analysis, music, io))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }

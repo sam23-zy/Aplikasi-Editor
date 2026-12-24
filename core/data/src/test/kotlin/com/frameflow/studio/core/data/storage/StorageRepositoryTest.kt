@@ -36,7 +36,7 @@ class StorageRepositoryTest {
     private fun analysis(): Pair<File, AnalysisCache> {
         val dir = tmp.newFolder("analysis")
         val others = tmp.newFolder("other")
-        return dir to AnalysisCache(MediaDirectories(others, others, others, others, dir, others))
+        return dir to AnalysisCache(MediaDirectories(others, others, others, others, dir, others, others, others, others))
     }
 
     private fun File.withFile(name: String, size: Int) = File(this, name).also {

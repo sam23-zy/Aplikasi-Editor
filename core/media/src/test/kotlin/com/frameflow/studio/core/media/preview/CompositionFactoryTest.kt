@@ -68,7 +68,7 @@ class CompositionFactoryTest {
 
     private val locator by lazy {
         val root = folder.root
-        MediaLocator(MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms"), File(root, "analysis"), File(root, "music")))
+        MediaLocator(MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms"), File(root, "analysis"), File(root, "music"), File(root, "assets"), File(root, "templates"), File(root, "placeholders")))
     }
     private val factory by lazy { CompositionFactory(BuiltInLutSource(), locator, TextRenderer(SystemFonts)) }
     private val video1 = video("v1", durationUs = 10_000_000)

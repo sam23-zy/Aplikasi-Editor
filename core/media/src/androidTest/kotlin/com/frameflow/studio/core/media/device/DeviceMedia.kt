@@ -75,6 +75,9 @@ internal object DeviceMedia {
         waveforms = File(context.cacheDir, "waveforms"),
         analysis = File(context.cacheDir, "analysis"),
         music = File(context.filesDir, "music"),
+        art = File(context.filesDir, "assets"),
+        templates = File(context.filesDir, "templates"),
+        placeholders = File(context.cacheDir, "placeholders"),
     )
 
     /** The whole of [asset] as one clip. */

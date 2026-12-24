@@ -27,6 +27,9 @@ class MediaLocatorTest {
             waveforms = File(folder.root, "waveforms"),
             analysis = File(folder.root, "analysis"),
             music = File(folder.root, "music"),
+            art = File(folder.root, "assets"),
+            templates = File(folder.root, "templates"),
+            placeholders = File(folder.root, "placeholders"),
         )
     }
     private val locator by lazy { MediaLocator(dirs) }
@@ -59,6 +62,19 @@ class MediaLocatorTest {
             locator.uriOf(asset("ff-music:open-road"), "p1"),
         )
         assertEquals(File(dirs.music, "open-road-v${track.version}.m4a"), MusicFiles.file(dirs.music, track))
+    }
+
+    @Test
+    fun artUrisPointAtTheirFiles() {
+        assertEquals(
+            Uri.fromFile(File(folder.root, "assets/sticker-heart-v1.png")).toString(),
+            locator.uriOf(asset("ff-sticker:heart"), "p1"),
+        )
+        assertEquals(
+            Uri.fromFile(File(folder.root, "assets/bg-snow-1080x1920-v1.png")).toString(),
+            locator.uriOf("ff-bg:snow-1080x1920", "p1"),
+        )
+        assertEquals("a broken name is passed through", "ff-bg:snow", locator.uriOf("ff-bg:snow", "p1"))
     }
 
     @Test

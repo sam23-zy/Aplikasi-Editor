@@ -63,7 +63,7 @@ class StartupTasksTest {
             tmp.newFolder("projects"),
             temp,
             NoCache,
-            tmp.newFolder("media").let { AnalysisCache(MediaDirectories(it, it, it, it, File(it, "analysis"), it)) },
+            tmp.newFolder("media").let { AnalysisCache(MediaDirectories(it, it, it, it, File(it, "analysis"), it, it, it, it)) },
             FakeMusicLibrary(),
             UnconfinedTestDispatcher(testScheduler),
         ),

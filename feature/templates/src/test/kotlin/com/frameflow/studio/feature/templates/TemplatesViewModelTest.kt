@@ -80,7 +80,7 @@ class TemplatesViewModelTest {
                 bottom = beatDrop.colors.bottom,
                 fontId = beatDrop.texts.first().style.fontId,
                 lengthUs = beatDrop.lengthUs(),
-                slots = beatDrop.slots.size,
+                slots = beatDrop.mediaSlots,
                 image = null,
                 mine = false,
             ),
@@ -90,6 +90,16 @@ class TemplatesViewModelTest {
         val saved = viewModel.uiState.value.posters.single()
         assertEquals(image, saved.image)
         assertEquals(TextStyle.SANS, saved.fontId)
+    }
+
+    @Test
+    fun aPosterCountsTheClipsThePersonAdds() = runTest {
+        val viewModel = viewModel()
+        viewModel.select(TemplateChip.Of(TemplateCategory.INTRO_OUTRO))
+
+        // Bold Intro opens on a title card, then takes one clip.
+        val boldIntro = viewModel.uiState.value.posters.first { it.id == "bold-intro" }
+        assertEquals(1, boldIntro.slots)
     }
 
     @Test

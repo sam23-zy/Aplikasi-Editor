@@ -35,8 +35,8 @@ sealed interface TemplateChip {
 
 /**
  * What a poster draws: the template's two colours as a vertical gradient, its name in [fontId]
- * (its first text's font, or Sans), its length and its number of slots; a saved template's
- * [image] goes under the name.
+ * (its first text's font, or Sans), its length and the number of clips the person adds, [slots];
+ * a saved template's [image] goes under the name.
  */
 data class TemplatePoster(
     val id: String,
@@ -136,7 +136,7 @@ class TemplatesViewModel @Inject constructor(
             bottom = colors.bottom,
             fontId = texts.firstOrNull()?.style?.fontId ?: TextStyle.SANS,
             lengthUs = lengthUs(),
-            slots = slots.size,
+            slots = mediaSlots,
             image = image,
             mine = mine,
         )

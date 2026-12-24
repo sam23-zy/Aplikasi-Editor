@@ -29,6 +29,18 @@ class OptionsTest {
     }
 
     @Test
+    fun withoutMusicTheClipsAreHeardUnlessTurnedOff() {
+        val cinematic = AutoEditOptions(style = AutoEditStyle.CINEMATIC)
+        assertFalse(cinematic.effectiveOriginalSound())
+
+        val none = cinematic.copy(music = MusicChoice.None)
+        assertTrue(none.effectiveOriginalSound())
+        assertTrue(cinematic.effectiveOriginalSound(hasMusic = false))
+        assertFalse(none.copy(originalSound = false).effectiveOriginalSound())
+        assertFalse(none.withStyle(AutoEditStyle.MUSIC_SYNC).effectiveOriginalSound())
+    }
+
+    @Test
     fun musicSyncNeverPlaysWithoutMusic() {
         val options = AutoEditOptions(style = AutoEditStyle.MUSIC_SYNC, music = MusicChoice.None)
 

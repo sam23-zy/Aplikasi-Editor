@@ -95,11 +95,16 @@ internal fun photo(
     ),
 )
 
-/** Library-like music: an exact grid of [bars] bars at [bpm] from 0, or a weak one. */
+/**
+ * Music with an exact grid of [bars] bars at [bpm] (or a weak one), its first beat [startUs] into
+ * the file, where the edit starts, as phone music does.
+ */
 internal fun music(bpm: Double, bars: Int, startUs: Long = 0, weak: Boolean = false): PlanMusic {
-    val exact = BeatGrid.exact(bpm, bars * 4)
+    val exact = BeatGrid.exact(bpm, bars * 4).let { grid ->
+        grid.copy(beatsUs = grid.beatsUs.map { it + startUs }, downbeatsUs = grid.downbeatsUs.map { it + startUs })
+    }
     val grid = if (weak) exact.copy(confidence = 0.1f) else exact
-    val durationUs = Math.round(bars * 4 * 60_000_000.0 / bpm)
+    val durationUs = Math.round(bars * 4 * 60_000_000.0 / bpm) + startUs
     return PlanMusic(
         asset = MediaAsset(
             id = nextId("m"),

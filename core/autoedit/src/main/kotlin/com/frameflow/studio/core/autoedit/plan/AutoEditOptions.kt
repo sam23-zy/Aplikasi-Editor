@@ -52,7 +52,12 @@ data class AutoEditOptions(
     fun effectiveAspect(settingsDefault: AspectChoice): AspectChoice =
         aspect ?: if (style == AutoEditStyle.SOCIAL_MEDIA) AspectChoice.R9_16 else settingsDefault
 
-    fun effectiveOriginalSound(): Boolean = originalSound ?: style.originalSound
+    /**
+     * Whether the clips' own sound plays: as the person set it, else the style's — except that an
+     * edit [without music][hasMusic] keeps it, since it is then the only sound.
+     */
+    fun effectiveOriginalSound(hasMusic: Boolean = effectiveMusic() != MusicChoice.None): Boolean =
+        originalSound ?: (!hasMusic || style.originalSound)
 
     /** Another style, keeping what the person set, except that None gives way to Music Sync's own track. */
     fun withStyle(style: AutoEditStyle): AutoEditOptions =

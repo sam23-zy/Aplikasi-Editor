@@ -98,6 +98,21 @@ class PlannerRunsTest {
     }
 
     @Test
+    fun autoKeepsEveryItemWhenTheCapAllows() {
+        for (seed in 0 until 20) {
+            val photos = List(4) { photo() }
+            val travel = AutoEditPlanner.plan(request(photos, AutoEditOptions(style = AutoEditStyle.TRAVEL, seed = seed)))
+            assertEquals(emptyList(), travel.leftOut, "seed $seed")
+        }
+        val photos = List(6) { photo() }
+        val fast = AutoEditPlanner.plan(request(photos, AutoEditOptions(style = AutoEditStyle.FAST_MONTAGE), music = music(bpm = 150.0, bars = 60)))
+
+        assertEquals(emptyList(), fast.leftOut)
+        assertEquals(6, fast.clipCount)
+        assertTrue(fast.durationUs <= AutoEditStyle.FAST_MONTAGE.autoCapUs)
+    }
+
+    @Test
     fun videoTooShortIsLeftOut() {
         val short = video(durationUs = 300_000)
         val other = video(durationUs = 20.s)
@@ -228,9 +243,15 @@ class PlannerRunsTest {
 
     @Test
     fun photosLastOneToFiveSeconds() {
-        val fast = AutoEditPlanner.plan(request(List(6) { photo() }, AutoEditOptions(style = AutoEditStyle.FAST_MONTAGE, durationS = 15)))
+        // Cuts only, so each clip is exactly its run.
+        val cuts = TransitionSet.CUTS_ONLY
+        val fast = AutoEditPlanner.plan(request(List(6) { photo() }, AutoEditOptions(style = AutoEditStyle.FAST_MONTAGE, durationS = 15, transitions = cuts)))
         val slow = AutoEditPlanner.plan(
-            request(List(4) { photo() }, AutoEditOptions(style = AutoEditStyle.MEMORIES, durationS = 30), music = music(bpm = 72.0, bars = 40)),
+            request(
+                List(4) { photo() },
+                AutoEditOptions(style = AutoEditStyle.MEMORIES, durationS = 30, transitions = cuts),
+                music = music(bpm = 72.0, bars = 40),
+            ),
         )
 
         assertEquals(6, fast.clipCount)
@@ -258,14 +279,16 @@ class PlannerRunsTest {
         val plan = AutoEditPlanner.plan(request(List(4) { video(durationUs = 30.s) }, AutoEditOptions(style = AutoEditStyle.TRAVEL, durationS = 30), music = song))
 
         assertTrue(plan.weakBeat)
-        assertTrue(plan.mainClips().all { abs(it.startUs % 500_000) <= 1_000 || 500_000 - it.startUs % 500_000 <= 1_000 })
+        val cuts = plan.mainClips().map { it.startUs + (it.transitionIn?.durationUs ?: 0) / 2 }
+        assertTrue(cuts.all { abs(it % 500_000) <= 1_000 || 500_000 - it % 500_000 <= 1_000 }, cuts.toString())
         assertTrue(abs(plan.durationUs - 30.s) <= 1_000)
         assertTrue(!AutoEditPlanner.plan(request(List(4) { video(durationUs = 30.s) }, music = music(120.0, 40))).weakBeat)
     }
 
     @Test
     fun freeRunsVaryAroundTheClipLength() {
-        val plan = AutoEditPlanner.plan(request(List(3) { video(durationUs = 40.s) }, AutoEditOptions(style = AutoEditStyle.TRAVEL, durationS = 30)))
+        val options = AutoEditOptions(style = AutoEditStyle.TRAVEL, durationS = 30, transitions = TransitionSet.CUTS_ONLY)
+        val plan = AutoEditPlanner.plan(request(List(3) { video(durationUs = 40.s) }, options))
 
         val runs = plan.mainClips().map { it.durationUs }
         assertTrue(runs.dropLast(1).all { it in 1_875_000L..3_125_000L }, runs.toString())

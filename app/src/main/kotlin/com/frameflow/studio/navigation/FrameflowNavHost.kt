@@ -13,6 +13,8 @@ import androidx.navigation.compose.NavHost
 import com.frameflow.studio.BuildConfig
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
+import com.frameflow.studio.core.model.ai.AiFeatureId
+import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
 import com.frameflow.studio.feature.autoedit.navigation.AUTO_EDIT_MUSIC_RESULT
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
@@ -89,7 +91,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenTrash = { navController.navigateToTrash() },
         )
         trashScreen(onBack = { navController.popBackStack() })
-        aiStudioScreen()
+        aiStudioScreen(opens = aiFeaturesThatOpen, onOpenFeature = { feature -> navController.openAiFeature(feature) })
         templatesScreen()
         settingsScreen(
             appInfo = appInfo,
@@ -168,6 +170,22 @@ internal fun galleryModeFor(tool: HomeQuickTool): GalleryMode = when (tool) {
     HomeQuickTool.SPEED -> GalleryMode.QUICK_SPEED
     HomeQuickTool.COMPRESS -> GalleryMode.COMPRESS
     HomeQuickTool.AUTO_EDIT -> GalleryMode.AUTO_EDIT
+}
+
+/** The gallery an AI Studio feature is used from, or null for one a tap opens nothing for. */
+internal fun galleryModeFor(feature: AiFeatureId): GalleryMode? = when (feature) {
+    AiFeatureId.AUTO_EDIT -> GalleryMode.AUTO_EDIT
+    AiFeatureId.SCENE_DETECTION -> GalleryMode.QUICK_SCENES
+    else -> null
+}
+
+/** The AI Studio features a tap opens. */
+private val aiFeaturesThatOpen: Set<AiFeatureId> = AiFeatureId.entries.filterTo(mutableSetOf()) { galleryModeFor(it) != null }
+
+/** Opens [feature]'s gallery from AI Studio; a second tap, before AI Studio has gone, opens nothing more. */
+internal fun NavController.openAiFeature(feature: AiFeatureId) {
+    val mode = galleryModeFor(feature) ?: return
+    if (currentDestination?.hasRoute<AiStudioRoute>() == true) navigateToGallery(mode)
 }
 
 /** How the editor opens a project the gallery made in [mode]: ready for the quick tool, or as usual. */

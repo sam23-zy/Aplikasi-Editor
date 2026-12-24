@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.aistudio
 
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -32,10 +33,15 @@ class AiStudioContentTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(state: AiStudioUiState) {
+    private fun show(state: AiStudioUiState, opens: Set<AiFeatureId> = emptySet()) {
         compose.setContent {
             FrameflowTheme {
-                AiStudioContent(state = state, onFilterChange = { calls += "filter:$it" })
+                AiStudioContent(
+                    state = state,
+                    opens = opens,
+                    onFilterChange = { calls += "filter:$it" },
+                    onOpenFeature = { calls += "open:$it" },
+                )
             }
         }
     }
@@ -135,6 +141,41 @@ class AiStudioContentTest {
         }
         list.performScrollToNode(hasText("Video generation"))
         compose.onNode(hasText("Video generation") and hasText("Cloud API")).assertIsDisplayed()
+    }
+
+    private val phaseFive = phaseOne.map {
+        if (it.id == AiFeatureId.AUTO_EDIT || it.id == AiFeatureId.SCENE_DETECTION) it.copy(status = AiFeatureStatus.AVAILABLE) else it
+    }
+
+    @Test
+    fun availableRowsOpenTheirFeature() {
+        show(aiStudioState(phaseFive, filter = null), opens = setOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION))
+
+        compose.onNode(hasText("Picks the best moments and cuts them to music, on your phone.")).assertIsDisplayed()
+        compose.onNode(hasText("Finds the cuts in a video by comparing its frames, on your phone.")).assertIsDisplayed()
+        compose.onNode(hasText("Auto Edit") and hasText("Available") and hasClickAction()).performClick()
+        compose.onNode(hasText("Scene detection") and hasText("Available") and hasClickAction()).performClick()
+
+        assertEquals(listOf("open:AUTO_EDIT", "open:SCENE_DETECTION"), calls)
+    }
+
+    @Test
+    fun otherRowsAreNotTappable() {
+        val captionsReady = phaseFive.map { if (it.id == AiFeatureId.CAPTIONS) it.copy(status = AiFeatureStatus.AVAILABLE) else it }
+        show(aiStudioState(captionsReady, filter = null), opens = setOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION, AiFeatureId.SMART_CROP))
+
+        // Being built, though it has somewhere to go: not yet.
+        compose.onNode(hasText("Smart crop") and hasText("In development · Phase 6")).assertIsDisplayed().assertHasNoClickAction()
+        // Available, but with nowhere to open.
+        compose.onNode(hasText("Auto captions") and hasText("Available")).assertIsDisplayed().assertHasNoClickAction()
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun builtFeaturesThatCannotOpenYetAreNotTappableEitherWhenInDevelopment() {
+        show(aiStudioState(phaseOne, filter = null), opens = setOf(AiFeatureId.AUTO_EDIT))
+
+        compose.onNode(hasText("Auto Edit") and hasText("In development · Phase 5")).assertHasNoClickAction()
     }
 
     @Test

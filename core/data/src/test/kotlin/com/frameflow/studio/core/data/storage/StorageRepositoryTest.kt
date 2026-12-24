@@ -1,6 +1,11 @@
 package com.frameflow.studio.core.data.storage
 
+import com.frameflow.studio.core.autoedit.music.MusicTrack
+import com.frameflow.studio.core.media.analysis.AnalysisCache
+import com.frameflow.studio.core.media.audio.MusicLibrary
+import com.frameflow.studio.core.media.files.MediaDirectories
 import java.io.File
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -21,6 +26,19 @@ class StorageRepositoryTest {
         }
     }
 
+    /** Built-in music that is only measured here. */
+    private class FakeMusic(val bytes: Long) : MusicLibrary {
+        override fun isReady(track: MusicTrack) = false
+        override suspend fun ensure(track: MusicTrack): File = throw IOException("not here")
+        override fun sizeBytes() = bytes
+    }
+
+    private fun analysis(): Pair<File, AnalysisCache> {
+        val dir = tmp.newFolder("analysis")
+        val others = tmp.newFolder("other")
+        return dir to AnalysisCache(MediaDirectories(others, others, others, others, dir, others))
+    }
+
     private fun File.withFile(name: String, size: Int) = File(this, name).also {
         it.parentFile!!.mkdirs()
         it.writeBytes(ByteArray(size))
@@ -30,22 +48,32 @@ class StorageRepositoryTest {
     fun usage_addsUpProjectsCacheAndTemporaryFiles() = runTest {
         val projects = tmp.newFolder("projects").apply { withFile("a/project.json", 300); withFile("b/project.json", 200) }
         val temp = tmp.newFolder("tmp").apply { withFile("export.mp4", 1_000) }
-        val repository = StorageRepository(projects, temp, FakeThumbnailCache(4_000), UnconfinedTestDispatcher(testScheduler))
+        val (analysisDir, analysis) = analysis()
+        analysisDir.withFile("k1.json", 600)
+        analysisDir.withFile("beats-k2.json", 150)
+        val repository = StorageRepository(projects, temp, FakeThumbnailCache(4_000), analysis, FakeMusic(9_000), UnconfinedTestDispatcher(testScheduler))
 
-        assertEquals(StorageUsage(projectBytes = 500, thumbnailCacheBytes = 4_000, tempBytes = 1_000), repository.usage())
-        assertEquals(5_500L, repository.usage().totalBytes)
+        assertEquals(
+            StorageUsage(projectBytes = 500, thumbnailCacheBytes = 4_000, tempBytes = 1_000, analysisBytes = 750, musicBytes = 9_000),
+            repository.usage(),
+        )
+        assertEquals(15_250L, repository.usage().totalBytes)
     }
 
     @Test
     fun clearing_emptiesCacheAndTemporaryFiles_butNeverProjects() = runTest {
         val projects = tmp.newFolder("projects").apply { withFile("a/project.json", 300) }
         val temp = tmp.newFolder("tmp").apply { withFile("x/part.bin", 1_000) }
-        val repository = StorageRepository(projects, temp, FakeThumbnailCache(4_000), UnconfinedTestDispatcher(testScheduler))
+        val (analysisDir, analysis) = analysis()
+        analysisDir.withFile("k1.json", 600)
+        val repository = StorageRepository(projects, temp, FakeThumbnailCache(4_000), analysis, FakeMusic(9_000), UnconfinedTestDispatcher(testScheduler))
 
         repository.clearThumbnailCache()
         repository.clearTemporaryFiles()
+        repository.clearAnalysis()
 
-        assertEquals(StorageUsage(projectBytes = 300, thumbnailCacheBytes = 0, tempBytes = 0), repository.usage())
+        // The built-in music stays: projects use it.
+        assertEquals(StorageUsage(projectBytes = 300, thumbnailCacheBytes = 0, tempBytes = 0, analysisBytes = 0, musicBytes = 9_000), repository.usage())
         assertEquals(true, temp.isDirectory)
     }
 }

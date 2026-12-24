@@ -1,11 +1,18 @@
 package com.frameflow.studio.navigation
 
+import com.frameflow.studio.core.data.ai.AiCatalogRepository
+import com.frameflow.studio.core.model.ai.AiFeatureId
+import com.frameflow.studio.core.model.ai.AiFeatureStatus
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.home.HomeQuickTool
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 
 class QuickToolsTest {
 
@@ -15,6 +22,17 @@ class QuickToolsTest {
         assertEquals(GalleryMode.QUICK_SPEED, galleryModeFor(HomeQuickTool.SPEED))
         assertEquals(GalleryMode.COMPRESS, galleryModeFor(HomeQuickTool.COMPRESS))
         assertEquals(GalleryMode.AUTO_EDIT, galleryModeFor(HomeQuickTool.AUTO_EDIT))
+    }
+
+    @Test
+    fun eachAvailableAiFeatureOpensItsGallery() = runTest {
+        assertEquals(GalleryMode.AUTO_EDIT, galleryModeFor(AiFeatureId.AUTO_EDIT))
+        assertEquals(GalleryMode.QUICK_SCENES, galleryModeFor(AiFeatureId.SCENE_DETECTION))
+        assertNull(galleryModeFor(AiFeatureId.CAPTIONS))
+
+        val available = AiCatalogRepository().features.first().filter { it.status == AiFeatureStatus.AVAILABLE }
+        assertTrue(available.isNotEmpty())
+        available.forEach { assertNotNull(galleryModeFor(it.id), "${it.id} is available, so it opens somewhere") }
     }
 
     @Test

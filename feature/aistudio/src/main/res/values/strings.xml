@@ -23,11 +23,12 @@
     <string name="ai_empty_requires_api_message">Features appear here when they\'re built but need an AI service that isn\'t connected.</string>
     <string name="ai_empty_all_title">No AI features to show</string>
     <string name="ai_show_all">Show all</string>
+    <string name="ai_open">Open</string>
 
     <string name="ai_feature_auto_edit">Auto Edit</string>
-    <string name="ai_feature_auto_edit_description">Turns your clips into a finished edit, cut to the music.</string>
+    <string name="ai_feature_auto_edit_description">Picks the best moments and cuts them to music, on your phone.</string>
     <string name="ai_feature_scene_detection">Scene detection</string>
-    <string name="ai_feature_scene_detection_description">Finds the cuts and scene changes in a long video.</string>
+    <string name="ai_feature_scene_detection_description">Finds the cuts in a video by comparing its frames, on your phone.</string>
     <string name="ai_feature_smart_crop">Smart crop</string>
     <string name="ai_feature_smart_crop_description">Keeps the subject in frame when the aspect ratio changes.</string>
     <string name="ai_feature_captions">Auto captions</string>

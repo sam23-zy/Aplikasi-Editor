@@ -1,6 +1,7 @@
 package com.frameflow.studio.feature.aistudio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,27 +41,31 @@ import com.frameflow.studio.core.designsystem.component.FfTopBar
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureState
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
 
 /** Wide enough for the English status tags, so the legend's explanations line up. */
 private val LEGEND_TAG_WIDTH = 124.dp
 
-/** AI Studio, bound to its [AiStudioViewModel]. */
+/** AI Studio, bound to its [AiStudioViewModel]; [opens] and [onOpenFeature] as for [AiStudioContent]. */
 @Composable
-internal fun AiStudioScreen(viewModel: AiStudioViewModel) {
+internal fun AiStudioScreen(viewModel: AiStudioViewModel, opens: Set<AiFeatureId>, onOpenFeature: (AiFeatureId) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    AiStudioContent(state = state, onFilterChange = viewModel::setFilter)
+    AiStudioContent(state = state, opens = opens, onFilterChange = viewModel::setFilter, onOpenFeature = onOpenFeature)
 }
 
 /**
  * Every planned AI feature with its honest status: what works, what is being built (and in
- * which phase), and what is built but waits for an AI service.
+ * which phase), and what is built but waits for an AI service. An available feature in [opens]
+ * is tapped to use it, through [onOpenFeature]; no other row can be tapped.
  */
 @Composable
 internal fun AiStudioContent(
     state: AiStudioUiState,
+    opens: Set<AiFeatureId>,
     onFilterChange: (AiFeatureStatus?) -> Unit,
+    onOpenFeature: (AiFeatureId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FrameflowTheme.spacing
@@ -92,7 +98,8 @@ internal fun AiStudioContent(
                     FfSectionHeader(title = stringResource(group.category.title))
                 }
                 items(group.features, key = { it.id.name }, contentType = { "feature" }) { feature ->
-                    FeatureRow(feature)
+                    val canOpen = feature.status == AiFeatureStatus.AVAILABLE && feature.id in opens
+                    FeatureRow(feature, onOpen = if (canOpen) ({ onOpenFeature(feature.id) }) else null)
                 }
             }
         }
@@ -151,16 +158,26 @@ private fun Legend(modifier: Modifier = Modifier) {
     }
 }
 
-/** Icon, name, what it does, then its status and where it runs; read as one item. */
+/**
+ * Icon, name, what it does, then its status and where it runs; read as one item. With [onOpen],
+ * the row is a button to use the feature, marked with a chevron.
+ */
 @Composable
-private fun FeatureRow(feature: AiFeatureState, modifier: Modifier = Modifier) {
+private fun FeatureRow(feature: AiFeatureState, onOpen: (() -> Unit)?, modifier: Modifier = Modifier) {
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
     val available = feature.status == AiFeatureStatus.AVAILABLE
+    val openLabel = stringResource(R.string.ai_open)
     Row(
         modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {}
+            .then(
+                if (onOpen != null) {
+                    Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+                } else {
+                    Modifier.semantics(mergeDescendants = true) {}
+                },
+            )
             .padding(horizontal = spacing.screen, vertical = spacing.md),
         horizontalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
@@ -188,6 +205,14 @@ private fun FeatureRow(feature: AiFeatureState, modifier: Modifier = Modifier) {
                 )
                 FfTag(text = stringResource(feature.id.requirement.label), style = FfTagStyle.Outline)
             }
+        }
+        if (onOpen != null) {
+            FfIconImage(
+                icon = FfIcons.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.CenterVertically).size(20.dp),
+                tint = colors.textTertiary,
+            )
         }
     }
 }

@@ -79,6 +79,10 @@
     <string name="storage_thumbnails_summary">Previews of your media, made again when needed</string>
     <string name="storage_temporary">Temporary files</string>
     <string name="storage_temporary_summary">Left over from imports and previews</string>
+    <string name="storage_music">Built-in music</string>
+    <string name="storage_music_summary">Original tracks made on this phone when first used</string>
+    <string name="storage_analysis">Media analysis</string>
+    <string name="storage_analysis_summary">What Auto Edit and Scenes measured, made again when needed</string>
     <string name="storage_clear">Clear</string>
     <!-- Read aloud for a Clear button; %1$s is the row's name, such as "Thumbnail cache". -->
     <string name="storage_clear_item">Clear %1$s</string>
@@ -90,6 +94,7 @@
     <string name="storage_cleared">Cleared</string>
     <string name="storage_clear_thumbnails_failed">Couldn\'t clear the thumbnail cache. Try again.</string>
     <string name="storage_clear_temporary_failed">Couldn\'t clear temporary files. Try again.</string>
+    <string name="storage_clear_analysis_failed">Couldn\'t clear the media analysis. Try again.</string>
 
     <string name="privacy_title">Privacy</string>
     <string name="privacy_device_title">On this device</string>

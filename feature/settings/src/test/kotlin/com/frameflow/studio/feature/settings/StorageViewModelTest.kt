@@ -3,6 +3,9 @@ package com.frameflow.studio.feature.settings
 import com.frameflow.studio.core.data.storage.StorageRepository
 import com.frameflow.studio.core.data.storage.StorageUsage
 import com.frameflow.studio.core.data.storage.ThumbnailCache
+import com.frameflow.studio.core.media.analysis.AnalysisCache
+import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.testing.FakeMusicLibrary
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import java.io.File
 import java.io.IOException
@@ -46,8 +49,10 @@ class StorageViewModelTest {
     }
 
     private val cache = FakeThumbnailCache(4_000)
+    private val music = FakeMusicLibrary()
     private lateinit var projects: File
     private lateinit var temp: File
+    private lateinit var analysisDir: File
 
     private fun file(dir: File, name: String, size: Int) = File(dir, name).apply {
         parentFile.mkdirs()
@@ -61,9 +66,41 @@ class StorageViewModelTest {
         file(projects, "a/thumbnail.jpg", 700)
         file(temp, "probe/frame.bin", 250)
         file(temp, "import.tmp", 50)
-        val vm = StorageViewModel(StorageRepository(projects, temp, cache, io))
+        analysisDir = folder.newFolder("analysis")
+        val others = folder.newFolder("other")
+        val analysis = AnalysisCache(MediaDirectories(others, others, others, others, analysisDir, others))
+        analysisFiles.forEach { (name, size) -> file(analysisDir, name, size) }
+        val vm = StorageViewModel(StorageRepository(projects, temp, cache, analysis, music, io))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
+    }
+
+    /** Analyses and beat grids to put in the analysis folder before the view model measures. */
+    private var analysisFiles = emptyMap<String, Int>()
+
+    @Test
+    fun analysisCacheCanBeCleared() = runTest {
+        analysisFiles = mapOf("k1.json" to 600, "beats-k2.json" to 150)
+        val vm = viewModel()
+        assertEquals(750L, vm.uiState.value.usage?.analysisBytes)
+
+        vm.clear(StorageBucket.ANALYSIS)
+
+        assertEquals(StorageEffect.Cleared(StorageBucket.ANALYSIS, freedBytes = 750), vm.effects.first())
+        assertEquals(0L, vm.uiState.value.usage?.analysisBytes)
+        assertTrue(analysisDir.isDirectory)
+        assertEquals(4_000L, vm.uiState.value.usage?.thumbnailCacheBytes, "nothing else is cleared")
+    }
+
+    @Test
+    fun musicLibrarySizeIsMeasured() = runTest {
+        music.bytes = 9_000
+
+        val vm = viewModel()
+
+        assertEquals(9_000L, vm.uiState.value.usage?.musicBytes)
+        // Projects 1 000, thumbnails 4 000, temporary 300 and music 9 000.
+        assertEquals(14_300L, vm.uiState.value.usage?.totalBytes)
     }
 
     @Test

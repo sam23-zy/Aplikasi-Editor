@@ -73,6 +73,10 @@
     <string name="storage_thumbnails_summary">Pratonton media anda, dibuat semula apabila perlu</string>
     <string name="storage_temporary">Fail sementara</string>
     <string name="storage_temporary_summary">Baki daripada import dan pratonton</string>
+    <string name="storage_music">Muzik terbina dalam</string>
+    <string name="storage_music_summary">Trek asli yang dibuat pada telefon ini apabila mula digunakan</string>
+    <string name="storage_analysis">Analisis media</string>
+    <string name="storage_analysis_summary">Ukuran Auto Edit dan Babak, dibuat semula apabila perlu</string>
     <string name="storage_clear">Kosongkan</string>
     <string name="storage_clear_item">Kosongkan %1$s</string>
     <string name="storage_clearing">Mengosongkan…</string>
@@ -83,6 +87,7 @@
     <string name="storage_cleared">Dikosongkan</string>
     <string name="storage_clear_thumbnails_failed">Cache thumbnail tidak dapat dikosongkan. Cuba lagi.</string>
     <string name="storage_clear_temporary_failed">Fail sementara tidak dapat dikosongkan. Cuba lagi.</string>
+    <string name="storage_clear_analysis_failed">Analisis media tidak dapat dikosongkan. Cuba lagi.</string>
 
     <string name="privacy_title">Privasi</string>
     <string name="privacy_device_title">Pada peranti ini</string>

@@ -23,11 +23,12 @@
     <string name="ai_empty_requires_api_message">Ciri muncul di sini apabila sudah dibina tetapi memerlukan perkhidmatan AI yang belum disambungkan.</string>
     <string name="ai_empty_all_title">Tiada ciri AI untuk dipaparkan</string>
     <string name="ai_show_all">Tunjukkan semua</string>
+    <string name="ai_open">Buka</string>
 
     <string name="ai_feature_auto_edit">Auto Edit</string>
-    <string name="ai_feature_auto_edit_description">Menjadikan klip anda suntingan siap, dipotong mengikut muzik.</string>
+    <string name="ai_feature_auto_edit_description">Memilih detik terbaik dan memotongnya mengikut muzik, pada telefon anda.</string>
     <string name="ai_feature_scene_detection">Pengesanan babak</string>
-    <string name="ai_feature_scene_detection_description">Mencari potongan dan pertukaran babak dalam video yang panjang.</string>
+    <string name="ai_feature_scene_detection_description">Mencari potongan dalam video dengan membandingkan bingkainya, pada telefon anda.</string>
     <string name="ai_feature_smart_crop">Pangkas pintar</string>
     <string name="ai_feature_smart_crop_description">Mengekalkan subjek dalam bingkai apabila nisbah aspek ditukar.</string>
     <string name="ai_feature_captions">Sari kata automatik</string>

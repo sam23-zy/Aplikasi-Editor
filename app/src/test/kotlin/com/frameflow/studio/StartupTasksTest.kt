@@ -3,11 +3,14 @@ package com.frameflow.studio
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.data.storage.StorageRepository
 import com.frameflow.studio.core.data.storage.ThumbnailCache
+import com.frameflow.studio.core.media.analysis.AnalysisCache
+import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.testing.FakeMusicLibrary
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import java.io.File
 import java.io.IOException
@@ -56,7 +59,14 @@ class StartupTasksTest {
 
     private fun TestScope.startup(temp: File) = StartupTasks(
         projects = repository,
-        storage = StorageRepository(tmp.newFolder("projects"), temp, NoCache, UnconfinedTestDispatcher(testScheduler)),
+        storage = StorageRepository(
+            tmp.newFolder("projects"),
+            temp,
+            NoCache,
+            tmp.newFolder("media").let { AnalysisCache(MediaDirectories(it, it, it, it, File(it, "analysis"), it)) },
+            FakeMusicLibrary(),
+            UnconfinedTestDispatcher(testScheduler),
+        ),
         scope = backgroundScope,
     )
 

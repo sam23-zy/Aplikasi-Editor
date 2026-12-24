@@ -1,6 +1,8 @@
 package com.frameflow.studio.core.data.storage
 
 import com.frameflow.studio.core.common.IoDispatcher
+import com.frameflow.studio.core.media.analysis.AnalysisCache
+import com.frameflow.studio.core.media.audio.MusicLibrary
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Qualifier
@@ -11,8 +13,12 @@ data class StorageUsage(
     val projectBytes: Long,
     val thumbnailCacheBytes: Long,
     val tempBytes: Long,
+    /** What Auto Edit and Scenes measured in media, and music beat grids: made again when needed. */
+    val analysisBytes: Long = 0,
+    /** The built-in music rendered so far. Projects use it, so it is not cleared here. */
+    val musicBytes: Long = 0,
 ) {
-    val totalBytes: Long get() = projectBytes + thumbnailCacheBytes + tempBytes
+    val totalBytes: Long get() = projectBytes + thumbnailCacheBytes + tempBytes + analysisBytes + musicBytes
 }
 
 /** The image cache used for media and project thumbnails. */
@@ -30,11 +36,13 @@ annotation class ProjectsDir
 @Retention(AnnotationRetention.BINARY)
 annotation class TempDir
 
-/** Space used by the app. Clearing never touches projects or the user's media. */
+/** Space used by the app. Clearing never touches projects, the built-in music they use, or the user's media. */
 class StorageRepository @Inject constructor(
     @param:ProjectsDir private val projectsDir: File,
     @param:TempDir private val tempDir: File,
     private val thumbnailCache: ThumbnailCache,
+    private val analysis: AnalysisCache,
+    private val music: MusicLibrary,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) {
     suspend fun usage(): StorageUsage = withContext(io) {
@@ -42,10 +50,15 @@ class StorageRepository @Inject constructor(
             projectBytes = projectsDir.treeSize(),
             thumbnailCacheBytes = thumbnailCache.sizeBytes(),
             tempBytes = tempDir.treeSize(),
+            analysisBytes = analysis.sizeBytes(),
+            musicBytes = music.sizeBytes(),
         )
     }
 
     suspend fun clearThumbnailCache() = withContext(io) { thumbnailCache.clear() }
+
+    /** Removes every media analysis and beat grid; each is measured again when next needed. */
+    suspend fun clearAnalysis() = withContext(io) { analysis.clear() }
 
     suspend fun clearTemporaryFiles() = withContext(io) {
         tempDir.listFiles()?.forEach { it.deleteRecursively() }

@@ -95,7 +95,7 @@ class StorageContentTest {
     fun sizesSayTheyAreBeingMeasuredUntilTheyAreKnown() {
         show(StorageUiState())
 
-        compose.onAllNodes(hasText("Measuring…")).fetchSemanticsNodes().let { assertEquals(3, it.size) }
+        compose.onAllNodes(hasText("Measuring…")).fetchSemanticsNodes().let { assertEquals(5, it.size) }
         clearButton("Thumbnail cache").assertIsNotEnabled()
     }
 
@@ -104,9 +104,10 @@ class StorageContentTest {
         show(StorageUiState(unmeasurable = true))
 
         compose.onNodeWithText("Storage couldn't be measured").assertIsDisplayed()
-        compose.onAllNodes(hasText("Unknown")).fetchSemanticsNodes().let { assertEquals(3, it.size) }
+        compose.onAllNodes(hasText("Unknown")).fetchSemanticsNodes().let { assertEquals(5, it.size) }
         clearButton("Thumbnail cache").assertIsEnabled()
         clearButton("Temporary files").assertIsEnabled()
+        clearButton("Media analysis").assertIsEnabled()
     }
 
     @Test
@@ -119,6 +120,26 @@ class StorageContentTest {
         assertEquals("Cleared", message(StorageEffect.Cleared(StorageBucket.THUMBNAILS, freedBytes = null)))
         assertEquals("Couldn't clear the thumbnail cache. Try again.", message(StorageEffect.Failed(StorageBucket.THUMBNAILS)))
         assertEquals("Couldn't clear temporary files. Try again.", message(StorageEffect.Failed(StorageBucket.TEMPORARY)))
+        assertEquals("Couldn't clear the media analysis. Try again.", message(StorageEffect.Failed(StorageBucket.ANALYSIS)))
+    }
+
+    @Test
+    fun musicLibrarySizeIsShown() {
+        show(StorageUiState(usage = usage.copy(musicBytes = 7_500_000)))
+
+        compose.onNode(hasText("Built-in music") and hasText(size(7_500_000))).assertIsDisplayed()
+        // Projects use the music, so it is not a cache to clear.
+        compose.onNode(hasText("Clear") and hasContentDescription("Built-in music", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun analysisCanBeCleared() {
+        show(StorageUiState(usage = usage.copy(analysisBytes = 64_000)))
+
+        compose.onNode(hasText("Media analysis") and hasText(size(64_000))).assertIsDisplayed()
+        clearButton("Media analysis").performClick()
+
+        assertEquals(listOf("clear:ANALYSIS"), calls)
     }
 
     @Test

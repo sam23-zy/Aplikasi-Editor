@@ -110,6 +110,13 @@ internal fun StorageContent(
                     size = size(usage?.projectBytes),
                 )
                 FfDivider(startInset = spacing.screen)
+                // Projects use the built-in music, so it is measured but not cleared.
+                StorageRow(
+                    title = stringResource(R.string.storage_music),
+                    summary = stringResource(R.string.storage_music_summary),
+                    size = size(usage?.musicBytes),
+                )
+                FfDivider(startInset = spacing.screen)
                 StorageRow(
                     title = stringResource(R.string.storage_thumbnails),
                     summary = stringResource(R.string.storage_thumbnails_summary),
@@ -117,6 +124,15 @@ internal fun StorageContent(
                     canClear = canClear(usage?.thumbnailCacheBytes),
                     clearing = state.clearing == StorageBucket.THUMBNAILS,
                     onClear = { onClear(StorageBucket.THUMBNAILS) },
+                )
+                FfDivider(startInset = spacing.screen)
+                StorageRow(
+                    title = stringResource(R.string.storage_analysis),
+                    summary = stringResource(R.string.storage_analysis_summary),
+                    size = size(usage?.analysisBytes),
+                    canClear = canClear(usage?.analysisBytes),
+                    clearing = state.clearing == StorageBucket.ANALYSIS,
+                    onClear = { onClear(StorageBucket.ANALYSIS) },
                 )
                 FfDivider(startInset = spacing.screen)
                 StorageRow(
@@ -197,6 +213,7 @@ internal fun storageMessage(effect: StorageEffect, resources: Resources, size: (
         when (effect.bucket) {
             StorageBucket.THUMBNAILS -> R.string.storage_clear_thumbnails_failed
             StorageBucket.TEMPORARY -> R.string.storage_clear_temporary_failed
+            StorageBucket.ANALYSIS -> R.string.storage_clear_analysis_failed
         },
     )
 }

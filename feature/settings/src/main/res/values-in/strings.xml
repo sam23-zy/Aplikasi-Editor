@@ -73,6 +73,10 @@
     <string name="storage_thumbnails_summary">Pratinjau media Anda, dibuat ulang saat diperlukan</string>
     <string name="storage_temporary">File sementara</string>
     <string name="storage_temporary_summary">Sisa dari impor dan pratinjau</string>
+    <string name="storage_music">Musik bawaan</string>
+    <string name="storage_music_summary">Trek orisinal yang dibuat di ponsel ini saat pertama dipakai</string>
+    <string name="storage_analysis">Analisis media</string>
+    <string name="storage_analysis_summary">Hasil ukur Auto Edit dan Adegan, dibuat ulang saat diperlukan</string>
     <string name="storage_clear">Bersihkan</string>
     <string name="storage_clear_item">Bersihkan %1$s</string>
     <string name="storage_clearing">Membersihkan…</string>
@@ -83,6 +87,7 @@
     <string name="storage_cleared">Dibersihkan</string>
     <string name="storage_clear_thumbnails_failed">Cache thumbnail tidak dapat dibersihkan. Coba lagi.</string>
     <string name="storage_clear_temporary_failed">File sementara tidak dapat dibersihkan. Coba lagi.</string>
+    <string name="storage_clear_analysis_failed">Analisis media tidak dapat dibersihkan. Coba lagi.</string>
 
     <string name="privacy_title">Privasi</string>
     <string name="privacy_device_title">Di perangkat ini</string>

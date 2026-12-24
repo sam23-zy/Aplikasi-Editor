@@ -23,11 +23,12 @@
     <string name="ai_empty_requires_api_message">Fitur muncul di sini saat sudah dibuat tetapi memerlukan layanan AI yang belum terhubung.</string>
     <string name="ai_empty_all_title">Tidak ada fitur AI untuk ditampilkan</string>
     <string name="ai_show_all">Tampilkan semua</string>
+    <string name="ai_open">Buka</string>
 
     <string name="ai_feature_auto_edit">Auto Edit</string>
-    <string name="ai_feature_auto_edit_description">Mengubah klip Anda menjadi hasil edit jadi, dipotong mengikuti musik.</string>
+    <string name="ai_feature_auto_edit_description">Memilih momen terbaik dan memotongnya mengikuti musik, di ponsel Anda.</string>
     <string name="ai_feature_scene_detection">Deteksi adegan</string>
-    <string name="ai_feature_scene_detection_description">Menemukan potongan dan pergantian adegan dalam video yang panjang.</string>
+    <string name="ai_feature_scene_detection_description">Menemukan potongan dalam video dengan membandingkan bingkainya, di ponsel Anda.</string>
     <string name="ai_feature_smart_crop">Pangkas pintar</string>
     <string name="ai_feature_smart_crop_description">Menjaga subjek tetap dalam bingkai saat rasio aspek diubah.</string>
     <string name="ai_feature_captions">Subtitel otomatis</string>

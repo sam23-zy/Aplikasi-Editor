@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What can be cleared; projects never are, here. */
-enum class StorageBucket { THUMBNAILS, TEMPORARY }
+/** What can be cleared; projects and the built-in music they use never are, here. */
+enum class StorageBucket { THUMBNAILS, TEMPORARY, ANALYSIS }
 
 data class StorageUiState(
     /** Null until measured, or when measuring failed. */
@@ -57,6 +57,7 @@ class StorageViewModel @Inject constructor(private val storage: StorageRepositor
                 when (bucket) {
                     StorageBucket.THUMBNAILS -> storage.clearThumbnailCache()
                     StorageBucket.TEMPORARY -> storage.clearTemporaryFiles()
+                    StorageBucket.ANALYSIS -> storage.clearAnalysis()
                 }
                 true
             } catch (cancelled: CancellationException) {
@@ -93,5 +94,6 @@ class StorageViewModel @Inject constructor(private val storage: StorageRepositor
     private fun StorageUsage.bytes(bucket: StorageBucket): Long = when (bucket) {
         StorageBucket.THUMBNAILS -> thumbnailCacheBytes
         StorageBucket.TEMPORARY -> tempBytes
+        StorageBucket.ANALYSIS -> analysisBytes
     }
 }

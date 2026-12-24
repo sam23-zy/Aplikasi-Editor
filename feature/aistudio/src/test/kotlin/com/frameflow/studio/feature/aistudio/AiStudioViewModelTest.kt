@@ -28,22 +28,25 @@ class AiStudioViewModelTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         }
 
-    private val phaseOneCounts = mapOf(
-        AiFeatureStatus.AVAILABLE to 0,
-        AiFeatureStatus.IN_DEVELOPMENT to 16,
+    private val phaseFiveCounts = mapOf(
+        AiFeatureStatus.AVAILABLE to 2,
+        AiFeatureStatus.IN_DEVELOPMENT to 14,
         AiFeatureStatus.REQUIRES_API to 0,
     )
 
     @Test
-    fun phaseOneListsSixteenFeaturesAllInDevelopment() = runTest {
+    fun listsSixteenFeaturesWithAutoEditAndSceneDetectionAvailable() = runTest {
         val state = viewModel().uiState.value
 
         val features = state.groups.flatMap { it.features }
         assertTrue(state.loaded)
         assertNull(state.filter)
         assertEquals(16, features.size)
-        assertEquals(setOf(AiFeatureStatus.IN_DEVELOPMENT), features.map { it.status }.toSet())
-        assertEquals(phaseOneCounts, state.counts)
+        assertEquals(
+            listOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION),
+            features.filter { it.status == AiFeatureStatus.AVAILABLE }.map { it.id },
+        )
+        assertEquals(phaseFiveCounts, state.counts)
     }
 
     @Test
@@ -61,16 +64,16 @@ class AiStudioViewModelTest {
     }
 
     @Test
-    fun filteringByAvailableShowsNothingInPhaseOneAndKeepsTheCounts() = runTest {
+    fun filteringByAvailableShowsOnlyWhatWorksAndKeepsTheCounts() = runTest {
         val viewModel = viewModel()
 
         viewModel.setFilter(AiFeatureStatus.AVAILABLE)
 
         val state = viewModel.uiState.value
         assertEquals(AiFeatureStatus.AVAILABLE, state.filter)
-        assertEquals(emptyList(), state.groups)
-        assertEquals(0, state.counts[AiFeatureStatus.AVAILABLE])
-        assertEquals(phaseOneCounts, state.counts)
+        assertEquals(listOf(AiCategory.VIDEO), state.groups.map { it.category })
+        assertEquals(listOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION), state.groups.single().features.map { it.id })
+        assertEquals(phaseFiveCounts, state.counts)
     }
 
     @Test

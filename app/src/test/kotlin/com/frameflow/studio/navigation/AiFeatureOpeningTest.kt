@@ -1,0 +1,75 @@
+package com.frameflow.studio.navigation
+
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.model.ai.AiFeatureId
+import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
+import com.frameflow.studio.feature.gallery.GalleryMode
+import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** A tap on an AI Studio feature opens its gallery, once however fast the taps come. */
+@RunWith(AndroidJUnit4::class)
+class AiFeatureOpeningTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private lateinit var nav: NavHostController
+
+    private fun showAiStudio() {
+        compose.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = AiStudioRoute) {
+                composable<AiStudioRoute> { Text("ai studio") }
+                composable<GalleryRoute> { Text("gallery") }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun sceneDetectionOpensOneGalleryHowEverOftenItIsTapped() {
+        showAiStudio()
+
+        compose.runOnIdle {
+            nav.openAiFeature(AiFeatureId.SCENE_DETECTION)
+            nav.openAiFeature(AiFeatureId.SCENE_DETECTION)
+        }
+
+        compose.runOnIdle {
+            assertEquals(GalleryMode.QUICK_SCENES, nav.currentBackStackEntry!!.toRoute<GalleryRoute>().mode)
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one gallery, so one Back returns to AI Studio")
+        }
+    }
+
+    @Test
+    fun autoEditOpensItsGallery() {
+        showAiStudio()
+
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.AUTO_EDIT) }
+
+        compose.runOnIdle { assertEquals(GalleryMode.AUTO_EDIT, nav.currentBackStackEntry!!.toRoute<GalleryRoute>().mode) }
+    }
+
+    @Test
+    fun aFeatureWithNowhereToGoStaysInAiStudio() {
+        showAiStudio()
+
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.CAPTIONS) }
+
+        compose.runOnIdle { assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>()) }
+    }
+}

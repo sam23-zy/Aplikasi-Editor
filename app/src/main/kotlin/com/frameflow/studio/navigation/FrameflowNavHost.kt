@@ -92,7 +92,8 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
         )
         trashScreen(onBack = { navController.popBackStack() })
         aiStudioScreen(opens = aiFeaturesThatOpen, onOpenFeature = { feature -> navController.openAiFeature(feature) })
-        templatesScreen()
+        // The template screen arrives with the gallery modes; until then a poster opens nothing.
+        templatesScreen(onOpenTemplate = {})
         settingsScreen(
             appInfo = appInfo,
             onOpenStorage = { navController.navigateToStorage() },

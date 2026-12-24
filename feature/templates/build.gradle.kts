@@ -5,3 +5,7 @@ plugins {
 android {
     namespace = "com.frameflow.studio.feature.templates"
 }
+
+dependencies {
+    implementation(libs.coil.compose)
+}

@@ -3,6 +3,7 @@ package com.frameflow.studio.feature.autoedit
 import com.frameflow.studio.core.autoedit.plan.AutoEditOptions
 import com.frameflow.studio.core.autoedit.plan.MusicChoice
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.AspectRatio
 
 /** Where Auto Edit is: looking through the picked media, ready with a plan, or with nothing usable. */
 sealed interface AutoEditStage {
@@ -31,8 +32,8 @@ enum class MusicStatus {
     FAILED,
 }
 
-/** What the plan holds: its length, its clips, and how many picked items it leaves out. */
-data class PlanSummary(val durationUs: Long, val clips: Int, val leftOut: Int)
+/** What the plan holds: its length, its clips, how many picked items it leaves out, and its frame's shape. */
+data class PlanSummary(val durationUs: Long, val clips: Int, val leftOut: Int, val frame: AspectRatio = AspectRatio.Landscape16x9)
 
 /**
  * The Auto Edit screen. [music], [aspect] and [originalSound] are what the edit really uses: the

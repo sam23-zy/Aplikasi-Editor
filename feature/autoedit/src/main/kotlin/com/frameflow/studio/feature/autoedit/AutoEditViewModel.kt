@@ -280,7 +280,7 @@ class AutoEditViewModel @AssistedInject constructor(
             val mainTrack = made.document.timeline.mainTrack
             _uiState.update {
                 it.copy(
-                    summary = PlanSummary(made.durationUs, made.clipCount, made.leftOut.size + found.unreadable),
+                    summary = PlanSummary(made.durationUs, made.clipCount, made.leftOut.size + found.unreadable, made.document.canvas.aspectRatio),
                     weakBeat = made.weakBeat,
                     originalSound = mainTrack?.muted?.not() ?: it.originalSound,
                     durationUs = made.durationUs,

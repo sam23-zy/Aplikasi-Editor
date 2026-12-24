@@ -23,6 +23,7 @@ import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.OwnedMedia
@@ -220,6 +221,16 @@ class AutoEditViewModelTest {
         assertFalse(viewModel.uiState.value.isPlaying)
         viewModel.seekTo(1_000_000)
         assertEquals(listOf(1_000_000L), player.seeks)
+    }
+
+    @Test
+    fun theSummaryCarriesThePlansFrame() = runTest {
+        val viewModel = viewModel()
+        assertEquals(AspectRatio.Landscape16x9, viewModel.uiState.value.summary?.frame)
+
+        viewModel.selectStyle(AutoEditStyle.SOCIAL_MEDIA)
+
+        assertEquals(AspectRatio.Portrait9x16, viewModel.uiState.value.summary?.frame)
     }
 
     @Test

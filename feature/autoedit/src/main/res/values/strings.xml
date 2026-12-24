@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_edit_title">Auto Edit</string>
+    <string name="auto_edit_shuffle">Shuffle</string>
+    <string name="auto_edit_looking">Looking through your media · %1$d of %2$d</string>
+    <string name="auto_edit_looking_note">Auto Edit measures brightness, sharpness, colour, motion and sound to choose its moments. It doesn\'t recognise people or faces.</string>
+    <string name="auto_edit_cancel">Cancel</string>
+    <string name="auto_edit_nothing_readable">None of these files can be read</string>
+    <string name="auto_edit_nothing_readable_message">They may have been moved or deleted, or every video is too short. Pick other videos or photos.</string>
+    <string name="auto_edit_back">Back</string>
+
+    <string name="auto_edit_preview">Preview</string>
+    <string name="auto_edit_play">Play</string>
+    <string name="auto_edit_pause">Pause</string>
+    <string name="auto_edit_playing">Playing</string>
+    <string name="auto_edit_paused">Paused</string>
+    <string name="auto_edit_position">Position</string>
+    <plurals name="auto_edit_clips">
+        <item quantity="one">%d clip</item>
+        <item quantity="other">%d clips</item>
+    </plurals>
+    <plurals name="auto_edit_left_out">
+        <item quantity="one">%d left out</item>
+        <item quantity="other">%d left out</item>
+    </plurals>
+    <string name="auto_edit_summary">%1$s · %2$s</string>
+    <string name="auto_edit_summary_left_out">%1$s · %2$s · %3$s</string>
+
+    <string name="auto_edit_duration">Duration</string>
+    <string name="auto_edit_music">Music</string>
+    <string name="auto_edit_aspect">Aspect</string>
+    <string name="auto_edit_transitions">Transitions</string>
+    <string name="auto_edit_intensity">Intensity</string>
+    <string name="auto_edit_original_sound">Original sound</string>
+    <string name="auto_edit_order">Order</string>
+    <string name="auto_edit_title_row">Title</string>
+    <string name="auto_edit_title_hint">Add a title</string>
+
+    <string name="auto_edit_auto">Auto</string>
+    <string name="auto_edit_duration_auto">Auto · %s</string>
+    <string name="auto_edit_seconds">%d s</string>
+
+    <string name="auto_edit_preparing_music">Preparing music…</string>
+    <string name="auto_edit_finding_beat">Finding the beat…</string>
+    <string name="auto_edit_weak_beat">This song has no steady beat, so cuts follow the style</string>
+    <string name="auto_edit_music_failed">The music couldn\'t be prepared, so this edit has none</string>
+    <string name="auto_edit_save_failed">Couldn\'t save this edit. Check your storage and try again.</string>
+    <string name="auto_edit_from_phone">From your phone…</string>
+    <string name="auto_edit_phone_song">From your phone</string>
+    <string name="auto_edit_none">None</string>
+    <string name="auto_edit_track_detail">%1$d BPM · %2$s</string>
+
+    <string name="auto_edit_edit">Edit</string>
+    <string name="auto_edit_export">Export</string>
+    <string name="auto_edit_fallback_name">%1$s · %2$s</string>
+
+    <string name="auto_edit_style_cinematic">Cinematic</string>
+    <string name="auto_edit_style_travel">Travel</string>
+    <string name="auto_edit_style_gaming">Gaming</string>
+    <string name="auto_edit_style_lifestyle">Lifestyle</string>
+    <string name="auto_edit_style_birthday">Birthday</string>
+    <string name="auto_edit_style_memories">Memories</string>
+    <string name="auto_edit_style_social_media">Social Media</string>
+    <string name="auto_edit_style_professional">Professional</string>
+    <string name="auto_edit_style_fast_montage">Fast Montage</string>
+    <string name="auto_edit_style_minimal">Minimal</string>
+    <string name="auto_edit_style_music_sync">Music Sync</string>
+
+    <string name="auto_edit_transitions_style">Style\'s own</string>
+    <string name="auto_edit_transitions_style_detail">The transitions the chosen style uses</string>
+    <string name="auto_edit_transitions_cuts">Cuts only</string>
+    <string name="auto_edit_transitions_cuts_detail">Straight cuts, no transitions</string>
+    <string name="auto_edit_transitions_smooth">Smooth</string>
+    <string name="auto_edit_transitions_smooth_detail">Dissolves, dips to black or white, and blur</string>
+    <string name="auto_edit_transitions_dynamic">Dynamic</string>
+    <string name="auto_edit_transitions_dynamic_detail">Pushes, slides, zooms and spins</string>
+    <string name="auto_edit_transitions_glitch">Glitch</string>
+    <string name="auto_edit_transitions_glitch_detail">Glitches, zooms and wipes</string>
+
+    <string name="auto_edit_intensity_low">Low</string>
+    <string name="auto_edit_intensity_medium">Medium</string>
+    <string name="auto_edit_intensity_high">High</string>
+
+    <string name="auto_edit_order_picked">As picked</string>
+    <string name="auto_edit_order_date">By date</string>
+    <string name="auto_edit_order_date_detail">Oldest first, by when each was taken</string>
+</resources>

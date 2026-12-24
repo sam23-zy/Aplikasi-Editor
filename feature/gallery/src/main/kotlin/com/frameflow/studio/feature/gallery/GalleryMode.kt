@@ -2,6 +2,7 @@ package com.frameflow.studio.feature.gallery
 
 import androidx.annotation.Keep
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.Template
 
 /**
  * Why the gallery was opened: what it may pick, how many, and what confirming does. Kept by
@@ -35,6 +36,18 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
      * Auto Edit reads the files itself and saves a project only when asked to.
      */
     AUTO_EDIT(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 50),
+
+    /**
+     * A template's media, handed over unread in the order picked with their dates, like Auto
+     * Edit's: up to the route's limit, the template's number of slots.
+     */
+    TEMPLATE(setOf(MediaKind.VIDEO, MediaKind.IMAGE), Template.MAX_SLOTS),
+
+    /** One photo or video for the route's slot of a template, handed back unread to the template's result. */
+    TEMPLATE_SLOT(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 1),
+
+    /** One photo or video in place of the route's main clip's media, keeping the clip's place and length. */
+    REPLACE_CLIP(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 1),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

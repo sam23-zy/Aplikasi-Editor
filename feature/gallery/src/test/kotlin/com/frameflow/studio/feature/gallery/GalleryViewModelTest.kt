@@ -3,10 +3,12 @@ package com.frameflow.studio.feature.gallery
 import app.cash.turbine.test
 import com.frameflow.studio.core.data.importing.ImportItem
 import com.frameflow.studio.core.data.importing.ImportMediaUseCase
+import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.Template
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.testing.FakeMediaProbe
 import com.frameflow.studio.core.testing.FakeMediaStoreSource
@@ -20,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -47,7 +50,17 @@ class GalleryViewModelTest {
         projectId: String? = null,
         assetId: String? = null,
         atUs: Long? = null,
-    ) = GalleryViewModel(GalleryRoute(mode, projectId, assetId, atUs), source, importer, repository, settings)
+        templateId: String? = null,
+        slot: Int? = null,
+        clipId: String? = null,
+        limit: Int? = null,
+    ) = GalleryViewModel(
+        GalleryRoute(mode, projectId, assetId, atUs, templateId = templateId, slot = slot, clipId = clipId, limit = limit),
+        source,
+        importer,
+        repository,
+        settings,
+    )
 
     private fun library(vararg media: DeviceMedia) {
         source.media.value = media.toList()
@@ -271,6 +284,135 @@ class GalleryViewModelTest {
             assertEquals(GalleryEffect.Picked(listOf("content://picker/7", "content://picker/8"), listOf(0L, 0L)), awaitItem())
         }
         assertTrue(repository.entries.value.isEmpty(), "no project is made")
+    }
+
+    @Test
+    fun templateModeHandsOverInPickedOrder() = runTest {
+        val first = deviceMedia(3, MediaKind.VIDEO, dateTakenMillis = 20)
+        val second = deviceMedia(1, MediaKind.IMAGE, dateTakenMillis = 10)
+        library(second, first)
+        val viewModel = viewModel(GalleryMode.TEMPLATE, templateId = "glow-up", limit = 8)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertEquals(listOf(GalleryTab.VIDEO, GalleryTab.PHOTO, GalleryTab.ALBUM), viewModel.uiState.value.tabs)
+
+        viewModel.toggle(first)
+        viewModel.toggle(second)
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Picked(listOf(first.uri, second.uri), listOf(20L, 10L)), awaitItem())
+        }
+        assertTrue(repository.entries.value.isEmpty(), "no project is made")
+        assertTrue(probe.probed.isEmpty(), "nothing is imported: the template reads the files itself")
+    }
+
+    @Test
+    fun templateModePicksNoMoreThanItsLimit() = runTest {
+        val media = (1L..20L).map { deviceMedia(it) }
+        library(*media.toTypedArray())
+        val viewModel = viewModel(GalleryMode.TEMPLATE, templateId = "glow-up", limit = 3)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertEquals(3, viewModel.uiState.value.maxSelection)
+
+        media.take(3).forEach(viewModel::toggle)
+        viewModel.effects.test {
+            viewModel.toggle(media[3])
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.LimitReached(3)), awaitItem())
+
+            // The system picker can hand back more than it was asked for: only the first three are taken.
+            viewModel.onPickedWithSystemPicker(media.take(5).map { it.uri })
+            assertEquals(GalleryEffect.Picked(media.take(3).map { it.uri }, listOf(0L, 0L, 0L)), awaitItem())
+        }
+        assertEquals(3, viewModel.uiState.value.selection.size)
+        // No template has more slots than sixteen, whatever the route asks for.
+        assertEquals(Template.MAX_SLOTS, viewModel(GalleryMode.TEMPLATE, templateId = "glow-up", limit = 40).uiState.value.maxSelection)
+        assertEquals(Template.MAX_SLOTS, viewModel(GalleryMode.TEMPLATE, templateId = "glow-up").uiState.value.maxSelection)
+    }
+
+    @Test
+    fun templateSlotHandsOverOne() = runTest {
+        val first = deviceMedia(1, MediaKind.VIDEO, dateTakenMillis = 10)
+        val second = deviceMedia(2, MediaKind.IMAGE, dateTakenMillis = 20)
+        library(first, second)
+        val viewModel = viewModel(GalleryMode.TEMPLATE_SLOT, slot = 2)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+
+        viewModel.toggle(first)
+        viewModel.toggle(second)
+        assertEquals(listOf(second), viewModel.uiState.value.selectedItems, "a second pick takes the first one's place")
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Picked(listOf(second.uri), listOf(20L)), awaitItem())
+        }
+        assertTrue(probe.probed.isEmpty())
+    }
+
+    /** A project of one five-second video, open, and the id of its one clip. */
+    private suspend fun TestScope.oneClipProject(): Triple<String, ProjectSession, String> {
+        val video = probe.probe("content://media/external/video/media/90", deviceMedia(90)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.VIDEO, listOf(video), settings.settings.value)
+        val session = repository.openSession(projectId, backgroundScope)
+        return Triple(projectId, session, session.document.value.timeline.mainTrack!!.clips.single().id)
+    }
+
+    @Test
+    fun replaceClipReplacesAndFinishes() = runTest {
+        val (projectId, session, clipId) = oneClipProject()
+        val before = session.document.value.timeline.mainTrack!!.clips.single()
+        val replacement = deviceMedia(5, MediaKind.IMAGE)
+        library(replacement)
+        val viewModel = viewModel(GalleryMode.REPLACE_CLIP, projectId = projectId, clipId = clipId)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(replacement)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Finished(skipped = 0), awaitItem())
+        }
+        val document = session.document.value
+        val clip = document.timeline.mainTrack!!.clips.single()
+        assertEquals(clipId, clip.id)
+        assertEquals(replacement.uri, document.asset(clip.assetId)?.uri)
+        assertEquals(before.durationUs, clip.durationUs, "the clip keeps its length")
+    }
+
+    @Test
+    fun aVideoTooShortToReplaceSaysSo() = runTest {
+        val (projectId, session, clipId) = oneClipProject()
+        val before = session.document.value
+        val short = deviceMedia(5, MediaKind.VIDEO, durationMs = 1_000)
+        library(short)
+        val viewModel = viewModel(GalleryMode.REPLACE_CLIP, projectId = projectId, clipId = clipId)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(short)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.TooShortToReplace), awaitItem())
+        }
+        assertEquals(before, session.document.value)
+    }
+
+    @Test
+    fun anUnreadableReplacementSaysSo() = runTest {
+        val (projectId, session, clipId) = oneClipProject()
+        val before = session.document.value
+        val unreadable = deviceMedia(5)
+        probe.failing += unreadable.uri
+        library(unreadable)
+        val viewModel = viewModel(GalleryMode.REPLACE_CLIP, projectId = projectId, clipId = clipId)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(unreadable)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.CannotUse), awaitItem())
+        }
+        assertEquals(before, session.document.value)
     }
 
     @Test

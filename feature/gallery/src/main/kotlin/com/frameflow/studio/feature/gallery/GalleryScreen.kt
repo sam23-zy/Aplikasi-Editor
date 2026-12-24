@@ -113,7 +113,7 @@ internal fun GalleryScreen(
         viewModel.onPickedWithSystemPicker(uris.map(Uri::toString))
     }
     val multiPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(MediaPermissions.systemPickerLimit(state.mode.maxSelection)),
+        ActivityResultContracts.PickMultipleVisualMedia(MediaPermissions.systemPickerLimit(state.maxSelection)),
         onSystemPicked,
     )
     val singlePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -121,7 +121,7 @@ internal fun GalleryScreen(
     }
     val useSystemPicker = {
         val request = PickVisualMediaRequest(MediaPermissions.pickerMediaType(kinds))
-        if (state.mode.maxSelection > 1) multiPicker.launch(request) else singlePicker.launch(request)
+        if (state.maxSelection > 1) multiPicker.launch(request) else singlePicker.launch(request)
     }
 
     val currentOnOpenEditor by rememberUpdatedState(onOpenEditor)
@@ -246,6 +246,7 @@ internal fun GalleryContent(
                     if (trayVisible) {
                         SelectionTray(
                             mode = state.mode,
+                            maxSelection = state.maxSelection,
                             items = state.selectedItems,
                             totalDurationUs = state.totalDurationUs,
                             onRemove = onRemove,
@@ -382,7 +383,8 @@ private fun PartialAccessBanner(onManage: () -> Unit) {
 private fun ImportOverlay(progress: ImportProgress, mode: GalleryMode, onCancel: () -> Unit) {
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
-    val reading = !mode.isRelink && progress.done < progress.total
+    // One file to check, not a count of files read.
+    val reading = !mode.isRelink && mode != GalleryMode.REPLACE_CLIP && progress.done < progress.total
     Box(
         Modifier
             .fillMaxSize()
@@ -433,6 +435,8 @@ private fun GalleryMode.titleRes(): Int = when (this) {
     GalleryMode.COMPRESS -> R.string.gallery_title_compress
     GalleryMode.ADD_OVERLAY -> R.string.gallery_title_add_overlay
     GalleryMode.AUTO_EDIT -> R.string.gallery_title_auto_edit
+    GalleryMode.TEMPLATE -> R.string.gallery_title_template
+    GalleryMode.TEMPLATE_SLOT, GalleryMode.REPLACE_CLIP -> R.string.gallery_title_replace_clip
 }
 
 @StringRes
@@ -440,8 +444,8 @@ internal fun GalleryMode.actionRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT -> R.string.gallery_action_create
     GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES, GalleryMode.COMPRESS -> R.string.gallery_action_open
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_action_add
-    GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> R.string.gallery_action_replace
-    GalleryMode.AUTO_EDIT -> R.string.gallery_action_next
+    GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.TEMPLATE_SLOT, GalleryMode.REPLACE_CLIP -> R.string.gallery_action_replace
+    GalleryMode.AUTO_EDIT, GalleryMode.TEMPLATE -> R.string.gallery_action_next
 }
 
 @StringRes
@@ -449,8 +453,10 @@ private fun GalleryMode.finishingRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES,
     -> R.string.gallery_progress_creating
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_progress_adding
-    // Compress and Auto Edit take the picks as they are, at once, so this is never on screen for them.
-    GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.COMPRESS, GalleryMode.AUTO_EDIT -> R.string.gallery_progress_checking
+    // Compress, Auto Edit and templates take the picks as they are, at once, so this is never on screen for them.
+    GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.REPLACE_CLIP, GalleryMode.COMPRESS, GalleryMode.AUTO_EDIT,
+    GalleryMode.TEMPLATE, GalleryMode.TEMPLATE_SLOT,
+    -> R.string.gallery_progress_checking
 }
 
 @StringRes
@@ -467,4 +473,5 @@ private fun GalleryMessage.text(resources: Resources): String = when (this) {
     GalleryMessage.ProjectUnavailable -> resources.getString(R.string.gallery_message_project_unavailable)
     GalleryMessage.ImportFailed -> resources.getString(R.string.gallery_message_import_failed)
     GalleryMessage.NoRoomForOverlay -> resources.getString(R.string.gallery_message_no_room_overlay)
+    GalleryMessage.TooShortToReplace -> resources.getString(R.string.gallery_message_too_short)
 }

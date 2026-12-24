@@ -301,6 +301,57 @@ class ImportMediaUseCaseTest {
         assertEquals(before.timeline, session.document.value.timeline)
     }
 
+    @Test
+    fun replaceClipKeepsTheClipsLength() = runTest {
+        val (useCase, repository) = setUp()
+        probe.succeeds("u1", testVideo("a1", durationUs = 5_000_000))
+        val projectId = assertNotNull(useCase.createProject(ProjectType.VIDEO, items("u1")).projectId)
+        val session = repository.openSession(projectId, backgroundScope)
+        val clip = session.document.value.timeline.mainTrack!!.clips.single()
+        probe.succeeds("longer", testVideo("a2", durationUs = 9_000_000))
+
+        val result = useCase.replaceClip(session, clip.id, ImportItem("longer"))
+
+        assertEquals(ReplaceResult.REPLACED, result)
+        val document = session.document.value
+        val replaced = document.timeline.mainTrack!!.clips.single()
+        assertEquals(clip.id, replaced.id)
+        assertEquals("a2", replaced.assetId)
+        assertEquals(clip.durationUs, replaced.durationUs)
+        assertEquals(listOf("a2"), document.assets.map { it.id }, "the old media leaves the project")
+    }
+
+    @Test
+    fun replaceClipOfAnUnreadableFile() = runTest {
+        val (useCase, repository) = setUp()
+        probe.succeeds("u1", testVideo("a1"))
+        val projectId = assertNotNull(useCase.createProject(ProjectType.VIDEO, items("u1")).projectId)
+        val session = repository.openSession(projectId, backgroundScope)
+        val before = session.document.value
+        probe.fails("broken")
+
+        val result = useCase.replaceClip(session, before.timeline.mainTrack!!.clips.single().id, ImportItem("broken"))
+
+        assertEquals(ReplaceResult.UNREADABLE, result)
+        assertEquals(before, session.document.value)
+    }
+
+    @Test
+    fun replaceClipTooShort() = runTest {
+        val (useCase, repository) = setUp()
+        probe.succeeds("u1", testVideo("a1", durationUs = 5_000_000))
+        val projectId = assertNotNull(useCase.createProject(ProjectType.VIDEO, items("u1")).projectId)
+        val session = repository.openSession(projectId, backgroundScope)
+        val before = session.document.value
+        // Even at a quarter speed, one second cannot fill five.
+        probe.succeeds("short", testVideo("a2", durationUs = 1_000_000))
+
+        val result = useCase.replaceClip(session, before.timeline.mainTrack!!.clips.single().id, ImportItem("short"))
+
+        assertEquals(ReplaceResult.TOO_SHORT, result)
+        assertEquals(before, session.document.value)
+    }
+
     private fun items(vararg uris: String) = uris.map { ImportItem(it) }
 
     @Test

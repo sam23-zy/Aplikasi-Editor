@@ -12,6 +12,8 @@
     <string name="gallery_title_add_overlay">Add overlay</string>
     <string name="gallery_title_compress">Compress a video</string>
     <string name="gallery_title_auto_edit">Choose for Auto Edit</string>
+    <string name="gallery_title_template">Fill the template</string>
+    <string name="gallery_title_replace_clip">Replace clip</string>
 
     <string name="gallery_tab_video">Video</string>
     <string name="gallery_tab_photo">Photo</string>
@@ -65,6 +67,7 @@
     <string name="gallery_message_project_unavailable">This project can\'t be opened right now.</string>
     <string name="gallery_message_import_failed">Couldn\'t save the project. Free up some space and try again.</string>
     <string name="gallery_message_no_room_overlay">No room for another overlay at this time</string>
+    <string name="gallery_message_too_short">This video is too short for the clip</string>
 
     <string name="gallery_preview_select">Select</string>
     <string name="gallery_preview_selected">Selected · %d</string>

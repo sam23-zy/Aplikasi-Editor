@@ -19,7 +19,9 @@ import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
 import com.frameflow.studio.feature.autoedit.navigation.AUTO_EDIT_MUSIC_RESULT
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
 import com.frameflow.studio.feature.autoedit.navigation.autoEditScreen
-import com.frameflow.studio.feature.autoedit.navigation.navigateToAutoEdit
+import com.frameflow.studio.feature.autoedit.navigation.TemplateResultRoute
+import com.frameflow.studio.feature.autoedit.navigation.templateResultScreen
+import com.frameflow.studio.feature.autoedit.navigation.templateScreen
 import com.frameflow.studio.feature.editor.navigation.AUDIO_PICK_RESULT
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
@@ -27,7 +29,6 @@ import com.frameflow.studio.feature.editor.navigation.editorScreen
 import com.frameflow.studio.feature.editor.navigation.navigateToEditor
 import com.frameflow.studio.feature.export.navigation.compressScreen
 import com.frameflow.studio.feature.export.navigation.exportScreen
-import com.frameflow.studio.feature.export.navigation.navigateToCompress
 import com.frameflow.studio.feature.export.navigation.navigateToExport
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
@@ -92,8 +93,19 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
         )
         trashScreen(onBack = { navController.popBackStack() })
         aiStudioScreen(opens = aiFeaturesThatOpen, onOpenFeature = { feature -> navController.openAiFeature(feature) })
-        // The template screen arrives with the gallery modes; until then a poster opens nothing.
-        templatesScreen(onOpenTemplate = {})
+        templatesScreen(onOpenTemplate = { templateId -> navController.openTemplate(templateId) })
+        templateScreen(
+            onBack = { navController.popBackStack() },
+            onUseTemplate = { templateId, slots -> navController.openTemplateGallery(templateId, slots) },
+        )
+        templateResultScreen(
+            onBack = { navController.popBackStack() },
+            onReplaceSlot = { slot -> navController.openSlotGallery(slot) },
+            onPickMusic = { navController.pickMusicForAutoEdit() },
+            // Saved: the result and its gallery leave, so Back from the editor returns to the template.
+            onOpenEditor = { projectId -> navController.openGeneratedProject(projectId, export = false) },
+            onOpenExport = { projectId -> navController.openGeneratedProject(projectId, export = true) },
+        )
         settingsScreen(
             appInfo = appInfo,
             onOpenStorage = { navController.navigateToStorage() },
@@ -118,28 +130,14 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.previousBackStackEntry?.savedStateHandle?.set(IMPORT_SKIPPED_RESULT, skipped)
                 navController.popBackStack()
             },
-            onPicked = { mode, uris, dates ->
-                // A second tap on the gallery's button, before it has gone, hands over nothing more.
-                if (navController.currentDestination?.hasRoute<GalleryRoute>() == true) {
-                    if (mode == GalleryMode.AUTO_EDIT) {
-                        // The gallery stays underneath, so Back from Auto Edit returns to the picks.
-                        navController.navigateToAutoEdit(uris, dates)
-                    } else {
-                        // Back from Compress goes where the gallery was opened from.
-                        navController.navigateToCompress(uris.first()) { popUpTo<GalleryRoute> { inclusive = true } }
-                    }
-                }
-            },
+            onPicked = { route, uris, dates -> navController.deliverGalleryPick(route, uris, dates) },
         )
         autoEditScreen(
             onBack = { navController.popBackStack() },
-            // Saved: Auto Edit and its gallery leave, so Back from the editor goes where Auto Edit began.
-            onOpenEditor = { projectId -> navController.navigateToEditor(projectId) { popUpTo<GalleryRoute> { inclusive = true } } },
-            onOpenExport = { projectId ->
-                // Back from export lands in the editor, on the new project.
-                navController.navigateToEditor(projectId) { popUpTo<GalleryRoute> { inclusive = true } }
-                navController.navigateToExport(projectId)
-            },
+            // Saved: Auto Edit and its gallery leave, so Back from the editor goes where Auto Edit began,
+            // and Back from export lands in the editor, on the new project.
+            onOpenEditor = { projectId -> navController.openGeneratedProject(projectId, export = false) },
+            onOpenExport = { projectId -> navController.openGeneratedProject(projectId, export = true) },
             onPickMusic = { navController.pickMusicForAutoEdit() },
         )
         musicScreen(
@@ -217,9 +215,13 @@ fun NavController.navigateToTopLevel(destination: TopLevelDestination) {
     }
 }
 
-/** Opens the music picker over Auto Edit, once: a second tap as its sheet closes opens no second picker. */
+/**
+ * Opens the music picker over Auto Edit or a template's result, to hand its song back, once: a
+ * second tap as its sheet closes opens no second picker.
+ */
 internal fun NavController.pickMusicForAutoEdit() {
-    if (currentDestination?.hasRoute<AutoEditRoute>() == true) navigateToMusic()
+    val here = currentDestination ?: return
+    if (here.hasRoute<AutoEditRoute>() || here.hasRoute<TemplateResultRoute>()) navigateToMusic()
 }
 
 /**

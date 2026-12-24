@@ -43,6 +43,7 @@ import com.frameflow.studio.core.ui.MediaThumbnail
 @Composable
 internal fun SelectionTray(
     mode: GalleryMode,
+    maxSelection: Int,
     items: List<DeviceMedia>,
     totalDurationUs: Long,
     onRemove: (Long) -> Unit,
@@ -62,7 +63,7 @@ internal fun SelectionTray(
             .navigationBarsPadding(),
     ) {
         FfDivider()
-        if (mode.maxSelection > 1) {
+        if (maxSelection > 1) {
             LazyRow(
                 state = strip,
                 contentPadding = PaddingValues(start = spacing.screen, end = spacing.screen, top = spacing.md),

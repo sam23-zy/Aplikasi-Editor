@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.frameflow.studio.core.data.importing.ImportItem
 import com.frameflow.studio.core.data.importing.ImportMediaUseCase
 import com.frameflow.studio.core.data.importing.OverlayAdd
+import com.frameflow.studio.core.data.importing.ReplaceResult
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
@@ -48,6 +49,8 @@ data class ImportProgress(val done: Int, val total: Int) {
 
 data class GalleryUiState(
     val mode: GalleryMode,
+    /** How many may be picked: the mode's limit, or the route's when it asks for fewer. */
+    val maxSelection: Int = mode.maxSelection,
     val tab: GalleryTab = mode.tabs.first(),
     /** Null until the screen has checked the permission. */
     val access: MediaAccessLevel? = null,
@@ -104,6 +107,9 @@ sealed interface GalleryMessage {
 
     /** Every overlay lane is taken at the time the overlay was to go. */
     data object NoRoomForOverlay : GalleryMessage
+
+    /** The chosen video is too short for the clip it was to replace, even slowed down. */
+    data object TooShortToReplace : GalleryMessage
 }
 
 @HiltViewModel(assistedFactory = GalleryViewModel.Factory::class)
@@ -121,7 +127,8 @@ class GalleryViewModel @AssistedInject constructor(
     }
 
     private val mode = route.mode
-    private val _uiState = MutableStateFlow(GalleryUiState(mode))
+    private val maxSelection = route.maxSelection
+    private val _uiState = MutableStateFlow(GalleryUiState(mode, maxSelection))
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
 
     private val _effects = Channel<GalleryEffect>(Channel.BUFFERED)
@@ -170,13 +177,13 @@ class GalleryViewModel @AssistedInject constructor(
     fun toggle(item: DeviceMedia) {
         val state = _uiState.value
         if (state.isImporting) return
-        when (val result = state.selection.toggle(item.id, mode.maxSelection)) {
+        when (val result = state.selection.toggle(item.id, maxSelection)) {
             is SelectionResult.Changed -> {
                 val known = (state.selectedItems + item).associateBy { it.id }
                 updateSelection(result.state) { known[it] }
             }
             SelectionResult.LimitReached ->
-                _effects.trySend(GalleryEffect.ShowMessage(GalleryMessage.LimitReached(mode.maxSelection)))
+                _effects.trySend(GalleryEffect.ShowMessage(GalleryMessage.LimitReached(maxSelection)))
         }
     }
 
@@ -198,9 +205,12 @@ class GalleryViewModel @AssistedInject constructor(
         if (items.isNotEmpty()) startImport(items.map { ImportItem(it.uri, it) })
     }
 
-    /** Imports what the system photo picker returned; the gallery knows nothing more about these. */
+    /**
+     * Imports what the system photo picker returned; the gallery knows nothing more about these.
+     * Not every picker keeps to the limit it is given, so what is past it is left out.
+     */
     fun onPickedWithSystemPicker(uris: List<String>) {
-        if (uris.isNotEmpty()) startImport(uris.map { ImportItem(it) })
+        if (uris.isNotEmpty()) startImport(uris.take(maxSelection).map { ImportItem(it) })
     }
 
     fun cancelImport() {
@@ -301,7 +311,16 @@ class GalleryViewModel @AssistedInject constructor(
                     GalleryEffect.Finished(result.skipped)
                 }
             }
-            GalleryMode.COMPRESS, GalleryMode.AUTO_EDIT -> GalleryEffect.Picked(items.map { it.uri }, items.map { it.hint?.dateTakenMillis ?: 0L })
+            GalleryMode.COMPRESS, GalleryMode.AUTO_EDIT, GalleryMode.TEMPLATE, GalleryMode.TEMPLATE_SLOT ->
+                GalleryEffect.Picked(items.map { it.uri }, items.map { it.hint?.dateTakenMillis ?: 0L })
+            GalleryMode.REPLACE_CLIP -> withProjectSession { session ->
+                val clipId = route.clipId ?: return@withProjectSession GalleryEffect.ShowMessage(GalleryMessage.ProjectUnavailable)
+                when (importer.replaceClip(session, clipId, items.first())) {
+                    ReplaceResult.REPLACED -> GalleryEffect.Finished(skipped = 0)
+                    ReplaceResult.UNREADABLE -> GalleryEffect.ShowMessage(GalleryMessage.CannotUse)
+                    ReplaceResult.TOO_SHORT -> GalleryEffect.ShowMessage(GalleryMessage.TooShortToReplace)
+                }
+            }
             GalleryMode.ADD_OVERLAY -> withProjectSession { session ->
                 when (importer.addOverlay(session, items.first(), route.atUs ?: 0L)) {
                     OverlayAdd.ADDED -> GalleryEffect.Finished(skipped = 0)

@@ -17,6 +17,7 @@ import com.frameflow.studio.core.model.addImageLayers
 import com.frameflow.studio.core.model.addOverlay
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.relinkAsset
+import com.frameflow.studio.core.model.replaceClipMedia
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -43,6 +44,17 @@ enum class OverlayAdd {
 
     /** Every overlay lane is taken at that time. */
     NO_ROOM,
+}
+
+/** What replacing a clip's media did. */
+enum class ReplaceResult {
+    REPLACED,
+
+    /** The pick could not be read or is not a photo or video, or the clip is no longer there. */
+    UNREADABLE,
+
+    /** The video is too short for the clip, even slowed down as far as a clip goes. */
+    TOO_SHORT,
 }
 
 /**
@@ -140,6 +152,28 @@ class ImportMediaUseCase @Inject constructor(
             document.addOverlay(asset, atUs, ids.newId(), ids::newId, clock.nowMillis()).also { edited -> added = edited !== document }
         }
         return if (added) OverlayAdd.ADDED else OverlayAdd.NO_ROOM
+    }
+
+    /**
+     * Probes [item] and puts it in place of main clip [clipId]'s media in the project open in
+     * [session], as one edit, so one undo takes it back. The clip keeps its place, length and look
+     * ([replaceClipMedia]); nothing changes when it is refused.
+     */
+    suspend fun replaceClip(session: ProjectSession, clipId: String, item: ImportItem): ReplaceResult {
+        val asset = probe.probe(item.uri, item.hint).getOrNull()?.takeIf { it.isVisual } ?: return ReplaceResult.UNREADABLE
+        var result = ReplaceResult.UNREADABLE
+        session.edit { document ->
+            val replaced = document.replaceClipMedia(clipId, asset, clock.nowMillis())
+            val clipThere = document.timeline.mainTrack?.clips?.any { it.id == clipId } == true
+            result = when {
+                replaced != null -> ReplaceResult.REPLACED
+                // A photo always fits; only a video can be too short for the clip it replaces.
+                clipThere && asset.kind == MediaKind.VIDEO -> ReplaceResult.TOO_SHORT
+                else -> ReplaceResult.UNREADABLE
+            }
+            replaced ?: document
+        }
+        return result
     }
 
     /** Points [assetId] at the media in [item]; rejected when it cannot be read or is a different kind. */

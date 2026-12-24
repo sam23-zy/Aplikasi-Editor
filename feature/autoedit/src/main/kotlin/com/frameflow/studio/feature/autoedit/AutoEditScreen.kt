@@ -288,7 +288,7 @@ internal fun SaveButtons(saving: Boolean, onEdit: () -> Unit, onExport: () -> Un
 
 /** Playback keeps the screen awake; pausing lets it sleep again. */
 @Composable
-private fun KeepScreenOnWhile(active: Boolean, view: View) {
+internal fun KeepScreenOnWhile(active: Boolean, view: View) {
     DisposableEffect(view, active) {
         view.keepScreenOn = active
         onDispose { view.keepScreenOn = false }

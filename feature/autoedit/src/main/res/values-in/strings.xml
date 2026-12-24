@@ -82,4 +82,8 @@
     <string name="auto_edit_order_picked">Sesuai pilihan</string>
     <string name="auto_edit_order_date">Menurut tanggal</string>
     <string name="auto_edit_order_date_detail">Terlama dulu, menurut waktu pengambilan</string>
+    <string name="template_use">Pakai template</string>
+    <string name="template_summary">%1$s · %2$s · %3$s</string>
+    <string name="template_missing">Template ini sudah tidak ada</string>
+    <string name="template_back">Kembali</string>
 </resources>

@@ -84,4 +84,8 @@
     <string name="auto_edit_order_picked">As picked</string>
     <string name="auto_edit_order_date">By date</string>
     <string name="auto_edit_order_date_detail">Oldest first, by when each was taken</string>
+    <string name="template_use">Use template</string>
+    <string name="template_summary">%1$s · %2$s · %3$s</string>
+    <string name="template_missing">This template is no longer here</string>
+    <string name="template_back">Back</string>
 </resources>

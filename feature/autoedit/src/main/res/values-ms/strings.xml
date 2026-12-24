@@ -82,4 +82,8 @@
     <string name="auto_edit_order_picked">Ikut pilihan</string>
     <string name="auto_edit_order_date">Ikut tarikh</string>
     <string name="auto_edit_order_date_detail">Yang terlama dahulu, ikut bila setiap satu diambil</string>
+    <string name="template_use">Guna templat</string>
+    <string name="template_summary">%1$s · %2$s · %3$s</string>
+    <string name="template_missing">Templat ini sudah tiada</string>
+    <string name="template_back">Kembali</string>
 </resources>

@@ -6,13 +6,14 @@ set -u
 
 results=build/device-results
 mkdir -p "$results"
-timeout 30 adb logcat -c || true
 
 classes=$(grep -rl --include='*Test.kt' '@Test' core/media/src/androidTest/kotlin | sed 's#.*/kotlin/##; s#\.kt$##; s#/#.#g' | sort)
 status=0
 for class in $classes; do
   name=${class##*.}
   echo "::group::$name"
+  # Each class's log starts empty, so a line one class logged is not shown again under the next.
+  timeout 30 adb logcat -c || true
   # The device log is streamed to a file while the class runs, so it survives an emulator crash.
   timeout 1300 adb logcat -v time '*:W' > "$results/$name.log" 2>&1 &
   logcat=$!

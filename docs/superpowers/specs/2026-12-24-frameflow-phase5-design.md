@@ -673,3 +673,111 @@ Two plans, each executed, reviewed and released on its own:
     are left out, and the dialog says so.
 18. The Auto Edit screen state survives process death but not a force close; a project exists once
     Edit or Export is tapped.
+
+## 16. As built (Part A, 0.5.0)
+
+Where Part A as built differs from or settles what the sections above leave open. Each line was a
+decision taken while building; the plan's record of decisions has the reasons and what each costs
+if wrong.
+
+**Looking at media (section 4).**
+- Key-frame times come from at most 48 seeks to evenly spaced moments (closest sync), not from
+  listing every sample: listing makes `MediaExtractor` read the whole file. Extra samples fill gaps
+  of more than 4 s, at most 24 per video and spread evenly; a video with no key frame is sampled
+  from 0.
+- The motion partner is read at 160 px like its key frame, and both are averaged down to 64 px to
+  be compared, so a still picture full of detail never reads as moving.
+- Loudness is measured by a pure `LoudnessMeter` in `core:autoedit`. The analyzer always tries the
+  sound, since gallery items do not say whether they have any.
+- Every cache file holds its version, so a file from an older version reads as missing. A file
+  that cannot be opened gives no analysis and is counted as left out.
+
+**Music (section 5).**
+- The limiter's latency is compensated, so the audible beats sit exactly on the grid Auto Edit
+  cuts to. Each master channel has a 5 Hz DC blocker, and each voice its own seeded generator, so
+  a render never depends on block size.
+- Each track's mix is tuned so sustained parts sit at about −13 to −14.5 dBFS RMS. The beat
+  tracker recovers all twelve tempos within 0.12%, at confidence 0.65 or more.
+- The tracker's tempo peaks on the autocorrelation plus half of it at twice the lag (Ellis's
+  TPS2): a track with claps on 2 and 4 otherwise reads at half its tempo. The reported tempo is a
+  least-squares fit to the tracked beats, and confidence is measured on that steady grid. Beats
+  over leading or trailing silence are trimmed.
+- Beat grids are cached beside the analyses as `beats-<hash>.json`, keyed with the tracker's
+  version.
+- A track id is lowercase words joined by hyphens. A project naming a track this version does not
+  know opens with that sound offline; it is never refused.
+
+**Styles and options (sections 6.1 and 6.2).**
+- Each style's title look is drawn with system fonts: Cinematic in a widely spaced serif with slow
+  fades, Travel condensed and sliding up, Gaming in the heaviest weight with a violet outline,
+  popping in, and so on.
+- Where the table gives two beat counts, the first is used; Low takes the second when it is
+  longer, High when it is shorter. A single count halves on High.
+- Without music (None, or music that failed), the clips' own sound plays unless the person turned
+  it off, so no edit is silent by default.
+
+**Planning (section 6.3).**
+- A window's score is the time-weighted mean of its footage, each sample standing for the footage
+  up to the next one.
+- A video's claim on a leftover run is its good unused footage divided by the runs it already has
+  plus one, so one long video does not take every leftover run.
+- No run is shorter than 0.4 s: a remainder under 0.4 s joins the run before it. A photo that
+  cannot get its 1 s before the end does not fit, and the lowest-scoring item is left out.
+- On Auto, the edit grows by whole bars (up to the style's cap and the music's length) rather than
+  leave items out for want of room. A chosen duration still leaves items out.
+- With music, the bar after the last tracked downbeat also counts as an end when the music lasts
+  to it.
+- Transitions are drawn cut by cut from their own seeded stream, and their lengths are whole
+  milliseconds. A video without footage for a transition's halves loses its longest transition.
+- Photos alternate zooming in and out in the order they appear. The drift is at most
+  min(0.03, (zoom − 1) / 2), so it never shows an edge; photos that fit rather than fill move
+  around scale 1.
+- The music clip ends at the plan's real end, which can be before T for photos alone. The title
+  runs to the third clip's cut, or to the end, and is dropped when that leaves nothing after 0.3 s.
+- Colour correction reads the samples inside the clip's window, or the nearest one.
+
+**The Auto Edit screen (section 7).**
+- The preview, scrubber, summary and styles stay on top, the option rows scroll beneath them, and
+  Edit and Export are pinned at the bottom.
+- "Looking through your media · 4 of 12" counts every picked item; an item that cannot be read
+  counts as done at once. The Looking stage says what Auto Edit measures and that it does not
+  recognise people or faces.
+- Nothing readable is decided by planning without music: if no clip comes out, every item was
+  unreadable or shorter than 0.4 s.
+- Music that fails is remembered for the screen's life and not made again on every change.
+- The title re-plans 600 ms after typing pauses; every other option re-plans at once. Edit and
+  Export pause the preview and wait for the latest plan, so the saved project has the last change.
+- The title field keeps the first 60 characters of a longer paste. Shuffle uses the Refresh icon.
+- The gallery stays under Auto Edit, so Back, Cancel and the nothing-readable Back return to the
+  picks; Edit and Export remove both from the back stack.
+- Every hand-over (gallery to Auto Edit, the music picker, AI Studio's rows) acts only while its
+  screen is still the current one, so a fast second tap opens nothing twice.
+- A generated project is saved with its editor state, and its picture is the first main clip's
+  frame at that clip's start.
+
+**The music picker.**
+- In a project it has two tabs, "Your music" first, then "Library". Opened from Auto Edit it shows
+  only the phone's music, since Auto Edit's Music sheet already lists the twelve tracks.
+- A library preview makes the track's file first ("Preparing…"), and a pick makes the file before
+  it is handed on, so whatever takes it can play it at once.
+- A pick always carries a name: the song's title, else the file's name without its extension,
+  else "Song from your phone".
+
+**Scene detection (section 8).**
+- `SceneFinder.find` also takes the project's id, so a clip the project owns (a reversed copy) is
+  found through `MediaLocator`. Bisection follows the half with the larger distance; an unknown
+  frame rate is taken as 30 fps; the coarse pass is the first 70% of the progress.
+- Each cut maps to the first timeline time whose source frame is on or after it, so the part after
+  a cut starts on the new shot's first frame.
+- A time Split cannot cut at (by an end, a cut or a transition) is skipped. "Split into N scenes"
+  counts the parts the clip became.
+- Reverse and Scenes share one work dialog, its progress and its Cancel.
+- Quick Scenes on a video too short to look through says "No scene changes found in this clip"
+  rather than opening silently.
+
+**AI Studio and Storage (section 11).**
+- A row is tappable only when its feature is available and has somewhere to open, so a feature
+  made available without a screen shows Available with no dead tap.
+- Storage lists, in order: Projects, Built-in music, Thumbnail cache, Media analysis and Temporary
+  files. Built-in music shows its size with no Clear, because projects use those files; Media
+  analysis can be cleared.

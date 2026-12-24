@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_edit_title">Auto Edit</string>
+    <string name="auto_edit_shuffle">Kocok</string>
+    <string name="auto_edit_looking">Memeriksa media anda · %1$d daripada %2$d</string>
+    <string name="auto_edit_looking_note">Auto Edit mengukur kecerahan, ketajaman, warna, gerakan dan bunyi untuk memilih detiknya. Ia tidak mengecam orang atau wajah.</string>
+    <string name="auto_edit_cancel">Batal</string>
+    <string name="auto_edit_nothing_readable">Tiada satu pun fail ini dapat dibaca</string>
+    <string name="auto_edit_nothing_readable_message">Fail itu mungkin telah dialihkan atau dipadam, atau setiap video terlalu pendek. Pilih video atau foto lain.</string>
+    <string name="auto_edit_back">Kembali</string>
+
+    <string name="auto_edit_preview">Pratonton</string>
+    <string name="auto_edit_play">Main</string>
+    <string name="auto_edit_pause">Jeda</string>
+    <string name="auto_edit_playing">Sedang dimainkan</string>
+    <string name="auto_edit_paused">Dijeda</string>
+    <string name="auto_edit_position">Kedudukan main</string>
+    <plurals name="auto_edit_clips">
+        <item quantity="other">%d klip</item>
+    </plurals>
+    <plurals name="auto_edit_left_out">
+        <item quantity="other">%d ditinggalkan</item>
+    </plurals>
+    <string name="auto_edit_summary">%1$s · %2$s</string>
+    <string name="auto_edit_summary_left_out">%1$s · %2$s · %3$s</string>
+
+    <string name="auto_edit_duration">Tempoh</string>
+    <string name="auto_edit_music">Muzik</string>
+    <string name="auto_edit_aspect">Nisbah</string>
+    <string name="auto_edit_transitions">Peralihan</string>
+    <string name="auto_edit_intensity">Keamatan</string>
+    <string name="auto_edit_original_sound">Bunyi asal</string>
+    <string name="auto_edit_order">Susunan</string>
+    <string name="auto_edit_title_row">Tajuk</string>
+    <string name="auto_edit_title_hint">Tambah tajuk</string>
+
+    <string name="auto_edit_auto">Auto</string>
+    <string name="auto_edit_duration_auto">Auto · %s</string>
+    <string name="auto_edit_seconds">%d s</string>
+
+    <string name="auto_edit_preparing_music">Menyediakan muzik…</string>
+    <string name="auto_edit_finding_beat">Mencari rentak…</string>
+    <string name="auto_edit_weak_beat">Lagu ini tiada rentak yang tetap, jadi potongan mengikut gaya</string>
+    <string name="auto_edit_music_failed">Muzik tidak dapat disediakan, jadi suntingan ini tiada muzik</string>
+    <string name="auto_edit_save_failed">Suntingan ini tidak dapat disimpan. Semak storan anda dan cuba lagi.</string>
+    <string name="auto_edit_from_phone">Daripada telefon anda…</string>
+    <string name="auto_edit_phone_song">Daripada telefon anda</string>
+    <string name="auto_edit_none">Tiada</string>
+    <string name="auto_edit_track_detail">%1$d BPM · %2$s</string>
+
+    <string name="auto_edit_edit">Sunting</string>
+    <string name="auto_edit_export">Eksport</string>
+    <string name="auto_edit_fallback_name">%1$s · %2$s</string>
+
+    <string name="auto_edit_style_cinematic">Sinematik</string>
+    <string name="auto_edit_style_travel">Pelancongan</string>
+    <string name="auto_edit_style_gaming">Permainan</string>
+    <string name="auto_edit_style_lifestyle">Gaya hidup</string>
+    <string name="auto_edit_style_birthday">Hari jadi</string>
+    <string name="auto_edit_style_memories">Kenangan</string>
+    <string name="auto_edit_style_social_media">Media sosial</string>
+    <string name="auto_edit_style_professional">Profesional</string>
+    <string name="auto_edit_style_fast_montage">Montaj pantas</string>
+    <string name="auto_edit_style_minimal">Minimal</string>
+    <string name="auto_edit_style_music_sync">Selari muzik</string>
+
+    <string name="auto_edit_transitions_style">Ikut gaya</string>
+    <string name="auto_edit_transitions_style_detail">Peralihan yang digunakan oleh gaya pilihan</string>
+    <string name="auto_edit_transitions_cuts">Potongan sahaja</string>
+    <string name="auto_edit_transitions_cuts_detail">Potongan terus, tanpa peralihan</string>
+    <string name="auto_edit_transitions_smooth">Lancar</string>
+    <string name="auto_edit_transitions_smooth_detail">Larut, pudar ke hitam atau putih, dan kabur</string>
+    <string name="auto_edit_transitions_dynamic">Dinamik</string>
+    <string name="auto_edit_transitions_dynamic_detail">Tolak, luncur, zum dan putar</string>
+    <string name="auto_edit_transitions_glitch">Glitch</string>
+    <string name="auto_edit_transitions_glitch_detail">Glitch, zum dan sapu</string>
+
+    <string name="auto_edit_intensity_low">Rendah</string>
+    <string name="auto_edit_intensity_medium">Sederhana</string>
+    <string name="auto_edit_intensity_high">Tinggi</string>
+
+    <string name="auto_edit_order_picked">Ikut pilihan</string>
+    <string name="auto_edit_order_date">Ikut tarikh</string>
+    <string name="auto_edit_order_date_detail">Yang terlama dahulu, ikut bila setiap satu diambil</string>
+</resources>

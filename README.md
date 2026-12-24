@@ -1,14 +1,16 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 to 4**: the
-foundation every later phase builds on — projects you can create, keep and resume, a custom
-gallery, and an honest view of what is still to come — the core video editor: a zoomable timeline
-under a large preview, with trim, split, speed, volume, crop, rotate, flip, undo and redo — the
-photo editor, colour for photos and clips, and export: videos and photos saved to the gallery,
-shared, and compressed — the multitrack editor: music, sounds and voice-overs under the picture,
-titles and captions over it, and transitions between clips — and the advanced tools: overlays,
-keyframes, a transform for main clips, chroma key, masks, effects, freeze frame and reverse, with
-text, a border, effects and perspective for photos.
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 4 and the
+first part of Phase 5**: the foundation every later phase builds on — projects you can create, keep
+and resume, a custom gallery, and an honest view of what is still to come — the core video editor:
+a zoomable timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip,
+undo and redo — the photo editor, colour for photos and clips, and export: videos and photos saved
+to the gallery, shared, and compressed — the multitrack editor: music, sounds and voice-overs under
+the picture, titles and captions over it, and transitions between clips — the advanced tools:
+overlays, keyframes, a transform for main clips, chroma key, masks, effects, freeze frame and
+reverse, with text, a border, effects and perspective for photos — and Auto Edit, which turns
+picked videos and photos into a finished, editable edit cut to music made on the phone, with scene
+detection in the editor.
 
 ## Install the preview APK
 
@@ -19,7 +21,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (for example `FRAMEFLOW-Studio-0.4.1-build62.apk`).
+   download its `.apk` (named like `FRAMEFLOW-Studio-0.5.0-build<number>.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -35,6 +37,45 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 5 (Part A) contains
+
+- **Auto Edit** — Home's Auto Edit tool, or AI Studio's Auto Edit row, opens the gallery for 1 to 50
+  videos and photos. **Next** looks through them ("Looking through your media · 4 of 12", with real
+  progress and Cancel), then builds an edit of up to 60 s and plays it in place. Nothing is saved
+  until **Edit**, which opens it in the editor as an ordinary project where everything stays
+  editable, or **Export**.
+- **Eleven styles** — Cinematic, Travel, Gaming, Lifestyle, Birthday, Memories, Social Media,
+  Professional, Fast Montage, Minimal and Music Sync, each with its own clip lengths, cuts,
+  transitions, look, effects, title and music. **Shuffle** (⟳) makes another version; the same
+  choices always make the same edit.
+- **Options** — Duration (Auto, 15, 30, 45 or 60 s), Music, Aspect, Transitions (Style's own, Cuts
+  only, Smooth, Dynamic or Glitch), Intensity, Original sound, Order (As picked or By date) and a
+  Title. Each change rebuilds the edit at once and plays it from the start.
+- **How it chooses** — it measures each video's brightness, sharpness, colour, motion, shot changes
+  and loudness, sampling it at no more than 72 points, and keeps the measurements so a second look
+  is quick. It takes the best-scoring moments, avoiding shot changes and shaky footage, and cuts
+  them on the music's beats; photos get a slow zoom, and every clip a basic colour correction. It
+  measures pixels and sound: it does not recognise people or faces.
+- **Built-in music** — twelve original tracks, composed and synthesized on the phone (nothing is
+  downloaded), each rendered to a file the first time it is used. The music picker has them too,
+  in a new **Library** tab with previews, for any project. **From your phone…** uses a song from
+  the phone, and Auto Edit finds its beat; a song with no steady beat is cut to the style instead,
+  and says so.
+- **Scenes** — a new editor tool, by Split, for main videos of at least a second: it compares the
+  clip's frames and splits it at each scene change, to the frame, as one undo step, with progress
+  and Cancel. AI Studio's Scene detection opens a new video with Scenes already looking.
+- **AI Studio** — Auto Edit and Scene detection are now Available and open from their rows. Both run
+  on the phone; nothing is sent anywhere.
+- **Storage** — Settings › Storage shows the media analysis, which can be cleared, and the built-in
+  music, which projects use.
+- **Checked on real media** — on the emulator in CI: the measurements of generated footage
+  (brightness, motion, colour changes and loudness), the cache, a library track that renders and
+  plays at the tempo it was written at, scene cuts found within one frame, and three clips that
+  become a saved, editable edit.
+
+Not yet: templates and creative assets (Phase 5 Part B); AI processing (Phase 6); the performance
+and compatibility pass and the Play Store release (Phase 7).
 
 ## What Phase 4 (Part B) contains
 
@@ -82,8 +123,6 @@ menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggan
   no file), and photos exported with a border, text above layers, blur, and perspective without
   empty corners.
 
-Not yet: Auto Edit and template content (Phase 5); AI processing (Phase 6); the performance and
-compatibility pass and the Play Store release (Phase 7).
 
 ## What Phase 4 (Part A) contains
 
@@ -216,7 +255,7 @@ You need JDK 21 (what CI uses) and the Android SDK with `platforms;android-37.2`
 `build-tools;37.0.0`. Point `ANDROID_HOME`, or `sdk.dir` in `local.properties`, at the SDK.
 
 ```bash
-./gradlew :core:model:test :core:common:test testDebugUnitTest   # unit tests, as CI runs them
+./gradlew :core:model:test :core:common:test :core:autoedit:test testDebugUnitTest   # unit tests, as CI runs them
 ./gradlew :app:assemblePreview    # optimised preview APK in app/build/outputs/apk/preview/
 ./gradlew :core:media:connectedDebugAndroidTest   # real media tests; needs a device or emulator
 ./gradlew :app:assembleDebug      # debug APK
@@ -233,14 +272,27 @@ number and commit, which Settings › About shows.
 | `app` | The application: navigation, dependency injection, startup |
 | `core:model` | The project document and its rules (pure Kotlin) |
 | `core:common` | Shared utilities (pure Kotlin) |
+| `core:autoedit` | Auto Edit's maths (pure Kotlin): frame measurements, shot changes and scene cuts, the beat tracker, the music composer and synthesizer, the styles and the planner |
 | `core:designsystem` | Theme, type, icons and components |
 | `core:ui` | Shared media and project thumbnails |
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
-| `core:data` | Project storage, autosave, recovery, storage usage and the font library |
-| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, video and photo export, saving to the gallery, encoder capabilities |
+| `core:data` | Project storage, autosave, recovery, storage usage, the font library and AI Studio's catalogue |
+| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, media analysis and its cache, the scene finder, the built-in music library and music beats, video and photo export, saving to the gallery, encoder capabilities |
 | `core:testing` | Fakes and rules for tests |
-| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse), `export` (export choices, progress, Compress, the background export), `aistudio`, `templates`, `settings` |
+| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse), `export` (export choices, progress, Compress, the background export), `autoedit` (the Auto Edit screen and its option sheets), `aistudio`, `templates`, `settings` |
+
+Packages added in Phase 5 Part A:
+
+| Package | Holds |
+| --- | --- |
+| `core.autoedit.analysis` | Sample times, frame measurements, loudness, shot boundaries and frame-accurate scene cuts |
+| `core.autoedit.beat` | The beat tracker: onset strength, tempo, beats, downbeats and confidence |
+| `core.autoedit.music` | The twelve tracks, their recipes and the composer that writes their scores |
+| `core.autoedit.music.synth` | The streaming synthesizer: oscillators, filters, instruments, reverb, delay and the limiter |
+| `core.autoedit.plan` | The styles, options and intensity, and the planner that writes a project |
+| `core.media.analysis` | Frame sampling, the analyzer and its cache, and the scene finder |
+| `feature.autoedit` | The Auto Edit screen, its preview and its option sheets |
 
 Packages added in Phase 4 Part B:
 
@@ -259,6 +311,7 @@ Each phase has a design, an implementation plan and a record of the decisions ta
 it, in [`docs/superpowers/specs`](docs/superpowers/specs) and
 [`docs/superpowers/plans`](docs/superpowers/plans): Phase 1 in the `2026-12-21-frameflow-phase1*`
 files, Phase 2 in the `2026-12-22-frameflow-phase2*` files, Phase 3 in the
-`2026-12-22-frameflow-phase3*` files, and Phase 4 in the `2026-12-22-frameflow-phase4*` files (Part
-A's plan and decisions are the `phase4a` ones, Part B's the `phase4b` ones). The owner's product brief is
+`2026-12-22-frameflow-phase3*` files, Phase 4 in the `2026-12-22-frameflow-phase4*` files (Part
+A's plan and decisions are the `phase4a` ones, Part B's the `phase4b` ones), and Phase 5 in the
+`2026-12-24-frameflow-phase5*` files (Part A's plan is the `phase5a` one). The owner's product brief is
 [`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

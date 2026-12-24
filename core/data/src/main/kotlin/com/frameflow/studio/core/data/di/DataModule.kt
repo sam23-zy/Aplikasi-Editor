@@ -21,6 +21,8 @@ import com.frameflow.studio.core.data.settings.DefaultSettingsRepository
 import com.frameflow.studio.core.data.settings.SettingsRepository
 import com.frameflow.studio.core.data.storage.ProjectsDir
 import com.frameflow.studio.core.data.storage.TempDir
+import com.frameflow.studio.core.data.templates.FileTemplateStore
+import com.frameflow.studio.core.data.templates.TemplateStore
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.text.FontSource
@@ -63,6 +65,9 @@ internal interface DataBindingsModule {
 
     @Binds
     fun fontSource(impl: DefaultFontLibrary): FontSource
+
+    @Binds
+    fun templateStore(impl: FileTemplateStore): TemplateStore
 }
 
 @Module

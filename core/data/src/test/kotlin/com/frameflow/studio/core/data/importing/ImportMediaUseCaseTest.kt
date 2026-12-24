@@ -16,13 +16,19 @@ import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.Canvas
+import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ExportQuality
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.PhotoFormat
+import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.ThemeMode
+import com.frameflow.studio.core.model.Timeline
+import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.VideoCodec
 import java.io.IOException
@@ -297,6 +303,37 @@ class ImportMediaUseCaseTest {
 
     private fun items(vararg uris: String) = uris.map { ImportItem(it) }
 
+    @Test
+    fun generatedProjectGetsAThumbnail() = runTest {
+        val (useCase, repository) = setUp()
+        val photo = testImage("i1")
+        val video = testVideo("v1", durationUs = 8_000_000)
+        val main = Track(
+            id = "main",
+            kind = TrackKind.MAIN,
+            clips = listOf(
+                Clip("c1", "v1", startUs = 0, sourceStartUs = 2_500_000, sourceEndUs = 4_000_000),
+                Clip("c2", "i1", startUs = 0, sourceStartUs = 0, sourceEndUs = 2_000_000),
+            ),
+        ).packed()
+        val generated = ProjectDocument(
+            id = "draft",
+            name = "Trip",
+            type = ProjectType.VIDEO,
+            canvas = Canvas(AspectRatio.Portrait9x16, ResolutionPreset.P1080, frameRate = 30),
+            assets = listOf(photo, video),
+            timeline = Timeline(listOf(main)),
+            createdAtMillis = 5,
+            updatedAtMillis = 5,
+        )
+
+        val projectId = useCase.saveGenerated(generated)
+
+        assertEquals(listOf("v1" to 2_500_000L), thumbnails.generated.map { (asset, atUs) -> asset.id to atUs }, "the first clip's own frame")
+        assertNotNull(repository.observeSummary(projectId).first()?.thumbnailPath)
+        assertEquals(main, repository.document(projectId).timeline.mainTrack)
+    }
+
     private fun TestScope.setUp(): Pair<ImportMediaUseCase, DefaultProjectRepository> {
         val repository = DefaultProjectRepository(
             context = ApplicationProvider.getApplicationContext(),
@@ -337,10 +374,11 @@ class ImportMediaUseCaseTest {
     }
 
     private class FakeThumbnails : ProjectThumbnailGenerator {
-        val generatedFor = mutableListOf<MediaAsset>()
+        val generated = mutableListOf<Pair<MediaAsset, Long>>()
+        val generatedFor: List<MediaAsset> get() = generated.map { it.first }
 
         override suspend fun generate(asset: MediaAsset, atUs: Long, maxSizePx: Int): ByteArray {
-            generatedFor += asset
+            generated += asset to atUs
             return byteArrayOf(1, 2, 3)
         }
     }

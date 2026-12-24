@@ -11,6 +11,7 @@ import com.frameflow.studio.core.media.thumbnail.ProjectThumbnailGenerator
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.addImageLayers
 import com.frameflow.studio.core.model.addOverlay
@@ -72,6 +73,17 @@ class ImportMediaUseCase @Inject constructor(
         val projectId = repository.createProject(type, assets, settings.settings.first())
         saveThumbnail(projectId, assets.first())
         return ImportResult(projectId, imported = assets.size, skipped = items.size - assets.size)
+    }
+
+    /**
+     * Saves [document], made whole elsewhere (by Auto Edit), as a new project and returns its id.
+     * Its picture is the first main clip's own first frame.
+     */
+    suspend fun saveGenerated(document: ProjectDocument): String {
+        val projectId = repository.createProject(document)
+        val first = document.timeline.mainTrack?.clips?.firstOrNull()
+        first?.let { clip -> document.asset(clip.assetId)?.let { saveThumbnail(projectId, it, clip.sourceStartUs) } }
+        return projectId
     }
 
     /** Appends [items] to the end of the project open in [session]. */
@@ -163,8 +175,8 @@ class ImportMediaUseCase @Inject constructor(
             }.awaitAll().filterNotNull()
         }
 
-    private suspend fun saveThumbnail(projectId: String, cover: MediaAsset) {
-        val jpeg = thumbnails.generate(cover) ?: return
+    private suspend fun saveThumbnail(projectId: String, cover: MediaAsset, atUs: Long = 0) {
+        val jpeg = thumbnails.generate(cover, atUs) ?: return
         try {
             repository.setThumbnail(projectId, jpeg)
         } catch (_: IOException) {

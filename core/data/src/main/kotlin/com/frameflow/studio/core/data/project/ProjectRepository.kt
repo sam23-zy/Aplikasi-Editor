@@ -33,6 +33,13 @@ interface ProjectRepository {
         name: String? = null,
     ): String
 
+    /**
+     * Saves a whole [document] made elsewhere, such as by Auto Edit, as a new project and returns
+     * its id. The project gets a new id and is created and updated now; everything else, its
+     * track, clip and text ids included, is kept.
+     */
+    suspend fun createProject(document: ProjectDocument): String
+
     suspend fun rename(id: String, name: String)
 
     /** Copies a project (not its history) and returns the new id. */

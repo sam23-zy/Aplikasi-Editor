@@ -89,14 +89,26 @@ class DefaultProjectRepository @Inject constructor(
             ProjectType.VIDEO -> base.appendAssets(assets, settings.photoDurationUs, ids::newId, now)
             ProjectType.PHOTO -> base.copy(assets = assets.filter { it.kind == MediaKind.IMAGE }.take(1))
         }
-        lockFor(id).withLock {
+        save(document, now)
+        return id
+    }
+
+    override suspend fun createProject(document: ProjectDocument): String {
+        val id = ids.newId()
+        val now = clock.nowMillis()
+        save(document.copy(id = id, createdAtMillis = now, updatedAtMillis = now), now)
+        return id
+    }
+
+    /** Writes a new project's document, its first snapshot and its row, under its lock. */
+    private suspend fun save(document: ProjectDocument, now: Long) {
+        lockFor(document.id).withLock {
             withContext(io) {
                 store.write(document)
                 store.snapshot(document, "created", now)
             }
             dao.upsert(document.toEntity(previous = null))
         }
-        return id
     }
 
     override suspend fun rename(id: String, name: String) {

@@ -5,12 +5,25 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.data.testAudio
 import com.frameflow.studio.core.data.testImage
 import com.frameflow.studio.core.data.testVideo
 import com.frameflow.studio.core.database.FrameflowDatabase
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
+import com.frameflow.studio.core.model.Canvas
+import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.Keyframe
+import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.model.TextClip
+import com.frameflow.studio.core.model.Timeline
+import com.frameflow.studio.core.model.Track
+import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.Transition
+import com.frameflow.studio.core.model.TransitionKind
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -92,6 +105,50 @@ class DefaultProjectRepositoryTest {
         assertEquals(AspectRatio.Landscape16x9, summary.aspectRatio)
         assertTrue(summary.isDraft)
         assertTrue(File(store.projectDir(id), "project.json").isFile)
+    }
+
+    @Test
+    fun createdDocumentKeepsItsTimelineWithANewId() = runTest {
+        val repository = repository()
+        val video = testVideo("v1", durationUs = 6_000_000)
+        val photo = testImage("i1")
+        val song = testAudio("m1", uri = "ff-music:open-road")
+        val zoom = listOf(
+            Keyframe(0, LayerPlacement(scale = 1.2f)),
+            Keyframe(3_000_000, LayerPlacement(centerX = 0.52f, scale = 1.08f)),
+        )
+        val main = Track(
+            id = "main",
+            kind = TrackKind.MAIN,
+            clips = listOf(
+                Clip("c1", "v1", startUs = 0, sourceStartUs = 1_000_000, sourceEndUs = 4_000_000),
+                Clip("c2", "i1", startUs = 0, sourceStartUs = 0, sourceEndUs = 3_000_000, keyframes = zoom, transitionIn = Transition(TransitionKind.DISSOLVE, 400_000)),
+            ),
+        ).packed()
+        val music = Track("a1", TrackKind.AUDIO, listOf(Clip("m", "m1", startUs = 0, sourceStartUs = 0, sourceEndUs = 5_600_000, volume = 0.35f, fadeOutUs = 1_500_000)))
+        val title = Track("x1", TrackKind.TEXT, texts = listOf(TextClip("t1", startUs = 300_000, durationUs = 2_500_000, text = "Summer")))
+        val generated = ProjectDocument(
+            id = "draft",
+            name = "Summer",
+            type = ProjectType.VIDEO,
+            canvas = Canvas(AspectRatio.Portrait9x16, ResolutionPreset.P1080, frameRate = 30),
+            assets = listOf(video, photo, song),
+            timeline = Timeline(listOf(main, music, title)),
+            createdAtMillis = 5,
+            updatedAtMillis = 5,
+        )
+
+        val id = repository.createProject(generated)
+
+        assertNotEquals("draft", id)
+        val stored = repository.document(id)
+        assertEquals(generated.copy(id = id, createdAtMillis = now, updatedAtMillis = now), stored)
+        assertEquals(400_000L, stored.timeline.mainTrack!!.clips[1].transitionIn?.durationUs)
+        val summary = repository.observeProjects().first().single()
+        assertEquals(id, summary.id)
+        assertEquals("Summer", summary.name)
+        assertEquals(2, summary.clipCount)
+        assertEquals(listOf("created"), repository.history(id).map { it.reason })
     }
 
     @Test

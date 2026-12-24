@@ -122,6 +122,13 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         return id
     }
 
+    override suspend fun createProject(document: ProjectDocument): String {
+        createFailure?.let { throw it }
+        val id = newId()
+        put(document.copy(id = id, createdAtMillis = now, updatedAtMillis = now))
+        return id
+    }
+
     override suspend fun rename(id: String, name: String) {
         require(name.isNotBlank()) { "Project name cannot be blank" }
         modify(id) { it.copy(document = it.document.renamed(name.trim(), now)) }

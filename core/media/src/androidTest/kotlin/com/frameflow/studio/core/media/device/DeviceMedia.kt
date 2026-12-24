@@ -73,6 +73,7 @@ internal object DeviceMedia {
         sounds = File(context.filesDir, "sounds"),
         fonts = File(context.filesDir, "fonts"),
         waveforms = File(context.cacheDir, "waveforms"),
+        analysis = File(context.cacheDir, "analysis"),
     )
 
     /** The whole of [asset] as one clip. */

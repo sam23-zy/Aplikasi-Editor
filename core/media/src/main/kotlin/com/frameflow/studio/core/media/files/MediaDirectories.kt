@@ -4,9 +4,10 @@ import java.io.File
 
 /**
  * Where the app keeps media it makes: each project's folder (with its `media/`), the built-in
- * sounds, imported fonts, and waveforms (a cache that can always be made again).
+ * sounds, imported fonts, and two caches that can always be made again: waveforms, and the
+ * analyses of media and music that Auto Edit and Scenes measure.
  */
-data class MediaDirectories(val projects: File, val sounds: File, val fonts: File, val waveforms: File)
+data class MediaDirectories(val projects: File, val sounds: File, val fonts: File, val waveforms: File, val analysis: File)
 
 /** The file of a built-in sound; [VERSION] changes when the sounds are made differently, so old files are not reused. */
 object SoundFiles {

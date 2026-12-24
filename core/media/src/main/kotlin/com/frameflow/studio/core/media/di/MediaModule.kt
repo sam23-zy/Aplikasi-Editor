@@ -1,6 +1,8 @@
 package com.frameflow.studio.core.media.di
 
 import android.content.Context
+import com.frameflow.studio.core.media.analysis.MediaAnalyzer
+import com.frameflow.studio.core.media.analysis.RetrieverMediaAnalyzer
 import com.frameflow.studio.core.media.audio.AndroidVoiceRecorder
 import com.frameflow.studio.core.media.audio.AudioPreviewFactory
 import com.frameflow.studio.core.media.audio.ExoAudioPreviewFactory
@@ -90,6 +92,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun clipStills(impl: AndroidClipStillSource): ClipStillSource
+
+    @Binds
+    abstract fun mediaAnalyzer(impl: RetrieverMediaAnalyzer): MediaAnalyzer
 }
 
 @Module
@@ -102,6 +107,7 @@ object MediaProvidersModule {
         sounds = File(context.filesDir, "sounds"),
         fonts = File(context.filesDir, "fonts"),
         waveforms = File(context.cacheDir, "waveforms"),
+        analysis = File(context.cacheDir, "analysis"),
     )
 
     @Provides

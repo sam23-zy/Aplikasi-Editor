@@ -9,6 +9,7 @@ android {
 
 dependencies {
     api(project(":core:model"))
+    api(project(":core:autoedit"))
     implementation(project(":core:common"))
     api(libs.androidx.media3.common)
     api(libs.androidx.media3.exoplayer)

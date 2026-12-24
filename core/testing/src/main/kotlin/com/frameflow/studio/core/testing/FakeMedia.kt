@@ -123,6 +123,7 @@ fun testMediaLocator(root: File): MediaLocator = MediaLocator(
         sounds = File(root, "sounds"),
         fonts = File(root, "fonts"),
         waveforms = File(root, "waveforms"),
+        analysis = File(root, "analysis"),
     ),
 )
 

@@ -23,6 +23,7 @@ class MediaLocatorTest {
             sounds = File(folder.root, "sounds"),
             fonts = File(folder.root, "fonts"),
             waveforms = File(folder.root, "waveforms"),
+            analysis = File(folder.root, "analysis"),
         )
     }
     private val locator by lazy { MediaLocator(dirs) }

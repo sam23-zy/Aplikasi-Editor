@@ -92,6 +92,7 @@ abstract class EditorTestRig {
             sounds = File(tmp.root, "sounds"),
             fonts = File(tmp.root, "fonts"),
             waveforms = File(tmp.root, "waveforms"),
+            analysis = File(tmp.root, "analysis"),
         )
     }
     protected val locator: MediaLocator by lazy { MediaLocator(directories) }

@@ -81,6 +81,7 @@ dependencies {
     implementation(project(":feature:templates"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:export"))
+    implementation(project(":feature:autoedit"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

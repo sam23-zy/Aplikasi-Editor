@@ -113,6 +113,9 @@
     <string name="editor_curves_hint">Tap to add a point. Drag a point to move it, or off the top or bottom to remove it.</string>
     <string name="editor_tool_filters">Filters</string>
     <string name="editor_tool_effects">Effects</string>
+    <string name="editor_tool_freeze">Freeze</string>
+    <string name="editor_tool_reverse">Reverse</string>
+    <string name="editor_tool_state_on">On</string>
     <string name="editor_filters_none">None</string>
     <string name="editor_filters_intensity">Intensity</string>
     <string name="editor_filters_import">Import LUT</string>
@@ -296,6 +299,12 @@
         <item quantity="one">Up to %1$d effect on a clip</item>
         <item quantity="other">Up to %1$d effects on a clip</item>
     </plurals>
+    <string name="editor_freezing">Freezing frame…</string>
+    <string name="editor_reversing">Reversing… %1$d%%</string>
+    <string name="editor_message_freeze_failed">Couldn\'t freeze this frame</string>
+    <string name="editor_message_reverse_failed">Couldn\'t reverse this clip</string>
+    <string name="editor_message_reverse_hdr">Reverse can\'t keep HDR colour yet; this clip stays as it is</string>
+    <string name="editor_message_no_space">Not enough free space on this phone to save it</string>
     <string name="editor_transform_zoom">Zoom</string>
     <string name="editor_transform_turn">Turn</string>
     <string name="editor_keyframe_add">Add keyframe</string>

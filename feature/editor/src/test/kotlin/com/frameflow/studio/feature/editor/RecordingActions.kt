@@ -94,6 +94,9 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun pickKeyColourAt(u: Float, v: Float) { calls += "pickAt:$u,$v" }
     override fun setEffects(id: String, effects: List<EffectChoice>) { calls += "effects:$id:$effects" }
     override fun effectsFull() { calls += "effectsFull" }
+    override fun freeze() { calls += "freeze" }
+    override fun reverse() { calls += "reverse" }
+    override fun cancelReverse() { calls += "cancelReverse" }
     override fun toggleKeyframe() { calls += "toggleKeyframe" }
     override fun setKeyframeEasing(easing: Easing) { calls += "easing:$easing" }
     override fun importFont() { calls += "importFont" }

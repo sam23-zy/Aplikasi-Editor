@@ -112,6 +112,9 @@
     <string name="editor_curves_hint">Ketik untuk menambah titik. Seret titik untuk mengalihkannya, atau seret keluar dari atas atau bawah untuk membuangnya.</string>
     <string name="editor_tool_filters">Penapis</string>
     <string name="editor_tool_effects">Kesan</string>
+    <string name="editor_tool_freeze">Bekukan</string>
+    <string name="editor_tool_reverse">Songsang</string>
+    <string name="editor_tool_state_on">Aktif</string>
     <string name="editor_filters_none">Tiada</string>
     <string name="editor_filters_intensity">Keamatan</string>
     <string name="editor_filters_import">Import LUT</string>
@@ -290,6 +293,12 @@
     <plurals name="editor_message_effects_full">
         <item quantity="other">Hingga %1$d kesan bagi satu klip</item>
     </plurals>
+    <string name="editor_freezing">Membekukan bingkai…</string>
+    <string name="editor_reversing">Menyongsangkan… %1$d%%</string>
+    <string name="editor_message_freeze_failed">Bingkai ini tidak dapat dibekukan</string>
+    <string name="editor_message_reverse_failed">Klip ini tidak dapat disongsangkan</string>
+    <string name="editor_message_reverse_hdr">Songsang belum dapat mengekalkan warna HDR; klip ini kekal seperti asal</string>
+    <string name="editor_message_no_space">Ruang storan telefon ini tidak mencukupi untuk menyimpannya</string>
     <string name="editor_transform_zoom">Zum</string>
     <string name="editor_transform_turn">Putaran</string>
     <string name="editor_keyframe_add">Tambah bingkai kunci</string>

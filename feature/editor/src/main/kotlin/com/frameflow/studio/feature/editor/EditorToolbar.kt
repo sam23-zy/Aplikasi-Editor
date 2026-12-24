@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.designsystem.icon.FfIcon
@@ -28,6 +30,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.EffectKind
 import com.frameflow.studio.core.model.LayerPlacement
+import com.frameflow.studio.core.model.MAX_REVERSE_US
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.placementAt
@@ -62,6 +65,8 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     ADJUST("adjust", FfIcons.Adjust, R.string.editor_tool_adjust),
     FILTERS("filters", FfIcons.Filters, R.string.editor_tool_filters),
     EFFECTS("effects", FfIcons.Effects, R.string.editor_tool_effects),
+    FREEZE("freeze", FfIcons.Freeze, R.string.editor_tool_freeze),
+    REVERSE("reverse", FfIcons.Reverse, R.string.editor_tool_reverse),
     DUPLICATE("duplicate", FfIcons.Duplicate, R.string.editor_tool_duplicate),
     DELETE("delete", FfIcons.Delete, R.string.editor_tool_delete),
     RELINK("relink", FfIcons.Link, R.string.editor_relink),
@@ -107,7 +112,8 @@ private val CUE_TOOLS = listOf(Tool.CAPTIONS, Tool.DELETE)
  * A main clip's tools: photos get Duration where videos get Speed and Volume, a video without
  * sound gets no Volume, one whose sound plays can have it extracted, and an offline clip can only
  * be relinked or deleted. Transform, which frames the clip, sits by Crop; Effects follows the
- * colour tools.
+ * colour tools, then a video's Freeze and Reverse (not for more than [MAX_REVERSE_US] of source,
+ * unless it is reversed already and can go back).
  */
 internal fun toolsFor(clip: ClipUi): List<Tool> = when {
     clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
@@ -125,16 +131,43 @@ internal fun toolsFor(clip: ClipUi): List<Tool> = when {
         Tool.ADJUST,
         Tool.FILTERS,
         Tool.EFFECTS,
+        Tool.FREEZE,
+        Tool.REVERSE.takeIf { clip.isReversible },
         Tool.DUPLICATE,
         Tool.DELETE,
     )
-    else -> listOf(Tool.SPLIT, Tool.SPEED, Tool.TRANSFORM, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE, Tool.DELETE)
+    else -> listOfNotNull(
+        Tool.SPLIT,
+        Tool.SPEED,
+        Tool.TRANSFORM,
+        Tool.CROP,
+        Tool.ADJUST,
+        Tool.FILTERS,
+        Tool.EFFECTS,
+        Tool.FREEZE,
+        Tool.REVERSE.takeIf { clip.isReversible },
+        Tool.DUPLICATE,
+        Tool.DELETE,
+    )
+}
+
+/** A video Reverse is offered for: one already reversed, or one showing at most [MAX_REVERSE_US] of source. */
+private val ClipUi.isReversible: Boolean
+    get() = kind == MediaKind.VIDEO && (clip.reversedFrom != null || clip.sourceEndUs - clip.sourceStartUs <= MAX_REVERSE_US)
+
+/** Whether [this] tool can act now; the view model says when Split, Freeze and Reverse can. */
+internal fun Tool.isEnabledIn(state: EditorUiState): Boolean = when (this) {
+    Tool.SPLIT -> state.canSplit
+    Tool.FREEZE -> state.canFreeze
+    Tool.REVERSE -> state.canReverse
+    else -> true
 }
 
 /**
  * A photo or video over the picture: a main clip's tools with Opacity, Chroma key and Mask, and
- * Extract audio after the colour tools and Effects; no Duration, as an overlay is made longer or
- * shorter by trimming it.
+ * a video's Reverse and Extract audio after the colour tools and Effects; no Duration, as an
+ * overlay is made longer or shorter by trimming it, and no Freeze, as a frozen frame goes on the
+ * main track.
  */
 private fun overlayToolsFor(item: LaneItemUi): List<Tool> {
     val clip = item.toClipUi() ?: return listOf(Tool.DELETE)
@@ -155,6 +188,7 @@ private fun overlayToolsFor(item: LaneItemUi): List<Tool> {
             Tool.ADJUST,
             Tool.FILTERS,
             Tool.EFFECTS,
+            Tool.REVERSE.takeIf { clip.isReversible },
             // Extracting moves the sound that plays; a silenced video has none to move.
             Tool.EXTRACT_AUDIO.takeIf { clip.hasSound && clip.clip.volume > 0f },
             Tool.DUPLICATE,
@@ -323,7 +357,9 @@ private fun ToolRow(state: EditorUiState, clip: ClipUi?, actions: EditorActions,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             for (tool in toolsFor(state.selection)) {
-                ToolItem(tool, enabled = tool != Tool.SPLIT || state.canSplit) { use(tool, state.selectedClipId, clip, actions) }
+                // Reverse on a reversed clip is on: it puts the clip back.
+                val on = tool == Tool.REVERSE && clip?.clip?.reversedFrom != null
+                ToolItem(tool, enabled = tool.isEnabledIn(state), on = on) { use(tool, state.selectedClipId, clip, actions) }
             }
         }
     }
@@ -344,6 +380,8 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.ADJUST -> actions.openTool(EditorTool.ADJUST)
         Tool.FILTERS -> actions.openTool(EditorTool.FILTERS)
         Tool.EFFECTS -> actions.openTool(EditorTool.EFFECTS)
+        Tool.FREEZE -> actions.freeze()
+        Tool.REVERSE -> actions.reverse()
         Tool.EXTRACT_AUDIO -> clip?.let { actions.extractAudio(it.id) }
         Tool.RATIO -> actions.openTool(EditorTool.RATIO)
         Tool.ADD -> actions.addMedia()
@@ -366,14 +404,19 @@ private fun openText(tab: TextTab, actions: EditorActions) {
     actions.setTextTab(tab)
 }
 
+/** A tool of the row; one that is [on] (Reverse on a reversed clip) is drawn in the accent and says so. */
 @Composable
-private fun ToolItem(tool: Tool, enabled: Boolean, onClick: () -> Unit) {
+private fun ToolItem(tool: Tool, enabled: Boolean, on: Boolean = false, onClick: () -> Unit) {
+    val onState = stringResource(R.string.editor_tool_state_on)
     ToolButton(
         icon = tool.icon,
         label = stringResource(tool.label),
         onClick = onClick,
-        modifier = Modifier.testTag("tool_${tool.tag}"),
+        modifier = Modifier
+            .testTag("tool_${tool.tag}")
+            .then(if (on) Modifier.semantics { stateDescription = onState } else Modifier),
         enabled = enabled,
+        on = on,
     )
 }
 
@@ -386,10 +429,15 @@ internal fun ToolButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     iconModifier: Modifier = Modifier,
+    on: Boolean = false,
 ) {
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
-    val tint = if (enabled) colors.textPrimary else colors.textTertiary
+    val tint = when {
+        !enabled -> colors.textTertiary
+        on -> colors.accent
+        else -> colors.textPrimary
+    }
     Column(
         modifier = modifier
             .widthIn(min = 64.dp)

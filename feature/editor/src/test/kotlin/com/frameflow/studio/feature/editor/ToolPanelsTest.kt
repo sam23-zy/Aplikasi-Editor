@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -31,6 +32,7 @@ import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MaskShape
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.ReverseSource
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimRange
@@ -108,13 +110,13 @@ class ToolPanelsTest {
     @Test
     fun toolsMatchTheSelectedClip() {
         show(editing(video(1, 10)))
-        assertEquals(listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
 
         state = editing(photo(2, 3_000_000))
         assertEquals(listOf("split", "duration", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
 
         state = editing(video(3, 10, sound = false))
-        assertEquals(listOf("split", "speed", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
+        assertEquals(listOf("split", "speed", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete"), tools())
 
         state = editing(video(4, 10, offline = true))
         assertEquals(listOf("relink", "delete"), tools())
@@ -200,9 +202,9 @@ class ToolPanelsTest {
 
     @Test
     fun theToolsDoWhatTheySay() {
-        show(editing(video(1, 10)))
+        show(editing(video(1, 10)).copy(canFreeze = true, canReverse = true))
         // More tools than fit across scroll sideways.
-        for (tool in listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "duplicate", "delete")) {
+        for (tool in listOf("split", "speed", "volume", "extract_audio", "transform", "crop", "adjust", "filters", "effects", "freeze", "reverse", "duplicate", "delete")) {
             compose.onNodeWithTag("tool_$tool").performScrollTo().performClick()
         }
 
@@ -216,11 +218,35 @@ class ToolPanelsTest {
 
         assertEquals(
             listOf(
-                "split", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:TRANSFORM", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:EFFECTS", "duplicate:c1", "remove:c1",
+                "split", "tool:SPEED", "tool:VOLUME", "extractAudio:c1", "tool:TRANSFORM", "tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:EFFECTS", "freeze", "reverse",
+                "duplicate:c1", "remove:c1",
                 "relink:a4:VIDEO", "add", "addOverlay", "tool:RATIO",
             ),
             calls,
         )
+    }
+
+    @Test
+    fun freezeAndReverseWaitUntilTheyCanAct() {
+        show(editing(video(1, 10)))
+
+        compose.onNodeWithTag("tool_freeze").performScrollTo().assertIsNotEnabled().performClick()
+        compose.onNodeWithTag("tool_reverse").performScrollTo().assertIsNotEnabled().performClick()
+
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun aReversedClipShowsReverseOn() {
+        val reversed = video(1, 10).let { it.copy(clip = it.clip.copy(reversedFrom = ReverseSource("a0", 0, 10_000_000))) }
+        show(editing(reversed).copy(canReverse = true))
+
+        compose.onNodeWithTag("tool_reverse").performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On"))
+            .performClick()
+        compose.onNodeWithTag("tool_freeze").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+
+        assertEquals(listOf("reverse"), calls, "the view model restores it")
     }
 
     @Test

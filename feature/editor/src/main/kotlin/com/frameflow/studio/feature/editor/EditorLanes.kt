@@ -34,6 +34,8 @@ data class LaneItemUi(
     val offline: Boolean,
     /** How far its edges may be trimmed. */
     val trim: TrimRange,
+    /** Where its media's pictures are read, as [ClipUi.uri]; null for a title or caption. */
+    val uri: String? = asset?.uri,
 ) {
     val endUs: Long get() = startUs + durationUs
 
@@ -41,7 +43,7 @@ data class LaneItemUi(
     fun toClipUi(): ClipUi? {
         val clip = clip ?: return null
         val asset = asset ?: return null
-        return ClipUi(clip, asset, offline)
+        return ClipUi(clip, asset, offline, uri ?: asset.uri)
     }
 }
 
@@ -63,9 +65,9 @@ internal fun TrackKind.isSound(): Boolean = this == TrackKind.MAIN || this == Tr
 /**
  * Every lane of [document] in screen order, the main track included; clips whose media is missing
  * from the project are left out, as the main track's [ClipUi]s leave them out. [offline] lists the
- * assets that cannot be opened.
+ * assets that cannot be opened; [uriOf] says where an asset's pictures are read.
  */
-internal fun lanesOf(document: ProjectDocument, offline: Set<String>): List<LaneUi> {
+internal fun lanesOf(document: ProjectDocument, offline: Set<String>, uriOf: (MediaAsset) -> String = MediaAsset::uri): List<LaneUi> {
     val assets = document.assets.associateBy { it.id }
     return document.timeline.lanesInScreenOrder().map { track ->
         val trims = document.trimRanges(track)
@@ -98,6 +100,7 @@ internal fun lanesOf(document: ProjectDocument, offline: Set<String>): List<Lane
                     text = null,
                     offline = asset.id in offline,
                     trim = trims[clip.id] ?: TrimRange(clip.startUs, clip.endUs),
+                    uri = uriOf(asset),
                 )
             }
         }
@@ -138,8 +141,8 @@ internal class Lanes(
 
     companion object {
         /** The lanes of [document], [offline] being the media [readable] says cannot be opened. */
-        fun of(document: ProjectDocument, offline: Set<String>, readable: Map<String, Boolean>): Lanes =
-            Lanes(lanesOf(document, offline), document.timeline, document.assets, readable)
+        fun of(document: ProjectDocument, offline: Set<String>, readable: Map<String, Boolean>, uriOf: (MediaAsset) -> String): Lanes =
+            Lanes(lanesOf(document, offline, uriOf), document.timeline, document.assets, readable)
     }
 }
 

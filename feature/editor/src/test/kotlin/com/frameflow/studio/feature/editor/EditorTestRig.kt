@@ -25,6 +25,7 @@ import com.frameflow.studio.core.testing.FakeAudioPreview
 import com.frameflow.studio.core.testing.FakeClipStillSource
 import com.frameflow.studio.core.testing.FakeDocumentStreams
 import com.frameflow.studio.core.testing.FakeFontLibrary
+import com.frameflow.studio.core.testing.FakeFrameStills
 import com.frameflow.studio.core.testing.FakeLookLibrary
 import com.frameflow.studio.core.testing.FakeLookPictures
 import com.frameflow.studio.core.testing.FakeMediaAccess
@@ -33,6 +34,7 @@ import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.FakeSettingsRepository
+import com.frameflow.studio.core.testing.FakeVideoReverser
 import com.frameflow.studio.core.testing.FakeVoiceRecorder
 import com.frameflow.studio.core.testing.FakeWaveformSource
 import com.frameflow.studio.core.testing.MainDispatcherRule
@@ -71,6 +73,8 @@ abstract class EditorTestRig {
     protected val probe = FakeMediaProbe()
     protected val voice = FakeVoiceRecorder()
     protected val fonts = FakeFontLibrary()
+    protected val frameStills = FakeFrameStills()
+    protected val reverser = FakeVideoReverser()
     protected val documents = FakeDocumentStreams()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
     protected var nextId = 0
@@ -135,6 +139,8 @@ abstract class EditorTestRig {
         looks = looks,
         pictures = pictures,
         stills = stills,
+        frameStills = frameStills,
+        reverser = reverser,
         waveforms = waveforms,
         settings = settings,
         probe = probe,

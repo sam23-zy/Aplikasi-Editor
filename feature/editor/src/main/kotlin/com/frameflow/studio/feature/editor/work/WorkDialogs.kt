@@ -1,0 +1,75 @@
+package com.frameflow.studio.feature.editor.work
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.frameflow.studio.core.designsystem.component.FfButton
+import com.frameflow.studio.core.designsystem.component.FfButtonStyle
+import com.frameflow.studio.core.designsystem.component.FfLinearProgress
+import com.frameflow.studio.core.designsystem.component.FfSpinner
+import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.feature.editor.R
+import kotlin.math.roundToInt
+
+/**
+ * What the editor waits for, in front of it: a spinner while a frame is frozen, which takes a
+ * moment; while a clip is reversed, how far it has come and Cancel, which back also means. A tap
+ * outside does nothing, so the work is never stopped by accident.
+ */
+@Composable
+internal fun WorkDialog(work: EditorWork, onCancel: () -> Unit) {
+    Dialog(
+        onDismissRequest = { if (work is EditorWork.Reversing) onCancel() },
+        properties = DialogProperties(dismissOnClickOutside = false),
+    ) {
+        val colors = FrameflowTheme.colors
+        val spacing = FrameflowTheme.spacing
+        Column(
+            modifier = Modifier
+                .widthIn(min = 260.dp, max = 360.dp)
+                .clip(FrameflowTheme.shapes.large)
+                .background(colors.surface2)
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            when (work) {
+                EditorWork.Freezing -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                ) {
+                    FfSpinner()
+                    Text(stringResource(R.string.editor_freezing), style = FrameflowTheme.typography.body, color = colors.textPrimary)
+                }
+                is EditorWork.Reversing -> {
+                    Text(
+                        text = stringResource(R.string.editor_reversing, (work.progress * PERCENT).roundToInt()),
+                        style = FrameflowTheme.typography.heading,
+                        color = colors.textPrimary,
+                    )
+                    FfLinearProgress(work.progress)
+                    FfButton(
+                        text = stringResource(R.string.editor_cancel),
+                        onClick = onCancel,
+                        modifier = Modifier.align(Alignment.End),
+                        style = FfButtonStyle.Ghost,
+                        compact = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val PERCENT = 100

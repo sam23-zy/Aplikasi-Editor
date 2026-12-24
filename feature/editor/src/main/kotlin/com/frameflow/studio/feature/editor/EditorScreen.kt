@@ -72,6 +72,8 @@ import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.media.color.InvalidLutException
+import com.frameflow.studio.core.media.edit.FreezeException
+import com.frameflow.studio.core.media.edit.ReverseException
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.CaptionStyle
@@ -102,6 +104,7 @@ import com.frameflow.studio.feature.editor.text.TextStageOverlay
 import com.frameflow.studio.feature.editor.text.TextTab
 import com.frameflow.studio.feature.editor.timeline.TimelineView
 import com.frameflow.studio.feature.editor.transform.TransformStage
+import com.frameflow.studio.feature.editor.work.WorkDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -364,6 +367,15 @@ internal interface EditorActions {
     /** An effect was tapped on a clip that holds as many as it can. */
     fun effectsFull()
 
+    /** Holds the selected main video's frame at the playhead. */
+    fun freeze()
+
+    /** Renders the selected video backwards, or puts a reversed one back. */
+    fun reverse()
+
+    /** Stops the clip being reversed. */
+    fun cancelReverse()
+
     /** Asks for a font file to add to the user's fonts. */
     fun importFont()
     fun deleteFont(id: String)
@@ -501,6 +513,9 @@ private class ViewModelActions(
     override fun pickKeyColourAt(u: Float, v: Float) = viewModel.pickKeyColourAt(u, v)
     override fun setEffects(id: String, effects: List<EffectChoice>) = viewModel.setEffects(id, effects)
     override fun effectsFull() = viewModel.effectsFull()
+    override fun freeze() = viewModel.freeze()
+    override fun reverse() = viewModel.reverse()
+    override fun cancelReverse() = viewModel.cancelReverse()
     override fun importFont() = onPickFont()
     override fun deleteFont(id: String) = viewModel.deleteFont(id)
     override fun addCaption() = viewModel.addCaption()
@@ -641,6 +656,8 @@ internal fun EditorContent(
         )
     }
 
+    // Freezing or reversing: the editor waits behind it; only Reverse can be cancelled.
+    state.work?.let { work -> WorkDialog(work, onCancel = actions::cancelReverse) }
     if (renaming && ready) {
         RenameDialog(
             name = state.name,
@@ -1026,6 +1043,13 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.CaptionsExported -> resources.getString(R.string.editor_captions_exported)
     EditorMessage.CaptionsExportFailed -> resources.getString(R.string.editor_captions_export_failed)
     EditorMessage.EffectsFull -> resources.getQuantityString(R.plurals.editor_message_effects_full, MAX_EFFECTS, MAX_EFFECTS)
+    is EditorMessage.FreezeFailed -> resources.getString(
+        if (reason == FreezeException.Reason.NO_SPACE) R.string.editor_message_no_space else R.string.editor_message_freeze_failed,
+    )
+    is EditorMessage.ReverseFailed -> resources.getString(
+        if (reason == ReverseException.Reason.NO_SPACE) R.string.editor_message_no_space else R.string.editor_message_reverse_failed,
+    )
+    EditorMessage.ReverseHdr -> resources.getString(R.string.editor_message_reverse_hdr)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

@@ -36,6 +36,10 @@ import com.frameflow.studio.core.media.audio.Waveform
 import com.frameflow.studio.core.media.audio.WaveformSource
 import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.color.LookPictureSource
+import com.frameflow.studio.core.media.edit.FrameStills
+import com.frameflow.studio.core.media.edit.FreezeException
+import com.frameflow.studio.core.media.edit.ReverseException
+import com.frameflow.studio.core.media.edit.VideoReverser
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.PixelSize
 import com.frameflow.studio.core.media.photo.PhotoImage
@@ -64,6 +68,7 @@ import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.Cue
 import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.EffectChoice
+import com.frameflow.studio.core.model.FREEZE_US
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerMask
@@ -93,12 +98,16 @@ import com.frameflow.studio.core.model.addCaption
 import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canAddCaption
+import com.frameflow.studio.core.model.canFreeze
+import com.frameflow.studio.core.model.canReverse
 import com.frameflow.studio.core.model.canSplitItem
 import com.frameflow.studio.core.model.captions
 import com.frameflow.studio.core.model.contentUsAt
 import com.frameflow.studio.core.model.defaultOffset
 import com.frameflow.studio.core.model.duplicateItem
 import com.frameflow.studio.core.model.extractAudio
+import com.frameflow.studio.core.model.freezeFrame
+import com.frameflow.studio.core.model.freezeSourceUs
 import com.frameflow.studio.core.model.hasSound
 import com.frameflow.studio.core.model.importCaptions
 import com.frameflow.studio.core.model.keyframeAt
@@ -113,6 +122,8 @@ import com.frameflow.studio.core.model.relinkAsset
 import com.frameflow.studio.core.model.removeImageLayer
 import com.frameflow.studio.core.model.removeItem
 import com.frameflow.studio.core.model.renamed
+import com.frameflow.studio.core.model.restoreReversed
+import com.frameflow.studio.core.model.reverseClip
 import com.frameflow.studio.core.model.setCanvasAspect
 import com.frameflow.studio.core.model.setCaptionEnd
 import com.frameflow.studio.core.model.setCaptionStart
@@ -168,15 +179,18 @@ import com.frameflow.studio.feature.editor.text.largestScale
 import com.frameflow.studio.feature.editor.text.newTitleSpan
 import com.frameflow.studio.feature.editor.text.titleOf
 import com.frameflow.studio.feature.editor.transitions.TransitionPanelUi
+import com.frameflow.studio.feature.editor.work.EditorWork
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -196,6 +210,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -207,10 +222,11 @@ data class ClipUi(
     val asset: MediaAsset,
     /** Its media can no longer be opened; the preview leaves it out until it is relinked. */
     val offline: Boolean,
+    /** Where its pictures are read: media the project made (a frozen frame, a reversed copy) is a file in its folder. */
+    val uri: String = asset.uri,
 ) {
     val id: String get() = clip.id
     val assetId: String get() = asset.id
-    val uri: String get() = asset.uri
     val kind: MediaKind get() = asset.kind
     val startUs: Long get() = clip.startUs
     val durationUs: Long get() = clip.durationUs
@@ -279,6 +295,15 @@ data class EditorUiState(
     val canRedo: Boolean = false,
     /** Split can cut the selected item, or else the main clip playing alone at the playhead, at the playhead. */
     val canSplit: Boolean = false,
+    /** Freeze can hold the selected main video's frame at the playhead: it plays alone there, outside a transition. */
+    val canFreeze: Boolean = false,
+    /**
+     * Reverse can render the selected video backwards, or put a reversed one back; not while the
+     * playhead is inside one of its transitions.
+     */
+    val canReverse: Boolean = false,
+    /** A frame being frozen or a clip being reversed; null when nothing is. While it runs, only Cancel works. */
+    val work: EditorWork? = null,
     /** The open panel; null shows the tools. */
     val tool: EditorTool? = null,
     /** Where the playhead is on the timeline, offline clips included. */
@@ -414,6 +439,15 @@ sealed interface EditorMessage {
 
     /** A clip already has [MAX_EFFECTS] effects: one must come off before another goes on. */
     data object EffectsFull : EditorMessage
+
+    /** The frame was not frozen, for [reason]; nothing changed. */
+    data class FreezeFailed(val reason: FreezeException.Reason) : EditorMessage
+
+    /** The clip was not reversed, for [reason] (never HDR: [ReverseHdr] says that); nothing changed. */
+    data class ReverseFailed(val reason: ReverseException.Reason) : EditorMessage
+
+    /** The clip is HDR, whose colour Reverse cannot keep yet; it stays as it is. */
+    data object ReverseHdr : EditorMessage
 }
 
 /**
@@ -440,6 +474,8 @@ class EditorViewModel @AssistedInject constructor(
     private val looks: LookLibrary,
     pictures: LookPictureSource,
     private val stills: ClipStillSource,
+    private val frameStills: FrameStills,
+    private val reverser: VideoReverser,
     private val waveforms: WaveformSource,
     private val probe: MediaProbe,
     private val recorder: VoiceRecorder,
@@ -519,6 +555,12 @@ class EditorViewModel @AssistedInject constructor(
     /** The voice-over being recorded; null when none is. */
     private var take: Take? = null
 
+    /** The frame being frozen or the clip being reversed; null when neither is. */
+    private var workJob: Job? = null
+
+    /** Recording, freezing or reversing: the timeline, tools and transport wait until it ends. */
+    private val busy: Boolean get() = take != null || workJob != null
+
     /** A take being stopped and put on a sound lane; the project closes only after it. */
     private var placing: Job? = null
 
@@ -572,7 +614,7 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     fun togglePlay() {
-        if (take != null) return
+        if (busy) return
         stopTransitionPreview()
         val player = _previewPlayer.value ?: return
         if (player.state.value.isPlaying) {
@@ -591,7 +633,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** [seekTo], leaving a transition being played to go on. */
     private fun moveTo(positionUs: Long) {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         val document = session.document.value
         val target = positionUs.coerceIn(0, document.durationUs)
@@ -601,7 +643,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** The timeline is being dragged: playback pauses and the preview follows the finger. */
     fun scrubTo(positionUs: Long) {
-        if (take != null) return
+        if (busy) return
         scrubbing = true
         _previewPlayer.value?.let { player -> if (player.state.value.isPlaying) player.pause() }
         seekTo(positionUs)
@@ -614,7 +656,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Pauses and moves exactly one frame at the project's frame rate; [direction] is +1 or -1. */
     fun stepFrame(direction: Int) {
-        if (take != null) return
+        if (busy) return
         val document = session?.document?.value ?: return
         val fps = document.canvas.frameRate
         _previewPlayer.value?.pause()
@@ -624,7 +666,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Goes to a typed time ([TimeFormat.parse]); false, and nothing moves, when it is not a time. */
     fun goTo(text: String): Boolean {
-        if (take != null) return false
+        if (busy) return false
         val document = session?.document?.value ?: return false
         val target = TimeFormat.parse(text, document.canvas.frameRate) ?: return false
         seekTo(target)
@@ -633,7 +675,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Selects an item on any lane, or clears the selection with null. The playhead stays where it is. */
     fun selectClip(clipId: String?) {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         if (clipId != null && session.document.value.timeline.trackOf(clipId) == null) return
         session.updateEditorState { it.copy(selectedClipId = clipId) }
@@ -645,7 +687,7 @@ class EditorViewModel @AssistedInject constructor(
      */
     fun openTool(tool: EditorTool?) {
         // A transition is opened at its boundary (openTransition), not for the selection.
-        if (take != null || tool == EditorTool.TRANSITION) return
+        if (busy || tool == EditorTool.TRANSITION) return
         val document = session?.document?.value ?: return
         val forProject = document.type == ProjectType.PHOTO || tool?.isForProject == true
         val clipId = if (forProject) null else document.editorState.selectedClipId
@@ -686,7 +728,7 @@ class EditorViewModel @AssistedInject constructor(
      * selecting anything closes the panel.
      */
     fun openTransition(clipId: String) {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         val document = session.document.value
         if (document.type != ProjectType.VIDEO || document.transitionLimitUs(clipId) < Transition.MIN_US) return
@@ -714,7 +756,7 @@ class EditorViewModel @AssistedInject constructor(
      * transition just chosen is the one seen; playing, pausing or moving the playhead meanwhile ends it.
      */
     fun previewTransition(clipId: String) {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         val player = _previewPlayer.value ?: return
         val document = session.document.value
@@ -725,7 +767,7 @@ class EditorViewModel @AssistedInject constructor(
         stopTransitionPreview()
         transitionPreview = viewModelScope.launch {
             loaded.first { it == wanted }
-            if (take != null) return@launch
+            if (busy) return@launch
             stopSoundPreview()
             moveTo(fromUs)
             player.play()
@@ -745,7 +787,7 @@ class EditorViewModel @AssistedInject constructor(
      * and opens its panel at Edit to type over its word; says so when every text lane is taken there.
      */
     fun addText() {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         val before = session.document.value
         if (before.type != ProjectType.VIDEO) return
@@ -805,7 +847,7 @@ class EditorViewModel @AssistedInject constructor(
      * the preview has it where they leave it ([setPlacement]).
      */
     fun moveItemStart(id: String) {
-        if (take != null) return
+        if (busy) return
         val document = session?.document?.value ?: return
         val movable = document.titleOf(id) != null || when (document.timeline.trackOf(id)?.kind) {
             TrackKind.OVERLAY -> true
@@ -836,7 +878,7 @@ class EditorViewModel @AssistedInject constructor(
      * one there, as one undo step. Playback stops first, so it is keyed where the picture is.
      */
     fun toggleKeyframe() {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         _previewPlayer.value?.pause()
         keepPlayhead(session)
@@ -847,7 +889,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** How the selected item's motion eases on from its keyframe at the playhead, as one undo step. */
     fun setKeyframeEasing(easing: Easing) {
-        if (take != null) return
+        if (busy) return
         val document = session?.document?.value ?: return
         val keyframes = keyframesUiOf(document, offlineIds(document, readable.value))?.takeIf { it.atPlayhead != null } ?: return
         applyEdit { it.setKeyframeEasing(keyframes.itemId, it.editorState.playheadUs, easing, clock.nowMillis()) }
@@ -882,11 +924,114 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /**
+     * Holds the selected main video's frame at the playhead for [FREEZE_US]: the frame is saved as a
+     * picture of the project while the editor waits, then goes in as one undo step and is selected.
+     * A frame that cannot be saved changes nothing, and the person is told why.
+     */
+    fun freeze() {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        val clipId = freezeTarget(document, offlineIds(document, readable.value)) ?: return
+        val asset = document.asset(document.timeline.clips.first { it.id == clipId }.assetId) ?: return
+        val atUs = document.editorState.playheadUs
+        val sourceUs = document.freezeSourceUs(clipId, atUs) ?: return
+        val assetId = ids.newId()
+        val stillClipId = ids.newId()
+        val splitId = ids.newId()
+        startWork(EditorWork.Freezing) {
+            val still = try {
+                frameStills.still(route.projectId, asset, sourceUs, assetId)
+            } catch (e: FreezeException) {
+                show(EditorMessage.FreezeFailed(e.reason))
+                return@startWork null
+            }
+            return@startWork {
+                if (applyEdit { it.freezeFrame(clipId, atUs, still, stillClipId, splitId, clock.nowMillis()) }) {
+                    session?.updateEditorState { it.copy(selectedClipId = stillClipId) }
+                } else {
+                    show(EditorMessage.FreezeFailed(FreezeException.Reason.WRITE_FAILED))
+                }
+            }
+        }
+    }
+
+    /**
+     * Plays the selected video backwards: its trimmed source is rendered as a copy in the project,
+     * with the progress shown and Cancel offered, then the clip plays the copy as one undo step. A
+     * clip that is reversed already goes back to its original at once, also as one undo step.
+     * Rendering that fails or is cancelled changes nothing.
+     */
+    fun reverse() {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        val clipId = reverseTarget(document, offlineIds(document, readable.value)) ?: return
+        val clip = document.timeline.clips.first { it.id == clipId }
+        if (clip.reversedFrom != null) {
+            applyEdit { it.restoreReversed(clipId, clock.nowMillis()) }
+            return
+        }
+        val asset = document.asset(clip.assetId) ?: return
+        val copyId = ids.newId()
+        startWork(EditorWork.Reversing(0f)) {
+            val copy = try {
+                reverser.reverse(route.projectId, asset, clip.sourceStartUs, clip.sourceEndUs, copyId, ::showReverseProgress)
+            } catch (e: ReverseException) {
+                show(if (e.reason == ReverseException.Reason.HDR) EditorMessage.ReverseHdr else EditorMessage.ReverseFailed(e.reason))
+                return@startWork null
+            }
+            return@startWork {
+                if (!applyEdit { it.reverseClip(clipId, copy, clock.nowMillis()) }) {
+                    show(EditorMessage.ReverseFailed(ReverseException.Reason.ENCODER))
+                }
+            }
+        }
+    }
+
+    /** Stops the clip being reversed; it stays as it was. */
+    fun cancelReverse() {
+        if (_uiState.value.work is EditorWork.Reversing) workJob?.cancel()
+    }
+
+    /**
+     * Runs [render] while the editor waits, paused, with [initial] on show; once it ends, what it
+     * gives back is done with the editor working again: the edit that uses what it made.
+     */
+    private fun startWork(initial: EditorWork, render: suspend () -> (() -> Unit)?) {
+        stopTransitionPreview()
+        stopSoundPreview()
+        _previewPlayer.value?.pause()
+        _uiState.update { it.copy(work = initial) }
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val commit = try {
+                render()
+            } finally {
+                val self = coroutineContext.job
+                if (workJob === self) {
+                    workJob = null
+                    _uiState.update { it.copy(work = null) }
+                }
+            }
+            commit?.invoke()
+        }
+        workJob = job
+        job.start()
+    }
+
+    /** How far Reverse has come, in whole percent; called on the thread that renders. */
+    private fun showReverseProgress(progress: Float) {
+        val percent = (progress.coerceIn(0f, 1f) * PERCENT).toInt()
+        _uiState.update { state ->
+            val shown = state.work as? EditorWork.Reversing ?: return@update state
+            if ((shown.progress * PERCENT).roundToInt() == percent) state else state.copy(work = EditorWork.Reversing(percent / PERCENT.toFloat()))
+        }
+    }
+
+    /**
      * Takes the eyedropper out ([on]) for the keyed overlay whose Chroma key panel is open, or puts it
      * away. Out, playback stops, so the stage has the overlay's still to pick from.
      */
     fun pickKeyColour(on: Boolean) {
-        if (take != null) return
+        if (busy) return
         val document = session?.document?.value ?: return
         val open = panel?.takeIf { it.tool == EditorTool.CHROMA_KEY }
         pickingFor = open?.clipId?.takeIf { on && document.keyOf(it) != null }
@@ -956,7 +1101,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Selects cue [id] and goes to its start, so it is on screen as it is edited. */
     fun selectCaption(id: String) {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         val cue = session.document.value.timeline.captionTrack?.texts?.firstOrNull { it.id == id } ?: return
         session.updateEditorState { it.copy(selectedClipId = id) }
@@ -1152,7 +1297,7 @@ class EditorViewModel @AssistedInject constructor(
      * project lasts, and the Audio menu closes; with [relinkAssetId] it replaces that missing sound.
      */
     fun onAudioPicked(uri: String, relinkAssetId: String?) {
-        if (take != null) return
+        if (busy) return
         viewModelScope.launch {
             val asset = probe.probe(uri).getOrNull()?.takeIf { it.kind == MediaKind.AUDIO && it.durationUs >= MIN_CLIP_US }
             if (asset == null) {
@@ -1172,13 +1317,13 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Adds a built-in sound at the playhead and selects it; the Sounds panel stays open for more. */
     fun addSound(sound: Sound) {
-        if (take != null) return
+        if (busy) return
         addAtPlayhead(sounds.asset(sound, names.sound(sound), clock.nowMillis()))
     }
 
     /** Plays a built-in sound in the Sounds panel, pausing the preview; the sound already playing stops instead. */
     fun previewSound(sound: Sound) {
-        if (take != null || closed) return
+        if (busy || closed) return
         val preview = soundPreview ?: audioPreviews.create().also { created ->
             soundPreview = created
             viewModelScope.launch {
@@ -1206,7 +1351,7 @@ class EditorViewModel @AssistedInject constructor(
      */
     fun startRecording(reduceNoise: Boolean) {
         val session = session ?: return
-        if (take != null || closed) return
+        if (busy || closed) return
         val saving = placing
         if (saving != null && saving.isActive) {
             // The last take is still going onto its lane: this one starts once it is there.
@@ -1368,7 +1513,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Makes a saved version current. The state it replaces is kept as a version first. */
     fun restoreVersion(fileName: String) {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         viewModelScope.launch {
             val message = try {
@@ -1407,7 +1552,7 @@ class EditorViewModel @AssistedInject constructor(
      * it adds comes back selected.
      */
     fun addOverlay() {
-        if (take != null) return
+        if (busy) return
         val document = session?.document?.value ?: return
         if (document.type != ProjectType.VIDEO) return
         overlaysBeforeAdding = document.overlayIds().toHashSet()
@@ -1627,10 +1772,10 @@ class EditorViewModel @AssistedInject constructor(
         shelf.show(filtersTargetOf(document, openPanel))
         val clips = document.timeline.mainTrack?.clips.orEmpty().mapNotNull { clip ->
             val asset = document.asset(clip.assetId) ?: return@mapNotNull null
-            ClipUi(clip = clip, asset = asset, offline = asset.id in offline)
+            ClipUi(clip = clip, asset = asset, offline = asset.id in offline, uri = locator.uriOf(asset, route.projectId))
         }
         // Lanes are worked out again only when what they show changes, not on each playhead tick.
-        val drawn = lanes?.takeIf { it.areOf(document, readable) } ?: Lanes.of(document, offline, readable).also {
+        val drawn = lanes?.takeIf { it.areOf(document, readable) } ?: Lanes.of(document, offline, readable) { locator.uriOf(it, route.projectId) }.also {
             lanes = it
             loadWaveforms(document, readable)
         }
@@ -1661,6 +1806,8 @@ class EditorViewModel @AssistedInject constructor(
                 canUndo = history.canUndo,
                 canRedo = history.canRedo,
                 canSplit = splitTarget(document, offline) != null,
+                canFreeze = freezeTarget(document, offline) != null,
+                canReverse = reverseTarget(document, offline) != null,
                 tool = openPanel?.tool,
                 pickingKeyColour = picking,
                 textPanel = textPanelOf(document, openPanel),
@@ -1776,9 +1923,11 @@ class EditorViewModel @AssistedInject constructor(
         }
         val clip = document.timeline.clips.firstOrNull { it.id == open.clipId } ?: return null
         val asset = document.asset(clip.assetId) ?: return null
+        // Media the project made (a frozen frame, a reversed copy) is a file in its folder.
+        val uri = locator.uriOf(asset, route.projectId)
         val picture = when (asset.kind) {
-            MediaKind.IMAGE -> LookPicture.Photo(PhotoImage(asset.uri, asset.rotationDegrees, PixelSize(asset.width, asset.height)), clip.transform)
-            MediaKind.VIDEO -> LookPicture.Frame(asset.uri, open.frameUs, clip.transform)
+            MediaKind.IMAGE -> LookPicture.Photo(PhotoImage(uri, asset.rotationDegrees, PixelSize(asset.width, asset.height)), clip.transform)
+            MediaKind.VIDEO -> LookPicture.Frame(uri, open.frameUs, clip.transform)
             else -> return null
         }
         return LookShelf.Target(picture, clip.grade)
@@ -1808,7 +1957,7 @@ class EditorViewModel @AssistedInject constructor(
      * edit that does not apply, or a value already set.
      */
     private fun applyEdit(key: String? = null, edit: (ProjectDocument) -> ProjectDocument): Boolean {
-        if (take != null) return false
+        if (busy) return false
         val session = session ?: return false
         noticeOutsideEdit()
         val before = session.document.value
@@ -1823,7 +1972,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Undo or redo: [take] gives the document to go to, whose content replaces the current one. */
     private fun step(destination: (ProjectDocument) -> ProjectDocument?) {
-        if (take != null) return
+        if (busy) return
         val session = session ?: return
         noticeOutsideEdit()
         val current = session.document.value
@@ -1877,7 +2026,7 @@ class EditorViewModel @AssistedInject constructor(
         addedText = null
         trying.value = null
         val session = session
-        if (session != null && take == null) {
+        if (session != null && !busy) {
             noticeOutsideEdit()
             val document = session.document.value
             if (document.titleOf(id)?.text?.isBlank() == true) {
@@ -2391,6 +2540,9 @@ class EditorViewModel @AssistedInject constructor(
 
         const val USER_FONT_PREFIX = "font:"
 
+        /** Reverse's progress is shown in whole percent. */
+        const val PERCENT = 100
+
         /** The phone's typefaces a title can use, by font id. */
         val systemFontIds = TextStyle.SYSTEM_FONTS.map { "system:$it" }
 
@@ -2436,6 +2588,30 @@ private fun splitTarget(document: ProjectDocument, offline: Set<String>): String
     val clip = timeline.clips.firstOrNull { it.id == itemId }
     if (clip != null && clip.assetId in offline) return null
     return itemId.takeIf { document.canSplitItem(it, playheadUs) }
+}
+
+/** The selected main video whose frame at the playhead Freeze can hold; null when it cannot. */
+private fun freezeTarget(document: ProjectDocument, offline: Set<String>): String? {
+    val clipId = document.editorState.selectedClipId ?: return null
+    val clip = document.timeline.mainTrack?.clips?.firstOrNull { it.id == clipId } ?: return null
+    if (clip.assetId in offline) return null
+    return clipId.takeIf { document.canFreeze(it, document.editorState.playheadUs) }
+}
+
+/**
+ * The selected video Reverse can render backwards (its media can be opened) or put back as it was
+ * (always); never while the playhead is inside a transition into or out of it.
+ */
+private fun reverseTarget(document: ProjectDocument, offline: Set<String>): String? {
+    val clipId = document.editorState.selectedClipId ?: return null
+    if (!document.canReverse(clipId)) return null
+    val clip = document.timeline.clips.first { it.id == clipId }
+    if (clip.reversedFrom == null && clip.assetId in offline) return null
+    val main = document.timeline.mainTrack ?: return clipId
+    val index = main.clips.indexOfFirst { it.id == clipId }
+    val playheadUs = document.editorState.playheadUs
+    val inTransition = index >= 0 && playheadUs >= clip.startUs && playheadUs < clip.endUs && playheadUs !in main.ownPart(index)
+    return clipId.takeUnless { inTransition }
 }
 
 /** The photo editor for [document], a photo project; the photo is drawn only while it can be opened. */

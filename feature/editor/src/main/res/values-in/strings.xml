@@ -112,6 +112,9 @@
     <string name="editor_curves_hint">Ketuk untuk menambah titik. Seret titik untuk memindahkannya, atau seret keluar dari atas atau bawah untuk menghapusnya.</string>
     <string name="editor_tool_filters">Filter</string>
     <string name="editor_tool_effects">Efek</string>
+    <string name="editor_tool_freeze">Bekukan</string>
+    <string name="editor_tool_reverse">Balikkan</string>
+    <string name="editor_tool_state_on">Aktif</string>
     <string name="editor_filters_none">Tidak ada</string>
     <string name="editor_filters_intensity">Intensitas</string>
     <string name="editor_filters_import">Impor LUT</string>
@@ -290,6 +293,12 @@
     <plurals name="editor_message_effects_full">
         <item quantity="other">Maksimal %1$d efek per klip</item>
     </plurals>
+    <string name="editor_freezing">Membekukan bingkai…</string>
+    <string name="editor_reversing">Membalikkan… %1$d%%</string>
+    <string name="editor_message_freeze_failed">Bingkai ini tidak dapat dibekukan</string>
+    <string name="editor_message_reverse_failed">Klip ini tidak dapat dibalikkan</string>
+    <string name="editor_message_reverse_hdr">Balikkan belum dapat mempertahankan warna HDR; klip ini tetap seperti semula</string>
+    <string name="editor_message_no_space">Ruang penyimpanan ponsel ini tidak cukup untuk menyimpannya</string>
     <string name="editor_transform_zoom">Zoom</string>
     <string name="editor_transform_turn">Putaran</string>
     <string name="editor_keyframe_add">Tambah keyframe</string>

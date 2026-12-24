@@ -39,6 +39,7 @@ import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.feature.editor.keyframes.KeyframesUi
+import com.frameflow.studio.feature.editor.work.EditorWork
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -422,5 +423,22 @@ class EditorContentTest {
         compose.onNode(hasText("Restore") and hasAnyAncestor(confirmDialog)).performClick()
 
         assertEquals(listOf("history", "restore:0000000000001-open.json"), calls)
+    }
+
+    @Test
+    fun workShowsItsDialog_andCancelStopsAReverse() {
+        show(ready.copy(work = EditorWork.Reversing(0.25f)))
+
+        compose.onNodeWithText("Reversing… 25%").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf("cancelReverse"), calls)
+    }
+
+    @Test
+    fun noWorkShowsNoDialog() {
+        show(ready)
+
+        compose.onNode(isDialog()).assertDoesNotExist()
     }
 }

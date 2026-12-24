@@ -3,6 +3,8 @@ package com.frameflow.studio.core.media.art
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import com.frameflow.studio.core.model.OwnedMedia
 
 /**
@@ -155,10 +157,7 @@ internal class StickerPainter {
     /** Details drawn by [draw], kept inside [clip]. */
     fun clipped(clip: Path, draw: (Canvas, Paint) -> Unit) {
         items += Detail { canvas, paint ->
-            canvas.save()
-            canvas.clipPath(clip)
-            draw(canvas, paint)
-            canvas.restore()
+            canvas.withClip(clip) { draw(this, paint) }
         }
     }
 
@@ -166,26 +165,25 @@ internal class StickerPainter {
         val inset = size * MARGIN
         val unit = (size - 2 * inset) / DESIGN
         val edge = size * EDGE / unit
-        canvas.save()
-        canvas.translate(inset, inset)
-        canvas.scale(unit, unit)
-        val backing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = StickerColors.WHITE
-            strokeJoin = Paint.Join.ROUND
-            strokeCap = Paint.Cap.ROUND
-        }
-        items.filterIsInstance<Part>().forEach { part ->
-            backing.style = if (part.lineWidth > 0f) Paint.Style.STROKE else Paint.Style.FILL_AND_STROKE
-            backing.strokeWidth = part.reach + 2 * edge
-            canvas.drawPath(part.path, backing)
-        }
-        items.forEach { item ->
-            when (item) {
-                is Part -> item.draw(canvas)
-                is Detail -> item.draw(canvas, Paint(Paint.ANTI_ALIAS_FLAG))
+        canvas.withTranslation(inset, inset) {
+            scale(unit, unit)
+            val backing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = StickerColors.WHITE
+                strokeJoin = Paint.Join.ROUND
+                strokeCap = Paint.Cap.ROUND
+            }
+            items.filterIsInstance<Part>().forEach { part ->
+                backing.style = if (part.lineWidth > 0f) Paint.Style.STROKE else Paint.Style.FILL_AND_STROKE
+                backing.strokeWidth = part.reach + 2 * edge
+                drawPath(part.path, backing)
+            }
+            items.forEach { item ->
+                when (item) {
+                    is Part -> item.draw(this)
+                    is Detail -> item.draw(this, Paint(Paint.ANTI_ALIAS_FLAG))
+                }
             }
         }
-        canvas.restore()
     }
 
     private companion object {

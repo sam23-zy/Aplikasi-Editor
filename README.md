@@ -1,7 +1,7 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 to 4 and the
-first part of Phase 5**: the foundation every later phase builds on — projects you can create, keep
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 5**: the
+foundation every later phase builds on — projects you can create, keep
 and resume, a custom gallery, and an honest view of what is still to come — the core video editor:
 a zoomable timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip,
 undo and redo — the photo editor, colour for photos and clips, and export: videos and photos saved
@@ -10,7 +10,8 @@ the picture, titles and captions over it, and transitions between clips — the 
 overlays, keyframes, a transform for main clips, chroma key, masks, effects, freeze frame and
 reverse, with text, a border, effects and perspective for photos — and Auto Edit, which turns
 picked videos and photos into a finished, editable edit cut to music made on the phone, with scene
-detection in the editor.
+detection in the editor — and templates to browse, preview and fill with your own media, with the
+app's own stickers, shapes, frames, backgrounds, display fonts and sounds for any project.
 
 ## Install the preview APK
 
@@ -21,7 +22,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (named like `FRAMEFLOW-Studio-0.5.0-build<number>.apk`).
+   download its `.apk` (named like `FRAMEFLOW-Studio-0.5.1-build<number>.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -37,6 +38,46 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 5 (Part B) contains
+
+- **Templates** — the Templates tab holds thirty templates of our own, three in each of ten
+  categories: Trending, Cinematic, Gaming, Travel, Social Media, Business, Photography, Birthday,
+  Slideshow, and Intro and Outro. Each poster is drawn in the template's colours with its title in
+  its font, its length and the number of clips it takes. Opening one plays it with numbered
+  placeholder pictures and its own music, titles, transitions and effects; **Use template** opens
+  the gallery for up to as many photos and videos as it has clips.
+- **Filling a template** — the picks are looked through as Auto Edit does, their best moments go
+  into the slots on the music's beats, and with fewer picks than slots they are used again in order.
+  The result screen has a strip of the slots (tap one to put other media in it), **Texts** to change
+  each title, **Music** (the template's own, another library track, a song from the phone, or none)
+  and **Duration** (×0.5 to ×2, shown in seconds). Nothing is saved until **Edit**, which opens it in
+  the editor as an ordinary project, or **Export**.
+- **In the editor** — **Replace** puts another photo or video in a main clip and keeps its place,
+  length, transition, colour, effects and motion. **Save as template**, in the menu, turns a video
+  project into a template: the app's music, sounds and pictures are kept, the person's own media
+  and phone music are not, and the dialog says so. Saved templates appear under **My templates**
+  (up to 100), where a long press renames or deletes one.
+- **Stickers, shapes, frames and backgrounds** — four new editor tools: 30 original stickers;
+  8 shapes in 12 colours, filled or outlined; 6 frames over the whole picture; and 20 background
+  cards (12 colours and 8 gradients) put on the main track for as long as a photo lasts. Stickers,
+  shapes and frames are ordinary overlays: move them, keyframe them, change their opacity or
+  effects. The **canvas colour**, black or one of the twelve, shows behind clips that do not fill
+  the frame, in the preview and the export. Every picture is drawn on the phone from fixed
+  parameters, the same on every phone, and drawn again if its file goes; nothing is downloaded.
+- **Fonts** — ten open-licence (SIL Open Font License) display fonts are bundled, listed first in
+  the text font picker; their licences are in Settings › Licences.
+- **Sounds** — six more synthesized sounds: glitch, heartbeat, typewriter, bass drop, notification
+  and applause, eighteen in all.
+- **Storage** — Settings › Storage shows the pictures the app has drawn and the saved templates.
+- **Checked on real media** — on the emulator in CI: a template filled from generated clips and
+  exported with its music, sticker and sounds; a project of a sticker, a shape, a frame and a card
+  exported over video, the sticker's see-through corner showing the video beneath; the canvas
+  colour around a fitted clip, around layers and through a wipe; all sixty-four pictures drawn one
+  after another within ten seconds; and the ten fonts loaded.
+
+Not yet: AI processing (Phase 6); the performance and compatibility pass and the Play Store release
+(Phase 7).
 
 ## What Phase 5 (Part A) contains
 
@@ -73,9 +114,6 @@ menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggan
   (brightness, motion, colour changes and loudness), the cache, a library track that renders and
   plays at the tempo it was written at, scene cuts found within one frame, and three clips that
   become a saved, editable edit.
-
-Not yet: templates and creative assets (Phase 5 Part B); AI processing (Phase 6); the performance
-and compatibility pass and the Play Store release (Phase 7).
 
 ## What Phase 4 (Part B) contains
 
@@ -272,15 +310,25 @@ number and commit, which Settings › About shows.
 | `app` | The application: navigation, dependency injection, startup |
 | `core:model` | The project document and its rules (pure Kotlin) |
 | `core:common` | Shared utilities (pure Kotlin) |
-| `core:autoedit` | Auto Edit's maths (pure Kotlin): frame measurements, shot changes and scene cuts, the beat tracker, the music composer and synthesizer, the styles and the planner |
+| `core:autoedit` | Auto Edit's maths (pure Kotlin): frame measurements, shot changes and scene cuts, the beat tracker, the music composer and synthesizer, the styles and the planner; the thirty templates, the template builder and the turning of a project into a template |
 | `core:designsystem` | Theme, type, icons and components |
 | `core:ui` | Shared media and project thumbnails |
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
-| `core:data` | Project storage, autosave, recovery, storage usage, the font library and AI Studio's catalogue |
-| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, media analysis and its cache, the scene finder, the built-in music library and music beats, video and photo export, saving to the gallery, encoder capabilities |
+| `core:data` | Project storage, autosave, recovery, storage usage, the font library, saved templates and the template catalogue, and AI Studio's catalogue |
+| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, media analysis and its cache, the scene finder, the built-in music library and music beats, the app's own pictures (stickers, shapes, backgrounds, frames and template placeholders) and the canvas colour, the bundled fonts, video and photo export, saving to the gallery, encoder capabilities |
 | `core:testing` | Fakes and rules for tests |
-| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse), `export` (export choices, progress, Compress, the background export), `autoedit` (the Auto Edit screen and its option sheets), `aistudio`, `templates`, `settings` |
+| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse, Replace, Save as template, stickers, shapes, frames and backgrounds), `export` (export choices, progress, Compress, the background export), `autoedit` (the Auto Edit screen and its option sheets; the template and template result screens), `aistudio`, `templates` (the Templates tab: categories, posters and My templates), `settings` |
+
+Packages added in Phase 5 Part B:
+
+| Package | Holds |
+| --- | --- |
+| `core.autoedit.template` | The thirty templates, the beat clock, slot filling and window choice, the template builder, and the maker that turns a project into a template |
+| `core.media.art` | Drawing and keeping the app's pictures: stickers, shapes, background cards, frames and placeholders; making a template's pictures and sounds ready |
+| `core.data.templates` | The saved templates' store and the catalogue of built-in and saved ones |
+| `feature.autoedit.template` | The template screen and the template result screen, with its sheets |
+| `feature.editor.art` | The Stickers, Shapes, Frames and Backgrounds panels |
 
 Packages added in Phase 5 Part A:
 
@@ -313,5 +361,6 @@ it, in [`docs/superpowers/specs`](docs/superpowers/specs) and
 files, Phase 2 in the `2026-12-22-frameflow-phase2*` files, Phase 3 in the
 `2026-12-22-frameflow-phase3*` files, Phase 4 in the `2026-12-22-frameflow-phase4*` files (Part
 A's plan and decisions are the `phase4a` ones, Part B's the `phase4b` ones), and Phase 5 in the
-`2026-12-24-frameflow-phase5*` files (Part A's plan is the `phase5a` one). The owner's product brief is
+`2026-12-24-frameflow-phase5*` files (Part A's plan and decisions are the `phase5a` ones, Part B's the
+`phase5b` ones). The owner's product brief is
 [`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

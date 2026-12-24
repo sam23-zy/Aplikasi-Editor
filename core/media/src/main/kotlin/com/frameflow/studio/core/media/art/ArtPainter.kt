@@ -2,6 +2,7 @@ package com.frameflow.studio.core.media.art
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.core.graphics.createBitmap
 import com.frameflow.studio.core.model.ArtSize
 import com.frameflow.studio.core.model.ArtSizes
 import com.frameflow.studio.core.model.OwnedMedia
@@ -33,7 +34,7 @@ object ArtPainter {
     }
 
     private fun render(uri: String, width: Int, height: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height)
         val canvas = Canvas(bitmap)
         OwnedMedia.stickerId(uri)?.let(StickerArt::byId)?.draw(canvas, width.toFloat())
         OwnedMedia.shapeSpec(uri)?.let { ShapeArt.draw(canvas, it, width) }

@@ -781,3 +781,89 @@ if wrong.
 - Storage lists, in order: Projects, Built-in music, Thumbnail cache, Media analysis and Temporary
   files. Built-in music shows its size with no Clear, because projects use those files; Media
   analysis can be cleared.
+
+## 17. As built (Part B, 0.5.1)
+
+Where Part B as built differs from or settles what the sections above leave open. Each line was a
+decision taken while building; the plan's record of decisions has the reasons and what each costs
+if wrong.
+
+**The template model (section 9).**
+- A template's stickers became **overlays**: any picture of the app's own over the picture (a
+  sticker, a shape or a frame), with its placement and effects, so templates use frames and shapes
+  as well as stickers.
+- A slot can hold a **card**: its `art` names one of the app's background cards (`ff-bg:`), which
+  the template fills itself. Only slots without a card take the person's media, and posters, the
+  template screen and the gallery's limit count only those.
+- A template also carries its poster colours and its canvas colour. Its rules add opaque colours,
+  texts of at least a quarter beat, and half-beat positions to within 0.001 of a beat, for files
+  written by hand; a saved file that breaks them is skipped.
+
+**Filling a template (section 9).**
+- Texts, stickers and sounds are timed through the slots: each keeps its share of its slot after
+  the slots are rounded to half beats and scaled, so a title never drifts onto another clip.
+- A transition lasts its beats at the music's tempo, centred on the cut, cut to half the shorter
+  neighbouring slot, in whole milliseconds. A video too short for its slot plays at the fastest
+  speed at which all of it lasts, down to 0.25×.
+- On a weak beat grid the cuts keep a steady tempo from the start; past the end of a song shorter
+  than the template they keep its tempo, so the edit runs its full length.
+- A media slot no pick can fill (every usable item a video too short even at 0.25×) is left out,
+  and the slots after it move up. When nothing can fill any slot, the result screen says nothing
+  could be used instead of making an empty project.
+- A card the phone cannot draw leaves its slot to the person's media, so the edit keeps its length
+  and its title. A sticker or sound that cannot be made is left out, and the template plays
+  without it.
+- Media put in one slot from the strip takes the place of the pick that slot would have had; that
+  pick sits the round out, so every other slot keeps its media.
+- Placeholders are numbered by clip from 1, as the gallery counts the person's picks; cards play as
+  themselves.
+
+**The template screens (section 9).**
+- The template screen and the template result screen live in `feature:autoedit`, beside Auto
+  Edit, whose preview, option rows, sheets, looking and music they share; the Templates tab is
+  `feature:templates`.
+- The gallery opens for at most the template's clips: its route carries the limit, and what the
+  system photo picker returns is cut to it.
+- The result's Music sheet lists a chosen phone song first, then the template's own track, the
+  other library tracks, From your phone… and No music. The template's track starts at its bar, any
+  other music at 0.
+- A poster's name is drawn in dark ink where the middle of its gradient is light (luminance above
+  0.179), else light; a saved template's poster is its project's picture.
+
+**In the editor (section 9).**
+- Replace keeps the clip's id, place, length, volume, fades, transition, colour, effects and
+  placement, but resets its crop and turn, which belonged to the old picture, and a reversed clip
+  forgets what it reversed. A video too short at the clip's speed plays slower to fill it, down to
+  0.25×; shorter still it is refused, and the gallery stays open for another pick.
+- Replace sits after the timing tools, just before Transform; an offline clip keeps Relink and
+  Delete instead.
+- Save as template shows only for a video project with a main clip that is not a card. Slots are
+  capped at 64 beats; with more than sixteen clips the sixteenth slot ends where the seventeenth
+  began; a placement that only frames the media as the app would is dropped, so other media fill
+  the frame too. Saving a template whose id is already saved replaces it without counting towards
+  the hundred.
+
+**Creative assets (section 10).**
+- Background cards and frames are drawn at the canvas's shape, so their URIs carry the size:
+  `ff-bg:<id>-<w>x<h>` and `ff-frame:<id>-<w>x<h>` (1080 × 1920 at 9:16). A card or frame keeps the
+  size it was drawn at when the ratio changes later; the fit letterboxes it.
+- A frame runs from the playhead to the project's end, on the first overlay lane with room; with
+  less than 0.5 s left, or past the end, it lasts 3 s like other pictures.
+- A background card goes on the main track after the clip under the playhead, for the photo length
+  set in Settings, and is selected.
+- The canvas colour is now drawn: behind the fitted picture and before the titles (one GPU pass,
+  skipped for black), and behind the parts of a transition, so letterboxes match the clips around
+  them, in the preview and the export. The canvas row offers black first, then the twelve colours.
+- Stickers are 1024 px with a white die-cut edge. The art panels stay open for more and select what
+  they add. The editor's bar keeps Split, Add, Overlay, Audio, Text and Captions first, then
+  Stickers, Shapes, Frames and Backgrounds, then Ratio, so the everyday tools need no scrolling.
+- A shape's line is bold when filled and thin when outlined, so Filled and Outline always differ.
+- The bundled fonts are drawn unbolded, as a one-weight face would otherwise get a faked bold; each
+  titles two or three templates. A `builtin:` id this version does not carry counts as a missing
+  font.
+
+**Storage and testing (sections 11 and 12).**
+- Storage adds the pictures the app has drawn and the saved templates; both are measured and never
+  cleared, since projects use them.
+- The emulator also checks the canvas colour around a fitted clip, around layers and through a
+  wipe, and that the ten bundled fonts load.

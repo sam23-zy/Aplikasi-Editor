@@ -71,6 +71,8 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.art.FrameArt
+import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.media.color.InvalidLutException
 import com.frameflow.studio.core.media.edit.FreezeException
@@ -92,6 +94,7 @@ import com.frameflow.studio.core.model.Perspective
 import com.frameflow.studio.core.model.PhotoBorder
 import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.ShapeKind
 import com.frameflow.studio.core.model.Srt
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
@@ -314,6 +317,17 @@ internal interface EditorActions {
 
     /** Saves the project to My templates as [name]. */
     fun saveAsTemplate(name: String)
+
+    /** Stickers, shapes and frames go over the picture at the playhead; see [EditorViewModel.addSticker]. */
+    fun addSticker(sticker: StickerArt)
+
+    fun addShape(kind: ShapeKind)
+
+    fun setShapeColor(argb: Int)
+
+    fun setShapeFilled(filled: Boolean)
+
+    fun addFrame(frame: FrameArt)
     fun openHistory()
     fun restoreVersion(fileName: String)
     fun setPhotoTransform(transform: ClipTransform)
@@ -534,6 +548,11 @@ private class ViewModelActions(
     override fun openSaveAsTemplate() = viewModel.openSaveAsTemplate()
     override fun dismissSaveAsTemplate() = viewModel.dismissSaveAsTemplate()
     override fun saveAsTemplate(name: String) = viewModel.saveAsTemplate(name)
+    override fun addSticker(sticker: StickerArt) = viewModel.addSticker(sticker)
+    override fun addShape(kind: ShapeKind) = viewModel.addShape(kind)
+    override fun setShapeColor(argb: Int) = viewModel.setShapeColor(argb)
+    override fun setShapeFilled(filled: Boolean) = viewModel.setShapeFilled(filled)
+    override fun addFrame(frame: FrameArt) = viewModel.addFrame(frame)
     override fun restoreVersion(fileName: String) = viewModel.restoreVersion(fileName)
     override fun setPhotoTransform(transform: ClipTransform) = viewModel.setPhotoTransform(transform)
     override fun setPhotoGrade(grade: ColorGrade) = viewModel.setPhotoGrade(grade)
@@ -1126,6 +1145,7 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.TemplatesFull ->
         resources.getQuantityString(R.plurals.editor_message_templates_full, TemplateStore.MAX_TEMPLATES, TemplateStore.MAX_TEMPLATES)
     EditorMessage.TemplateSaveFailed -> resources.getString(R.string.editor_message_template_failed)
+    EditorMessage.ArtFailed -> resources.getString(R.string.editor_message_art_failed)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

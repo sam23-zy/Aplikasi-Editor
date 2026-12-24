@@ -1,5 +1,7 @@
 package com.frameflow.studio.feature.editor
 
+import com.frameflow.studio.core.media.art.FrameArt
+import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.CaptionStyle
@@ -15,6 +17,7 @@ import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.Perspective
 import com.frameflow.studio.core.model.PhotoBorder
 import com.frameflow.studio.core.model.PhotoText
+import com.frameflow.studio.core.model.ShapeKind
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.Transition
@@ -63,6 +66,11 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun openSaveAsTemplate() { calls += "openSaveTemplate" }
     override fun dismissSaveAsTemplate() { calls += "dismissSaveTemplate" }
     override fun saveAsTemplate(name: String) { calls += "saveTemplate:$name" }
+    override fun addSticker(sticker: StickerArt) { calls += "sticker:${sticker.id}" }
+    override fun addShape(kind: ShapeKind) { calls += "shape:$kind" }
+    override fun setShapeColor(argb: Int) { calls += "shapeColor:$argb" }
+    override fun setShapeFilled(filled: Boolean) { calls += "shapeFilled:$filled" }
+    override fun addFrame(frame: FrameArt) { calls += "frame:${frame.id}" }
     override fun restoreVersion(fileName: String) { calls += "restore:$fileName" }
     override fun setPhotoTransform(transform: ClipTransform) { calls += "photoTransform:$transform" }
     override fun setPhotoGrade(grade: ColorGrade) { calls += "photoGrade:$grade" }

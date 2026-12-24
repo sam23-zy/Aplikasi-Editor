@@ -3,6 +3,9 @@ package com.frameflow.studio.feature.editor
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.transformer.Composition
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.media.art.ArtLibrary
+import com.frameflow.studio.core.media.art.FrameArt
+import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.media.audio.SoundLibrary
 import com.frameflow.studio.core.media.color.BuiltInLutSource
@@ -18,6 +21,7 @@ import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.ShapeKind
 import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
@@ -106,6 +110,7 @@ abstract class EditorTestRig {
     }
     protected val locator: MediaLocator by lazy { MediaLocator(directories) }
     protected val sounds: SoundLibrary by lazy { SoundLibrary(directories, main.dispatcher) }
+    protected val art: ArtLibrary by lazy { ArtLibrary(directories, main.dispatcher) }
     protected val music = FakeMusicLibrary()
 
     /** Draws texts in the fonts of [fonts]; one for the preview and the stage, as in the app. */
@@ -120,6 +125,12 @@ abstract class EditorTestRig {
         override fun newText(): String = "Text"
 
         override fun newCaption(): String = "Caption"
+
+        override fun sticker(sticker: StickerArt): String = sticker.id.replace('-', ' ').replaceFirstChar { it.uppercase() }
+
+        override fun shape(kind: ShapeKind): String = kind.name.lowercase().replaceFirstChar { it.uppercase() }
+
+        override fun frame(frame: FrameArt): String = frame.id.replaceFirstChar { it.uppercase() }
     }
 
     protected fun TestScope.eagerScope() =
@@ -159,6 +170,7 @@ abstract class EditorTestRig {
         recorder = voice,
         sounds = sounds,
         music = music,
+        art = art,
         audioPreviews = { FakeAudioPreview().also(audioPreviews::add) },
         names = names,
         fonts = fonts,

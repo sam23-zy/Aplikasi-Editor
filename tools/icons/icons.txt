@@ -170,3 +170,9 @@ view_in_ar
 
 # Replace in the editor (Phase 5 Part B)
 swap_horiz
+
+# Stickers, shapes, frames and backgrounds in the editor (Phase 5 Part B)
+add_reaction
+shapes
+filter_frames
+wallpaper

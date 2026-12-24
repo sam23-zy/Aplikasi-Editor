@@ -2,8 +2,8 @@ package com.frameflow.studio.feature.editor
 
 /**
  * The panel that replaces the tool row while it is open. Speed, Volume, Opacity, Chroma key, Mask,
- * Transform, Duration, Ratio, the sound panels (Audio, Sounds, Record), Captions and Transition are
- * for video projects; Layers, Border and Info for photo projects; Crop, Adjust, Filters, Effects and
+ * Transform, Duration, Ratio, the sound panels (Audio, Sounds, Record), Captions, Transition and the
+ * art panels (Stickers, Shapes, Frames, which add overlays) are for video projects; Layers, Border and Info for photo projects; Crop, Adjust, Filters, Effects and
  * Text for both. In a video, Opacity, Chroma key and Mask are for the selected overlay; Transform
  * for the selected main clip; Effects for either; Text for the selected title; Captions for the
  * whole caption track; Transition for a boundary between main clips, opened from its marker on the
@@ -31,8 +31,15 @@ enum class EditorTool {
     CAPTIONS,
     TRANSITION,
     BORDER,
+    STICKERS,
+    SHAPES,
+    FRAMES,
 }
 
 /** A panel for the whole project, not the selected clip: it stays open whatever is selected. */
 internal val EditorTool.isForProject: Boolean
-    get() = this == EditorTool.RATIO || this == EditorTool.AUDIO || this == EditorTool.SOUNDS || this == EditorTool.RECORD || this == EditorTool.CAPTIONS
+    get() = this == EditorTool.RATIO || this == EditorTool.AUDIO || this == EditorTool.SOUNDS || this == EditorTool.RECORD ||
+        this == EditorTool.CAPTIONS || this in ART_TOOLS
+
+/** The panels that add the app's own pictures over the picture; each stays open for more. */
+internal val ART_TOOLS = setOf(EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES)

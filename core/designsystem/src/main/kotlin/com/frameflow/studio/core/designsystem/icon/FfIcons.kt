@@ -178,6 +178,10 @@ object FfIcons {
 
     // Overlays, keyframes, keying, effects, freeze, reverse and photo tools
     val Overlay = FfIcon(R.drawable.ff_ic_picture_in_picture)
+    val Sticker = FfIcon(R.drawable.ff_ic_add_reaction)
+    val Shapes = FfIcon(R.drawable.ff_ic_shapes)
+    val Frame = FfIcon(R.drawable.ff_ic_filter_frames)
+    val Background = FfIcon(R.drawable.ff_ic_wallpaper)
     val Keyframe = FfIcon(R.drawable.ff_ic_diamond)
     val KeyframeSet = FfIcon(R.drawable.ff_ic_diamond_filled)
     val Transform = FfIcon(R.drawable.ff_ic_transform)

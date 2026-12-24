@@ -5,7 +5,11 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
+import com.frameflow.studio.core.media.art.FrameArt
+import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.Sound
+import com.frameflow.studio.core.model.ShapeKind
+import com.frameflow.studio.feature.editor.art.label
 import com.frameflow.studio.feature.editor.audio.label
 import dagger.Binds
 import dagger.Module
@@ -27,6 +31,15 @@ interface ItemNames {
 
     /** The words a new caption starts with: "Caption". */
     fun newCaption(): String
+
+    /** A sticker's name, as the timeline shows it. */
+    fun sticker(sticker: StickerArt): String
+
+    /** A shape's name. */
+    fun shape(kind: ShapeKind): String
+
+    /** A frame's name. */
+    fun frame(frame: FrameArt): String
 }
 
 /** [ItemNames] from the app's strings, in the language chosen in Settings. */
@@ -38,6 +51,12 @@ internal class ResourceItemNames @Inject constructor(@ApplicationContext private
     override fun newText(): String = localized().getString(R.string.editor_text_new)
 
     override fun newCaption(): String = localized().getString(R.string.editor_caption_new)
+
+    override fun sticker(sticker: StickerArt): String = localized().getString(sticker.label)
+
+    override fun shape(kind: ShapeKind): String = localized().getString(kind.label)
+
+    override fun frame(frame: FrameArt): String = localized().getString(frame.label)
 
     /**
      * Before Android 13 only activities follow the language picked in Settings, so the names are

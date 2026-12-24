@@ -28,6 +28,11 @@ import com.frameflow.studio.core.data.settings.SettingsRepository
 import com.frameflow.studio.core.data.templates.TemplateSave
 import com.frameflow.studio.core.data.templates.TemplateStore
 import com.frameflow.studio.core.media.analysis.SceneFinder
+import com.frameflow.studio.core.media.art.ArtLibrary
+import com.frameflow.studio.core.media.art.ArtPainter
+import com.frameflow.studio.core.media.art.Backdrop
+import com.frameflow.studio.core.media.art.FrameArt
+import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.AudioPreview
 import com.frameflow.studio.core.media.audio.AudioPreviewFactory
 import com.frameflow.studio.core.media.audio.MusicLibrary
@@ -66,6 +71,7 @@ import com.frameflow.studio.core.media.text.BuiltinFont
 import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.media.thumbnail.ClipStillSource
 import com.frameflow.studio.core.model.AppSettings
+import com.frameflow.studio.core.model.ArtSizes
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.CaptionStyle
@@ -95,6 +101,8 @@ import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.model.ShapeKind
+import com.frameflow.studio.core.model.ShapeSpec
 import com.frameflow.studio.core.model.Srt
 import com.frameflow.studio.core.model.SrtFile
 import com.frameflow.studio.core.model.SrtTooLargeException
@@ -109,6 +117,8 @@ import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.addAudio
 import com.frameflow.studio.core.model.addCaption
+import com.frameflow.studio.core.model.addFrameOverlay
+import com.frameflow.studio.core.model.addOverlay
 import com.frameflow.studio.core.model.addPhotoText
 import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.basePhoto
@@ -380,6 +390,8 @@ data class EditorUiState(
     val transitionPanel: TransitionPanelUi? = null,
     /** The Save as template dialog while it is open. */
     val saveTemplate: SaveTemplateDialog? = null,
+    /** The colour and style the Shapes panel draws its next shape in. */
+    val shape: ShapeChoice = ShapeChoice(),
 ) {
     /**
      * A video project with a photo or video of the person's on its main track, for a template's
@@ -418,6 +430,12 @@ data class EditorUiState(
  * has more clips than a template has slots, so only the first [Template.MAX_SLOTS] become slots.
  */
 data class SaveTemplateDialog(val name: String, val tooMany: Boolean)
+
+/**
+ * How the Shapes panel draws its next shape: in [argb], one of the twelve solid backdrop colours
+ * and always opaque, [filled] or as an outline. White and filled to start.
+ */
+data class ShapeChoice(val argb: Int = Backdrop.SNOW.topArgb, val filled: Boolean = true)
 
 sealed interface EditorEffect {
     /** A clip was removed; offer to undo it. */
@@ -524,6 +542,9 @@ sealed interface EditorMessage {
     data object TemplatesFull : EditorMessage
 
     data object TemplateSaveFailed : EditorMessage
+
+    /** A sticker, shape or frame could not be drawn and kept, as when storage is full; nothing changed. */
+    data object ArtFailed : EditorMessage
 }
 
 /**
@@ -558,6 +579,7 @@ class EditorViewModel @AssistedInject constructor(
     private val recorder: VoiceRecorder,
     private val sounds: SoundLibrary,
     private val music: MusicLibrary,
+    private val art: ArtLibrary,
     private val audioPreviews: AudioPreviewFactory,
     private val names: ItemNames,
     private val fonts: FontLibrary,
@@ -1835,6 +1857,66 @@ class EditorViewModel @AssistedInject constructor(
         }
     }
 
+    /** Adds [sticker] over the picture at the playhead for 3 s, at half size, and selects it. */
+    fun addSticker(sticker: StickerArt) {
+        addArt(sticker.uri, names.sticker(sticker)) { document, asset, id ->
+            document.addOverlay(asset, document.editorState.playheadUs, id, ids::newId, clock.nowMillis())
+        }
+    }
+
+    /** Adds a [kind] shape in the Shapes panel's colour and style, as a sticker is added. */
+    fun addShape(kind: ShapeKind) {
+        val choice = _uiState.value.shape
+        val uri = OwnedMedia.shapeUri(ShapeSpec(kind, choice.argb, choice.filled))
+        addArt(uri, names.shape(kind)) { document, asset, id ->
+            document.addOverlay(asset, document.editorState.playheadUs, id, ids::newId, clock.nowMillis())
+        }
+    }
+
+    /** The colour of the next shape; [argb] must be opaque, as the panel's twelve colours are. */
+    fun setShapeColor(argb: Int) {
+        if (argb ushr 24 != 0xFF) return
+        _uiState.update { it.copy(shape = it.shape.copy(argb = argb)) }
+    }
+
+    /** Whether the next shape is filled or an outline. */
+    fun setShapeFilled(filled: Boolean) {
+        _uiState.update { it.copy(shape = it.shape.copy(filled = filled)) }
+    }
+
+    /**
+     * Adds [frame] over the whole picture from the playhead to the project's end, drawn at the
+     * canvas's shape, and selects it.
+     */
+    fun addFrame(frame: FrameArt) {
+        val document = session?.document?.value ?: return
+        val size = ArtSizes.forAspect(document.canvas.aspectRatio)
+        addArt(OwnedMedia.frameUri(frame.id, size.width, size.height), names.frame(frame)) { current, asset, id ->
+            current.addFrameOverlay(asset, current.editorState.playheadUs, id, ids::newId, clock.nowMillis())
+        }
+    }
+
+    /**
+     * Draws the picture [uri] names into its file, then adds it as [place] says, as one step that
+     * selects it; the art panel stays open for more. Says so when the picture cannot be kept, and
+     * when every overlay lane is taken at the playhead.
+     */
+    private fun addArt(uri: String, name: String, place: (ProjectDocument, MediaAsset, String) -> ProjectDocument) {
+        if (busy || session?.document?.value?.type != ProjectType.VIDEO) return
+        viewModelScope.launch {
+            try {
+                art.ensure(uri)
+            } catch (_: IOException) {
+                show(EditorMessage.ArtFailed)
+                return@launch
+            }
+            val asset = art.asset(uri, name, clock.nowMillis()) ?: return@launch
+            val id = ids.newId()
+            if (busy) return@launch
+            if (!applyEdit { place(it, asset, id).selecting(id) }) show(EditorMessage.NoRoom(TrackKind.OVERLAY))
+        }
+    }
+
     /** The gallery is opening for layers: the ones it adds will be those not here now. */
     fun onAddLayers() {
         layersBeforeAdding = session?.document?.value?.photo?.layers?.mapTo(HashSet()) { it.id }
@@ -2040,10 +2122,12 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * Whether media stored as [uri] can be opened; a built-in sound or track is made into its file
-     * when the file is missing, as on first use or after the app's files were cleared.
+     * Whether media stored as [uri] can be opened; a built-in sound or track, or a picture the app
+     * draws, is made into its file when the file is missing, as on first use or after the app's
+     * files were cleared.
      */
     private suspend fun isReadable(uri: String): Boolean {
+        if (OwnedMedia.isArt(uri)) return ArtPainter.size(uri) != null && made { art.ensure(uri) }
         OwnedMedia.musicId(uri)?.let { id ->
             val track = MusicTrack.byId(id) ?: return false
             return made { music.ensure(track) }
@@ -2845,7 +2929,9 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.EFFECTS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER -> false
-                EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS -> true
+                EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS,
+                EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES,
+                -> true
             }
         }
     }

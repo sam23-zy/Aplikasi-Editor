@@ -88,11 +88,18 @@ internal object ShapeArt {
         close()
     }
 
-    /** A heart from two cubics, its point at the bottom. */
+    /**
+     * A heart, its point at the bottom. Its control points stay inside the outline's own bounds,
+     * because a path's bounds count its control points and the heart is fitted by its bounds.
+     */
     private fun heart(): Path = Path().apply {
-        moveTo(0.5f, 0.95f)
-        cubicTo(-0.25f, 0.5f, 0.1f, -0.12f, 0.5f, 0.24f)
-        cubicTo(0.9f, -0.12f, 1.25f, 0.5f, 0.5f, 0.95f)
+        moveTo(0.5f, 0.94f)
+        cubicTo(0.2f, 0.74f, 0.02f, 0.56f, 0.02f, 0.34f)
+        cubicTo(0.02f, 0.16f, 0.15f, 0.04f, 0.29f, 0.04f)
+        cubicTo(0.39f, 0.04f, 0.46f, 0.1f, 0.5f, 0.19f)
+        cubicTo(0.54f, 0.1f, 0.61f, 0.04f, 0.71f, 0.04f)
+        cubicTo(0.85f, 0.04f, 0.98f, 0.16f, 0.98f, 0.34f)
+        cubicTo(0.98f, 0.56f, 0.8f, 0.74f, 0.5f, 0.94f)
         close()
     }
 

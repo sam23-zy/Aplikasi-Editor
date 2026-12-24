@@ -58,6 +58,18 @@ class ShapeArtTest {
     }
 
     @Test
+    fun everyFilledShapeSpansItsBox() {
+        ShapeKind.entries.forEach { kind ->
+            val shape = draw(kind, filled = true)
+            val pixels = IntArray(1024 * 1024).also { shape.getPixels(it, 0, 1024, 0, 0, 1024, 1024) }
+            val drawn = pixels.indices.filter { (pixels[it] ushr 24) > 0 }
+            val width = drawn.maxOf { it % 1024 } - drawn.minOf { it % 1024 }
+            val height = drawn.maxOf { it / 1024 } - drawn.minOf { it / 1024 }
+            assertTrue(maxOf(width, height) >= 800, "$kind spans $width x $height")
+        }
+    }
+
+    @Test
     fun theLineRunsThroughTheMiddle() {
         listOf(true, false).forEach { filled ->
             val line = draw(ShapeKind.LINE, filled)

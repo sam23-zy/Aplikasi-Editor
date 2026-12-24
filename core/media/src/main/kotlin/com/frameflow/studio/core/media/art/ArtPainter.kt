@@ -12,6 +12,7 @@ import kotlin.math.roundToInt
 object ArtPainter {
     /** The size the picture is drawn at; null for a URI that names no picture the app draws. */
     fun size(uri: String): ArtSize? {
+        OwnedMedia.stickerId(uri)?.let(StickerArt::byId)?.let { return ArtSize(ArtSizes.STICKER_PX, ArtSizes.STICKER_PX) }
         OwnedMedia.shapeSpec(uri)?.let { return ArtSize(ArtSizes.STICKER_PX, ArtSizes.STICKER_PX) }
         OwnedMedia.background(uri)?.takeIf { Backdrop.byId(it.id) != null }?.let { return ArtSize(it.width, it.height) }
         OwnedMedia.frame(uri)?.takeIf { FrameArt.byId(it.id) != null }?.let { return ArtSize(it.width, it.height) }
@@ -34,6 +35,7 @@ object ArtPainter {
     private fun render(uri: String, width: Int, height: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        OwnedMedia.stickerId(uri)?.let(StickerArt::byId)?.draw(canvas, width.toFloat())
         OwnedMedia.shapeSpec(uri)?.let { ShapeArt.draw(canvas, it, width) }
         OwnedMedia.background(uri)?.let { Backdrop.byId(it.id) }?.let { BackdropArt.draw(canvas, it, width, height) }
         OwnedMedia.frame(uri)?.let { FrameArt.byId(it.id) }?.let { FrameDrawing.draw(canvas, it, width, height) }

@@ -16,12 +16,16 @@ internal fun Bitmap.alphaAt(x: Int, y: Int): Int = Color.alpha(getPixel(x, y))
 internal fun Bitmap.drawsInEdgeBand(band: Float, minAlpha: Int = 0): Boolean {
     val bandX = (width * band).toInt()
     val bandY = (height * band).toInt()
-    for (y in 0 until height step 2) for (x in 0 until width step 2) {
+    val pixels = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+    for (y in 0 until height) for (x in 0 until width) {
         val inBand = x < bandX || x >= width - bandX || y < bandY || y >= height - bandY
-        if (inBand && alphaAt(x, y) > minAlpha) return true
+        if (inBand && Color.alpha(pixels[y * width + x]) > minAlpha) return true
     }
     return false
 }
+
+/** A hash of every pixel. */
+internal fun Bitmap.pixelHash(): Int = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }.contentHashCode()
 
 internal fun channelsNear(expected: Int, actual: Int, tolerance: Int): Boolean =
     listOf(Color::alpha, Color::red, Color::green, Color::blue).all { channel -> kotlin.math.abs(channel(expected) - channel(actual)) <= tolerance }

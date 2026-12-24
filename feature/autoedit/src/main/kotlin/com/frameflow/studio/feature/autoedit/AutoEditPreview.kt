@@ -37,15 +37,21 @@ import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.TimeFormat
 
 /**
- * The edit playing in its own frame, as large as [modifier] allows. Tapping it plays or pauses.
- * While its music is made or its beat found, a spinner says it is on its way.
+ * A made edit playing in its own [frame], as large as [modifier] allows. Tapping it plays or
+ * pauses. While it [waiting] (its music made or its beat found), a spinner says it is on its way.
  */
 @Composable
-internal fun AutoEditPreview(state: AutoEditUiState, player: Player?, onTogglePlay: () -> Unit, modifier: Modifier = Modifier) {
-    val frame = state.summary?.frame ?: AspectRatio.Landscape16x9
+internal fun EditPreview(
+    frame: AspectRatio,
+    player: Player?,
+    isPlaying: Boolean,
+    waiting: Boolean,
+    onTogglePlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val label = stringResource(R.string.auto_edit_preview)
-    val playing = stringResource(if (state.isPlaying) R.string.auto_edit_playing else R.string.auto_edit_paused)
-    val action = stringResource(if (state.isPlaying) R.string.auto_edit_pause else R.string.auto_edit_play)
+    val playing = stringResource(if (isPlaying) R.string.auto_edit_playing else R.string.auto_edit_paused)
+    val action = stringResource(if (isPlaying) R.string.auto_edit_pause else R.string.auto_edit_play)
     Box(modifier.padding(horizontal = FrameflowTheme.spacing.screen), contentAlignment = Alignment.Center) {
         Box(
             Modifier
@@ -61,10 +67,9 @@ internal fun AutoEditPreview(state: AutoEditUiState, player: Player?, onTogglePl
             contentAlignment = Alignment.Center,
         ) {
             if (player != null) PlayerFrame(player)
-            val waiting = state.musicStatus == MusicStatus.PREPARING || state.musicStatus == MusicStatus.FINDING_BEAT
             when {
                 waiting -> FfSpinner(size = 28.dp)
-                !state.isPlaying -> FfIconImage(FfIcons.Play, contentDescription = null, modifier = Modifier.size(44.dp), tint = Color.White)
+                !isPlaying -> FfIconImage(FfIcons.Play, contentDescription = null, modifier = Modifier.size(44.dp), tint = Color.White)
             }
         }
     }

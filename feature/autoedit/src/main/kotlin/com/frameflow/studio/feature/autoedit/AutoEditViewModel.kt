@@ -23,17 +23,11 @@ import com.frameflow.studio.core.common.DefaultDispatcher
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.importing.ImportMediaUseCase
 import com.frameflow.studio.core.data.settings.SettingsRepository
-import com.frameflow.studio.core.media.analysis.MediaAnalyzer
-import com.frameflow.studio.core.media.audio.MusicBeats
-import com.frameflow.studio.core.media.audio.MusicLibrary
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
-import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectChoice
-import com.frameflow.studio.core.model.MediaAsset
-import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -42,10 +36,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,8 +46,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -68,13 +57,10 @@ import kotlinx.serialization.json.Json
  * cancelled, so only the latest choice reaches the preview.
  */
 @HiltViewModel(assistedFactory = AutoEditViewModel.Factory::class)
-class AutoEditViewModel @AssistedInject constructor(
+internal class AutoEditViewModel @AssistedInject constructor(
     @Assisted private val route: AutoEditRoute,
     private val savedState: SavedStateHandle,
-    private val probe: MediaProbe,
-    private val analyzer: MediaAnalyzer,
-    private val music: MusicLibrary,
-    private val beats: MusicBeats,
+    private val materials: EditMaterials,
     private val compositions: CompositionFactory,
     playerFactory: PreviewPlayerFactory,
     private val importer: ImportMediaUseCase,
@@ -98,12 +84,6 @@ class AutoEditViewModel @AssistedInject constructor(
     val player: StateFlow<Player?> = preview.player
 
     private var defaultAspect = AspectChoice.AUTO
-
-    /** Music made ready, by choice, so going back to it is immediate. */
-    private val madeMusic = HashMap<MusicChoice, PlanMusic>()
-
-    /** Music that could not be made or read: not tried again, nor said again. */
-    private val failedMusic = HashSet<MusicChoice>()
 
     private val _uiState = MutableStateFlow(
         stateFor(restoredOptions(), AutoEditUiState(AutoEditStage.Looking(0, route.uris.size), AutoEditOptions(), MusicChoice.None, null, AspectChoice.AUTO, false)),
@@ -195,7 +175,7 @@ class AutoEditViewModel @AssistedInject constructor(
             music = choice,
             musicName = nameOf(choice),
             aspect = options.effectiveAspect(defaultAspect),
-            originalSound = options.effectiveOriginalSound(hasMusic = choice != MusicChoice.None && choice !in failedMusic),
+            originalSound = options.effectiveOriginalSound(hasMusic = choice != MusicChoice.None && !materials.hasFailed(choice)),
         )
     }
 
@@ -217,16 +197,8 @@ class AutoEditViewModel @AssistedInject constructor(
         val appSettings = settings.settings.first()
         defaultAspect = appSettings.defaultAspect
         _uiState.update { stateFor(it.options, it) }
-        val total = route.uris.size
-        val readable = probeAll().filterNotNull()
-        val unreadable = total - readable.size
-        _uiState.update { it.copy(stage = AutoEditStage.Looking(unreadable, total)) }
-        val analyses = if (readable.isEmpty()) {
-            emptyMap()
-        } else {
-            analyzer.analyzeAll(readable) { done, _ -> _uiState.update { it.copy(stage = AutoEditStage.Looking(unreadable + done, total)) } }
-        }
-        val found = Looked(readable.map { PlanItem(it, analyses[it.id]) }, unreadable, appSettings)
+        val media = materials.look(route.uris, route.dates) { done, total -> _uiState.update { it.copy(stage = AutoEditStage.Looking(done, total)) } }
+        val found = Looked(media.items, media.unreadable, appSettings)
         // Whether anything can be used does not hang on the options: a plan without music tells.
         val usable = withContext(compute) { AutoEditPlanner.plan(request(found, _uiState.value.options, music = null)).clipCount > 0 }
         if (!usable) {
@@ -236,22 +208,6 @@ class AutoEditViewModel @AssistedInject constructor(
         looked = found
         _uiState.update { it.copy(stage = AutoEditStage.Ready) }
         replan()
-    }
-
-    /** The picked items, a few at a time, in their order: null for one that cannot be read. */
-    private suspend fun probeAll(): List<MediaAsset?> = coroutineScope {
-        val lanes = Semaphore(PROBES_AT_A_TIME)
-        val now = clock.nowMillis()
-        route.uris.mapIndexed { index, uri ->
-            async {
-                val asset = lanes.withPermit { probe.probe(uri, hint = null) }.getOrNull()?.takeIf { it.isVisual }
-                asset?.copy(
-                    id = ids.newId(),
-                    dateTakenMillis = route.dates.getOrNull(index)?.takeIf { it > 0 } ?: asset.dateTakenMillis,
-                    importedAtMillis = now,
-                )
-            }
-        }.awaitAll()
     }
 
     private fun request(looked: Looked, options: AutoEditOptions, music: PlanMusic?) = AutoEditRequest(
@@ -297,46 +253,17 @@ class AutoEditViewModel @AssistedInject constructor(
         }
     }
 
-    /** [choice] made ready for the plan, or null for none, or when it cannot be made or read. */
-    private suspend fun musicFor(choice: MusicChoice): PlanMusic? {
-        if (choice == MusicChoice.None) return null.also { setMusicStatus(MusicStatus.NONE) }
-        madeMusic[choice]?.let { return it.also { setMusicStatus(MusicStatus.READY) } }
-        if (choice in failedMusic) return null.also { setMusicStatus(MusicStatus.FAILED) }
-        val made = try {
-            when (choice) {
-                is MusicChoice.Library -> libraryMusic(choice)
-                is MusicChoice.Phone -> phoneMusic(choice)
-                MusicChoice.None -> null
+    /** [choice] made ready for the plan, or null for none, or when it cannot be made or read (said the first time). */
+    private suspend fun musicFor(choice: MusicChoice): PlanMusic? = when (val made = materials.music(choice, onStatus = ::setMusicStatus)) {
+        MadeMusic.None -> null
+        is MadeMusic.Ready -> made.music
+        is MadeMusic.Failed -> {
+            if (made.firstTime) {
+                _uiState.update { stateFor(it.options, it).copy(musicStatus = MusicStatus.FAILED) }
+                _effects.trySend(AutoEditEffect.ShowMessage(AutoEditMessage.MUSIC_FAILED))
             }
-        } catch (_: IOException) {
             null
         }
-        if (made == null) {
-            failedMusic += choice
-            _uiState.update { stateFor(it.options, it).copy(musicStatus = MusicStatus.FAILED) }
-            _effects.trySend(AutoEditEffect.ShowMessage(AutoEditMessage.MUSIC_FAILED))
-            return null
-        }
-        madeMusic[choice] = made
-        setMusicStatus(MusicStatus.READY)
-        return made
-    }
-
-    /** A library track, rendered on the phone first when it is not yet: its beats are known exactly. */
-    private suspend fun libraryMusic(choice: MusicChoice.Library): PlanMusic? {
-        val track = MusicTrack.byId(choice.trackId) ?: return null
-        if (!music.isReady(track)) setMusicStatus(MusicStatus.PREPARING)
-        music.ensure(track)
-        return PlanMusic(music.asset(track, ids.newId(), clock.nowMillis()), track.beatGrid(), startUs = 0)
-    }
-
-    /** A song from the phone, starting on its first beat once its beats are found. */
-    private suspend fun phoneMusic(choice: MusicChoice.Phone): PlanMusic? {
-        setMusicStatus(MusicStatus.FINDING_BEAT)
-        val probed = probe.probe(choice.uri, hint = null).getOrNull()?.takeIf { it.kind == MediaKind.AUDIO } ?: return null
-        val asset = probed.copy(id = ids.newId(), displayName = choice.name.ifBlank { probed.displayName }, importedAtMillis = clock.nowMillis())
-        val grid = beats.grid(asset) ?: return null
-        return PlanMusic(asset, grid, startUs = grid.beatsUs.firstOrNull() ?: 0)
     }
 
     private fun setMusicStatus(status: MusicStatus) {
@@ -372,7 +299,6 @@ class AutoEditViewModel @AssistedInject constructor(
 
     private companion object {
         const val OPTIONS_KEY = "options"
-        const val PROBES_AT_A_TIME = 4
         const val TITLE_PAUSE_MS = 600L
 
         /** The plan's own name; saving gives the project the title, or the screen's fallback name. */

@@ -112,10 +112,7 @@ class AutoEditViewModelTest {
                 AutoEditViewModel(
                     route = AutoEditRoute(uris, dates),
                     savedState = savedState,
-                    probe = probe,
-                    analyzer = analyzer,
-                    music = music,
-                    beats = beats,
+                    materials = EditMaterials(probe, analyzer, music, beats, ids, clock),
                     compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root), TextRenderer(FakeFontLibrary())),
                     playerFactory = { FakePreviewPlayer().also(players::add) },
                     importer = ImportMediaUseCase(probe, thumbnails, repository, settings, ids, clock),

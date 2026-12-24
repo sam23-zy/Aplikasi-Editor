@@ -50,6 +50,7 @@ import com.frameflow.studio.core.designsystem.component.FfTopBar
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.AspectRatio
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -161,7 +162,7 @@ internal fun AutoEditContent(state: AutoEditUiState, player: Player?, actions: A
             },
         )
         when (val stage = state.stage) {
-            is AutoEditStage.Looking -> Looking(stage, onCancel = actions.onBack)
+            is AutoEditStage.Looking -> LookingProgress(stage.done, stage.total, onCancel = actions.onBack)
             AutoEditStage.NothingReadable -> FfEmptyState(
                 icon = FfIcons.Warning,
                 title = stringResource(R.string.auto_edit_nothing_readable),
@@ -176,8 +177,9 @@ internal fun AutoEditContent(state: AutoEditUiState, player: Player?, actions: A
     if (state.stage == AutoEditStage.Ready) OptionSheets(sheet, state, actions, onDismiss = { sheet = null })
 }
 
+/** "Looking through 3 of 8", a bar, a note that nothing leaves the phone, and Cancel. */
 @Composable
-private fun Looking(stage: AutoEditStage.Looking, onCancel: () -> Unit) {
+internal fun LookingProgress(done: Int, total: Int, onCancel: () -> Unit) {
     val colors = FrameflowTheme.colors
     Column(
         Modifier
@@ -187,14 +189,14 @@ private fun Looking(stage: AutoEditStage.Looking, onCancel: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = stringResource(R.string.auto_edit_looking, stage.done, stage.total),
+            text = stringResource(R.string.auto_edit_looking, done, total),
             style = FrameflowTheme.typography.bodyStrong,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(FrameflowTheme.spacing.md))
         FfLinearProgress(
-            progress = if (stage.total > 0) stage.done.toFloat() / stage.total else 0f,
+            progress = if (total > 0) done.toFloat() / total else 0f,
             modifier = Modifier.testTag("auto_edit_progress"),
         )
         Spacer(Modifier.height(FrameflowTheme.spacing.md))
@@ -220,7 +222,14 @@ private fun Ready(state: AutoEditUiState, player: Player?, actions: AutoEditActi
         // The preview keeps its place above the options, so every change is seen as it plays.
         val previewHeight = maxHeight * PREVIEW_SHARE
         Column(Modifier.fillMaxSize()) {
-            AutoEditPreview(state, player, actions.togglePlay, Modifier.fillMaxWidth().height(previewHeight))
+            EditPreview(
+                frame = state.summary?.frame ?: AspectRatio.Landscape16x9,
+                player = player,
+                isPlaying = state.isPlaying,
+                waiting = state.musicStatus == MusicStatus.PREPARING || state.musicStatus == MusicStatus.FINDING_BEAT,
+                onTogglePlay = actions.togglePlay,
+                modifier = Modifier.fillMaxWidth().height(previewHeight),
+            )
             Spacer(Modifier.height(FrameflowTheme.spacing.sm))
             PlaybackBar(state.positionUs, state.durationUs, actions.seekTo)
             state.summary?.let { summary ->
@@ -236,19 +245,24 @@ private fun Ready(state: AutoEditUiState, player: Player?, actions: AutoEditActi
             StyleRow(state.options.style, actions.selectStyle)
             Spacer(Modifier.height(FrameflowTheme.spacing.sm))
             OptionsList(state, actions, onOpen, Modifier.weight(1f))
-            SaveButtons(state, actions)
+            val style = stringResource(state.options.style.label)
+            val template = stringResource(R.string.auto_edit_fallback_name)
+            val locale = LocalConfiguration.current.locales[0]
+            val name = { fallbackName(template, style, LocalDate.now(), locale) }
+            SaveButtons(
+                saving = state.saving,
+                onEdit = { actions.edit(name()) },
+                onExport = { actions.export(name()) },
+                ready = state.summary != null,
+            )
         }
     }
 }
 
-/** Edit and Export, held until there is a plan to save and while it saves. */
+/** Edit and Export, held until the edit is [ready] and while it is [saving]. */
 @Composable
-private fun SaveButtons(state: AutoEditUiState, actions: AutoEditActions) {
-    val enabled = state.summary != null && !state.saving
-    val style = stringResource(state.options.style.label)
-    val template = stringResource(R.string.auto_edit_fallback_name)
-    val locale = LocalConfiguration.current.locales[0]
-    val name = { fallbackName(template, style, LocalDate.now(), locale) }
+internal fun SaveButtons(saving: Boolean, onEdit: () -> Unit, onExport: () -> Unit, ready: Boolean = true) {
+    val enabled = ready && !saving
     Row(
         Modifier
             .fillMaxWidth()
@@ -258,14 +272,14 @@ private fun SaveButtons(state: AutoEditUiState, actions: AutoEditActions) {
     ) {
         FfButton(
             text = stringResource(R.string.auto_edit_edit),
-            onClick = { actions.edit(name()) },
+            onClick = onEdit,
             modifier = Modifier.weight(1f).testTag("auto_edit_edit"),
             style = FfButtonStyle.Secondary,
             enabled = enabled,
         )
         FfButton(
             text = stringResource(R.string.auto_edit_export),
-            onClick = { actions.export(name()) },
+            onClick = onExport,
             modifier = Modifier.weight(1f).testTag("auto_edit_export"),
             enabled = enabled,
         )

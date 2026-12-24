@@ -85,7 +85,7 @@ internal fun OptionSheets(sheet: OptionSheet?, state: AutoEditUiState, actions: 
 }
 
 @Composable
-private fun ChoiceSheet(title: String, tag: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ChoiceSheet(title: String, tag: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     FfBottomSheet(onDismiss = onDismiss, title = title) {
         Column(Modifier.verticalScroll(rememberScrollState()).testTag(tag), content = content)
     }
@@ -93,7 +93,7 @@ private fun ChoiceSheet(title: String, tag: String, onDismiss: () -> Unit, conte
 
 /** One choice; the chosen one carries a check. */
 @Composable
-private fun Choice(text: String, selected: Boolean, detail: String? = null, onClick: () -> Unit) {
+internal fun Choice(text: String, selected: Boolean, detail: String? = null, onClick: () -> Unit) {
     FfListRow(
         title = text,
         subtitle = detail,

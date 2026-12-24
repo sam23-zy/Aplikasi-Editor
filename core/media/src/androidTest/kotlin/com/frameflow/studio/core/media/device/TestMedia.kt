@@ -53,6 +53,9 @@ internal object TestMedia {
     private const val SAMPLE_RATE = 44_100
     private const val TONE_HZ = 1_000.0
 
+    /** The width of [linePicture]'s line, in pixels. */
+    const val LINE_WIDTH = 4
+
     const val TEXTURE_WIDTH = 640
     const val TEXTURE_HEIGHT = 480
 
@@ -159,6 +162,27 @@ internal object TestMedia {
             check(asset.kind == MediaKind.AUDIO && asset.durationUs > 0) { "The test sound came out wrong: $asset" }
             asset
         }
+    }
+
+    /** A red picture the size of the test videos with a green upright line, [LINE_WIDTH] px wide, centred at a tenth of its width. */
+    fun linePicture(context: Context): MediaAsset {
+        val file = File(context.cacheDir, "device-test-line.png")
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.RED)
+        val canvas = Canvas(bitmap)
+        val centre = WIDTH / 10f
+        canvas.drawRect(centre - LINE_WIDTH / 2f, 0f, centre + LINE_WIDTH / 2f, HEIGHT.toFloat(), Paint().apply { color = Color.GREEN })
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        return MediaAsset(
+            id = "line-picture",
+            uri = Uri.fromFile(file).toString(),
+            kind = MediaKind.IMAGE,
+            displayName = file.name,
+            mimeType = MimeTypes.IMAGE_PNG,
+            width = WIDTH,
+            height = HEIGHT,
+        )
     }
 
     /** The two-colour picture itself, as a photo for a photo clip. */

@@ -5,6 +5,7 @@ import android.graphics.RectF
 import com.frameflow.studio.core.media.gl.PixelSize
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerPlacement
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -136,15 +137,16 @@ object PhotoGeometry {
 
     /**
      * The sizes a [cropped] photo can be saved at: its own size, or the largest that fits
-     * [maxTexture] and [maxPixels]; then each smaller long side of 4096, 2048 and 1080.
+     * [maxTexture], [maxPixels] and [maxSide]; then each smaller long side of 4096, 2048 and 1080.
      */
-    fun exportSizes(cropped: PixelSize, maxTexture: Int, maxPixels: Long): List<PhotoSizeOption> {
-        val fits = cropped.width <= maxTexture && cropped.height <= maxTexture &&
+    fun exportSizes(cropped: PixelSize, maxTexture: Int, maxPixels: Long, maxSide: Int = Int.MAX_VALUE): List<PhotoSizeOption> {
+        val limit = min(maxTexture, maxSide)
+        val fits = cropped.width <= limit && cropped.height <= limit &&
             cropped.width.toLong() * cropped.height <= maxPixels
         val first = if (fits) {
             PhotoSizeOption(cropped, PhotoSizeOption.Kind.ORIGINAL)
         } else {
-            PhotoSizeOption(largest(cropped, maxTexture, maxPixels), PhotoSizeOption.Kind.LARGEST)
+            PhotoSizeOption(largest(cropped, limit, maxPixels), PhotoSizeOption.Kind.LARGEST)
         }
         val firstLong = max(first.size.width, first.size.height)
         return listOf(first) + LONG_SIDES.filter { it < firstLong }.map { PhotoSizeOption(withLongSide(cropped, it), PhotoSizeOption.Kind.LONG_SIDE) }
@@ -206,10 +208,36 @@ object PhotoGeometry {
     /** The layer's corners (top-left, top-right, bottom-left, bottom-right) as frame fractions. */
     internal fun layerFrameCorners(layer: ImageLayer, frame: PixelSize, layerAspect: Float): FloatArray {
         val width = layer.width * frame.width
-        val height = width / layerAspect.coerceAtLeast(MIN_ASPECT)
-        val centerX = layer.centerX * frame.width
-        val centerY = layer.centerY * frame.height
-        val angle = Math.toRadians(layer.rotationDegrees.toDouble())
+        return boxCorners(layer.centerX, layer.centerY, width, width / layerAspect.coerceAtLeast(MIN_ASPECT), layer.rotationDegrees, frame)
+    }
+
+    /**
+     * A drawn text's corners, in the same order, as frame fractions: a [bitmapWidth]×[bitmapHeight]
+     * drawing made for [frame] at [drawnScale] shows at [placement]'s scale, centred there and
+     * turned clockwise by its degrees.
+     */
+    internal fun textFrameCorners(placement: LayerPlacement, frame: PixelSize, bitmapWidth: Int, bitmapHeight: Int, drawnScale: Float): FloatArray {
+        val grow = placement.scale / drawnScale
+        return boxCorners(placement.centerX, placement.centerY, bitmapWidth * grow, bitmapHeight * grow, placement.rotationDegrees, frame)
+    }
+
+    /**
+     * A border's bands (top, bottom, left, right) as frame fractions: each [width] of the frame's
+     * shorter side wide, inside its edges. None at no width.
+     */
+    internal fun borderBands(width: Float, frame: PixelSize): List<RectF> {
+        if (!(width > 0f)) return emptyList()
+        val band = width * min(frame.width, frame.height)
+        val x = (band / frame.width).coerceAtMost(0.5f)
+        val y = (band / frame.height).coerceAtMost(0.5f)
+        return listOf(RectF(0f, 0f, 1f, y), RectF(0f, 1f - y, 1f, 1f), RectF(0f, y, x, 1f - y), RectF(1f - x, y, 1f, 1f - y))
+    }
+
+    /** The corners of a [width]×[height] pixel box centred at frame fractions, turned clockwise by [rotationDegrees]. */
+    private fun boxCorners(centerXFraction: Float, centerYFraction: Float, width: Float, height: Float, rotationDegrees: Float, frame: PixelSize): FloatArray {
+        val centerX = centerXFraction * frame.width
+        val centerY = centerYFraction * frame.height
+        val angle = Math.toRadians(rotationDegrees.toDouble())
         val cos = cos(angle).toFloat()
         val sin = sin(angle).toFloat()
         val out = FloatArray(8)

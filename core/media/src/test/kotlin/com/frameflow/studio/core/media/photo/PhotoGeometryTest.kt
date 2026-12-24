@@ -8,6 +8,7 @@ import com.frameflow.studio.core.media.photo.PhotoSizeOption.Kind
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.CropRect
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.LayerPlacement
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -155,6 +156,57 @@ class PhotoGeometryTest {
         assertEquals(
             listOf(PhotoSizeOption(PixelSize(3000, 4000), Kind.ORIGINAL), PhotoSizeOption(PixelSize(1536, 2048), Kind.LONG_SIDE), PhotoSizeOption(PixelSize(810, 1080), Kind.LONG_SIDE)),
             PhotoGeometry.exportSizes(PixelSize(3000, 4000), maxTexture = 8192, maxPixels = Long.MAX_VALUE),
+        )
+    }
+
+    @Test
+    fun textCorners_showTheDrawingAtThePlacementsScale() {
+        // Drawn at half the scale asked for, a 200×100 drawing shows at 400×200 of a 1000×500 frame.
+        val frame = PixelSize(1000, 500)
+        assertCorners(
+            listOf(0.3f, 0.3f, 0.7f, 0.3f, 0.3f, 0.7f, 0.7f, 0.7f),
+            PhotoGeometry.textFrameCorners(LayerPlacement(scale = 1f), frame, 200, 100, drawnScale = 0.5f),
+            "centred",
+        )
+        assertCorners(
+            listOf(0.6f, 0.1f, 0.6f, 0.9f, 0.4f, 0.1f, 0.4f, 0.9f),
+            PhotoGeometry.textFrameCorners(LayerPlacement(scale = 1f, rotationDegrees = 90f), frame, 200, 100, drawnScale = 0.5f),
+            "a quarter turn clockwise takes the top-left corner to the top-right",
+        )
+        assertCorners(
+            listOf(0.15f, 0.7f, 0.35f, 0.7f, 0.15f, 0.9f, 0.35f, 0.9f),
+            PhotoGeometry.textFrameCorners(LayerPlacement(centerX = 0.25f, centerY = 0.8f, scale = 0.5f), frame, 200, 100, drawnScale = 0.5f),
+            "moved and at half size",
+        )
+    }
+
+    @Test
+    fun borderBands_areTheirShareOfTheShorterSide() {
+        // 10% of the 500 px side is 50 px: a tenth of the height and a twentieth of the width.
+        val bands = PhotoGeometry.borderBands(0.1f, PixelSize(1000, 500))
+        assertEquals(
+            listOf(RectF(0f, 0f, 1f, 0.1f), RectF(0f, 0.9f, 1f, 1f), RectF(0f, 0.1f, 0.05f, 0.9f), RectF(0.95f, 0.1f, 1f, 0.9f)).map { it.toShortString() },
+            bands.map { it.toShortString() },
+        )
+        assertTrue(PhotoGeometry.borderBands(0f, PixelSize(1000, 500)).isEmpty(), "no border at no width")
+    }
+
+    @Test
+    fun exportSizes_stopAtTheMaxSide() {
+        // Effects and perspective draw through frame-sized passes, which stop at 4096 a side.
+        assertEquals(
+            listOf(PhotoSizeOption(PixelSize(4096, 2731), Kind.LARGEST), PhotoSizeOption(PixelSize(2048, 1365), Kind.LONG_SIDE), PhotoSizeOption(PixelSize(1080, 720), Kind.LONG_SIDE)),
+            PhotoGeometry.exportSizes(PixelSize(6000, 4000), maxTexture = 16384, maxPixels = Long.MAX_VALUE, maxSide = 4096),
+        )
+        assertEquals(
+            listOf(PhotoSizeOption(PixelSize(3000, 4000), Kind.ORIGINAL), PhotoSizeOption(PixelSize(1536, 2048), Kind.LONG_SIDE), PhotoSizeOption(PixelSize(810, 1080), Kind.LONG_SIDE)),
+            PhotoGeometry.exportSizes(PixelSize(3000, 4000), maxTexture = 16384, maxPixels = Long.MAX_VALUE, maxSide = 4096),
+            "within it, as before",
+        )
+        assertEquals(
+            listOf(PhotoSizeOption(PixelSize(2048, 1536), Kind.LARGEST), PhotoSizeOption(PixelSize(1080, 810), Kind.LONG_SIDE)),
+            PhotoGeometry.exportSizes(PixelSize(8000, 6000), maxTexture = 2048, maxPixels = Long.MAX_VALUE, maxSide = 4096),
+            "the GPU's limit still holds",
         )
     }
 

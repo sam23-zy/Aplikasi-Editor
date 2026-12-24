@@ -2,6 +2,7 @@ package com.frameflow.studio.core.media.photo
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.RectF
 import android.opengl.GLES20
@@ -12,26 +13,48 @@ import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.media.color.Lut3d
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.color.PreparedGrade
+import com.frameflow.studio.core.media.effects.EffectProgram
 import com.frameflow.studio.core.media.gl.GradeGlProgram
 import com.frameflow.studio.core.media.gl.GradeUniforms
 import com.frameflow.studio.core.media.gl.PixelSize
+import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.EffectChoice
+import com.frameflow.studio.core.model.EffectKind
+import com.frameflow.studio.core.model.Perspective
+import com.frameflow.studio.core.model.PhotoBorder
+import com.frameflow.studio.core.model.PhotoText
+import java.util.Collections
+import java.util.EnumMap
+import java.util.IdentityHashMap
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Draws a photo: its framing (EXIF turn, turns, flips and crop), its colour, then its layers in
- * order. Make, use and release it on one GL thread, with the target framebuffer focused and its
- * viewport set. A base photo that cannot be read throws [PhotoExportException]
- * ([PhotoExportException.Reason.MEDIA_MISSING]); a layer whose picture cannot be read is left out.
+ * Draws a photo: its framing (EXIF turn, turns, flips and crop) and colour, its perspective and
+ * effects, then its layers, its texts and its border, in that order. Make, use and release it on
+ * one GL thread, with the target framebuffer focused and its viewport set. A base photo that
+ * cannot be read throws [PhotoExportException] ([PhotoExportException.Reason.MEDIA_MISSING]); a
+ * layer whose picture cannot be read is left out.
+ *
+ * Perspective and effects work on the whole frame: the picture is drawn upright (as GL textures
+ * hold it) into a frame-sized texture, each pass draws it into the other of two such textures, and
+ * the last is drawn into the target. Effects show as they do at a clip's start.
  */
 @OptIn(UnstableApi::class)
-class PhotoRenderer(context: Context, private val lutSource: LutSource) {
+class PhotoRenderer(context: Context, private val lutSource: LutSource, private val texts: TextRenderer) {
+    private val context = context.applicationContext
     private val decoder = PhotoDecoder(context)
     private val gradeProgram = GradeGlProgram(context)
     private val layerProgram = GlProgram(context, LAYER_VERTEX_SHADER, LAYER_FRAGMENT_SHADER)
+    private var perspectiveProgram: GlProgram? = null
+    private val effectPrograms = EnumMap<EffectKind, EffectProgram>(EffectKind::class.java)
+    private var passes: Passes? = null
+
+    /** Drawn texts on the GPU, by the drawing they hold; those not drawn by the last screen draw are deleted. */
+    private val textTextures = IdentityHashMap<Bitmap, Texture>()
     private val mipmaps = GlUtil.getContextMajorVersion() >= 3
     private val maxTextureSize = IntArray(1).also { GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
     private val storedSizes = HashMap<String, PixelSize>()
@@ -45,15 +68,31 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource) {
 
     /**
      * Draws [spec] for a screen whose viewport is [output] pixels: the whole picture, decoded once
-     * to fit the GPU and kept. [view] is the part of the frame shown (for zoom); [before] leaves
-     * out colour and layers.
+     * to fit the GPU and kept. [view] is the part of the frame shown (for zoom): with perspective
+     * or effects the whole frame is drawn at the detail shown, up to [PREVIEW_PASS_MAX_SIDE] pixels
+     * a side, and its part in [view] shown. [before] keeps the framing (crop, turns and
+     * perspective) and leaves out colour, effects, layers, texts and the border.
      */
     fun draw(spec: PhotoSpec, output: PixelSize, view: RectF = FULL, before: Boolean = false) {
         val base = cachedTexture(spec.base, min(PREVIEW_MAX_SIDE, maxTextureSize)) ?: throw PhotoExportException(PhotoExportException.Reason.MEDIA_MISSING)
         val image = spec.base.copy(storedSize = base.stored)
         gradeProgram.setGrade(if (before) PreparedGrade.Identity else prepare(spec.grade))
-        drawBasePart(base, FULL, FULL, image, spec.transform, view, output, topRowFirst = false)
-        if (!before) drawLayers(spec, image, view, output, topRowFirst = false, forFile = false)
+        val cropped = PhotoGeometry.croppedSize(image, spec.transform)
+        val effects = if (before) emptyList() else spec.effects
+        if (spec.perspective.isNone && effects.none { it.intensity > 0f }) {
+            dropPasses()
+            drawBasePart(base, FULL, FULL, image, spec.transform, view, output, topRowFirst = false)
+        } else {
+            val frame = frameAtDetail(cropped, output, view)
+            drawThroughPasses(frame, spec.perspective, effects, view, output, topRowFirst = false) {
+                drawBasePart(base, FULL, FULL, image, spec.transform, FULL, frame, topRowFirst = false)
+            }
+        }
+        if (!before) {
+            drawLayers(spec, image, view, output, topRowFirst = false, forFile = false)
+            drawTexts(spec.texts, frameAtDetail(cropped, output, view), view, topRowFirst = false, forFile = false)
+            spec.border?.let { drawBorder(it, cropped, view, output, topRowFirst = false) }
+        }
     }
 
     /**
@@ -65,6 +104,35 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource) {
         val stored = storedSize(spec.base.uri) ?: throw PhotoExportException(PhotoExportException.Reason.MEDIA_MISSING)
         val image = spec.base.copy(storedSize = stored)
         gradeProgram.setGrade(prepare(spec.grade))
+        if (spec.needsPasses) {
+            drawThroughPasses(output, spec.perspective, spec.effects, FULL, output, topRowFirst = true) {
+                drawBaseForFile(spec, image, output, maxTileSide, topRowFirst = false)
+            }
+        } else {
+            drawBaseForFile(spec, image, output, maxTileSide, topRowFirst = true)
+        }
+        drawLayers(spec, image, FULL, output, topRowFirst = true, forFile = true)
+        drawTexts(spec.texts, output, FULL, topRowFirst = true, forFile = true)
+        spec.border?.let { drawBorder(it, output, FULL, output, topRowFirst = true) }
+    }
+
+    fun release() {
+        textures.values.forEach { it.delete() }
+        textures.clear()
+        textTextures.values.forEach { it.delete() }
+        textTextures.clear()
+        dropPasses()
+        effectPrograms.values.forEach { it.release() }
+        effectPrograms.clear()
+        perspectiveProgram?.delete()
+        perspectiveProgram = null
+        gradeProgram.release()
+        layerProgram.delete()
+    }
+
+    /** The frame's part of the picture at the detail [output] needs, read in tiles of at most [maxTileSide] pixels a side. */
+    private fun drawBaseForFile(spec: PhotoSpec, image: PhotoImage, output: PixelSize, maxTileSide: Int, topRowFirst: Boolean) {
+        val stored = image.storedSize
         val region = PhotoGeometry.cropRegion(image, spec.transform)
         val sample = PhotoGeometry.regionSampleSize(region, output)
         val tileSide = min(maxTileSide, maxTextureSize)
@@ -73,7 +141,7 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource) {
                 val bitmap = reader.decode(tile.texture, sample) ?: throw PhotoExportException(PhotoExportException.Reason.MEDIA_MISSING)
                 val texture = upload(bitmap, stored)
                 try {
-                    drawBasePart(texture, tile.texture.fractionsOf(stored), tile.inner.fractionsOf(stored), image, spec.transform, FULL, output, topRowFirst = true)
+                    drawBasePart(texture, tile.texture.fractionsOf(stored), tile.inner.fractionsOf(stored), image, spec.transform, FULL, output, topRowFirst)
                 } finally {
                     texture.delete()
                 }
@@ -85,19 +153,179 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource) {
             val bitmap = decoder.decode(image.uri, wholeSample) ?: throw PhotoExportException(PhotoExportException.Reason.MEDIA_MISSING)
             val texture = upload(bitmap, stored)
             try {
-                drawBasePart(texture, FULL, FULL, image, spec.transform, FULL, output, topRowFirst = true)
+                drawBasePart(texture, FULL, FULL, image, spec.transform, FULL, output, topRowFirst)
             } finally {
                 texture.delete()
             }
         }
-        drawLayers(spec, image, FULL, output, topRowFirst = true, forFile = true)
     }
 
-    fun release() {
-        textures.values.forEach { it.delete() }
-        textures.clear()
-        gradeProgram.release()
-        layerProgram.delete()
+    /**
+     * Draws the picture through frame-sized passes: [drawBase] draws it upright into a [frame]-pixel
+     * texture, [perspective] warps it, and each effect that shows is drawn over it in turn, at time
+     * 0; the result is drawn into the target, at [view], as the base alone would have been.
+     */
+    private fun drawThroughPasses(
+        frame: PixelSize,
+        perspective: Perspective,
+        effects: List<EffectChoice>,
+        view: RectF,
+        output: PixelSize,
+        topRowFirst: Boolean,
+        drawBase: () -> Unit,
+    ) {
+        val passes = passesOf(frame)
+        var current = 0
+        val target = GlState.current()
+        try {
+            GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+            GLES20.glDisable(GLES20.GL_BLEND)
+            passes.focus(current)
+            GLES20.glClearColor(0f, 0f, 0f, 1f)
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+            drawBase()
+            if (!perspective.isNone) {
+                passes.focus(1 - current)
+                drawPerspective(passes.textures[current], perspective)
+                current = 1 - current
+            }
+            for (effect in effects) {
+                if (effect.intensity <= 0f) continue
+                passes.focus(1 - current)
+                effectProgram(effect.kind).draw(passes.textures[current], frame, frame, effect.intensity, timeUs = 0L)
+                current = 1 - current
+            }
+        } finally {
+            target.restore()
+        }
+        val quad = FloatArray(8) { i -> if (i % 2 == 0) ndcX(GradeGlProgram.FULL_FRAME[i], view) else ndcY(GradeGlProgram.FULL_FRAME[i], view, topRowFirst) }
+        drawLayer(Texture(passes.textures[current], frame, frame, mipmapped = false), quad, GradeGlProgram.MEDIA3_CORNERS, opacity = 1f)
+    }
+
+    /** Draws the upright frame in [inputTexId] into the whole viewport, each point reading the picture through the warp. */
+    private fun drawPerspective(inputTexId: Int, perspective: Perspective) {
+        val program = perspectiveProgram ?: GlProgram(context, LAYER_VERTEX_SHADER, PERSPECTIVE_FRAGMENT_SHADER).also { perspectiveProgram = it }
+        val homography = PerspectiveWarp.squareToQuad(PerspectiveWarp.sourceQuad(perspective))
+        program.use()
+        program.setSamplerTexIdUniform("uSource", inputTexId, 0)
+        program.setFloatsUniform("uRow0", homography.copyOfRange(0, 3))
+        program.setFloatsUniform("uRow1", homography.copyOfRange(3, 6))
+        program.setFloatsUniform("uRow2", homography.copyOfRange(6, 9))
+        // Each corner of the viewport carries its frame point, top-left first, with y down.
+        program.setBufferAttribute("aFramePosition", GradeGlProgram.FULL_QUAD, 2)
+        program.setBufferAttribute("aSourceCoord", GradeGlProgram.FULL_FRAME, 2)
+        program.bindAttributesAndUniforms()
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        GlUtil.checkGlError()
+    }
+
+    private fun effectProgram(kind: EffectKind): EffectProgram = effectPrograms.getOrPut(kind) { EffectProgram(context, kind) }
+
+    /** Two frame-sized textures of [size], kept while the size stays. */
+    private fun passesOf(size: PixelSize): Passes {
+        passes?.let { if (it.size == size) return it }
+        dropPasses()
+        return Passes(size).also { passes = it }
+    }
+
+    private fun dropPasses() {
+        passes?.delete()
+        passes = null
+    }
+
+    /**
+     * The whole frame, [cropped] in shape, at the detail a screen of [output] pixels showing [view]
+     * of it draws, up to [PREVIEW_PASS_MAX_SIDE] pixels a side and the GPU's limit.
+     */
+    private fun frameAtDetail(cropped: PixelSize, output: PixelSize, view: RectF): PixelSize {
+        val across = output.width / view.width()
+        val wanted = PixelSize(max(1, across.roundToInt()), max(1, (across * cropped.height / cropped.width).roundToInt()))
+        val cap = min(PREVIEW_PASS_MAX_SIDE, maxTextureSize)
+        return if (max(wanted.width, wanted.height) <= cap) wanted else PhotoGeometry.withLongSide(cropped, cap)
+    }
+
+    /**
+     * Draws [photoTexts] in order as image layers are drawn: each made for a [frame]-pixel frame at
+     * its scale, shown at it, centred at its placement, turned and at its opacity.
+     */
+    private fun drawTexts(photoTexts: List<PhotoText>, frame: PixelSize, view: RectF, topRowFirst: Boolean, forFile: Boolean) {
+        val shown = Collections.newSetFromMap(IdentityHashMap<Bitmap, Boolean>())
+        if (photoTexts.isNotEmpty()) {
+            GLES20.glEnable(GLES20.GL_BLEND)
+            GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            try {
+                for (text in photoTexts) {
+                    val drawn = texts.render(text.text, text.style, frame.width, frame.height, text.placement.scale, visibleGraphemes = null, straight = false) ?: continue
+                    val texture = if (forFile) textureOf(drawn.bitmap) else textTextures.getOrPut(drawn.bitmap) { textureOf(drawn.bitmap) }
+                    try {
+                        val corners = PhotoGeometry.textFrameCorners(text.placement, frame, drawn.bitmap.width, drawn.bitmap.height, drawn.scale)
+                        val quad = FloatArray(8) { i -> if (i % 2 == 0) ndcX(corners[i], view) else ndcY(corners[i], view, topRowFirst) }
+                        drawLayer(texture, quad, GradeGlProgram.FULL_FRAME, text.placement.opacity)
+                    } finally {
+                        if (forFile) texture.delete()
+                    }
+                    shown += drawn.bitmap
+                }
+            } finally {
+                GLES20.glDisable(GLES20.GL_BLEND)
+            }
+        }
+        if (!forFile) {
+            val iterator = textTextures.entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                if (entry.key !in shown) {
+                    entry.value.delete()
+                    iterator.remove()
+                }
+            }
+        }
+    }
+
+    /** [bitmap] on the GPU, as it is: drawn texts are kept by the text renderer, so it is not recycled. */
+    private fun textureOf(bitmap: Bitmap): Texture {
+        val size = PixelSize(bitmap.width, bitmap.height)
+        return Texture(GlUtil.createTexture(bitmap), size, size, mipmapped = false)
+    }
+
+    /**
+     * Fills the [border]'s four bands of a frame shaped like [frame], at [view] of an [output]-pixel
+     * target, in its colour (opaque), inside any scissor box already set.
+     */
+    private fun drawBorder(border: PhotoBorder, frame: PixelSize, view: RectF, output: PixelSize, topRowFirst: Boolean) {
+        val bands = PhotoGeometry.borderBands(border.width, frame)
+        if (bands.isEmpty()) return
+        val target = GlState.current()
+        try {
+            GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
+            val argb = border.colorArgb
+            GLES20.glClearColor(Color.red(argb) / 255f, Color.green(argb) / 255f, Color.blue(argb) / 255f, 1f)
+            for (band in bands) {
+                var left = ((band.left - view.left) / view.width() * output.width).roundToInt()
+                var right = ((band.right - view.left) / view.width() * output.width).roundToInt()
+                val top = (band.top - view.top) / view.height()
+                val bottom = (band.bottom - view.top) / view.height()
+                // Window rows count up from the bottom.
+                var low = (if (topRowFirst) top * output.height else (1f - bottom) * output.height).roundToInt()
+                var high = (if (topRowFirst) bottom * output.height else (1f - top) * output.height).roundToInt()
+                left = left.coerceIn(0, output.width)
+                right = right.coerceIn(0, output.width)
+                low = low.coerceIn(0, output.height)
+                high = high.coerceIn(0, output.height)
+                if (target.scissorEnabled) {
+                    val box = target.scissorBox
+                    left = max(left, box[0])
+                    right = min(right, box[0] + box[2])
+                    low = max(low, box[1])
+                    high = min(high, box[1] + box[3])
+                }
+                if (right <= left || high <= low) continue
+                GLES20.glScissor(left, low, right - left, high - low)
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+            }
+        } finally {
+            target.restore()
+        }
     }
 
     /** Draws the [inner] part (stored fractions) of the picture held by [texture], which covers [texRect]. */
@@ -240,6 +468,72 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource) {
 
     private data class TextureKey(val uri: String, val sampleSize: Int)
 
+    /** Two RGBA textures of [size] with a framebuffer each, for passes to draw from one into the other. */
+    private class Passes(val size: PixelSize) {
+        val textures = IntArray(2)
+        private val framebuffers = IntArray(2)
+
+        init {
+            try {
+                for (i in 0 until 2) {
+                    textures[i] = GlUtil.createTexture(size.width, size.height, false)
+                    framebuffers[i] = GlUtil.createFboForTexture(textures[i])
+                }
+            } catch (e: GlUtil.GlException) {
+                delete()
+                throw e
+            }
+        }
+
+        /** Makes texture [index] the target, with the viewport over all of it. */
+        fun focus(index: Int) = GlUtil.focusFramebufferUsingCurrentContext(framebuffers[index], size.width, size.height)
+
+        fun delete() {
+            for (i in 0 until 2) {
+                if (framebuffers[i] != 0) runCatching { GlUtil.deleteFbo(framebuffers[i]) }
+                if (textures[i] != 0) runCatching { GlUtil.deleteTexture(textures[i]) }
+                framebuffers[i] = 0
+                textures[i] = 0
+            }
+        }
+    }
+
+    /** The target's framebuffer, viewport, scissor, blending and clear colour, to put back after drawing elsewhere. */
+    private class GlState private constructor(
+        private val framebuffer: Int,
+        private val viewport: IntArray,
+        val scissorEnabled: Boolean,
+        val scissorBox: IntArray,
+        private val blend: Boolean,
+        private val clearColor: FloatArray,
+    ) {
+        fun restore() {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer)
+            GLES20.glViewport(viewport[0], viewport[1], viewport[2], viewport[3])
+            if (scissorEnabled) GLES20.glEnable(GLES20.GL_SCISSOR_TEST) else GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+            GLES20.glScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3])
+            if (blend) GLES20.glEnable(GLES20.GL_BLEND) else GLES20.glDisable(GLES20.GL_BLEND)
+            GLES20.glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3])
+        }
+
+        companion object {
+            fun current(): GlState {
+                val framebuffer = IntArray(1).also { GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, it, 0) }[0]
+                val viewport = IntArray(4).also { GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, it, 0) }
+                val scissorBox = IntArray(4).also { GLES20.glGetIntegerv(GLES20.GL_SCISSOR_BOX, it, 0) }
+                val clearColor = FloatArray(4).also { GLES20.glGetFloatv(GLES20.GL_COLOR_CLEAR_VALUE, it, 0) }
+                return GlState(
+                    framebuffer,
+                    viewport,
+                    GLES20.glIsEnabled(GLES20.GL_SCISSOR_TEST),
+                    scissorBox,
+                    GLES20.glIsEnabled(GLES20.GL_BLEND),
+                    clearColor,
+                )
+            }
+        }
+    }
+
     private class Texture(val id: Int, val size: PixelSize, val stored: PixelSize, val mipmapped: Boolean) {
         fun delete() {
             runCatching { GlUtil.deleteTexture(id) }
@@ -256,8 +550,15 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource) {
         /** The longest side a layer's picture is decoded at for screens. */
         const val PREVIEW_LAYER_MAX_SIDE = 1024
 
+        /** The longest side a screen draws a photo's whole frame at for its perspective and effects. */
+        const val PREVIEW_PASS_MAX_SIDE = 2048
+
+        /** The longest side a photo with perspective or effects is saved at: its passes hold two frame-sized textures. */
+        const val PASS_MAX_SIDE = 4096
+
         private const val MAX_CACHED_TEXTURES = 24
         private const val LAYER_VERTEX_SHADER = "shaders/frameflow_layer.vert"
         private const val LAYER_FRAGMENT_SHADER = "shaders/frameflow_layer.frag"
+        private const val PERSPECTIVE_FRAGMENT_SHADER = "shaders/frameflow_perspective.frag"
     }
 }

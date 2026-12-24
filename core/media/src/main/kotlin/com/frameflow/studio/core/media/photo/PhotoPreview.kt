@@ -13,6 +13,7 @@ import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.gl.GlThread
 import com.frameflow.studio.core.media.gl.PixelSize
+import com.frameflow.studio.core.media.text.TextRenderer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.math.ceil
@@ -50,13 +51,14 @@ fun interface PhotoPreviewFactory {
 class PhotoPreviewRendererFactory @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val lutSource: LutSource,
+    private val texts: TextRenderer,
 ) : PhotoPreviewFactory {
-    override fun create(): PhotoPreview = PhotoPreviewRenderer(context, lutSource)
+    override fun create(): PhotoPreview = PhotoPreviewRenderer(context, lutSource, texts)
 }
 
 /** [PhotoPreview] with [PhotoRenderer] on a [GlThread], made when the first surface arrives. */
 @OptIn(UnstableApi::class)
-class PhotoPreviewRenderer(context: Context, private val lutSource: LutSource) : PhotoPreview {
+class PhotoPreviewRenderer(context: Context, private val lutSource: LutSource, private val texts: TextRenderer) : PhotoPreview {
     private val context = context.applicationContext
     private val lock = Any()
     private var latest: Request? = null
@@ -159,7 +161,7 @@ class PhotoPreviewRenderer(context: Context, private val lutSource: LutSource) :
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             val spec = request?.spec
             if (spec != null) {
-                val renderer = renderer ?: PhotoRenderer(context, lutSource).also { renderer = it }
+                val renderer = renderer ?: PhotoRenderer(context, lutSource, texts).also { renderer = it }
                 // Only the photo's frame is drawn into: layers reaching past it are cut, as in the saved file.
                 val frame = frameOnSurface(request.view, target.width, target.height)
                 if (frame != null) {

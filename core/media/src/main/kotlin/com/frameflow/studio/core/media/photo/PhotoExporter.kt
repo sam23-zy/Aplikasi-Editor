@@ -11,6 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.gl.GlThread
 import com.frameflow.studio.core.media.gl.PixelSize
+import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.PhotoFormat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -43,6 +44,7 @@ class PhotoExportException(val reason: Reason, cause: Throwable? = null) : Excep
 class PhotoExporter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val lutSource: LutSource,
+    private val texts: TextRenderer,
 ) {
     /** The longest side, in decoded pixels, of one piece of the photo on the GPU. */
     internal var maxTileSide: Int = DEFAULT_TILE_SIDE
@@ -50,9 +52,13 @@ class PhotoExporter @Inject constructor(
     @Volatile
     private var maxTextureSize = 0
 
-    /** The sizes this photo can be saved at, largest first. Throws [PhotoExportException] when it cannot be read. */
+    /**
+     * The sizes this photo can be saved at, largest first: with perspective or effects, at most
+     * [PhotoRenderer.PASS_MAX_SIDE] a side. Throws [PhotoExportException] when it cannot be read.
+     */
     suspend fun sizes(spec: PhotoSpec): List<PhotoSizeOption> = withContext(Dispatchers.IO) {
-        PhotoGeometry.exportSizes(croppedSize(spec), maxTextureSize(), maxPixels())
+        val maxSide = if (spec.needsPasses) PhotoRenderer.PASS_MAX_SIDE else Int.MAX_VALUE
+        PhotoGeometry.exportSizes(croppedSize(spec), maxTextureSize(), maxPixels(), maxSide)
     }
 
     /**
@@ -104,6 +110,11 @@ class PhotoExporter @Inject constructor(
 
     private suspend fun render(spec: PhotoSpec, size: PixelSize): Bitmap {
         require(size.width > 0 && size.height > 0) { "Empty size $size" }
+        if (spec.needsPasses && max(size.width, size.height) > PhotoRenderer.PASS_MAX_SIDE) {
+            throw PhotoExportException(PhotoExportException.Reason.TOO_LARGE)
+        }
+        // Fonts load before the GL thread draws, so its texts never wait for a file.
+        texts.warm(spec.texts.map { it.style.fontId }.distinct())
         return try {
             GlThread("photo-export").use { gl ->
                 maxTextureSize = gl.maxTextureSize
@@ -124,7 +135,7 @@ class PhotoExporter @Inject constructor(
 
     /** Draws into a framebuffer of [size], top row first, and reads it back as a bitmap. Runs on the GL thread. */
     private fun drawToBitmap(spec: PhotoSpec, size: PixelSize): Bitmap {
-        val renderer = PhotoRenderer(context, lutSource)
+        val renderer = PhotoRenderer(context, lutSource, texts)
         var target = 0
         var framebuffer = 0
         try {

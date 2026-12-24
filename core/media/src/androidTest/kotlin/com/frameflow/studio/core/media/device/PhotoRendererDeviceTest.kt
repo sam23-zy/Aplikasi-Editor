@@ -14,14 +14,24 @@ import com.frameflow.studio.core.media.photo.LayerImage
 import com.frameflow.studio.core.media.photo.PhotoExportException
 import com.frameflow.studio.core.media.photo.PhotoExporter
 import com.frameflow.studio.core.media.photo.PhotoImage
+import com.frameflow.studio.core.media.photo.PhotoRenderer
 import com.frameflow.studio.core.media.photo.PhotoSpec
+import com.frameflow.studio.core.media.text.SystemFonts
+import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.Adjustments
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
 import com.frameflow.studio.core.model.CropRect
+import com.frameflow.studio.core.model.EffectChoice
+import com.frameflow.studio.core.model.EffectKind
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ImageLayer
+import com.frameflow.studio.core.model.MediaAsset
+import com.frameflow.studio.core.model.Perspective
+import com.frameflow.studio.core.model.PhotoBorder
 import com.frameflow.studio.core.model.PhotoFormat
+import com.frameflow.studio.core.model.PhotoText
+import com.frameflow.studio.core.model.TextStyle
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
@@ -39,7 +49,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PhotoRendererDeviceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val exporter = PhotoExporter(context, BuiltInLutSource())
+    private val exporter = PhotoExporter(context, BuiltInLutSource(), TextRenderer(SystemFonts))
 
     private val quadrants: PhotoImage by lazy {
         val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
@@ -181,6 +191,78 @@ class PhotoRendererDeviceTest {
         assertFalse(output.exists())
     }
 
+    @Test
+    fun borderIsDrawnInsideTheFrame() {
+        val out = export(pictureSpec(TestMedia.twoColourPicture(context)).copy(border = PhotoBorder(width = 0.1f, colorArgb = Color.WHITE)), PICTURE_SIZE)
+
+        assertEquals("the left band, a tenth of the shorter side wide", "white", out.colourAt(0.02f, 0.5f))
+        assertEquals("the top band", "white", out.colourAt(0.5f, 0.02f))
+        assertEquals("the right band", "white", out.colourAt(0.98f, 0.5f))
+        assertEquals("inside it, the picture", "red", out.colourAt(0.25f, 0.5f))
+        assertEquals("blue", out.colourAt(0.75f, 0.5f))
+    }
+
+    @Test
+    fun textIsDrawnAboveLayers() {
+        val blue = PhotoImage(write("blue.png", Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }), 0, PixelSize(8, 8))
+        val layer = LayerImage(ImageLayer("L1", "blue", width = 0.6f), blue)
+        val text = PhotoText("t1", "W", TextStyle(size = 0.4f, colorArgb = Color.WHITE, bold = true, shadowArgb = 0))
+        val out = export(pictureSpec(TestMedia.twoColourPicture(context)).copy(layers = listOf(layer), texts = listOf(text)), PICTURE_SIZE)
+
+        assertEquals("the layer is drawn", "blue", out.colourAt(0.25f, 0.5f))
+        val window = (0.45f * out.height).toInt()..(0.55f * out.height).toInt() to (0.45f * out.width).toInt()..(0.55f * out.width).toInt()
+        val white = window.first.any { y -> window.second.any { x -> out.getPixel(x, y).let { Color.red(it) > 200 && Color.green(it) > 200 && Color.blue(it) > 200 } } }
+        assertTrue("the white W shows over the blue layer at the centre", white)
+    }
+
+    @Test
+    fun blurSoftensThePhoto() {
+        val sharp = export(pictureSpec(TestMedia.twoColourPicture(context)), PICTURE_SIZE)
+        val blurred = export(pictureSpec(TestMedia.twoColourPicture(context)).copy(effects = listOf(EffectChoice(EffectKind.BLUR, 1f))), PICTURE_SIZE)
+
+        val x = PICTURE_SIZE.width / 2 - 2
+        val y = PICTURE_SIZE.height / 2
+        assertEquals("red", sharp.colourAt(x.toFloat() / PICTURE_SIZE.width, 0.5f))
+        val pixel = blurred.getPixel(x, y)
+        assertTrue("red and blue mix by the edge: ${Integer.toHexString(pixel)}", Color.red(pixel) > 40 && Color.blue(pixel) > 40)
+        assertEquals("far from the edge it stays", "red", blurred.colourAt(0.1f, 0.5f))
+    }
+
+    @Test
+    fun perspectiveWarpsTheTopRow() {
+        val line = TestMedia.linePicture(context)
+        val out = export(pictureSpec(line).copy(perspective = Perspective(vertical = 1f)), PICTURE_SIZE)
+
+        val top = (0 until out.width).map { out.getPixel(it, 0) }
+        assertTrue("the top edge shows the middle 70%, without the line", top.none { Color.green(it) > 100 })
+        assertEquals("the bottom edge shows the whole width", "green", out.colourAt(0.1f, 1f))
+        assertEquals("red", out.colourAt(0.3f, 1f))
+    }
+
+    @Test
+    fun perspectiveLeavesNoEmptyCorner() {
+        val out = export(pictureSpec(TestMedia.twoColourPicture(context)).copy(perspective = Perspective(vertical = -1f, horizontal = 1f)), PICTURE_SIZE)
+
+        for ((corner, colour) in listOf((0f to 0f) to "red", (1f to 0f) to "blue", (0f to 1f) to "red", (1f to 1f) to "blue")) {
+            val (x, y) = corner
+            assertEquals("corner $corner", colour, out.colourAt(x, y))
+            val pixel = out.getPixel((x * (out.width - 1)).toInt(), (y * (out.height - 1)).toInt())
+            assertEquals("corner $corner is opaque", 255, Color.alpha(pixel))
+        }
+    }
+
+    @Test
+    fun effectsKeepTheSizesWithinTheirPasses() {
+        val wide = PhotoImage(write("wide.png", Bitmap.createBitmap(5000, 50, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }), 0, PixelSize(5000, 50))
+        val sizes = runBlocking { exporter.sizes(PhotoSpec(wide, ClipTransform(), ColorGrade(), emptyList(), effects = listOf(EffectChoice(EffectKind.FILM)))) }
+
+        assertTrue("$sizes", sizes.all { maxOf(it.size.width, it.size.height) <= PhotoRenderer.PASS_MAX_SIDE })
+    }
+
+    /** [asset], a picture the size of the test videos, as a photo without edits. */
+    private fun pictureSpec(asset: MediaAsset) =
+        PhotoSpec(base = PhotoImage(asset.uri, 0, PixelSize(asset.width, asset.height)), transform = ClipTransform(), grade = ColorGrade(), layers = emptyList())
+
     private fun spec(transform: ClipTransform = ClipTransform(), grade: ColorGrade = ColorGrade()) =
         PhotoSpec(base = quadrants, transform = transform, grade = grade, layers = emptyList())
 
@@ -205,5 +287,9 @@ class PhotoRendererDeviceTest {
         val file = File(context.cacheDir, name)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return Uri.fromFile(file).toString()
+    }
+
+    private companion object {
+        val PICTURE_SIZE = PixelSize(TestMedia.WIDTH, TestMedia.HEIGHT)
     }
 }

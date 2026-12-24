@@ -126,9 +126,20 @@ class AudioPanelsTest {
     }
 
     @Test
+    fun theSoundsSheetListsEighteenSounds() {
+        showTools(nothingSelected.copy(tool = EditorTool.SOUNDS))
+
+        assertEquals(18, Sound.entries.size)
+        for (sound in Sound.entries) compose.onNodeWithTag("sound_${sound.id}").performScrollTo().assertIsDisplayed()
+        for (name in listOf("Glitch", "Heartbeat", "Typewriter", "Bass drop", "Notification", "Applause")) {
+            compose.onNodeWithText(name).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun soundsPlayAndAdd() {
         showTools(nothingSelected.copy(tool = EditorTool.SOUNDS))
-        // All twelve, each with its own row.
+        // All of them, each with its own row.
         for (sound in Sound.entries) compose.onNodeWithTag("sound_${sound.id}").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Play Whoosh").performScrollTo().performClick()

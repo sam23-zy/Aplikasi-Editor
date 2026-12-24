@@ -41,6 +41,12 @@ internal val Sound.label: Int
         Sound.BOOM -> R.string.sound_boom
         Sound.SHUTTER -> R.string.sound_shutter
         Sound.SPARKLE -> R.string.sound_sparkle
+        Sound.GLITCH -> R.string.sound_glitch
+        Sound.HEARTBEAT -> R.string.sound_heartbeat
+        Sound.TYPEWRITER -> R.string.sound_typewriter
+        Sound.BASS_DROP -> R.string.sound_bass_drop
+        Sound.NOTIFICATION -> R.string.sound_notification
+        Sound.APPLAUSE -> R.string.sound_applause
     }
 
 /**

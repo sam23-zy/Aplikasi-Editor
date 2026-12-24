@@ -237,6 +237,12 @@
     <string name="sound_boom">Boom</string>
     <string name="sound_shutter">Shutter</string>
     <string name="sound_sparkle">Sparkle</string>
+    <string name="sound_glitch">Glitch</string>
+    <string name="sound_heartbeat">Heartbeat</string>
+    <string name="sound_typewriter">Typewriter</string>
+    <string name="sound_bass_drop">Bass drop</string>
+    <string name="sound_notification">Notification</string>
+    <string name="sound_applause">Applause</string>
     <string name="editor_voice_name">Voice %1$d</string>
     <string name="editor_record_title">Voice-over</string>
     <string name="editor_record_hint">Records from the playhead while the video plays without sound.</string>

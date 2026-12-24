@@ -5,6 +5,8 @@ import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -30,6 +32,12 @@ enum class Sound(val id: String, val durationUs: Long) {
     BOOM("boom", 1_400_000),
     SHUTTER("shutter", 250_000),
     SPARKLE("sparkle", 1_200_000),
+    GLITCH("glitch", 600_000),
+    HEARTBEAT("heartbeat", 1_200_000),
+    TYPEWRITER("typewriter", 1_600_000),
+    BASS_DROP("bass_drop", 1_800_000),
+    NOTIFICATION("notification", 700_000),
+    APPLAUSE("applause", 2_500_000),
 }
 
 /**
@@ -62,6 +70,12 @@ object SoundSynth {
             Sound.BOOM -> boom(signal, random, seconds)
             Sound.SHUTTER -> shutter(signal, random)
             Sound.SPARKLE -> sparkle(signal, random)
+            Sound.GLITCH -> glitch(signal, random)
+            Sound.HEARTBEAT -> heartbeat(signal)
+            Sound.TYPEWRITER -> typewriter(signal, random)
+            Sound.BASS_DROP -> bassDrop(signal, seconds)
+            Sound.NOTIFICATION -> notification(signal)
+            Sound.APPLAUSE -> applause(signal, random, seconds)
         }
         return finished(signal)
     }
@@ -192,6 +206,133 @@ object SoundSynth {
         }
     }
 
+    /**
+     * Chops of 30–60 ms, each a bit-crushed square at a seeded pitch mixed with noise, held for a
+     * few samples at a time; 22–35 ms of silence between them, and 0.5 ms ramps at each edge.
+     */
+    private fun glitch(out: DoubleArray, random: Random) {
+        val ramp = SAMPLE_RATE / 2_000
+        var start = 0
+        var on = true
+        while (start < out.size) {
+            val length = (SAMPLE_RATE * if (on) 0.030 + 0.030 * random.nextDouble() else 0.022 + 0.013 * random.nextDouble()).toInt()
+            if (on) {
+                val hz = 150 + 900 * random.nextDouble()
+                val hold = 2 + random.nextInt(10)
+                val steps = 3 + random.nextInt(4)
+                val noisiness = 0.2 + 0.5 * random.nextDouble()
+                var held = 0.0
+                for (k in 0 until min(length, out.size - start)) {
+                    if (k % hold == 0) {
+                        val square = if (sin(2 * PI * hz * k / SAMPLE_RATE) >= 0) 1.0 else -1.0
+                        held = ((1 - noisiness) * square + noisiness * noise(random)).times(steps).roundToInt().toDouble() / steps
+                    }
+                    out[start + k] = held * min(1.0, min(k, length - 1 - k).toDouble() / ramp)
+                }
+            }
+            start += length
+            on = !on
+        }
+    }
+
+    /** Two lub-dub pairs, at 0 and 0.6 s: thumps falling 70 → 45 Hz (about 55), the dub 0.18 s after the lub and softer. */
+    private fun heartbeat(out: DoubleArray) {
+        val beats = listOf(0.0 to 1.0, 0.18 to 0.7, 0.6 to 1.0, 0.78 to 0.7)
+        out.fill { t -> beats.sumOf { (start, level) -> if (t < start) 0.0 else level * thump(t - start) } }
+    }
+
+    /** A thump [u] seconds in: 70 → 45 Hz over 0.25 s, a 4 ms swell, τ 45 ms, saturated so phone speakers carry it. */
+    private fun thump(u: Double): Double {
+        val sweepTime = 0.25
+        val ratio = 45.0 / 70.0
+        val swept = min(u, sweepTime)
+        val phase = 2 * PI * 70.0 * sweepTime * (ratio.pow(swept / sweepTime) - 1) / ln(ratio) + 2 * PI * 45.0 * (u - swept)
+        return tanh(1.8 * sin(phase)) * (1 - exp(-u / 0.004)) * exp(-u / 0.045)
+    }
+
+    /**
+     * Ten keys 120–160 ms apart at seeded times: 8 ms clicks of noise band-passed to 2–4 kHz with a
+     * short knock under each; then the carriage's return, a short rising zip.
+     */
+    private fun typewriter(out: DoubleArray, random: Random) {
+        val seconds = out.size.toDouble() / SAMPLE_RATE
+        val keys = ArrayList<Pair<Double, Double>>()
+        var at = 0.03
+        repeat(10) {
+            keys += at to 0.7 + 0.3 * random.nextDouble()
+            at += 0.12 + 0.04 * random.nextDouble()
+        }
+        val zipStart = keys.last().first + 0.05
+        val zipLength = min(0.1, seconds - 0.01 - zipStart)
+        val centre = sqrt(2_000.0 * 4_000.0)
+        val clicks = BandPass(q = centre / 2_000.0)
+        val zip = BandPass(q = 3.0)
+        out.fill { t ->
+            val key = keys.lastOrNull { it.first <= t }
+            val u = if (key == null) 1.0 else t - key.first
+            val click = if (key == null || u >= 0.008) 0.0 else key.second * (1 - exp(-u / 0.0003)) * exp(-u / 0.0015)
+            val knock = if (key == null || u >= 0.008) 0.0 else key.second * 0.5 * sin(2 * PI * 420 * u) * exp(-u / 0.003)
+            val z = (t - zipStart) / zipLength
+            val ratchet = if (z < 0 || z >= 1) 0.0 else 0.45 * sin(PI * z) * (0.5 + 0.5 * sin(2 * PI * 70 * (t - zipStart)))
+            clicks.next(noise(random), centre) * 3 * click + knock + zip.next(noise(random), sweep(1_500.0, 5_000.0, z)) * ratchet
+        }
+    }
+
+    /** A sub thump at 50 Hz, then a sine sweeping 120 → 35 Hz over 1.5 s and a 0.3 s tail; saturated so it is heard. */
+    private fun bassDrop(out: DoubleArray, seconds: Double) {
+        val tone = Oscillator()
+        val sweepTime = 1.5
+        out.fill { t ->
+            val thump = if (t < 0.12) 0.6 * sin(2 * PI * 50 * t) * (1 - t / 0.12) else 0.0
+            val envelope = when {
+                t < 0.01 -> t / 0.01
+                t < sweepTime -> 1 - 0.3 * t / sweepTime
+                else -> 0.7 * exp(-(t - sweepTime) / ((seconds - sweepTime) / 4))
+            }
+            tanh(2.2 * (sin(tone.next(sweep(120.0, 35.0, t / sweepTime))) + thump)) * envelope
+        }
+    }
+
+    /** 880 Hz, then 1320 Hz 120 ms later, each with a soft second partial and τ 120 ms. */
+    private fun notification(out: DoubleArray) {
+        val notes = listOf(880.0 to 0.0, 1_320.0 to 0.12)
+        out.fill { t ->
+            notes.sumOf { (hz, start) ->
+                val u = t - start
+                if (u < 0) 0.0 else (sin(2 * PI * hz * u) + 0.25 * sin(4 * PI * hz * u)) * (1 - exp(-u / 0.002)) * exp(-u / 0.12)
+            }
+        }
+    }
+
+    /**
+     * Four hundred 10 ms claps of noise at seeded times and strengths, band-limited to 0.5–9 kHz,
+     * swelling for 0.5 s and fading from 1.3 s to the end.
+     */
+    private fun applause(out: DoubleArray, random: Random, seconds: Double) {
+        val clap = SAMPLE_RATE / 100
+        repeat(400) {
+            val start = random.nextInt(out.size - clap)
+            val level = 0.4 + 0.6 * random.nextDouble()
+            val decay = 0.002 + 0.002 * random.nextDouble()
+            for (k in 0 until clap) {
+                val u = k.toDouble() / SAMPLE_RATE
+                out[start + k] += level * noise(random) * (1 - exp(-u / 0.0004)) * exp(-u / decay)
+            }
+        }
+        val high = HighPass(500.0)
+        val low = LowPass(9_000.0)
+        val fadeFrom = 1.3
+        for (i in out.indices) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val envelope = when {
+                t < 0.5 -> sin(PI / 2 * t / 0.5).squared()
+                t < fadeFrom -> 1.0
+                else -> cos(PI / 2 * ((t - fadeFrom) / (seconds - fadeFrom)).coerceAtMost(1.0)).squared()
+            }
+            out[i] = low.next(high.next(out[i])) * envelope
+        }
+    }
+
     /** Fades [signal] in and out, scales its peak to −1 dBFS and rounds it to 16 bits. */
     private fun finished(signal: DoubleArray): ShortArray {
         for (i in 0 until FADE_IN_SAMPLES) signal[i] *= i.toDouble() / FADE_IN_SAMPLES
@@ -238,6 +379,13 @@ object SoundSynth {
             ic2 = 2 * v2 - ic2
             return k * v1
         }
+    }
+
+    /** A one-pole high-pass at [cutoffHz]. */
+    private class HighPass(cutoffHz: Double) {
+        private val low = LowPass(cutoffHz)
+
+        fun next(input: Double): Double = input - low.next(input)
     }
 
     /** A one-pole low-pass at [cutoffHz]. */

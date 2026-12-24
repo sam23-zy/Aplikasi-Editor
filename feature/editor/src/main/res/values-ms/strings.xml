@@ -233,6 +233,12 @@
     <string name="sound_boom">Dentum</string>
     <string name="sound_shutter">Pengatup</string>
     <string name="sound_sparkle">Kilau</string>
+    <string name="sound_glitch">Glic</string>
+    <string name="sound_heartbeat">Degupan jantung</string>
+    <string name="sound_typewriter">Mesin taip</string>
+    <string name="sound_bass_drop">Bes jatuh</string>
+    <string name="sound_notification">Pemberitahuan</string>
+    <string name="sound_applause">Tepukan</string>
     <string name="editor_voice_name">Suara %1$d</string>
     <string name="editor_record_title">Suara latar</string>
     <string name="editor_record_hint">Merakam dari kedudukan main sambil video dimainkan tanpa bunyi.</string>

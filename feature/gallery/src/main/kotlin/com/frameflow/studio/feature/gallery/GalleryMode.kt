@@ -26,6 +26,12 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
 
     /** One photo or video to put over the picture at the route's time, on an overlay lane. */
     ADD_OVERLAY(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 1),
+
+    /**
+     * Auto Edit's media, handed over in the order picked with their dates; nothing is imported, as
+     * Auto Edit reads the files itself and saves a project only when asked to.
+     */
+    AUTO_EDIT(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 50),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

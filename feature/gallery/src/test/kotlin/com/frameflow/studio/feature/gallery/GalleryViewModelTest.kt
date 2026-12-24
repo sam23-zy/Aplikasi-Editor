@@ -180,7 +180,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun compressReturnsThePickWithoutAProject() = runTest {
+    fun compressStillHandsOverOneFile() = runTest {
         val video = deviceMedia(1)
         library(video, deviceMedia(2, MediaKind.IMAGE))
         val viewModel = viewModel(GalleryMode.COMPRESS)
@@ -191,7 +191,60 @@ class GalleryViewModelTest {
         viewModel.effects.test {
             viewModel.confirm()
 
-            assertEquals(GalleryEffect.Picked(video.uri), awaitItem())
+            assertEquals(GalleryEffect.Picked(listOf(video.uri), listOf(video.dateTakenMillis)), awaitItem())
+        }
+        assertTrue(repository.entries.value.isEmpty(), "no project is made")
+    }
+
+    @Test
+    fun autoEditHandsOverThePickedMediaInOrder() = runTest {
+        val first = deviceMedia(3, MediaKind.VIDEO, dateTakenMillis = 20)
+        val second = deviceMedia(1, MediaKind.VIDEO, dateTakenMillis = 10)
+        val third = deviceMedia(2, MediaKind.IMAGE, dateTakenMillis = 30)
+        library(second, third, first)
+        val viewModel = viewModel(GalleryMode.AUTO_EDIT)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+
+        viewModel.toggle(first)
+        viewModel.toggle(second)
+        viewModel.toggle(third)
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Picked(listOf(first.uri, second.uri, third.uri), listOf(20L, 10L, 30L)), awaitItem())
+        }
+        assertTrue(repository.entries.value.isEmpty(), "no project is made")
+        assertTrue(probe.probed.isEmpty(), "nothing is imported: Auto Edit reads the files itself")
+        assertEquals(3, viewModel.uiState.value.selectedItems.size, "the picks stay, for coming back to change them")
+    }
+
+    @Test
+    fun autoEditTakesBothKindsUpToFifty() = runTest {
+        val media = (1L..51L).map { deviceMedia(it, if (it % 2 == 0L) MediaKind.IMAGE else MediaKind.VIDEO) }
+        library(*media.toTypedArray())
+        val viewModel = viewModel(GalleryMode.AUTO_EDIT)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertEquals(listOf(GalleryTab.VIDEO, GalleryTab.PHOTO, GalleryTab.ALBUM), viewModel.uiState.value.tabs)
+
+        media.take(50).forEach(viewModel::toggle)
+        assertEquals(50, viewModel.uiState.value.selectedItems.size)
+        viewModel.effects.test {
+            viewModel.toggle(media.last())
+
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.LimitReached(50)), awaitItem())
+        }
+        assertEquals(50, viewModel.uiState.value.selectedItems.size)
+    }
+
+    @Test
+    fun autoEditFromTheSystemPickerHasNoDates() = runTest {
+        val viewModel = viewModel(GalleryMode.AUTO_EDIT)
+        viewModel.onAccessChanged(MediaAccessLevel.DENIED)
+
+        viewModel.effects.test {
+            viewModel.onPickedWithSystemPicker(listOf("content://picker/7", "content://picker/8"))
+
+            assertEquals(GalleryEffect.Picked(listOf("content://picker/7", "content://picker/8"), listOf(0L, 0L)), awaitItem())
         }
         assertTrue(repository.entries.value.isEmpty(), "no project is made")
     }

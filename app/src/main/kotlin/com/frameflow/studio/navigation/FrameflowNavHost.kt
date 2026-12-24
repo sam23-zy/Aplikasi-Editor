@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -13,6 +14,8 @@ import com.frameflow.studio.BuildConfig
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
+import com.frameflow.studio.feature.autoedit.navigation.autoEditScreen
+import com.frameflow.studio.feature.autoedit.navigation.navigateToAutoEdit
 import com.frameflow.studio.feature.editor.navigation.AUDIO_PICK_RESULT
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.navigation.IMPORT_SKIPPED_RESULT
@@ -26,8 +29,8 @@ import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
 import com.frameflow.studio.feature.gallery.navigation.galleryScreen
 import com.frameflow.studio.feature.gallery.navigation.musicScreen
-import com.frameflow.studio.feature.gallery.navigation.navigateToMusic
 import com.frameflow.studio.feature.gallery.navigation.navigateToGallery
+import com.frameflow.studio.feature.gallery.navigation.navigateToMusic
 import com.frameflow.studio.feature.home.HomeQuickTool
 import com.frameflow.studio.feature.home.navigation.HomeRoute
 import com.frameflow.studio.feature.home.navigation.homeScreen
@@ -109,10 +112,29 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.previousBackStackEntry?.savedStateHandle?.set(IMPORT_SKIPPED_RESULT, skipped)
                 navController.popBackStack()
             },
-            onPicked = { uri ->
-                // Back from Compress goes where the gallery was opened from.
-                navController.navigateToCompress(uri) { popUpTo<GalleryRoute> { inclusive = true } }
+            onPicked = { mode, uris, dates ->
+                // A second tap on the gallery's button, before it has gone, hands over nothing more.
+                if (navController.currentDestination?.hasRoute<GalleryRoute>() == true) {
+                    if (mode == GalleryMode.AUTO_EDIT) {
+                        // The gallery stays underneath, so Back from Auto Edit returns to the picks.
+                        navController.navigateToAutoEdit(uris, dates)
+                    } else {
+                        // Back from Compress goes where the gallery was opened from.
+                        navController.navigateToCompress(uris.first()) { popUpTo<GalleryRoute> { inclusive = true } }
+                    }
+                }
             },
+        )
+        autoEditScreen(
+            onBack = { navController.popBackStack() },
+            // Saved: Auto Edit and its gallery leave, so Back from the editor goes where Auto Edit began.
+            onOpenEditor = { projectId -> navController.navigateToEditor(projectId) { popUpTo<GalleryRoute> { inclusive = true } } },
+            onOpenExport = { projectId ->
+                // Back from export lands in the editor, on the new project.
+                navController.navigateToEditor(projectId) { popUpTo<GalleryRoute> { inclusive = true } }
+                navController.navigateToExport(projectId)
+            },
+            onPickMusic = { },
         )
         musicScreen(
             onClose = { navController.popBackStack() },
@@ -143,6 +165,7 @@ internal fun galleryModeFor(tool: HomeQuickTool): GalleryMode = when (tool) {
     HomeQuickTool.TRIM -> GalleryMode.QUICK_TRIM
     HomeQuickTool.SPEED -> GalleryMode.QUICK_SPEED
     HomeQuickTool.COMPRESS -> GalleryMode.COMPRESS
+    HomeQuickTool.AUTO_EDIT -> GalleryMode.AUTO_EDIT
 }
 
 /** How the editor opens a project the gallery made in [mode]: ready for the quick tool, or as usual. */

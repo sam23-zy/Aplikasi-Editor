@@ -78,8 +78,11 @@ sealed interface GalleryEffect {
     /** Added or relinked; [skipped] items could not be read. */
     data class Finished(val skipped: Int) : GalleryEffect
 
-    /** The video picked for Compress, at [uri]; Compress reads it itself. */
-    data class Picked(val uri: String) : GalleryEffect
+    /**
+     * The picks of a mode that hands them over unread, Compress's one video or Auto Edit's media:
+     * their [uris] in the order picked, and when each was taken ([dates], 0 when unknown).
+     */
+    data class Picked(val uris: List<String>, val dates: List<Long>) : GalleryEffect
 
     data class ShowMessage(val message: GalleryMessage) : GalleryEffect
 }
@@ -296,7 +299,7 @@ class GalleryViewModel @AssistedInject constructor(
                     GalleryEffect.Finished(result.skipped)
                 }
             }
-            GalleryMode.COMPRESS -> GalleryEffect.Picked(items.first().uri)
+            GalleryMode.COMPRESS, GalleryMode.AUTO_EDIT -> GalleryEffect.Picked(items.map { it.uri }, items.map { it.hint?.dateTakenMillis ?: 0L })
             GalleryMode.ADD_OVERLAY -> withProjectSession { session ->
                 when (importer.addOverlay(session, items.first(), route.atUs ?: 0L)) {
                     OverlayAdd.ADDED -> GalleryEffect.Finished(skipped = 0)

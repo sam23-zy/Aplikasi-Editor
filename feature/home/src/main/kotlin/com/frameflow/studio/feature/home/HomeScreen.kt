@@ -176,7 +176,8 @@ internal fun HomeContent(
             HomeTool.TRIM -> onQuickTool(HomeQuickTool.TRIM)
             HomeTool.SPEED -> onQuickTool(HomeQuickTool.SPEED)
             HomeTool.COMPRESS -> onQuickTool(HomeQuickTool.COMPRESS)
-            HomeTool.AUTO_EDIT, HomeTool.AI_VIDEO, HomeTool.AI_PHOTO -> announceComing(tool)
+            HomeTool.AUTO_EDIT -> onQuickTool(HomeQuickTool.AUTO_EDIT)
+            HomeTool.AI_VIDEO, HomeTool.AI_PHOTO -> announceComing(tool)
         }
     }
 

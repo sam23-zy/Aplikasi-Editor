@@ -149,6 +149,31 @@ class NavigationTest {
     }
 
     @Test
+    fun autoEditGoesThroughTheGalleryAndBackReturnsToThePicks() {
+        Robolectric.setupContentProvider(OneVideoMediaStore::class.java, MediaStore.AUTHORITY)
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+
+        compose.onNode(hasText("Auto Edit") and isButton).performScrollTo().performClick()
+
+        compose.onNode(hasText("Choose for Auto Edit") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Video") and isTab).assertIsDisplayed()
+        compose.onNode(hasText("Photo") and isTab).assertIsDisplayed()
+        val video = hasContentDescription("Video, ", substring = true)
+        compose.waitUntil(5_000) { compose.onAllNodes(video).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(video).performClick()
+        compose.onNode(hasText("Next") and isButton).performClick()
+
+        // Robolectric cannot decode the file, so Auto Edit says so and offers Back.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("None of these files can be read")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText("Auto Edit") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Back") and isButton).performClick()
+
+        // Back at the gallery, with the pick still made, to change it.
+        compose.onNode(hasText("Choose for Auto Edit") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Next") and isButton).assertIsDisplayed()
+    }
+
+    @Test
     fun theTemplatesToolOpensTheTemplatesTab() {
         compose.onNode(hasText("Templates") and isButton).performScrollTo().performClick()
 

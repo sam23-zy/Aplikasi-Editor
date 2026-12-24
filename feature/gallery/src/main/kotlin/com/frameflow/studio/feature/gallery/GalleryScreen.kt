@@ -75,7 +75,7 @@ internal fun GalleryScreen(
     onClose: () -> Unit,
     onOpenEditor: (projectId: String, skipped: Int) -> Unit,
     onFinished: (skipped: Int) -> Unit,
-    onPicked: (uri: String) -> Unit,
+    onPicked: (uris: List<String>, dates: List<Long>) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -134,7 +134,7 @@ internal fun GalleryScreen(
                 when (effect) {
                     is GalleryEffect.OpenEditor -> currentOnOpenEditor(effect.projectId, effect.skipped)
                     is GalleryEffect.Finished -> currentOnFinished(effect.skipped)
-                    is GalleryEffect.Picked -> currentOnPicked(effect.uri)
+                    is GalleryEffect.Picked -> currentOnPicked(effect.uris, effect.dates)
                     is GalleryEffect.ShowMessage -> {
                         snackbar.currentSnackbarData?.dismiss()
                         scope.launch { snackbar.showSnackbar(effect.message.text(resources)) }
@@ -431,6 +431,7 @@ private fun GalleryMode.titleRes(): Int = when (this) {
     GalleryMode.ADD_LAYERS -> R.string.gallery_title_add_layers
     GalleryMode.COMPRESS -> R.string.gallery_title_compress
     GalleryMode.ADD_OVERLAY -> R.string.gallery_title_add_overlay
+    GalleryMode.AUTO_EDIT -> R.string.gallery_title_auto_edit
 }
 
 @StringRes
@@ -439,14 +440,15 @@ internal fun GalleryMode.actionRes(): Int = when (this) {
     GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.COMPRESS -> R.string.gallery_action_open
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_action_add
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> R.string.gallery_action_replace
+    GalleryMode.AUTO_EDIT -> R.string.gallery_action_next
 }
 
 @StringRes
 private fun GalleryMode.finishingRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED -> R.string.gallery_progress_creating
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_progress_adding
-    // Compress takes the video as it is, at once.
-    GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.COMPRESS -> R.string.gallery_progress_checking
+    // Compress and Auto Edit take the picks as they are, at once, so this is never on screen for them.
+    GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.COMPRESS, GalleryMode.AUTO_EDIT -> R.string.gallery_progress_checking
 }
 
 @StringRes

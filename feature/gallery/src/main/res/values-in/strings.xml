@@ -10,6 +10,7 @@
     <string name="gallery_title_add_layers">Tambahkan gambar sebagai lapisan</string>
     <string name="gallery_title_add_overlay">Tambahkan overlay</string>
     <string name="gallery_title_compress">Kompres video</string>
+    <string name="gallery_title_auto_edit">Pilih untuk Auto Edit</string>
 
     <string name="gallery_tab_video">Video</string>
     <string name="gallery_tab_photo">Foto</string>
@@ -44,6 +45,7 @@
     <string name="gallery_action_add">Tambah</string>
     <string name="gallery_action_replace">Ganti</string>
     <string name="gallery_action_open">Buka</string>
+    <string name="gallery_action_next">Berikutnya</string>
 
     <string name="gallery_progress_reading">Membaca %1$d dari %2$d</string>
     <string name="gallery_progress_creating">Membuat proyek…</string>

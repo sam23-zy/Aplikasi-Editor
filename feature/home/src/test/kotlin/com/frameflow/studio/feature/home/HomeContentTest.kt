@@ -2,10 +2,12 @@ package com.frameflow.studio.feature.home
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -166,14 +168,26 @@ class HomeContentTest {
     fun aToolNotBuiltYetSaysWhichPhaseBringsIt() {
         show(withProjects)
 
-        compose.onNodeWithText("Auto Edit").performScrollTo().performClick()
-        compose.onNodeWithText("Auto Edit is coming in Phase 5.").assertIsDisplayed()
+        compose.onNodeWithText("AI video").performScrollTo().performClick()
+        compose.onNodeWithText("AI video is coming in Phase 6.").assertIsDisplayed()
 
         compose.onNodeWithText("AI photo").performScrollTo().performClick()
         compose.onNodeWithText("AI photo is coming in Phase 6.").assertIsDisplayed()
-        compose.onNodeWithText("Auto Edit is coming in Phase 5.").assertDoesNotExist()
+        compose.onNodeWithText("AI video is coming in Phase 6.").assertDoesNotExist()
 
         assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun autoEditToolOpensTheGallery() {
+        show(withProjects)
+
+        compose.onNodeWithText("Auto Edit").performScrollTo().performClick()
+
+        assertEquals(listOf("quick:AUTO_EDIT"), calls)
+        compose.onNodeWithText("Auto Edit is coming in Phase 5.").assertDoesNotExist()
+        // Only the two AI tools still wait for their phase.
+        compose.onAllNodesWithText("Soon").assertCountEquals(2)
     }
 
     @Test

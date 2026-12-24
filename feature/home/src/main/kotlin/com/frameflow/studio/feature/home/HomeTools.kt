@@ -41,7 +41,7 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
  */
 internal enum class HomeTool(@param:StringRes val label: Int, val icon: FfIcon, val arrivesInPhase: Int? = null) {
     IMPORT(R.string.home_tool_import, FfIcons.FileOpen),
-    AUTO_EDIT(R.string.home_tool_auto_edit, FfIcons.AutoEdit, arrivesInPhase = 5),
+    AUTO_EDIT(R.string.home_tool_auto_edit, FfIcons.AutoEdit),
     AI_VIDEO(R.string.home_tool_ai_video, FfIcons.AiVideo, arrivesInPhase = 6),
     AI_PHOTO(R.string.home_tool_ai_photo, FfIcons.AiPhoto, arrivesInPhase = 6),
     TEMPLATES(R.string.home_tool_templates, FfIcons.Templates),
@@ -56,8 +56,11 @@ internal enum class HomeTool(@param:StringRes val label: Int, val icon: FfIcon, 
     val isAi: Boolean get() = this == AI_VIDEO || this == AI_PHOTO
 }
 
-/** The Home tools that start from one picked video: Trim and Speed open it in the editor, ready for that tool; Compress opens it in Compress. */
-enum class HomeQuickTool { TRIM, SPEED, COMPRESS }
+/**
+ * The Home tools that start in the gallery: Trim and Speed open one video in the editor, ready
+ * for that tool; Compress opens one in Compress; Auto Edit takes up to 50 videos and photos.
+ */
+enum class HomeQuickTool { TRIM, SPEED, COMPRESS, AUTO_EDIT }
 
 /** The narrowest a tool button gets, so its label fits. */
 private val MIN_TOOL_WIDTH = 80.dp

@@ -89,4 +89,11 @@
     <string name="music_empty_message">Lagu dan suara yang tersimpan di perangkat ini muncul di sini. Anda juga dapat memilih file dari folder mana pun.</string>
     <string name="music_no_matches">Tidak ada yang cocok</string>
     <string name="music_no_matches_message">Coba judul atau artis lain.</string>
+    <string name="music_tab_phone">Musik Anda</string>
+    <string name="music_tab_library">Pustaka</string>
+    <string name="music_library_hint">Musik orisinal yang dibuat di ponsel ini, bebas dipakai di video apa pun.</string>
+    <string name="music_library_detail">%1$d BPM · %2$s</string>
+    <string name="music_preparing">Menyiapkan…</string>
+    <string name="music_prepare_failed">Trek ini tidak dapat disiapkan</string>
+    <string name="music_unnamed_song">Lagu dari ponsel Anda</string>
 </resources>

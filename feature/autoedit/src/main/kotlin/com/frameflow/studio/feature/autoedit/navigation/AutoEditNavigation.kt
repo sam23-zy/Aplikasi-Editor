@@ -2,6 +2,7 @@ package com.frameflow.studio.feature.autoedit.navigation
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
@@ -25,6 +26,19 @@ data class AutoEditRoute(val uris: List<String>, val dates: List<Long>)
  */
 const val AUTO_EDIT_MUSIC_RESULT = "auto_edit_music_result"
 
+/**
+ * Hands each song the music picker answers with in [AUTO_EDIT_MUSIC_RESULT] to [onPicked], once:
+ * the result is cleared as it is read, and a later pick arrives the same way.
+ */
+internal suspend fun SavedStateHandle.collectPickedMusic(onPicked: (uri: String, name: String) -> Unit) {
+    getStateFlow<ArrayList<String>?>(AUTO_EDIT_MUSIC_RESULT, null).filterNotNull().collect { picked ->
+        // Cleared rather than removed, so the next result reaches this same flow.
+        set(AUTO_EDIT_MUSIC_RESULT, null)
+        val uri = picked.getOrNull(0) ?: return@collect
+        onPicked(uri, picked.getOrNull(1).orEmpty())
+    }
+}
+
 fun NavController.navigateToAutoEdit(uris: List<String>, dates: List<Long>, builder: NavOptionsBuilder.() -> Unit = {}) {
     navigate(AutoEditRoute(uris, dates), builder)
 }
@@ -45,13 +59,7 @@ fun NavGraphBuilder.autoEditScreen(
             creationCallback = { factory -> factory.create(route) },
         )
         LaunchedEffect(entry, viewModel) {
-            val results = entry.savedStateHandle
-            results.getStateFlow<ArrayList<String>?>(AUTO_EDIT_MUSIC_RESULT, null).filterNotNull().collect { picked ->
-                // Cleared rather than removed, so the next result reaches this same flow.
-                results[AUTO_EDIT_MUSIC_RESULT] = null
-                val uri = picked.getOrNull(0) ?: return@collect
-                viewModel.onMusicPicked(uri, picked.getOrNull(1).orEmpty())
-            }
+            entry.savedStateHandle.collectPickedMusic(viewModel::onMusicPicked)
         }
         AutoEditScreen(
             viewModel = viewModel,

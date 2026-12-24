@@ -1344,7 +1344,7 @@ class EditorViewModel @AssistedInject constructor(
     fun onAudioPicked(uri: String, relinkAssetId: String?) {
         if (busy) return
         viewModelScope.launch {
-            val asset = probe.probe(uri).getOrNull()?.takeIf { it.kind == MediaKind.AUDIO && it.durationUs >= MIN_CLIP_US }
+            val asset = pickedAudio(uri)
             if (asset == null) {
                 show(EditorMessage.AudioUnreadable)
                 return@launch
@@ -1358,6 +1358,18 @@ class EditorViewModel @AssistedInject constructor(
                 openTool(null)
             }
         }
+    }
+
+    /**
+     * The sound picked as [uri]: a track of the built-in library, its file made first, or a file of
+     * the person's that is a sound long enough for a clip; null when it is neither.
+     */
+    private suspend fun pickedAudio(uri: String): MediaAsset? {
+        OwnedMedia.musicId(uri)?.let { id ->
+            val track = MusicTrack.byId(id) ?: return null
+            return if (made { music.ensure(track) }) music.asset(track, ids.newId(), clock.nowMillis()) else null
+        }
+        return probe.probe(uri).getOrNull()?.takeIf { it.kind == MediaKind.AUDIO && it.durationUs >= MIN_CLIP_US }
     }
 
     /** Adds a built-in sound at the playhead and selects it; the Sounds panel stays open for more. */

@@ -92,4 +92,11 @@
     <string name="music_empty_message">Songs and sounds saved on this device appear here. You can also choose a file from any folder.</string>
     <string name="music_no_matches">No matches</string>
     <string name="music_no_matches_message">Try another title or artist.</string>
+    <string name="music_tab_phone">Your music</string>
+    <string name="music_tab_library">Library</string>
+    <string name="music_library_hint">Original music made on this phone, free to use in any video.</string>
+    <string name="music_library_detail">%1$d BPM · %2$s</string>
+    <string name="music_preparing">Preparing…</string>
+    <string name="music_prepare_failed">Couldn\'t prepare this track</string>
+    <string name="music_unnamed_song">Song from your phone</string>
 </resources>

@@ -14,6 +14,8 @@ import com.frameflow.studio.BuildConfig
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
+import com.frameflow.studio.feature.autoedit.navigation.AUTO_EDIT_MUSIC_RESULT
+import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
 import com.frameflow.studio.feature.autoedit.navigation.autoEditScreen
 import com.frameflow.studio.feature.autoedit.navigation.navigateToAutoEdit
 import com.frameflow.studio.feature.editor.navigation.AUDIO_PICK_RESULT
@@ -27,6 +29,7 @@ import com.frameflow.studio.feature.export.navigation.navigateToCompress
 import com.frameflow.studio.feature.export.navigation.navigateToExport
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
+import com.frameflow.studio.feature.gallery.navigation.MusicRoute
 import com.frameflow.studio.feature.gallery.navigation.galleryScreen
 import com.frameflow.studio.feature.gallery.navigation.musicScreen
 import com.frameflow.studio.feature.gallery.navigation.navigateToGallery
@@ -134,13 +137,12 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.navigateToEditor(projectId) { popUpTo<GalleryRoute> { inclusive = true } }
                 navController.navigateToExport(projectId)
             },
-            onPickMusic = { },
+            onPickMusic = { navController.pickMusicForAutoEdit() },
         )
         musicScreen(
             onClose = { navController.popBackStack() },
-            onPicked = { uri, relinkAssetId ->
-                navController.previousBackStackEntry?.savedStateHandle?.set(AUDIO_PICK_RESULT, arrayListOf(uri, relinkAssetId.orEmpty()))
-                navController.popBackStack()
+            onPicked = { uri, name, relinkAssetId, handBack ->
+                navController.deliverMusicPick(uri, name, relinkAssetId, handBack)
             },
         )
         editorScreen(
@@ -193,4 +195,25 @@ fun NavController.navigateToTopLevel(destination: TopLevelDestination) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/** Opens the music picker over Auto Edit, once: a second tap as its sheet closes opens no second picker. */
+internal fun NavController.pickMusicForAutoEdit() {
+    if (currentDestination?.hasRoute<AutoEditRoute>() == true) navigateToMusic()
+}
+
+/**
+ * Hands the music picker's pick to the screen below it and closes the picker: Auto Edit takes the
+ * song and its name, the editor the sound and the asset it relinks. Only once: a second pick as the
+ * picker leaves would otherwise close the screen below it.
+ */
+internal fun NavController.deliverMusicPick(uri: String, name: String, relinkAssetId: String?, handBack: Boolean) {
+    if (currentDestination?.hasRoute<MusicRoute>() != true) return
+    val results = previousBackStackEntry?.savedStateHandle
+    if (handBack) {
+        results?.set(AUTO_EDIT_MUSIC_RESULT, arrayListOf(uri, name))
+    } else {
+        results?.set(AUDIO_PICK_RESULT, arrayListOf(uri, relinkAssetId.orEmpty()))
+    }
+    popBackStack()
 }

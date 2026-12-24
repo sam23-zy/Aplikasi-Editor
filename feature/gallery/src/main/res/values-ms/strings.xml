@@ -89,4 +89,11 @@
     <string name="music_empty_message">Lagu dan bunyi yang disimpan pada peranti ini muncul di sini. Anda juga boleh memilih fail daripada mana-mana folder.</string>
     <string name="music_no_matches">Tiada padanan</string>
     <string name="music_no_matches_message">Cuba tajuk atau artis lain.</string>
+    <string name="music_tab_phone">Muzik anda</string>
+    <string name="music_tab_library">Pustaka</string>
+    <string name="music_library_hint">Muzik asli yang dihasilkan pada telefon ini, bebas digunakan dalam mana-mana video.</string>
+    <string name="music_library_detail">%1$d BPM · %2$s</string>
+    <string name="music_preparing">Menyediakan…</string>
+    <string name="music_prepare_failed">Trek ini tidak dapat disediakan</string>
+    <string name="music_unnamed_song">Lagu daripada telefon anda</string>
 </resources>

@@ -40,7 +40,9 @@ import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.FakeThumbnailGenerator
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.testMediaLocator
+import com.frameflow.studio.feature.autoedit.navigation.AUTO_EDIT_MUSIC_RESULT
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
+import com.frameflow.studio.feature.autoedit.navigation.collectPickedMusic
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,6 +50,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -290,6 +294,31 @@ class AutoEditViewModelTest {
         beats.grids[drone] = grid.copy(confidence = 0.1f)
         viewModel.onMusicPicked(drone, "Drone")
         assertTrue(viewModel.uiState.value.weakBeat)
+    }
+
+    @Test
+    fun phoneSongPickedForAutoEditBecomesItsMusic() = runTest {
+        val first = song(9)
+        val second = song(10)
+        val viewModel = viewModel()
+        val results = SavedStateHandle()
+        backgroundScope.launch { results.collectPickedMusic(viewModel::onMusicPicked) }
+        runCurrent()
+
+        // The music picker answers on Auto Edit's entry: the song's URI and its name.
+        results[AUTO_EDIT_MUSIC_RESULT] = arrayListOf(first, "Holiday")
+        runCurrent()
+
+        assertNull(results.get<ArrayList<String>>(AUTO_EDIT_MUSIC_RESULT), "read once")
+        assertEquals(MusicChoice.Phone(first, "Holiday"), viewModel.uiState.value.music)
+        val asset = viewModel.saved().assets.single { it.kind == MediaKind.AUDIO }
+        assertEquals(first, asset.uri)
+        assertEquals("Holiday", asset.displayName)
+
+        // A second pick from the picker reaches the same screen.
+        results[AUTO_EDIT_MUSIC_RESULT] = arrayListOf(second, "Rain")
+        runCurrent()
+        assertEquals(MusicChoice.Phone(second, "Rain"), viewModel.uiState.value.music)
     }
 
     @Test

@@ -59,6 +59,41 @@ class EditorAudioTest : EditorTestRig() {
     }
 
     @Test
+    fun libraryMusicGoesOnASoundLane() = runTest {
+        repository.put(threeClips(EditorState(playheadUs = 2_000_000)))
+        val viewModel = viewModel()
+        viewModel.openTool(EditorTool.AUDIO)
+
+        viewModel.onAudioPicked(OwnedMedia.musicUri(MusicTrack.OPEN_ROAD.id), relinkAssetId = null)
+
+        assertEquals(emptyList(), probe.probed, "a built-in track is known without reading it")
+        assertTrue(MusicTrack.OPEN_ROAD in music.ensured, "its file is made")
+        val item = viewModel.soundItems().single()
+        assertEquals("ff-music:open-road", item.asset!!.uri)
+        assertEquals("Open Road", item.asset!!.displayName)
+        assertEquals(MediaKind.AUDIO, item.asset!!.kind)
+        assertEquals(2_000_000L, item.startUs)
+        assertFalse(item.offline)
+        assertNull(viewModel.uiState.value.tool, "the Audio menu closes on the new music")
+    }
+
+    @Test
+    fun libraryMusicThatCannotBeMadeIsRefused() = runTest {
+        repository.put(threeClips())
+        music.failure = IOException("The disk is full")
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onAudioPicked(OwnedMedia.musicUri(MusicTrack.OPEN_ROAD.id), relinkAssetId = null)
+            assertEquals(EditorEffect.ShowMessage(EditorMessage.AudioUnreadable), awaitItem())
+        }
+        assertEquals(listOf(MusicTrack.OPEN_ROAD), music.ensured, "refused because its file could not be made")
+        assertEquals(emptyList(), probe.probed)
+        assertEquals(emptyList(), viewModel.soundItems())
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
     fun pickedAudioThatCannotBeReadIsRefused() = runTest {
         repository.put(threeClips())
         probe.failing += songUri(7)

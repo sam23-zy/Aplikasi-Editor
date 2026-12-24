@@ -7,7 +7,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.autoedit.music.MusicTrack
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.testing.deviceAudio
 import com.frameflow.studio.feature.gallery.MediaAccessLevel
 import kotlin.test.assertEquals
@@ -26,16 +28,20 @@ class MusicPickerScreenTest {
     private val run = deviceAudio(1, "Morning Run", artist = "Sora", durationMs = 185_000)
     private val rain = deviceAudio(2, "Rain", artist = null, durationMs = 42_000)
 
-    private fun show(state: MusicPickerUiState, blocked: Boolean = false) {
+    private fun show(state: MusicPickerUiState, blocked: Boolean = false, showLibrary: Boolean = true) {
         compose.setContent {
             FrameflowTheme {
                 MusicPickerContent(
                     state = state,
                     blocked = blocked,
+                    showLibrary = showLibrary,
                     onClose = { calls += "close" },
+                    onSelectTab = { calls += "tab:$it" },
                     onQueryChange = { calls += "query:$it" },
                     onTogglePreview = { calls += "preview:${it.uri}" },
                     onPick = { calls += "pick:${it.uri}" },
+                    onToggleLibraryPreview = { calls += "libraryPreview:$it" },
+                    onPickLibrary = { calls += "pickLibrary:$it" },
                     onAllowAccess = { calls += "allow" },
                     onOpenSettings = { calls += "settings" },
                     onBrowseFiles = { calls += "browse" },
@@ -105,5 +111,38 @@ class MusicPickerScreenTest {
         show(listed(run).copy(query = "zzz"))
 
         compose.onNodeWithText("No matches").assertIsDisplayed()
+    }
+
+    @Test
+    fun libraryTabShowsTracks() {
+        show(MusicPickerUiState(access = MediaAccessLevel.DENIED, tab = MusicTab.LIBRARY, preparing = MusicTrack.NEON_RUSH))
+
+        compose.onNodeWithText("Open Road").assertIsDisplayed()
+        compose.onNodeWithText("104 BPM · ${TimeFormat.duration(MusicTrack.OPEN_ROAD.durationUs)}").assertIsDisplayed()
+        compose.onNodeWithText("Preparing…").assertIsDisplayed()
+        // The phone's music asks for access on its own tab, not here.
+        compose.onNodeWithText("Allow access to music and audio").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Play preview of Open Road").performClick()
+        compose.onNodeWithText("Open Road").performClick()
+        compose.onNodeWithText("Your music").performClick()
+
+        assertEquals(listOf("libraryPreview:OPEN_ROAD", "pickLibrary:OPEN_ROAD", "tab:PHONE"), calls)
+    }
+
+    @Test
+    fun aTrackThatCannotBeMadeSaysSo() {
+        show(MusicPickerUiState(access = MediaAccessLevel.FULL, loaded = true, tab = MusicTab.LIBRARY, failedTrack = MusicTrack.OPEN_ROAD))
+
+        compose.onNodeWithText("Couldn't prepare this track").assertIsDisplayed()
+    }
+
+    @Test
+    fun handingBackShowsOnlyThePhonesMusic() {
+        show(listed(run, rain), showLibrary = false)
+
+        compose.onNodeWithText("Library").assertDoesNotExist()
+        compose.onNodeWithText("Your music").assertDoesNotExist()
+        compose.onNodeWithText("Morning Run").assertIsDisplayed()
     }
 }

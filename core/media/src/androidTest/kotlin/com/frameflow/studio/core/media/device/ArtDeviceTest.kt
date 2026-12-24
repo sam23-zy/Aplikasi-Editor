@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
+import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.media.art.ArtLibrary
@@ -121,6 +122,8 @@ class ArtDeviceTest {
             }
         }
 
+        // Logged as a warning, which the CI script prints for every class, so the time is read on a pass too.
+        Log.w("FfDiag", "drawing all ${uris.size} pictures took $drawingMs ms")
         assertTrue("drawing all ${uris.size} took $drawingMs ms", drawingMs < 10_000)
     }
 

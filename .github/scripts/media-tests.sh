@@ -23,10 +23,10 @@ for class in $classes; do
     status=1
     echo "::error title=$name::Device tests failed"
     tail -n 300 "$results/$name.log"
-    # Lines a test logged to explain itself.
-    grep -h "FfDiag" "$results/$name.log" | cut -c1-3500 || true
   fi
   kill "$logcat" 2>/dev/null || true
+  # Lines a test logged to explain itself or to report a measurement, shown whether it passed or not.
+  grep -h "FfDiag" "$results/$name.log" | cut -c1-3500 || true
   cp -r core/media/build/outputs/androidTest-results/connected "$results/$name" 2>/dev/null || true
   echo "::endgroup::"
   if ! timeout 30 adb shell true > /dev/null 2>&1; then

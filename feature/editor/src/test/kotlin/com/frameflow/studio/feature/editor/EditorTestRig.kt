@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.media3.transformer.Composition
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.media.art.ArtLibrary
+import com.frameflow.studio.core.media.art.Backdrop
 import com.frameflow.studio.core.media.art.FrameArt
 import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.Sound
@@ -21,8 +22,8 @@ import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
-import com.frameflow.studio.core.model.ShapeKind
 import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.model.ShapeKind
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeAudioPreview
@@ -38,8 +39,8 @@ import com.frameflow.studio.core.testing.FakeMusicLibrary
 import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
-import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.FakeSceneFinder
+import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.FakeTemplateStore
 import com.frameflow.studio.core.testing.FakeVideoReverser
 import com.frameflow.studio.core.testing.FakeVoiceRecorder
@@ -131,6 +132,8 @@ abstract class EditorTestRig {
         override fun shape(kind: ShapeKind): String = kind.name.lowercase().replaceFirstChar { it.uppercase() }
 
         override fun frame(frame: FrameArt): String = frame.id.replaceFirstChar { it.uppercase() }
+
+        override fun backdrop(backdrop: Backdrop): String = backdrop.id.replaceFirstChar { it.uppercase() }
     }
 
     protected fun TestScope.eagerScope() =

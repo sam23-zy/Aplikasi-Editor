@@ -35,6 +35,7 @@ import com.frameflow.studio.core.model.MIN_SCENES_CLIP_US
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.placementAt
+import com.frameflow.studio.feature.editor.art.BackgroundsPanel
 import com.frameflow.studio.feature.editor.art.FramesPanel
 import com.frameflow.studio.feature.editor.art.ShapesPanel
 import com.frameflow.studio.feature.editor.art.StickersPanel
@@ -81,6 +82,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     STICKERS("stickers", FfIcons.Sticker, R.string.editor_tool_stickers),
     SHAPES("shapes", FfIcons.Shapes, R.string.editor_tool_shapes),
     FRAMES("frames", FfIcons.Frame, R.string.editor_tool_frames),
+    BACKGROUNDS("backgrounds", FfIcons.Background, R.string.editor_tool_backgrounds),
     AUDIO("audio", FfIcons.Music, R.string.editor_tool_audio),
     TEXT("text", FfIcons.Text, R.string.editor_tool_text),
     CAPTIONS("captions", FfIcons.Subtitles, R.string.editor_tool_captions),
@@ -94,8 +96,9 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
 /**
  * The tools for what is selected: a main clip's ([toolsFor] of it), an overlay's, a sound's on a
  * sound lane, a title's, a caption cue's, or, with nothing selected (or an item that has no tools
- * here yet), Split for the clip under the playhead and ways to add media, an overlay, the app's
- * stickers, shapes and frames, sound, a title, captions and a frame shape.
+ * here yet), Split for the clip under the playhead and ways to add media, an overlay, sound, a title,
+ * captions, the app's stickers, shapes, frames and backgrounds, and a frame shape. The everyday
+ * tools come first, so they are on screen without scrolling.
  */
 internal fun toolsFor(selection: Selection?): List<Tool> = when (selection) {
     is Selection.MainClip -> toolsFor(selection.clip)
@@ -110,7 +113,8 @@ internal fun toolsFor(selection: Selection?): List<Tool> = when (selection) {
 }
 
 private val NOTHING_SELECTED = listOf(
-    Tool.SPLIT, Tool.ADD, Tool.OVERLAY, Tool.STICKERS, Tool.SHAPES, Tool.FRAMES, Tool.AUDIO, Tool.TEXT, Tool.CAPTIONS, Tool.RATIO,
+    Tool.SPLIT, Tool.ADD, Tool.OVERLAY, Tool.AUDIO, Tool.TEXT, Tool.CAPTIONS, Tool.STICKERS, Tool.SHAPES, Tool.FRAMES, Tool.BACKGROUNDS,
+    Tool.RATIO,
 )
 
 /** A title's: its words, font, style and animation each open the Text panel at that tab. */
@@ -252,6 +256,14 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             modifier = modifier,
         )
         EditorTool.FRAMES -> return FramesPanel(aspect = state.aspect, onAdd = actions::addFrame, onDone = close, modifier = modifier)
+        EditorTool.BACKGROUNDS -> return BackgroundsPanel(
+            aspect = state.aspect,
+            canvasArgb = state.canvasArgb,
+            onCard = actions::addBackground,
+            onCanvas = actions::setCanvasColor,
+            onDone = close,
+            modifier = modifier,
+        )
         EditorTool.RECORD -> return RecordTool(
             recording = state.recording,
             canReduceNoise = state.canReduceNoise,
@@ -368,7 +380,8 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
         )
         // Shown above; photo tools a video project never opens (OpenPanel.isValidIn).
         EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.CAPTIONS, EditorTool.TRANSITION,
-        EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.LAYERS, EditorTool.INFO, EditorTool.BORDER,
+        EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS, EditorTool.LAYERS, EditorTool.INFO,
+        EditorTool.BORDER,
         ->
             ToolRow(state, clip, actions, modifier)
     }
@@ -421,6 +434,7 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.STICKERS -> actions.openTool(EditorTool.STICKERS)
         Tool.SHAPES -> actions.openTool(EditorTool.SHAPES)
         Tool.FRAMES -> actions.openTool(EditorTool.FRAMES)
+        Tool.BACKGROUNDS -> actions.openTool(EditorTool.BACKGROUNDS)
         Tool.AUDIO -> actions.openTool(EditorTool.AUDIO)
         Tool.TEXT -> actions.addText()
         Tool.CAPTIONS -> actions.openTool(EditorTool.CAPTIONS)

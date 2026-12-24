@@ -116,6 +116,7 @@ import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.addAudio
+import com.frameflow.studio.core.model.addBackgroundCard
 import com.frameflow.studio.core.model.addCaption
 import com.frameflow.studio.core.model.addFrameOverlay
 import com.frameflow.studio.core.model.addOverlay
@@ -153,6 +154,7 @@ import com.frameflow.studio.core.model.restoreReversed
 import com.frameflow.studio.core.model.reverseClip
 import com.frameflow.studio.core.model.sceneSplitTimes
 import com.frameflow.studio.core.model.setCanvasAspect
+import com.frameflow.studio.core.model.setCanvasColor
 import com.frameflow.studio.core.model.setCaptionEnd
 import com.frameflow.studio.core.model.setCaptionStart
 import com.frameflow.studio.core.model.setCaptionStyle
@@ -316,6 +318,8 @@ data class EditorUiState(
     val name: String = "",
     val type: ProjectType = ProjectType.VIDEO,
     val aspect: AspectRatio = AspectRatio.Portrait9x16,
+    /** The colour behind clips that do not fill the frame; opaque black to start. */
+    val canvasArgb: Long = 0xFF000000,
     val frameRate: Int = 30,
     val saveState: SaveState = SaveState.Saved,
     val clips: List<ClipUi> = emptyList(),
@@ -1897,11 +1901,36 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /**
+     * Adds [backdrop] as a card on the main track after the clip under the playhead, drawn at the
+     * canvas's shape, for as long as a photo lasts (Settings), and selects it.
+     */
+    fun addBackground(backdrop: Backdrop) {
+        val document = session?.document?.value ?: return
+        val size = ArtSizes.forAspect(document.canvas.aspectRatio)
+        val lengthUs = _uiState.value.defaultPhotoDurationUs
+        val uri = OwnedMedia.backgroundUri(backdrop.id, size.width, size.height)
+        addArt(uri, names.backdrop(backdrop), full = null) { current, asset, id ->
+            current.addBackgroundCard(asset, current.editorState.playheadUs, lengthUs, id, clock.nowMillis())
+        }
+    }
+
+    /** The colour behind clips that do not fill the frame, as one step; [argb] must be opaque. */
+    fun setCanvasColor(argb: Long) {
+        if (session?.document?.value?.type != ProjectType.VIDEO) return
+        applyEdit { it.setCanvasColor(argb, clock.nowMillis()) }
+    }
+
+    /**
      * Draws the picture [uri] names into its file, then adds it as [place] says, as one step that
      * selects it; the art panel stays open for more. Says so when the picture cannot be kept, and
-     * when every overlay lane is taken at the playhead.
+     * [full] when nothing was added, as when every overlay lane is taken at the playhead.
      */
-    private fun addArt(uri: String, name: String, place: (ProjectDocument, MediaAsset, String) -> ProjectDocument) {
+    private fun addArt(
+        uri: String,
+        name: String,
+        full: EditorMessage? = EditorMessage.NoRoom(TrackKind.OVERLAY),
+        place: (ProjectDocument, MediaAsset, String) -> ProjectDocument,
+    ) {
         if (busy || session?.document?.value?.type != ProjectType.VIDEO) return
         viewModelScope.launch {
             try {
@@ -1913,7 +1942,7 @@ class EditorViewModel @AssistedInject constructor(
             val asset = art.asset(uri, name, clock.nowMillis()) ?: return@launch
             val id = ids.newId()
             if (busy) return@launch
-            if (!applyEdit { place(it, asset, id).selecting(id) }) show(EditorMessage.NoRoom(TrackKind.OVERLAY))
+            if (!applyEdit { place(it, asset, id).selecting(id) }) full?.let(::show)
         }
     }
 
@@ -2182,6 +2211,7 @@ class EditorViewModel @AssistedInject constructor(
                 name = document.name,
                 type = document.type,
                 aspect = document.canvas.aspectRatio,
+                canvasArgb = document.canvas.backgroundArgb,
                 frameRate = document.canvas.frameRate,
                 // Keep the same instances when nothing changed, so the strip is not redrawn on every playhead tick.
                 clips = if (clips == state.clips) state.clips else clips,
@@ -2930,7 +2960,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS,
-                EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES,
+                EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS,
                 -> true
             }
         }

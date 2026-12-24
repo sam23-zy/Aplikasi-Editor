@@ -17,6 +17,7 @@ import com.frameflow.studio.core.media.color.BuiltInLutSource
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
+import com.frameflow.studio.core.media.render.CanvasFillEffect
 import com.frameflow.studio.core.media.render.GainRamp
 import com.frameflow.studio.core.media.render.GlitchEffect
 import com.frameflow.studio.core.media.render.LayerCompositorSettings
@@ -266,6 +267,34 @@ class CompositionFactoryTest {
 
         assertEquals(listOf(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO), setOf(C.TRACK_TYPE_AUDIO)), composition.sequences.map { it.trackTypes })
         assertSame(VideoCompositorSettings.DEFAULT, composition.videoCompositorSettings)
+    }
+
+    @Test
+    fun aCanvasColourIsSetBehindThePictureBeforeTheTexts() {
+        val plain = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000)))
+            .addText(TextClip("t1", startUs = 1_000_000, durationUs = 2_000_000, text = "Title"), newTrackId = { "x1" }, nowMillis = 2)
+        val doc = plain.copy(canvas = plain.canvas.copy(backgroundArgb = 0xFFF0715F))
+
+        val effects = factory.build(doc, emptySet())!!.effects.videoEffects
+
+        assertEquals(listOf(Presentation::class, CanvasFillEffect::class, OverlayEffect::class), effects.map { it::class })
+        assertEquals(0xFFF0715F.toInt(), (effects[1] as CanvasFillEffect).argb)
+        // Black, as a project starts, is what an empty part of the frame already shows.
+        assertTrue(factory.build(plain, emptySet())!!.effects.videoEffects.none { it is CanvasFillEffect })
+    }
+
+    @Test
+    fun aTransitionPartIsSetOverTheCanvasColour() {
+        val joined = joined(TransitionKind.BLUR)
+        val coloured = factory.build(joined.copy(canvas = joined.canvas.copy(backgroundArgb = 0xFF1F4FD1)), emptySet())!!
+        val plain = factory.build(joined, emptySet())!!
+
+        fun finishOf(composition: Composition) =
+            composition.sequences[1].editedMediaItems.single { it.mediaItem.mediaId == "c2" }.effects.videoEffects.last() as LayerFinishEffect
+
+        // Its letterbox is the canvas, as the clips' around it.
+        assertEquals(0xFF1F4FD1.toInt(), finishOf(coloured).backdropArgb)
+        assertEquals(0xFF000000.toInt(), finishOf(plain).backdropArgb)
     }
 
     @Test

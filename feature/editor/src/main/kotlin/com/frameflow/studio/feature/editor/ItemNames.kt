@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
+import com.frameflow.studio.core.media.art.Backdrop
 import com.frameflow.studio.core.media.art.FrameArt
 import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.Sound
@@ -40,6 +41,9 @@ interface ItemNames {
 
     /** A frame's name. */
     fun frame(frame: FrameArt): String
+
+    /** A background card's name: its colour's or gradient's. */
+    fun backdrop(backdrop: Backdrop): String
 }
 
 /** [ItemNames] from the app's strings, in the language chosen in Settings. */
@@ -57,6 +61,8 @@ internal class ResourceItemNames @Inject constructor(@ApplicationContext private
     override fun shape(kind: ShapeKind): String = localized().getString(kind.label)
 
     override fun frame(frame: FrameArt): String = localized().getString(frame.label)
+
+    override fun backdrop(backdrop: Backdrop): String = localized().getString(backdrop.label)
 
     /**
      * Before Android 13 only activities follow the language picked in Settings, so the names are

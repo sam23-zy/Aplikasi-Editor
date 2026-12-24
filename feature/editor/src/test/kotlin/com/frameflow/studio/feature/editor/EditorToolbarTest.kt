@@ -15,7 +15,7 @@ class EditorToolbarTest {
     @Test
     fun nothingSelected_offersOverlayAfterAdd() {
         assertEquals(
-            listOf(Tool.SPLIT, Tool.ADD, Tool.OVERLAY, Tool.STICKERS, Tool.SHAPES, Tool.FRAMES, Tool.AUDIO, Tool.TEXT, Tool.CAPTIONS, Tool.RATIO),
+            listOf(Tool.SPLIT, Tool.ADD, Tool.OVERLAY, Tool.AUDIO, Tool.TEXT, Tool.CAPTIONS, Tool.STICKERS, Tool.SHAPES, Tool.FRAMES, Tool.BACKGROUNDS, Tool.RATIO),
             toolsFor(selection = null),
         )
     }

@@ -21,6 +21,7 @@ import com.frameflow.studio.core.media.effects.ClipEffect
 import com.frameflow.studio.core.media.effects.KeyAndMaskEffect
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
+import com.frameflow.studio.core.media.render.CanvasFillEffect
 import com.frameflow.studio.core.media.render.ClockSequence
 import com.frameflow.studio.core.media.render.GapPiece
 import com.frameflow.studio.core.media.render.GlitchEffect
@@ -63,9 +64,10 @@ import kotlin.math.roundToLong
  * or a photo, and starts a video trimmed into its file at its key frame ([LeadInDropEffect]); an
  * export has one input for each layer, with its gaps, and starts every clip exactly.
  *
- * Titles and captions are drawn over the finished picture by one [OverlayEffect]: a
- * [TextLaneOverlay] for each text lane from the bottom one up, then the captions. Call [warm]
- * first, so their fonts are loaded before drawing starts.
+ * The project's canvas colour goes behind the finished picture ([CanvasFillEffect]) unless it is
+ * black, which the empty parts of a frame already are. Titles and captions are drawn over it by one
+ * [OverlayEffect]: a [TextLaneOverlay] for each text lane from the bottom one up, then the
+ * captions. Call [warm] first, so their fonts are loaded before drawing starts.
  */
 // SpeedParameters is marked experimental; its behaviour is pinned by the emulator export tests.
 @OptIn(UnstableApi::class, ExperimentalApi::class)
@@ -105,7 +107,8 @@ class CompositionFactory @Inject constructor(
             if (layered) add(ClockSequence.of(plan.lengthUs, frame.frameRate))
             for (input in inputs) {
                 val picture = { piece: MediaPiece ->
-                    pictureItem(piece, frame, projectId, finish = if (layered) layerEffects(piece, frame) else emptyList(), fromKeyFrame = layeredPreview)
+                    val finish = if (layered) layerEffects(piece, frame, canvas) else emptyList()
+                    pictureItem(piece, frame, projectId, finish = finish, fromKeyFrame = layeredPreview)
                 }
                 add(
                     when (input.kind) {
@@ -125,9 +128,10 @@ class CompositionFactory @Inject constructor(
         }
         // Effects work on SDR pictures: HDR clips are tone-mapped first, on the GPU, which the
         // preview player supports too. The last fit sizes the frames of gaps, which have no effects;
-        // the texts are drawn over the fitted frame.
+        // the canvas colour goes behind the fitted frame, and the texts are drawn over it.
         val finish = buildList<Effect> {
             add(frame.fit())
+            if (canvas.backgroundArgb != BLACK) add(CanvasFillEffect(canvas.backgroundArgb.toInt()))
             if (plan.texts.isNotEmpty()) add(OverlayEffect(plan.texts.map { TextLaneOverlay(it, frame.width, frame.height, texts) }))
         }
         return Composition.Builder(sequences)
@@ -139,9 +143,10 @@ class CompositionFactory @Inject constructor(
 
     /**
      * What a piece taking part in a transition gets after its fit, in a layered composition: the
-     * blur or glitch of its kind, then the finish. Anything else is drawn as it is.
+     * blur or glitch of its kind, then the finish, over the [canvas] colour. Anything else is drawn
+     * as it is.
      */
-    private fun layerEffects(piece: MediaPiece, frame: Frame): List<Effect> {
+    private fun layerEffects(piece: MediaPiece, frame: Frame, canvas: Canvas): List<Effect> {
         val window = piece.motion ?: return emptyList()
         return buildList {
             when (window.kind) {
@@ -149,7 +154,7 @@ class CompositionFactory @Inject constructor(
                 TransitionKind.GLITCH -> add(GlitchEffect(window))
                 else -> Unit
             }
-            add(LayerFinishEffect(window, opaque = true))
+            add(LayerFinishEffect(window, opaque = true, backdropArgb = canvas.backgroundArgb.toInt()))
         }
     }
 
@@ -270,6 +275,9 @@ class CompositionFactory @Inject constructor(
     }
 
     private companion object {
+        /** The canvas colour a project starts with, which an empty part of the frame already shows. */
+        const val BLACK = 0xFF000000
+
         /** The nearest millisecond to [timeUs]. */
         fun msOf(timeUs: Long): Long = (timeUs / 1_000.0).roundToLong()
     }

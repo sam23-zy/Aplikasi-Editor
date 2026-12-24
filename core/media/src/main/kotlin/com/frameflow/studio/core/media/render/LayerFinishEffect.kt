@@ -15,13 +15,17 @@ import androidx.media3.effect.GlShaderProgram
 import com.frameflow.studio.core.media.gl.GradeGlProgram
 
 /**
- * The last effect of a layer taking part in a transition, after the fit: the picture over opaque
- * black when [opaque] (so its letterbox never shows the layer beneath), mixed toward the dip
- * colour, then cut by the wipe's edge or the circle, as [TransitionMotion] has them at each
- * frame's time.
+ * The last effect of a layer taking part in a transition, after the fit: the picture over the
+ * opaque [backdropArgb], the canvas colour, when [opaque] (so its letterbox never shows the layer
+ * beneath), mixed toward the dip colour, then cut by the wipe's edge or the circle, as
+ * [TransitionMotion] has them at each frame's time.
  */
 @OptIn(UnstableApi::class)
-class LayerFinishEffect(val window: TransitionWindow, val opaque: Boolean = true) : GlEffect {
+class LayerFinishEffect(
+    val window: TransitionWindow,
+    val opaque: Boolean = true,
+    val backdropArgb: Int = Color.BLACK,
+) : GlEffect {
 
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = FinishShaderProgram(context, this, useHdr)
 
@@ -47,6 +51,7 @@ class LayerFinishEffect(val window: TransitionWindow, val opaque: Boolean = true
                 program.use()
                 program.setSamplerTexIdUniform("uSource", inputTexId, 0)
                 program.setFloatsUniformIfPresent("uOpaque", floatArrayOf(if (effect.opaque) 1f else 0f))
+                program.setFloatsUniformIfPresent("uBackdrop", rgbOf(effect.backdropArgb))
                 program.setFloatsUniformIfPresent("uDipColor", rgbOf(look.dipArgb))
                 program.setFloatsUniformIfPresent("uDip", floatArrayOf(look.dip.coerceIn(0f, 1f)))
                 when {

@@ -113,7 +113,7 @@ class AudioPanelsTest {
     @Test
     fun audioMenuOffersThreeSources() {
         showTools(nothingSelected)
-        assertEquals(listOf("split", "add", "overlay", "stickers", "shapes", "frames", "audio", "text", "captions", "ratio"), tools())
+        assertEquals(listOf("split", "add", "overlay", "audio", "text", "captions", "stickers", "shapes", "frames", "backgrounds", "ratio"), tools())
         compose.onNodeWithTag("tool_audio").performClick()
 
         state = nothingSelected.copy(tool = EditorTool.AUDIO)

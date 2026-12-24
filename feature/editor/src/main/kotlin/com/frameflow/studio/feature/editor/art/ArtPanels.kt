@@ -210,9 +210,9 @@ private fun ArtTile(uri: String, label: String, tag: String, width: Dp, height: 
     }
 }
 
-/** One of the shape colours, read out as [label]; the chosen one has an accent ring. */
+/** A colour to choose, read out as [label]; the chosen one has an accent ring. */
 @Composable
-private fun Swatch(argb: Int, label: String, tag: String, selected: Boolean, onClick: () -> Unit) {
+internal fun Swatch(argb: Int, label: String, tag: String, selected: Boolean, onClick: () -> Unit) {
     val colors = FrameflowTheme.colors
     Box(
         modifier = Modifier

@@ -1,13 +1,15 @@
 #version 100
-// FRAMEFLOW layer finish: a layer taking part in a transition, set over opaque black (so its
-// letterbox and see-through parts never show the layer beneath), mixed toward a dip colour, then
-// cut by a soft wipe edge or circle. The alpha it leaves is straight, as Media3's compositor blends.
+// FRAMEFLOW layer finish: a layer taking part in a transition, set over the opaque canvas colour
+// (so its letterbox and see-through parts never show the layer beneath, and match the clips around
+// it), mixed toward a dip colour, then cut by a soft wipe edge or circle. The alpha it leaves is
+// straight, as Media3's compositor blends.
 
 precision mediump float;
 
 uniform sampler2D uSource;
-// 1 to set the picture over opaque black first.
+// 1 to set the picture over the opaque uBackdrop first.
 uniform float uOpaque;
+uniform vec3 uBackdrop;
 uniform vec3 uDipColor;
 uniform float uDip;
 // 0 no cut, 1 a wipe, 2 a circle.
@@ -29,7 +31,7 @@ float shown(float u) {
 
 void main() {
     vec4 color = texture2D(uSource, vSource);
-    vec3 rgb = mix(color.rgb, color.rgb * color.a, uOpaque);
+    vec3 rgb = mix(color.rgb, color.rgb * color.a + uBackdrop * (1.0 - color.a), uOpaque);
     float alpha = mix(color.a, 1.0, uOpaque);
     rgb = mix(rgb, uDipColor, uDip);
     // Where this pixel is in the frame, 0..1 with y down: Media3's frames have v = 1 at the top.

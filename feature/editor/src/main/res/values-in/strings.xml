@@ -83,6 +83,7 @@
     <string name="editor_tool_stickers">Stiker</string>
     <string name="editor_tool_shapes">Bentuk</string>
     <string name="editor_tool_frames">Bingkai</string>
+    <string name="editor_tool_backgrounds">Latar</string>
     <string name="editor_tool_info">Info</string>
     <string name="editor_compare">Bandingkan</string>
     <string name="editor_compare_original">Asli</string>
@@ -395,6 +396,11 @@
     <string name="editor_backdrop_mint">Mint</string>
     <string name="editor_backdrop_ember">Bara</string>
     <string name="editor_backdrop_lilac">Lila</string>
+    <!-- Backgrounds: cards on the main track, and the canvas colour -->
+    <string name="editor_backgrounds_cards">Kartu</string>
+    <string name="editor_backgrounds_canvas">Warna kanvas</string>
+    <string name="editor_backgrounds_canvas_note">Terlihat di belakang klip yang tidak memenuhi bingkai</string>
+    <string name="editor_canvas_black">Hitam</string>
     <string name="editor_message_no_space">Ruang penyimpanan ponsel ini tidak cukup untuk menyimpannya</string>
     <string name="editor_transform_zoom">Zoom</string>
     <string name="editor_transform_turn">Putaran</string>

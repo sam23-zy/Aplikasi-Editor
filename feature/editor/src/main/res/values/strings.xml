@@ -84,6 +84,7 @@
     <string name="editor_tool_stickers">Stickers</string>
     <string name="editor_tool_shapes">Shapes</string>
     <string name="editor_tool_frames">Frames</string>
+    <string name="editor_tool_backgrounds">Backgrounds</string>
     <string name="editor_tool_info">Info</string>
     <string name="editor_compare">Compare</string>
     <string name="editor_compare_original">Original</string>
@@ -403,6 +404,11 @@
     <string name="editor_backdrop_mint">Mint</string>
     <string name="editor_backdrop_ember">Ember</string>
     <string name="editor_backdrop_lilac">Lilac</string>
+    <!-- Backgrounds: cards on the main track, and the canvas colour -->
+    <string name="editor_backgrounds_cards">Cards</string>
+    <string name="editor_backgrounds_canvas">Canvas colour</string>
+    <string name="editor_backgrounds_canvas_note">Shows behind clips that do not fill the frame</string>
+    <string name="editor_canvas_black">Black</string>
     <string name="editor_message_no_space">Not enough free space on this phone to save it</string>
     <string name="editor_transform_zoom">Zoom</string>
     <string name="editor_transform_turn">Turn</string>

@@ -122,7 +122,7 @@ class ToolPanelsTest {
         assertEquals(listOf("relink", "delete"), tools())
 
         state = nothingSelected
-        assertEquals(listOf("split", "add", "overlay", "stickers", "shapes", "frames", "audio", "text", "captions", "ratio"), tools())
+        assertEquals(listOf("split", "add", "overlay", "audio", "text", "captions", "stickers", "shapes", "frames", "backgrounds", "ratio"), tools())
     }
 
     @Test

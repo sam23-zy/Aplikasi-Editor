@@ -71,6 +71,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.art.Backdrop
 import com.frameflow.studio.core.media.art.FrameArt
 import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.Sound
@@ -318,7 +319,10 @@ internal interface EditorActions {
     /** Saves the project to My templates as [name]. */
     fun saveAsTemplate(name: String)
 
-    /** Stickers, shapes and frames go over the picture at the playhead; see [EditorViewModel.addSticker]. */
+    /**
+     * Stickers, shapes and frames go over the picture at the playhead (see [EditorViewModel.addSticker]);
+     * backgrounds are cards on the main track, and the canvas colour is behind every clip.
+     */
     fun addSticker(sticker: StickerArt)
 
     fun addShape(kind: ShapeKind)
@@ -328,6 +332,10 @@ internal interface EditorActions {
     fun setShapeFilled(filled: Boolean)
 
     fun addFrame(frame: FrameArt)
+
+    fun addBackground(backdrop: Backdrop)
+
+    fun setCanvasColor(argb: Long)
     fun openHistory()
     fun restoreVersion(fileName: String)
     fun setPhotoTransform(transform: ClipTransform)
@@ -553,6 +561,8 @@ private class ViewModelActions(
     override fun setShapeColor(argb: Int) = viewModel.setShapeColor(argb)
     override fun setShapeFilled(filled: Boolean) = viewModel.setShapeFilled(filled)
     override fun addFrame(frame: FrameArt) = viewModel.addFrame(frame)
+    override fun addBackground(backdrop: Backdrop) = viewModel.addBackground(backdrop)
+    override fun setCanvasColor(argb: Long) = viewModel.setCanvasColor(argb)
     override fun restoreVersion(fileName: String) = viewModel.restoreVersion(fileName)
     override fun setPhotoTransform(transform: ClipTransform) = viewModel.setPhotoTransform(transform)
     override fun setPhotoGrade(grade: ColorGrade) = viewModel.setPhotoGrade(grade)

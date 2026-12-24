@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor
 
+import com.frameflow.studio.core.media.art.Backdrop
 import com.frameflow.studio.core.media.art.FrameArt
 import com.frameflow.studio.core.media.art.StickerArt
 import com.frameflow.studio.core.media.audio.Sound
@@ -71,6 +72,8 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun setShapeColor(argb: Int) { calls += "shapeColor:$argb" }
     override fun setShapeFilled(filled: Boolean) { calls += "shapeFilled:$filled" }
     override fun addFrame(frame: FrameArt) { calls += "frame:${frame.id}" }
+    override fun addBackground(backdrop: Backdrop) { calls += "background:${backdrop.id}" }
+    override fun setCanvasColor(argb: Long) { calls += "canvasColor:$argb" }
     override fun restoreVersion(fileName: String) { calls += "restore:$fileName" }
     override fun setPhotoTransform(transform: ClipTransform) { calls += "photoTransform:$transform" }
     override fun setPhotoGrade(grade: ColorGrade) { calls += "photoGrade:$grade" }

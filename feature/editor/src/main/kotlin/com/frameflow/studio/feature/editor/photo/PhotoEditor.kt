@@ -1,9 +1,11 @@
 package com.frameflow.studio.feature.editor.photo
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.designsystem.component.FfDivider
 import com.frameflow.studio.core.designsystem.component.FfEmptyState
+import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
@@ -45,25 +49,32 @@ import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.media.photo.PhotoSpec
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.EffectKind
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.PhotoBorder
+import com.frameflow.studio.core.model.PhotoText
+import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.feature.editor.ClipUi
 import com.frameflow.studio.feature.editor.EditorActions
 import com.frameflow.studio.feature.editor.EditorTool
 import com.frameflow.studio.feature.editor.EditorUiState
+import com.frameflow.studio.feature.editor.LayerUi
 import com.frameflow.studio.feature.editor.PhotoUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolButton
 import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
 import com.frameflow.studio.feature.editor.crop.CropEditor
+import com.frameflow.studio.feature.editor.effects.EffectsPanel
+import com.frameflow.studio.feature.editor.text.TextPanel
 
 /**
  * A photo project: the photo as edited, on its canvas, and its tools under it. Crop covers all of
  * it with its own editor; the canvas stays in place under it (hidden from TalkBack), so its
- * surface is not handed over again. In Layers the canvas's gestures pick and move layers. An
- * unavailable photo offers Relink.
+ * surface is not handed over again. In Layers the canvas's gestures pick and move layers and
+ * texts, the texts above; with the Text panel open, texts only. An unavailable photo offers Relink.
  */
 @Composable
 internal fun PhotoEditor(
@@ -76,17 +87,20 @@ internal fun PhotoEditor(
     val photo = state.photo
     val editor = state.photoEditor
     val committed = editor?.spec?.takeIf { photo != null && !photo.offline }
-    // A colour being dragged in Adjust, or a layer being moved or faded; the canvas shows them
-    // live, and each goes when its edit arrives.
+    // A colour being dragged in Adjust, a layer or text being moved, faded or restyled, a border
+    // being widened; the canvas shows them live, and each goes when its edit arrives.
     var draftGrade by remember(committed?.grade) { mutableStateOf<ColorGrade?>(null) }
     var draftLayer by remember(committed?.layers) { mutableStateOf<ImageLayer?>(null) }
-    val spec = committed?.let { spec ->
-        val graded = draftGrade?.let { spec.copy(grade = it) } ?: spec
-        draftLayer?.let { draft -> graded.copy(layers = graded.layers.map { if (it.layer.id == draft.id) it.copy(layer = draft) else it }) }
-            ?: graded
-    }
+    var draftText by remember(committed?.texts) { mutableStateOf<PhotoText?>(null) }
+    var draftBorder by remember(committed?.border) { mutableStateOf<PhotoBorder?>(null) }
+    val panelText = state.textPanel?.text?.takeIf { state.tool == EditorTool.TEXT }
+    // Blank words are not kept, so while they are typed the text is left off the canvas.
+    var blankWords by remember(panelText?.id, panelText?.text) { mutableStateOf(false) }
+    val spec = committed?.withDrafts(draftGrade, draftLayer, draftText, draftBorder, hiddenTextId = panelText?.id?.takeIf { blankWords })
     val cropping = state.tool == EditorTool.CROP && spec != null && photo != null
     val layering = state.tool == EditorTool.LAYERS && spec != null && editor != null && !comparing
+    val texting = state.tool == EditorTool.TEXT && spec != null && editor != null && !comparing
+    val close = { actions.openTool(null) }
     Box(modifier) {
         Column(
             Modifier
@@ -116,20 +130,41 @@ internal fun PhotoEditor(
                         before = comparing,
                         modifier = Modifier.fillMaxSize(),
                         overlay = { frame ->
-                            if (layering) {
-                                val selectedId = editor?.selectedLayerId
+                            if ((layering || texting) && editor != null) {
+                                val texts = spec.texts.mapNotNull { text -> editor.textBoxes[text.id]?.let { CanvasItem.Text(text, it) } }
+                                val items = if (texting) texts else spec.layers.map { CanvasItem.Layer(it.layer, aspects[it.layer.id] ?: 1f) } + texts
+                                val selectedId = if (texting) editor.selectedTextId else editor.selectedLayerId ?: editor.selectedTextId
                                 LayerOverlay(
                                     frame = frame,
-                                    layers = spec.layers.map { it.layer },
-                                    aspects = aspects,
+                                    items = items,
                                     selectedId = selectedId,
-                                    selectedName = layerUis.firstOrNull { it.id == selectedId }?.asset?.displayName,
-                                    onSelect = actions::selectLayer,
-                                    onMove = { draftLayer = it },
-                                    onMoved = {
-                                        draftLayer = it
-                                        actions.updateLayer(it)
+                                    description = items.firstOrNull { it.id == selectedId }?.let { describe(it, layerUis) },
+                                    onSelect = { id ->
+                                        when {
+                                            texts.any { it.id == id } -> actions.selectPhotoText(id)
+                                            // With the Text panel open a tap on nothing keeps the text (keepOnMiss).
+                                            else -> actions.selectLayer(id)
+                                        }
                                     },
+                                    onMove = { item ->
+                                        when (item) {
+                                            is CanvasItem.Layer -> draftLayer = item.layer
+                                            is CanvasItem.Text -> draftText = item.text
+                                        }
+                                    },
+                                    onMoved = { item ->
+                                        when (item) {
+                                            is CanvasItem.Layer -> {
+                                                draftLayer = item.layer
+                                                actions.updateLayer(item.layer)
+                                            }
+                                            is CanvasItem.Text -> {
+                                                draftText = item.text
+                                                actions.updatePhotoText(item.text)
+                                            }
+                                        }
+                                    },
+                                    keepOnMiss = texting,
                                 )
                             }
                         },
@@ -146,12 +181,12 @@ internal fun PhotoEditor(
             if (photo != null && !cropping) {
                 FfDivider()
                 when {
-                    state.tool == EditorTool.INFO -> PhotoInfo(photo, onDone = { actions.openTool(null) })
+                    state.tool == EditorTool.INFO -> PhotoInfo(photo, onDone = close)
                     state.tool == EditorTool.ADJUST && committed != null -> AdjustPanel(
                         grade = committed.grade,
                         onPreview = { draftGrade = it },
                         onCommit = actions::setPhotoGrade,
-                        onClose = { actions.openTool(null) },
+                        onClose = close,
                     )
                     state.tool == EditorTool.FILTERS && committed != null -> FiltersPanel(
                         state = state.looks.filtersFor(committed.grade),
@@ -163,21 +198,57 @@ internal fun PhotoEditor(
                         onDeleteLut = actions::deleteLut,
                         onRenamePreset = actions::renamePreset,
                         onDeletePreset = actions::deletePreset,
-                        onClose = { actions.openTool(null) },
+                        onClose = close,
                     )
                     state.tool == EditorTool.LAYERS && committed != null && editor != null -> LayersPanel(
                         layers = editor.layers,
-                        selectedId = editor.selectedLayerId,
+                        selectedId = editor.selectedLayerId ?: editor.selectedTextId,
                         onSelect = actions::selectLayer,
                         onUpdate = actions::updateLayer,
                         onMove = actions::moveLayer,
                         onRemove = actions::removeLayer,
                         onAdd = actions::addLayers,
                         onRelink = { actions.relink(it, MediaKind.IMAGE) },
-                        onClose = { actions.openTool(null) },
+                        onClose = close,
                         onPreview = { draftLayer = it },
+                        texts = editor.edit.texts,
+                        onSelectText = actions::selectPhotoText,
+                        onMoveText = actions::movePhotoText,
+                        onRemoveText = actions::removePhotoText,
+                        onEditText = { id ->
+                            actions.selectPhotoText(id)
+                            actions.openTool(EditorTool.TEXT)
+                        },
                     )
-                    else -> PhotoTools(canEdit = spec != null, onTool = actions::openTool)
+                    state.tool == EditorTool.TEXT && committed != null && panelText != null -> TextPanel(
+                        panel = state.textPanel,
+                        onTab = actions::setTextTab,
+                        onType = { words ->
+                            blankWords = words.isBlank()
+                            actions.typePhotoText(panelText.id, words)
+                        },
+                        onPreview = { tried -> draftText = tried?.asPhotoText() },
+                        onChange = { changed -> actions.updatePhotoText(changed.asPhotoText()) },
+                        onImportFont = actions::importFont,
+                        onDeleteFont = actions::deleteFont,
+                        onDone = close,
+                        showAnimation = false,
+                    )
+                    state.tool == EditorTool.EFFECTS && committed != null && editor != null -> EffectsPanel(
+                        effects = editor.edit.effects,
+                        kinds = PhotoEffectKinds,
+                        onEffects = actions::setPhotoEffects,
+                        onFull = actions::effectsFull,
+                        onDone = close,
+                        limit = R.plurals.photo_message_effects_full,
+                    )
+                    state.tool == EditorTool.BORDER && committed != null && editor != null -> BorderPanel(
+                        border = editor.edit.border,
+                        onBorder = actions::setPhotoBorder,
+                        onDone = close,
+                        onPreview = { draftBorder = it },
+                    )
+                    else -> PhotoTools(canEdit = spec != null, onTool = actions::openTool, onAddText = actions::addPhotoText)
                 }
             }
         }
@@ -186,58 +257,84 @@ internal fun PhotoEditor(
                 clip = photoClip(photo!!, spec!!),
                 playheadUs = 0,
                 onApply = actions::setPhotoTransform,
-                onClose = { actions.openTool(null) },
+                onClose = close,
                 modifier = Modifier.matchParentSize(),
+                perspective = committed?.perspective,
+                onPerspective = actions::setPhotoPerspective,
             )
         }
     }
 }
 
-/** The photo tools: Crop, Adjust, Filters and Layers while the photo can be opened, and Info. */
+/** The effects a photo can take: those that do not move. */
+private val PhotoEffectKinds = EffectKind.entries.filter { it.forPhotos }
+
+/** What TalkBack calls the picked layer or text. */
 @Composable
-private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit) {
+private fun describe(item: CanvasItem, layers: List<LayerUi>): String? = when (item) {
+    is CanvasItem.Layer -> layers.firstOrNull { it.id == item.id }?.asset?.displayName?.let { stringResource(R.string.editor_layer_description, it) }
+    is CanvasItem.Text -> stringResource(R.string.editor_text_description, item.text.text)
+}
+
+/** [this] with what is being dragged, tried or typed in place of what the project has; [hiddenTextId]'s text is left off. */
+private fun PhotoSpec.withDrafts(
+    grade: ColorGrade?,
+    layer: ImageLayer?,
+    text: PhotoText?,
+    border: PhotoBorder?,
+    hiddenTextId: String?,
+): PhotoSpec {
+    if (grade == null && layer == null && text == null && border == null && hiddenTextId == null) return this
+    return copy(
+        grade = grade ?: this.grade,
+        layers = if (layer == null) layers else layers.map { if (it.layer.id == layer.id) it.copy(layer = layer) else it },
+        texts = texts.mapNotNull { shown ->
+            when (shown.id) {
+                hiddenTextId -> null
+                text?.id -> text
+                else -> shown
+            }
+        },
+        border = border ?: this.border,
+    )
+}
+
+/** A text as the Text panel hands it back: the photo keeps no time. */
+private fun TextClip.asPhotoText() = PhotoText(id = id, text = text, style = style, placement = placement)
+
+/**
+ * The photo tools, in a row that scrolls sideways: Crop, Adjust, Filters, Layers, Text, Effects
+ * and Border while the photo can be opened, and Info. Text adds words; words already on the
+ * photo are taken up from the canvas or the Layers panel.
+ */
+@Composable
+private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText: () -> Unit) {
     val spacing = FrameflowTheme.spacing
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
+                .horizontalScroll(rememberScrollState())
                 .widthIn(min = maxWidth)
                 .padding(horizontal = spacing.sm, vertical = spacing.xs),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             if (canEdit) {
-                ToolButton(
-                    icon = FfIcons.Crop,
-                    label = stringResource(R.string.editor_tool_crop),
-                    onClick = { onTool(EditorTool.CROP) },
-                    modifier = Modifier.testTag("tool_crop"),
-                )
-                ToolButton(
-                    icon = FfIcons.Adjust,
-                    label = stringResource(R.string.editor_tool_adjust),
-                    onClick = { onTool(EditorTool.ADJUST) },
-                    modifier = Modifier.testTag("tool_adjust"),
-                )
-                ToolButton(
-                    icon = FfIcons.Filters,
-                    label = stringResource(R.string.editor_tool_filters),
-                    onClick = { onTool(EditorTool.FILTERS) },
-                    modifier = Modifier.testTag("tool_filters"),
-                )
-                ToolButton(
-                    icon = FfIcons.Layers,
-                    label = stringResource(R.string.editor_tool_layers),
-                    onClick = { onTool(EditorTool.LAYERS) },
-                    modifier = Modifier.testTag("tool_layers"),
-                )
+                PhotoTool(FfIcons.Crop, R.string.editor_tool_crop, "tool_crop") { onTool(EditorTool.CROP) }
+                PhotoTool(FfIcons.Adjust, R.string.editor_tool_adjust, "tool_adjust") { onTool(EditorTool.ADJUST) }
+                PhotoTool(FfIcons.Filters, R.string.editor_tool_filters, "tool_filters") { onTool(EditorTool.FILTERS) }
+                PhotoTool(FfIcons.Layers, R.string.editor_tool_layers, "tool_layers") { onTool(EditorTool.LAYERS) }
+                PhotoTool(FfIcons.Text, R.string.editor_tool_text, "tool_text", onAddText)
+                PhotoTool(FfIcons.Effects, R.string.editor_tool_effects, "tool_effects") { onTool(EditorTool.EFFECTS) }
+                PhotoTool(FfIcons.Border, R.string.photo_tool_border, "tool_border") { onTool(EditorTool.BORDER) }
             }
-            ToolButton(
-                icon = FfIcons.Info,
-                label = stringResource(R.string.editor_tool_info),
-                onClick = { onTool(EditorTool.INFO) },
-                modifier = Modifier.testTag("tool_info"),
-            )
+            PhotoTool(FfIcons.Info, R.string.editor_tool_info, "tool_info") { onTool(EditorTool.INFO) }
         }
     }
+}
+
+@Composable
+private fun PhotoTool(icon: FfIcon, @StringRes label: Int, tag: String, onClick: () -> Unit) {
+    ToolButton(icon = icon, label = stringResource(label), onClick = onClick, modifier = Modifier.testTag(tag))
 }
 
 @Composable

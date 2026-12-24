@@ -87,7 +87,8 @@ data class TextPanelUi(
 /**
  * Words, font, style and animation of a title. Words go to [onType] as they are typed; every
  * other choice to [onChange], a slider's on release, having been tried on the stage through
- * [onPreview] as it moved.
+ * [onPreview] as it moved. Without [showAnimation], as for words on a photo, there is no
+ * Animation tab.
  */
 @Composable
 internal fun TextPanel(
@@ -100,15 +101,18 @@ internal fun TextPanel(
     onDeleteFont: (String) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    showAnimation: Boolean = true,
 ) {
-    val tabs = listOf(
-        stringResource(R.string.editor_text_tab_edit),
-        stringResource(R.string.editor_text_tab_font),
-        stringResource(R.string.editor_text_tab_style),
-        stringResource(R.string.editor_text_tab_animation),
-    )
+    val tabs = buildList {
+        add(stringResource(R.string.editor_text_tab_edit))
+        add(stringResource(R.string.editor_text_tab_font))
+        add(stringResource(R.string.editor_text_tab_style))
+        if (showAnimation) add(stringResource(R.string.editor_text_tab_animation))
+    }
+    // The tabs shown are the first of TextTab's, in its order.
+    val tab = panel.tab.takeIf { it.ordinal < tabs.size } ?: TextTab.EDIT
     ToolPanel(title = stringResource(R.string.editor_tool_text), onDone = onDone, modifier = modifier) {
-        FfTabs(titles = tabs, selected = panel.tab.ordinal, onSelect = { onTab(TextTab.entries[it]) })
+        FfTabs(titles = tabs, selected = tab.ordinal, onSelect = { onTab(TextTab.entries[it]) })
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -116,7 +120,7 @@ internal fun TextPanel(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm),
         ) {
-            when (panel.tab) {
+            when (tab) {
                 TextTab.EDIT -> WordsField(panel.text, onType)
                 TextTab.FONT -> FontTab(panel, onChange, onImportFont, onDeleteFont)
                 TextTab.STYLE -> StyleTab(panel.text, onPreview, onChange)

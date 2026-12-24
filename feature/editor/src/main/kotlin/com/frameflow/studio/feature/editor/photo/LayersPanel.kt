@@ -1,20 +1,24 @@
 package com.frameflow.studio.feature.editor.photo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,6 +30,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -38,6 +44,7 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.thumbnail.ThumbnailRequest
 import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.feature.editor.LayerUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolButton
@@ -45,10 +52,12 @@ import com.frameflow.studio.feature.editor.ToolPanel
 import com.frameflow.studio.feature.editor.percentLabel
 
 /**
- * The photo's layers, top first, each with its picture and opacity, and what can be done with
- * the picked one: bring it forward, send it back or delete it. Add image asks the gallery for
- * more. [layers] come bottom first, as the project keeps them. An opacity drag is shown through
- * [onPreview] and becomes one edit on release.
+ * The photo's texts and layers, each group top first, and what can be done with the picked one:
+ * bring it forward or send it back within its group, delete it, and for a text, Edit, which
+ * takes it up in the Text panel. Add image asks the gallery for more. [texts] and [layers] come
+ * bottom first, as the project keeps them; the texts are drawn above every layer, so they come
+ * first. [selectedId] names a layer or a text. An opacity drag is shown through [onPreview] and
+ * becomes one edit on release.
  */
 @Composable
 internal fun LayersPanel(
@@ -63,64 +72,109 @@ internal fun LayersPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onPreview: (ImageLayer) -> Unit = {},
+    texts: List<PhotoText> = emptyList(),
+    onSelectText: (String) -> Unit = {},
+    onMoveText: (textId: String, toIndex: Int) -> Unit = { _, _ -> },
+    onRemoveText: (textId: String) -> Unit = {},
+    onEditText: (textId: String) -> Unit = {},
 ) {
     val spacing = FrameflowTheme.spacing
     val colors = FrameflowTheme.colors
-    val index = layers.indexOfFirst { it.id == selectedId }
-    val picked = layers.getOrNull(index)
+    val textIndex = texts.indexOfFirst { it.id == selectedId }
+    val layerIndex = layers.indexOfFirst { it.id == selectedId }
+    // Where the picked item is in its own group, and how many that group has.
+    val (index, groupSize) = when {
+        textIndex >= 0 -> textIndex to texts.size
+        layerIndex >= 0 -> layerIndex to layers.size
+        else -> -1 to 0
+    }
+    val picked = index >= 0
+    val move: (Int) -> Unit = { to ->
+        if (textIndex >= 0) onMoveText(texts[textIndex].id, to) else if (layerIndex >= 0) onMove(layers[layerIndex].id, to)
+    }
     val full = layers.size >= ImageLayer.MAX_LAYERS
 
     ToolPanel(title = stringResource(R.string.editor_tool_layers), onDone = onClose, modifier = modifier) {
-        if (layers.isEmpty()) {
+        if (layers.isEmpty() && texts.isEmpty()) {
             Text(
                 text = stringResource(R.string.editor_layers_empty),
                 style = FrameflowTheme.typography.body,
                 color = colors.textSecondary,
             )
         } else {
-            LazyColumn(
+            // At most twenty of each: a plain column, every row there for TalkBack.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = LIST_MAX_HEIGHT),
+                    .heightIn(max = LIST_MAX_HEIGHT)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
-                items(layers.asReversed(), key = { it.id }) { layer ->
-                    LayerRow(
-                        layer = layer,
-                        selected = layer.id == selectedId,
-                        onSelect = { onSelect(layer.id) },
-                        onPreview = onPreview,
-                        onUpdate = onUpdate,
-                        onRelink = { onRelink(layer.asset.id) },
-                    )
+                if (texts.isNotEmpty()) {
+                    GroupHeading(stringResource(R.string.photo_layers_texts))
+                    for (text in texts.asReversed()) {
+                        key(text.id) {
+                            TextRow(text = text, selected = text.id == selectedId, onSelect = { onSelectText(text.id) })
+                        }
+                    }
+                    if (layers.isNotEmpty()) GroupHeading(stringResource(R.string.photo_layers_images))
+                }
+                for (layer in layers.asReversed()) {
+                    key(layer.id) {
+                        LayerRow(
+                            layer = layer,
+                            selected = layer.id == selectedId,
+                            onSelect = { onSelect(layer.id) },
+                            onPreview = onPreview,
+                            onUpdate = onUpdate,
+                            onRelink = { onRelink(layer.asset.id) },
+                        )
+                    }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            ToolButton(
-                icon = FfIcons.BringForward,
-                label = stringResource(R.string.editor_layer_forward),
-                onClick = { picked?.let { onMove(it.id, index + 1) } },
-                enabled = picked != null && index < layers.lastIndex,
-            )
-            ToolButton(
-                icon = FfIcons.SendBackward,
-                label = stringResource(R.string.editor_layer_backward),
-                onClick = { picked?.let { onMove(it.id, index - 1) } },
-                enabled = picked != null && index > 0,
-            )
-            ToolButton(
-                icon = FfIcons.Delete,
-                label = stringResource(R.string.editor_tool_delete),
-                onClick = { picked?.let { onRemove(it.id) } },
-                enabled = picked != null,
-            )
-            ToolButton(
-                icon = FfIcons.Add,
-                label = stringResource(R.string.editor_layers_add),
-                onClick = onAdd,
-                enabled = !full,
-            )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .widthIn(min = maxWidth),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                ToolButton(
+                    icon = FfIcons.BringForward,
+                    label = stringResource(R.string.editor_layer_forward),
+                    onClick = { move(index + 1) },
+                    enabled = picked && index < groupSize - 1,
+                )
+                ToolButton(
+                    icon = FfIcons.SendBackward,
+                    label = stringResource(R.string.editor_layer_backward),
+                    onClick = { move(index - 1) },
+                    enabled = picked && index > 0,
+                )
+                ToolButton(
+                    icon = FfIcons.Delete,
+                    label = stringResource(R.string.editor_tool_delete),
+                    onClick = {
+                        if (textIndex >= 0) onRemoveText(texts[textIndex].id) else if (layerIndex >= 0) onRemove(layers[layerIndex].id)
+                    },
+                    enabled = picked,
+                )
+                if (texts.isNotEmpty()) {
+                    ToolButton(
+                        icon = FfIcons.Edit,
+                        label = stringResource(R.string.editor_text_tab_edit),
+                        onClick = { if (textIndex >= 0) onEditText(texts[textIndex].id) },
+                        enabled = textIndex >= 0,
+                    )
+                }
+                ToolButton(
+                    icon = FfIcons.Add,
+                    label = stringResource(R.string.editor_layers_add),
+                    onClick = onAdd,
+                    enabled = !full,
+                )
+            }
         }
         if (full) {
             Text(
@@ -130,6 +184,55 @@ internal fun LayersPanel(
                 color = colors.textTertiary,
             )
         }
+    }
+}
+
+/** The name of a group of rows: Text or Images. */
+@Composable
+private fun GroupHeading(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier
+            .padding(top = FrameflowTheme.spacing.xs)
+            .semantics { heading() },
+        style = FrameflowTheme.typography.caption,
+        color = FrameflowTheme.colors.textTertiary,
+    )
+}
+
+/** A text on the photo, by its words. */
+@Composable
+private fun TextRow(text: PhotoText, selected: Boolean, onSelect: () -> Unit) {
+    val spacing = FrameflowTheme.spacing
+    val colors = FrameflowTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(FrameflowTheme.shapes.medium)
+            .background(if (selected) colors.surface2 else Color.Transparent)
+            .selectable(selected = selected, onClick = onSelect)
+            .testTag("text_${text.id}")
+            .padding(spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(THUMBNAIL_SIZE)
+                .clip(FrameflowTheme.shapes.small)
+                .background(colors.surface3),
+            contentAlignment = Alignment.Center,
+        ) {
+            FfIconImage(FfIcons.Text, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.textSecondary)
+        }
+        Text(
+            text = text.text,
+            modifier = Modifier.weight(1f),
+            style = FrameflowTheme.typography.caption,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -230,7 +333,7 @@ private fun LayerThumbnail(layer: LayerUi) {
     }
 }
 
-private val LIST_MAX_HEIGHT = 176.dp
+private val LIST_MAX_HEIGHT = 208.dp
 private val THUMBNAIL_SIZE = 40.dp
 private const val THUMBNAIL_PX = 160
 private const val SLIDER_WEIGHT = 1.2f

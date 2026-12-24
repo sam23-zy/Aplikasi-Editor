@@ -42,6 +42,7 @@ import com.frameflow.studio.core.media.edit.ReverseException
 import com.frameflow.studio.core.media.edit.VideoReverser
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.PixelSize
+import com.frameflow.studio.core.media.photo.PhotoGeometry
 import com.frameflow.studio.core.media.photo.PhotoImage
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.media.photo.PhotoPreviewFactory
@@ -79,7 +80,10 @@ import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.OwnedMedia
+import com.frameflow.studio.core.model.Perspective
+import com.frameflow.studio.core.model.PhotoBorder
 import com.frameflow.studio.core.model.PhotoEdit
+import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.Srt
@@ -95,6 +99,7 @@ import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.addAudio
 import com.frameflow.studio.core.model.addCaption
+import com.frameflow.studio.core.model.addPhotoText
 import com.frameflow.studio.core.model.addText
 import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canAddCaption
@@ -116,11 +121,13 @@ import com.frameflow.studio.core.model.mainClipAt
 import com.frameflow.studio.core.model.moveClip
 import com.frameflow.studio.core.model.moveImageLayer
 import com.frameflow.studio.core.model.moveItem
+import com.frameflow.studio.core.model.movePhotoText
 import com.frameflow.studio.core.model.placeClip
 import com.frameflow.studio.core.model.placementAt
 import com.frameflow.studio.core.model.relinkAsset
 import com.frameflow.studio.core.model.removeImageLayer
 import com.frameflow.studio.core.model.removeItem
+import com.frameflow.studio.core.model.removePhotoText
 import com.frameflow.studio.core.model.renamed
 import com.frameflow.studio.core.model.restoreReversed
 import com.frameflow.studio.core.model.reverseClip
@@ -139,7 +146,10 @@ import com.frameflow.studio.core.model.setClipTransform
 import com.frameflow.studio.core.model.setClipVolume
 import com.frameflow.studio.core.model.setItemPlacement
 import com.frameflow.studio.core.model.setKeyframeEasing
+import com.frameflow.studio.core.model.setPhotoBorder
+import com.frameflow.studio.core.model.setPhotoEffects
 import com.frameflow.studio.core.model.setPhotoGrade
+import com.frameflow.studio.core.model.setPhotoPerspective
 import com.frameflow.studio.core.model.setPhotoTransform
 import com.frameflow.studio.core.model.setTrackOff
 import com.frameflow.studio.core.model.setTransition
@@ -152,6 +162,7 @@ import com.frameflow.studio.core.model.transitionLimitUs
 import com.frameflow.studio.core.model.trimClip
 import com.frameflow.studio.core.model.trimItem
 import com.frameflow.studio.core.model.updateImageLayer
+import com.frameflow.studio.core.model.updatePhotoText
 import com.frameflow.studio.core.model.updateText
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.feature.editor.audio.RecordingUi
@@ -186,6 +197,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineDispatcher
@@ -255,6 +267,12 @@ data class LayerUi(val layer: ImageLayer, val asset: MediaAsset, val offline: Bo
     val id: String get() = layer.id
 }
 
+/**
+ * How large a photo text is drawn: [width] and [height] as fractions of the photo's width and
+ * height, at [scale]. At another scale it is that many times larger.
+ */
+data class TextBox(val width: Float, val height: Float, val scale: Float)
+
 /** What the photo editor shows and edits. */
 data class PhotoEditorUi(
     /** What the canvas draws; null while the photo cannot be opened. */
@@ -263,6 +281,10 @@ data class PhotoEditorUi(
     val selectedLayerId: String?,
     /** Bottom to top, each with its image. */
     val layers: List<LayerUi>,
+    /** The picked text; at most one of it and [selectedLayerId] is set. */
+    val selectedTextId: String? = null,
+    /** Each text's drawn size by id, once measured. */
+    val textBoxes: Map<String, TextBox> = emptyMap(),
 )
 
 data class EditorUiState(
@@ -440,6 +462,12 @@ sealed interface EditorMessage {
     /** A clip already has [MAX_EFFECTS] effects: one must come off before another goes on. */
     data object EffectsFull : EditorMessage
 
+    /** A photo has [MAX_EFFECTS] effects already. */
+    data object PhotoEffectsFull : EditorMessage
+
+    /** A photo already has [PhotoText.MAX_TEXTS] texts. */
+    data object PhotoTextsFull : EditorMessage
+
     /** The frame was not frozen, for [reason]; nothing changed. */
     data class FreezeFailed(val reason: FreezeException.Reason) : EditorMessage
 
@@ -579,8 +607,14 @@ class EditorViewModel @AssistedInject constructor(
     /** The Text panel's tab, kept as the panel closes and opens again. */
     private var textTab = TextTab.EDIT
 
-    /** The title Text added, while its panel is still open, with the project from before it. */
+    /** The title or photo text added, while its panel is still open, with the project from before it. */
     private var addedText: AddedText? = null
+
+    /** The photo text whose words were typed blank, and so not kept, while its panel is open. */
+    private var blankPhotoText: BlankText? = null
+
+    /** A photo's texts as last measured, and the fonts loaded for them. */
+    private val photoTextLooks = MutableStateFlow(PhotoTextLooks())
 
     /** The typefaces the Font tab names fonts in, by font id, read as it first shows them. */
     private var faces: Map<String, Typeface> = emptyMap()
@@ -689,8 +723,12 @@ class EditorViewModel @AssistedInject constructor(
         // A transition is opened at its boundary (openTransition), not for the selection.
         if (busy || tool == EditorTool.TRANSITION) return
         val document = session?.document?.value ?: return
-        val forProject = document.type == ProjectType.PHOTO || tool?.isForProject == true
-        val clipId = if (forProject) null else document.editorState.selectedClipId
+        val clipId = when {
+            // A photo's Text panel is for its picked text; its other panels are for the whole photo.
+            document.type == ProjectType.PHOTO -> selectedLayer.value?.takeIf { tool == EditorTool.TEXT }
+            tool?.isForProject == true -> null
+            else -> document.editorState.selectedClipId
+        }
         // Filters shows its looks on the clip's frame at the playhead as the panel opens.
         val frameUs = document.timeline.clips.firstOrNull { it.id == clipId }
             ?.takeIf { tool == EditorTool.FILTERS }
@@ -918,9 +956,10 @@ class EditorViewModel @AssistedInject constructor(
         applyEdit { it.setClipEffects(id, effects, clock.nowMillis()) }
     }
 
-    /** An effect was tapped on a clip that has [MAX_EFFECTS] already: says so. */
+    /** An effect was tapped on a clip, or a photo, that has [MAX_EFFECTS] already: says so. */
     fun effectsFull() {
-        _effects.trySend(EditorEffect.ShowMessage(EditorMessage.EffectsFull))
+        val photo = session?.document?.value?.type == ProjectType.PHOTO
+        _effects.trySend(EditorEffect.ShowMessage(if (photo) EditorMessage.PhotoEffectsFull else EditorMessage.EffectsFull))
     }
 
     /**
@@ -1056,7 +1095,7 @@ class EditorViewModel @AssistedInject constructor(
         _uiState.update { it.copy(pickingKeyColour = false) }
     }
 
-    /** Copies the font file at [uri] into the app's fonts, and puts it on the title whose panel is open, or on the captions. */
+    /** Copies the font file at [uri] into the app's fonts, and puts it on the title or photo text whose panel is open, or on the captions. */
     fun importFont(uri: String, displayName: String?) {
         viewModelScope.launch {
             // The copy finishes even if the editor closes meanwhile.
@@ -1070,7 +1109,10 @@ class EditorViewModel @AssistedInject constructor(
             applyEdit { document ->
                 when (open.tool) {
                     EditorTool.TEXT -> {
-                        val title = open.clipId?.let(document::titleOf) ?: return@applyEdit document
+                        val id = open.clipId ?: return@applyEdit document
+                        val words = document.photoTextOf(id)
+                        if (words != null) return@applyEdit document.updatePhotoText(words.copy(style = words.style.copy(fontId = fontId)), clock.nowMillis())
+                        val title = document.titleOf(id) ?: return@applyEdit document
                         document.updateText(title.copy(style = title.style.copy(fontId = fontId)), clock.nowMillis())
                     }
                     EditorTool.CAPTIONS -> {
@@ -1482,6 +1524,81 @@ class EditorViewModel @AssistedInject constructor(
         selectedLayer.value = layerId?.takeIf { id -> layers.any { it.id == id } }
     }
 
+    /** Puts a text in the middle of the photo, picks it and opens the Text panel on its words. */
+    fun addPhotoText() {
+        if (busy) return
+        val session = session ?: return
+        val before = session.document.value
+        if (before.type != ProjectType.PHOTO) return
+        if (before.photo.texts.size >= PhotoText.MAX_TEXTS) {
+            show(EditorMessage.PhotoTextsFull)
+            return
+        }
+        val id = ids.newId()
+        if (!applyEdit { it.addPhotoText(PhotoText(id, names.newText()), clock.nowMillis()) }) return
+        selectedLayer.value = id
+        textTab = TextTab.EDIT
+        openTool(EditorTool.TEXT)
+        if (panel?.clipId == id) addedText = AddedText(id, before)
+    }
+
+    /** Picks photo text [id], or none. With the Text panel open, the panel takes the text up, or closes with none. */
+    fun selectPhotoText(id: String?) {
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.PHOTO) return
+        if (id != null && document.photoTextOf(id) == null) return
+        selectedLayer.value = id
+        val open = panel?.takeIf { it.tool == EditorTool.TEXT } ?: return
+        if (id == null) openTool(null) else if (open.clipId != id) openTool(EditorTool.TEXT)
+    }
+
+    /**
+     * The words of photo text [id] as typed: typing without a pause, on one tab, is one undo step.
+     * Blank words are not kept: the text keeps its last words until more are typed, and goes if
+     * the panel closes on them.
+     */
+    fun typePhotoText(id: String, words: String) {
+        val current = session?.document?.value?.photoTextOf(id) ?: return
+        if (words.isBlank()) {
+            blankPhotoText = BlankText(id, current.text)
+            return
+        }
+        if (blankPhotoText?.id == id) blankPhotoText = null
+        applyEdit(typingKey(id)) { document ->
+            val text = document.photoTextOf(id) ?: return@applyEdit document
+            document.updatePhotoText(text.copy(text = words), clock.nowMillis())
+        }
+    }
+
+    /** A photo text's look or place as one undo step; its words stay as they are now. */
+    fun updatePhotoText(text: PhotoText) {
+        applyEdit { document ->
+            val current = document.photoTextOf(text.id) ?: return@applyEdit document
+            document.updatePhotoText(text.copy(text = current.text), clock.nowMillis())
+        }
+    }
+
+    fun movePhotoText(id: String, toIndex: Int) {
+        applyEdit { it.movePhotoText(id, toIndex, clock.nowMillis()) }
+    }
+
+    fun removePhotoText(id: String) {
+        applyEdit { it.removePhotoText(id, clock.nowMillis()) }
+    }
+
+    fun setPhotoBorder(border: PhotoBorder?) {
+        applyEdit { it.setPhotoBorder(border, clock.nowMillis()) }
+    }
+
+    /** The photo's effects, as one undo step; a list with an effect that moves, or too many, is refused. */
+    fun setPhotoEffects(effects: List<EffectChoice>) {
+        applyEdit { it.setPhotoEffects(effects, clock.nowMillis()) }
+    }
+
+    fun setPhotoPerspective(perspective: Perspective) {
+        applyEdit { it.setPhotoPerspective(perspective, clock.nowMillis()) }
+    }
+
     fun undo() = step { current -> history.undo(current) }
 
     fun redo() = step { current -> history.redo(current) }
@@ -1668,8 +1785,21 @@ class EditorViewModel @AssistedInject constructor(
                 .collect { uris -> check(uris, recheck = false) }
         }
         viewModelScope.launch {
-            combine(opened.document, readable, selectedLayer, ::Triple).collect { (document, readable, layer) ->
-                publish(document, readable, layer)
+            combine(opened.document, readable, selectedLayer, photoTextLooks) { document, readable, layer, _ -> Triple(document, readable, layer) }
+                .collect { (document, readable, layer) -> publish(document, readable, layer) }
+        }
+        if (type == ProjectType.PHOTO) {
+            viewModelScope.launch {
+                // Measured again when a text's words, look or size change, or the fonts on offer do; not as it moves.
+                combine(opened.document, fonts.fonts, ::textMeasuresOf)
+                    .distinctUntilChanged()
+                    .collectLatest { wanted -> photoTextLooks.value = withContext(compute) { measure(wanted) } }
+            }
+            viewModelScope.launch {
+                fonts.fonts.collect {
+                    if (panel?.tool == EditorTool.TEXT && textTab == TextTab.FONT) loadFaces()
+                    refreshFontPanels()
+                }
             }
         }
         if (player != null) {
@@ -1761,9 +1891,11 @@ class EditorViewModel @AssistedInject constructor(
     private fun publish(document: ProjectDocument, readable: Map<String, Boolean>, layerId: String?) {
         noticeOutsideEdit()
         val offline = offlineIds(document, readable)
-        // A layer taken away (by undo, say) takes its frame with it.
-        val selected = layerId?.takeIf { id -> document.photo.layers.any { it.id == id } }
+        // A layer or text taken away (by undo, say) takes its frame with it.
+        val selected = layerId?.takeIf { id -> document.photo.layers.any { it.id == id } || document.photoTextOf(id) != null }
         if (selected != layerId) selectedLayer.value = selected
+        // Words that came back from elsewhere, as by an undo, fill the field again.
+        blankPhotoText?.let { blank -> if (document.photoTextOf(blank.id)?.text != blank.words) blankPhotoText = null }
         val previousPanel = panel
         val openPanel = panel?.takeIf { it.isValidIn(document, offline) }
         panel = openPanel
@@ -1784,7 +1916,7 @@ class EditorViewModel @AssistedInject constructor(
         } else {
             null
         }
-        val photoEditor = if (document.type == ProjectType.PHOTO) photoEditorOf(document, offline, selected) else null
+        val photoEditor = if (document.type == ProjectType.PHOTO) photoEditorOf(document, offline, selected, photoTextLooks.value) else null
         val keyframes = keyframesUiOf(document, offline)
         val keyframeTimes = document.editorState.selectedClipId?.let(document::keyframeTimes).orEmpty()
         val picking = keepPicking(document, openPanel)
@@ -2008,6 +2140,11 @@ class EditorViewModel @AssistedInject constructor(
      * into it when it is elsewhere, so it can be seen as it is edited.
      */
     private fun startText(document: ProjectDocument, id: String?) {
+        if (document.type == ProjectType.PHOTO) {
+            history.breakCoalescing()
+            blankPhotoText = null
+            return
+        }
         val title = id?.let(document::titleOf) ?: return
         history.breakCoalescing()
         trying.value = null
@@ -2017,26 +2154,35 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * The Text panel for title [id] closed. A title left blank goes: one Text added with this panel
-     * goes without a trace, and one whose words were cleared goes with the typing that cleared them,
-     * when that is the last step. The preview draws the title again.
+     * The Text panel for title or photo text [id] closed. One left blank goes: one added with this
+     * panel goes without a trace, and one whose words were cleared goes with the typing that
+     * cleared them, when that is the last step. The preview draws a title again.
      */
     private fun endText(id: String) {
         val added = addedText?.takeIf { it.id == id }
         addedText = null
         trying.value = null
+        // A photo never keeps blank words, so the panel remembers them being cleared.
+        val clearedPhotoText = blankPhotoText?.id == id
+        blankPhotoText = null
         val session = session
         if (session != null && !busy) {
             noticeOutsideEdit()
             val document = session.document.value
-            if (document.titleOf(id)?.text?.isBlank() == true) {
-                val after = document.removeItem(id, clock.nowMillis())
+            val remove: (ProjectDocument) -> ProjectDocument = if (document.type == ProjectType.PHOTO) {
+                { it.removePhotoText(id, clock.nowMillis()) }
+            } else {
+                { it.removeItem(id, clock.nowMillis()) }
+            }
+            val blank = if (document.type == ProjectType.PHOTO) clearedPhotoText else document.titleOf(id)?.text?.isBlank() == true
+            if (blank) {
+                val after = remove(document)
                 val forgotten = added != null && after.content == added.before.content && history.dropBackTo(added.before)
                 if (forgotten || history.continues(typingKey(id))) {
                     seen = after
                     session.edit { after }
                 } else {
-                    applyEdit { it.removeItem(id, clock.nowMillis()) }
+                    applyEdit(edit = remove)
                 }
             }
         }
@@ -2053,7 +2199,8 @@ class EditorViewModel @AssistedInject constructor(
     /** The Text panel for [open], when it is the Text panel of a title of [document]. */
     private fun textPanelOf(document: ProjectDocument, open: OpenPanel?): TextPanelUi? {
         if (open?.tool != EditorTool.TEXT) return null
-        val title = open.clipId?.let(document::titleOf) ?: return null
+        val id = open.clipId ?: return null
+        val title = (if (document.type == ProjectType.PHOTO) document.photoTextOf(id)?.asTitle() else document.titleOf(id)) ?: return null
         val userFonts = fonts.fonts.value
         return TextPanelUi(tab = textTab, text = title, fonts = userFonts, missingFont = !isKnownFont(title.style.fontId, userFonts), faces = faces)
     }
@@ -2165,6 +2312,20 @@ class EditorViewModel @AssistedInject constructor(
             (trying?.takeIf { it.id == id } ?: title) to (id in live.shown)
         }
         return Stills(texts, document.canvas)
+    }
+
+    /** Loads the fonts of [wanted]'s texts, then measures each as the photo draws it. */
+    private suspend fun measure(wanted: TextMeasures?): PhotoTextLooks {
+        if (wanted == null) return PhotoTextLooks()
+        val fontIds = wanted.texts.mapTo(mutableSetOf()) { it.style.fontId }
+        texts.warm(fontIds)
+        val frame = wanted.frame
+        val boxes = HashMap<String, TextBox>()
+        for (text in wanted.texts) {
+            val drawn = texts.render(text.words, text.style, frame.width, frame.height, text.scale, visibleGraphemes = null, straight = false) ?: continue
+            boxes[text.id] = TextBox(drawn.bitmap.width.toFloat() / frame.width, drawn.bitmap.height.toFloat() / frame.height, drawn.scale)
+        }
+        return PhotoTextLooks(fontIds, boxes)
     }
 
     /** Draws [stills] for the stage at the preview's frame size, in Android's usual colours. */
@@ -2459,6 +2620,9 @@ class EditorViewModel @AssistedInject constructor(
     /** The title Text added and the project from before it, the undo step the add made. */
     private class AddedText(val id: String, val before: ProjectDocument)
 
+    /** Photo text [id] was typed blank while it held [words]; words that change elsewhere (an undo) end it. */
+    private class BlankText(val id: String, val words: String)
+
     /** A voice-over being recorded, to be put on a sound lane at [startUs]. */
     private class Take(val session: RecordingSession, val startUs: Long) {
         /** Follows its time and level, and ends it when the recorder stops by itself. */
@@ -2476,7 +2640,10 @@ class EditorViewModel @AssistedInject constructor(
                 val photo = document.basePhoto ?: return false
                 return when (tool) {
                     EditorTool.INFO -> true
-                    EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.LAYERS -> photo.id !in offline
+                    EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.LAYERS, EditorTool.EFFECTS, EditorTool.BORDER ->
+                        photo.id !in offline
+                    // For the picked text, while it is there.
+                    EditorTool.TEXT -> photo.id !in offline && clipId != null && document.photo.texts.any { it.id == clipId }
                     else -> false
                 }
             }
@@ -2503,7 +2670,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.TRANSFORM -> track.kind == TrackKind.MAIN && asset.isVisual
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.EFFECTS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
-                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION -> false
+                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS -> true
             }
         }
@@ -2614,18 +2781,52 @@ private fun reverseTarget(document: ProjectDocument, offline: Set<String>): Stri
     return clipId.takeUnless { inTransition }
 }
 
-/** The photo editor for [document], a photo project; the photo is drawn only while it can be opened. */
-private fun photoEditorOf(document: ProjectDocument, offline: Set<String>, selectedLayerId: String?): PhotoEditorUi {
+/** This project's photo text [id], or null. */
+private fun ProjectDocument.photoTextOf(id: String): PhotoText? = photo.texts.firstOrNull { it.id == id }
+
+/** A photo text as the Text panel edits it: a title whose time does not count. */
+private fun PhotoText.asTitle() = TextClip(id, startUs = 0, durationUs = TextClip.DEFAULT_US, text = text, style = style, placement = placement)
+
+/**
+ * The photo editor for [document], a photo project; the photo is drawn only while it can be
+ * opened. [selectedId] is the picked layer or text. A text whose font has not loaded is left off
+ * the canvas until it has, so it never shows in another font meanwhile.
+ */
+private fun photoEditorOf(document: ProjectDocument, offline: Set<String>, selectedId: String?, looks: PhotoTextLooks): PhotoEditorUi {
     val base = document.basePhoto
+    val spec = if (base == null || base.id in offline) null else PhotoSpec.of(document)
     return PhotoEditorUi(
-        spec = if (base == null || base.id in offline) null else PhotoSpec.of(document),
+        spec = spec?.copy(texts = spec.texts.filter { it.style.fontId in looks.warmFonts }),
         edit = document.photo,
-        selectedLayerId = selectedLayerId,
+        selectedLayerId = selectedId?.takeIf { id -> document.photo.layers.any { it.id == id } },
         layers = document.photo.layers.mapNotNull { layer ->
             document.asset(layer.assetId)?.let { LayerUi(layer, it, offline = it.id in offline) }
         },
+        selectedTextId = selectedId?.takeIf { id -> document.photoTextOf(id) != null },
+        textBoxes = looks.boxes,
     )
 }
+
+/** What a photo's texts are measured from: the frame they are drawn for, each text's words, look and size, and the fonts on offer. */
+private data class TextMeasures(val frame: PixelSize, val texts: List<MeasuredText>, val fontIds: List<String>)
+
+private data class MeasuredText(val id: String, val words: String, val style: TextStyle, val scale: Float)
+
+/** A photo's texts as measured: the fonts loaded for them, and each one's drawn size by id. */
+private data class PhotoTextLooks(val warmFonts: Set<String> = emptySet(), val boxes: Map<String, TextBox> = emptyMap())
+
+/** What [document]'s texts are measured from, at a frame [TEXT_MEASURE_LONG_SIDE] pixels long; null with no text to measure. */
+private fun textMeasuresOf(document: ProjectDocument, userFonts: List<UserFont>): TextMeasures? {
+    val spec = PhotoSpec.of(document)?.takeIf { it.texts.isNotEmpty() } ?: return null
+    if (spec.base.storedSize.width <= 0 || spec.base.storedSize.height <= 0) return null
+    val cropped = PhotoGeometry.croppedSize(spec.base, spec.transform)
+    val shrink = TEXT_MEASURE_LONG_SIDE.toFloat() / max(cropped.width, cropped.height).coerceAtLeast(1)
+    val frame = PixelSize(max(1, (cropped.width * shrink).roundToInt()), max(1, (cropped.height * shrink).roundToInt()))
+    return TextMeasures(frame, spec.texts.map { MeasuredText(it.id, it.text, it.style, it.placement.scale) }, userFonts.map { it.id })
+}
+
+/** Texts are measured on a frame this long: sizes are shares of the frame, so any size gives them. */
+private const val TEXT_MEASURE_LONG_SIDE = 1080
 
 private fun MediaAsset.toPhotoUi(offline: Boolean) = PhotoUi(
     assetId = id,

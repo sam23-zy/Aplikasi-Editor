@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor.crop
 
+import android.graphics.Matrix
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -13,9 +14,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,13 +30,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -50,16 +58,20 @@ import com.frameflow.studio.core.designsystem.component.FfChip
 import com.frameflow.studio.core.designsystem.component.FfDivider
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.photo.PerspectiveWarp
 import com.frameflow.studio.core.media.thumbnail.ThumbnailRequest
 import com.frameflow.studio.core.media.thumbnail.VideoFrameRequest
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.CropRect
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.Perspective
 import com.frameflow.studio.feature.editor.ChipRow
 import com.frameflow.studio.feature.editor.ClipUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolButton
 import com.frameflow.studio.feature.editor.ToolPanel
+import com.frameflow.studio.feature.editor.text.TextSlider
+import com.frameflow.studio.feature.editor.wholeLabel
 import java.text.NumberFormat
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -79,6 +91,9 @@ private const val PHOTO_LONG_SIDE_PX = 1280
  * rotation and flips. Nothing reaches the project until Done, which applies the change as one
  * edit ([onApply], only when something changed) and then closes ([onClose]). The editor covers
  * what is under it and takes its touches.
+ *
+ * A photo's [perspective] has its own Vertical and Horizontal sliders: the stage follows one as it
+ * slides, and its release is an edit of its own ([onPerspective]), as is Reset's straightening.
  */
 @Composable
 internal fun CropEditor(
@@ -87,8 +102,12 @@ internal fun CropEditor(
     onApply: (ClipTransform) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    perspective: Perspective? = null,
+    onPerspective: (Perspective) -> Unit = {},
 ) {
     val committed = clip.clip.transform
+    // A perspective being slid, shown on the stage until the project's arrives.
+    var trying by remember(perspective) { mutableStateOf<Perspective?>(null) }
     // Begins again from the project whenever its value changes, as when an undo replaces it.
     var transform by rememberSaveable(clip.id, committed, stateSaver = TransformSaver) { mutableStateOf(committed) }
     var aspect by rememberSaveable(clip.id, committed) { mutableStateOf(CropAspect.FREE) }
@@ -104,6 +123,7 @@ internal fun CropEditor(
             clip = clip,
             stillUs = stillFrameTimeUs(clip.clip, playheadUs),
             transform = transform,
+            perspective = trying ?: perspective,
             sourceAspect = sourceAspect,
             lockedAspect = aspect.lockedAspect(shownAspect(sourceAspect, transform.rotationDegrees)),
             onCrop = { transform = transform.copy(crop = it) },
@@ -122,42 +142,106 @@ internal fun CropEditor(
             onReset = {
                 transform = ClipTransform()
                 aspect = CropAspect.FREE
+                if (perspective?.isNone == false) onPerspective(Perspective())
             },
-            canReset = transform != ClipTransform(),
+            canReset = transform != ClipTransform() || perspective?.isNone == false,
         ) {
-            ChipRow {
-                for (choice in CropAspect.entries) {
-                    FfChip(
-                        text = choice.label(),
-                        selected = aspect == choice,
-                        onClick = {
-                            aspect = choice
-                            transform = transform.withAspect(choice, sourceAspect)
-                        },
-                    )
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ToolButton(
-                    icon = FfIcons.RotateRight,
-                    label = stringResource(R.string.editor_rotate),
-                    onClick = { transform = transform.rotatedKeeping(aspect, sourceAspect) },
-                )
-                ToolButton(
-                    icon = FfIcons.Flip,
-                    label = stringResource(R.string.editor_flip_horizontal),
-                    onClick = { transform = transform.flippedHorizontally() },
-                )
-                ToolButton(
-                    icon = FfIcons.Flip,
-                    label = stringResource(R.string.editor_flip_vertical),
-                    onClick = { transform = transform.flippedVertically() },
-                    iconModifier = Modifier.rotate(90f),
+            Column(
+                Modifier
+                    .heightIn(max = CONTROLS_MAX_HEIGHT)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm),
+            ) {
+                CropControls(
+                    aspect = aspect,
+                    onAspect = { choice ->
+                        aspect = choice
+                        transform = transform.withAspect(choice, sourceAspect)
+                    },
+                    perspective = perspective,
+                    onTry = { trying = it },
+                    onPerspective = onPerspective,
+                    onRotate = { transform = transform.rotatedKeeping(aspect, sourceAspect) },
+                    onFlipHorizontally = { transform = transform.flippedHorizontally() },
+                    onFlipVertically = { transform = transform.flippedVertically() },
                 )
             }
         }
     }
 }
+
+/** The frame shapes, a photo's perspective sliders, and Rotate and the flips. */
+@Composable
+private fun CropControls(
+    aspect: CropAspect,
+    onAspect: (CropAspect) -> Unit,
+    perspective: Perspective?,
+    onTry: (Perspective) -> Unit,
+    onPerspective: (Perspective) -> Unit,
+    onRotate: () -> Unit,
+    onFlipHorizontally: () -> Unit,
+    onFlipVertically: () -> Unit,
+) {
+    ChipRow {
+        for (choice in CropAspect.entries) {
+            FfChip(
+                text = choice.label(),
+                selected = aspect == choice,
+                onClick = { onAspect(choice) },
+            )
+        }
+    }
+    if (perspective != null) {
+        PerspectiveSlider(
+            label = stringResource(R.string.photo_crop_vertical),
+            amount = perspective.vertical,
+            onTry = { onTry(perspective.copy(vertical = it)) },
+            onCommit = { onPerspective(perspective.copy(vertical = it)) },
+        )
+        PerspectiveSlider(
+            label = stringResource(R.string.photo_crop_horizontal),
+            amount = perspective.horizontal,
+            onTry = { onTry(perspective.copy(horizontal = it)) },
+            onCommit = { onPerspective(perspective.copy(horizontal = it)) },
+        )
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        ToolButton(
+            icon = FfIcons.RotateRight,
+            label = stringResource(R.string.editor_rotate),
+            onClick = onRotate,
+        )
+        ToolButton(
+            icon = FfIcons.Flip,
+            label = stringResource(R.string.editor_flip_horizontal),
+            onClick = onFlipHorizontally,
+        )
+        ToolButton(
+            icon = FfIcons.Flip,
+            label = stringResource(R.string.editor_flip_vertical),
+            onClick = onFlipVertically,
+            iconModifier = Modifier.rotate(90f),
+        )
+    }
+}
+
+/** A perspective amount, −1..1, shown as −100..100; tried through [onTry] as it slides, and given to [onCommit] in whole hundredths on release. */
+@Composable
+private fun PerspectiveSlider(label: String, amount: Float, onTry: (Float) -> Unit, onCommit: (Float) -> Unit) =
+    TextSlider(
+        key = label,
+        label = label,
+        committed = amount,
+        range = -1f..1f,
+        valueText = { wholeLabel((it * HUNDREDTHS).roundToInt()) },
+        preview = onTry,
+        commit = { onCommit((it * HUNDREDTHS).roundToInt() / HUNDREDTHS) },
+    )
+
+private const val HUNDREDTHS = 100f
+
+/** The height the crop's controls scroll within, so the stage keeps its room. */
+private val CONTROLS_MAX_HEIGHT = 208.dp
 
 @Composable
 private fun CropAspect.label(): String = when (this) {
@@ -179,6 +263,7 @@ private fun CropStage(
     clip: ClipUi,
     stillUs: Long,
     transform: ClipTransform,
+    perspective: Perspective?,
     sourceAspect: Float,
     lockedAspect: Float?,
     onCrop: (CropRect) -> Unit,
@@ -200,7 +285,7 @@ private fun CropStage(
         val origin = Offset((stage.width - frame.width) / 2f, (stage.height - frame.height) / 2f)
         val reach = with(density) { CornerReach.toPx() }
 
-        StillFrame(clip, stillUs, transform, frame, origin, onImageAspect)
+        StillFrame(clip, stillUs, transform, perspective, frame, origin, onImageAspect)
         Canvas(Modifier.fillMaxSize()) { drawCrop(transform.crop, origin, frame, showThirds = dragging, line = line) }
         CropBox(transform.crop, origin, frame)
         Box(
@@ -222,16 +307,21 @@ private fun CropStage(
     }
 }
 
-/** The clip's frame, drawn upright and then turned and flipped into the frame's place. */
+/**
+ * The clip's frame, drawn upright and then turned and flipped into the frame's place; with a
+ * [perspective], warped so the crop shows what the perspective makes of it.
+ */
 @Composable
 private fun StillFrame(
     clip: ClipUi,
     stillUs: Long,
     transform: ClipTransform,
+    perspective: Perspective?,
     frame: Size,
     origin: Offset,
     onImageAspect: (Float) -> Unit,
 ) {
+    val warp = remember(perspective, transform.crop, frame) { perspective?.let { warpMatrix(it, transform.crop, frame) } }
     val density = LocalDensity.current
     val request: Any = remember(clip.uri, clip.kind, clip.rotationDegrees, stillUs) {
         if (clip.kind == MediaKind.VIDEO) {
@@ -247,7 +337,23 @@ private fun StillFrame(
     Box(
         modifier = Modifier
             .offset { IntOffset(origin.x.roundToInt(), origin.y.roundToInt()) }
-            .size(with(density) { frame.width.toDp() }, with(density) { frame.height.toDp() }),
+            .size(with(density) { frame.width.toDp() }, with(density) { frame.height.toDp() })
+            .then(
+                if (warp == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clipToBounds()
+                        .drawWithContent {
+                            drawIntoCanvas { canvas ->
+                                canvas.save()
+                                canvas.nativeCanvas.concat(warp)
+                                drawContent()
+                                canvas.restore()
+                            }
+                        }
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
@@ -269,6 +375,26 @@ private fun StillFrame(
         )
     }
 }
+
+/**
+ * The warp that takes [perspective]'s part of the cropped picture to the whole of [crop], in
+ * pixels of [frame]: within the crop the stage shows just what the photo will. Null when there
+ * is nothing to warp.
+ */
+private fun warpMatrix(perspective: Perspective, crop: CropRect, frame: Size): Matrix? {
+    if (perspective.isNone || frame.width <= 0f || frame.height <= 0f) return null
+    val quad = PerspectiveWarp.sourceQuad(perspective)
+    val left = crop.left * frame.width
+    val top = crop.top * frame.height
+    val width = (crop.right - crop.left) * frame.width
+    val height = (crop.bottom - crop.top) * frame.height
+    if (width <= 0f || height <= 0f) return null
+    val source = FloatArray(8) { i -> if (i % 2 == 0) left + quad[i] * width else top + quad[i] * height }
+    val target = floatArrayOf(left, top, left + width, top, left, top + height, left + width, top + height)
+    return Matrix().takeIf { it.setPolyToPoly(source, 0, target, 0, CORNERS) }
+}
+
+private const val CORNERS = 4
 
 /** Where the crop is, for TalkBack (how much of the frame it keeps) and for tests. */
 @Composable

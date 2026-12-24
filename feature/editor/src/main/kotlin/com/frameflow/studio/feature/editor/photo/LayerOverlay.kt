@@ -29,8 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.gl.PixelSize
-import com.frameflow.studio.core.media.photo.PhotoGeometry
-import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.feature.editor.LayerUi
 import com.frameflow.studio.feature.editor.R
 import kotlin.math.PI
@@ -38,32 +36,33 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Layers mode over the photo canvas. A tap picks the layer under it, or none. With a layer
- * picked, a drag moves it, a pinch sizes it and a twist turns it: [onMove] follows the fingers
- * and [onMoved] comes once, as the last one lifts. With none picked the gestures are left to the
- * canvas, which zooms. The picked layer has a frame, and TalkBack gets the same moves as actions.
+ * Layers or texts over the photo canvas. A tap picks the item under it, or none; with
+ * [keepOnMiss], a tap on nothing keeps the pick. With an item picked, a drag moves it, a pinch
+ * sizes it and a twist turns it: [onMove] follows the fingers and [onMoved] comes once, as the
+ * last one lifts. With none picked the gestures are left to the canvas, which zooms. The picked
+ * item has a frame, and TalkBack, which calls it [description], gets the same moves as actions.
  *
- * [frame] is where the whole photo is shown; [layers] are as shown, bottom first.
+ * [frame] is where the whole photo is shown; [items] are as shown, bottom first.
  */
 @Composable
 internal fun BoxScope.LayerOverlay(
     frame: Rect,
-    layers: List<ImageLayer>,
-    aspects: Map<String, Float>,
+    items: List<CanvasItem>,
     selectedId: String?,
-    selectedName: String?,
+    description: String?,
     onSelect: (String?) -> Unit,
-    onMove: (ImageLayer) -> Unit,
-    onMoved: (ImageLayer) -> Unit,
+    onMove: (CanvasItem) -> Unit,
+    onMoved: (CanvasItem) -> Unit,
+    keepOnMiss: Boolean = false,
 ) {
-    val selected = layers.firstOrNull { it.id == selectedId }
-    val touch = LayerTouch(frame, layers, aspects, selected)
+    val selected = items.firstOrNull { it.id == selectedId }
+    val touch = LayerTouch(frame, items, selected)
     val current by rememberUpdatedState(touch)
     val select by rememberUpdatedState(onSelect)
     val move by rememberUpdatedState(onMove)
     val moved by rememberUpdatedState(onMoved)
+    val keep by rememberUpdatedState(keepOnMiss)
     val steps = accessibilitySteps()
-    val description = selectedName?.let { stringResource(R.string.editor_layer_description, it) }
     val colors = FrameflowTheme.colors
 
     Box(
@@ -74,7 +73,7 @@ internal fun BoxScope.LayerOverlay(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val start = current.selected
                     val slop = viewConfiguration.touchSlop
-                    var moving: ImageLayer? = null
+                    var moving: CanvasItem? = null
                     var pastSlop = false
                     var tap = true
                     var pan = Offset.Zero
@@ -119,7 +118,8 @@ internal fun BoxScope.LayerOverlay(
                     } else if (tap) {
                         // Taken here, so the canvas does not count it towards a double tap.
                         event.changes.forEach { it.consume() }
-                        select(current.hit(down.position))
+                        val hit = current.hit(down.position)
+                        if (hit != null || !keep) select(hit)
                     }
                 }
             }
@@ -129,8 +129,8 @@ internal fun BoxScope.LayerOverlay(
                         contentDescription = description
                         customActions = steps.map { (label, step) ->
                             CustomAccessibilityAction(label) {
-                                val layer = current.selected ?: return@CustomAccessibilityAction false
-                                moved(step.applyTo(layer, current.frameSize))
+                                val item = current.selected ?: return@CustomAccessibilityAction false
+                                moved(step.applyTo(item, current.frameSize))
                                 true
                             }
                         }
@@ -146,11 +146,8 @@ internal fun BoxScope.LayerOverlay(
                     .matchParentSize()
                     .testTag("layer_frame"),
             ) {
-                val corners = PhotoGeometry.layerCorners(selected, touch.frameSize, aspects[selected.id] ?: 1f)
-                fun corner(i: Int) = Offset(
-                    frame.left + (corners[2 * i] + 1f) / 2f * frame.width,
-                    frame.top + (1f - corners[2 * i + 1]) / 2f * frame.height,
-                )
+                val corners = LayerGestures.corners(selected, touch.frameSize)
+                fun corner(i: Int) = Offset(frame.left + corners[2 * i] * frame.width, frame.top + corners[2 * i + 1] * frame.height)
                 val outline = Path().apply {
                     // Top-left, top-right, bottom-right, bottom-left.
                     for ((n, i) in listOf(0, 1, 3, 2).withIndex()) {
@@ -175,14 +172,14 @@ internal fun aspectsOf(layers: List<LayerUi>): Map<String, Float> = layers.assoc
     ui.id to if (width > 0 && height > 0) width.toFloat() / height else 1f
 }
 
-private class LayerTouch(val frame: Rect, val layers: List<ImageLayer>, val aspects: Map<String, Float>, val selected: ImageLayer?) {
+private class LayerTouch(val frame: Rect, val items: List<CanvasItem>, val selected: CanvasItem?) {
     val frameSize = PixelSize(frame.width.roundToInt().coerceAtLeast(1), frame.height.roundToInt().coerceAtLeast(1))
 
     fun hit(position: Offset): String? {
         if (frame.width <= 0f || frame.height <= 0f) return null
         val x = (position.x - frame.left) / frame.width
         val y = (position.y - frame.top) / frame.height
-        return LayerGestures.hit(layers, frameSize, aspects, x, y)
+        return LayerGestures.hit(items, frameSize, x, y)
     }
 }
 
@@ -191,8 +188,8 @@ private data class Change(val pan: Offset, val zoom: Float, val rotation: Float)
 
 /** One TalkBack step: a move by a share of the frame, a size factor or a turn. */
 private data class Step(val dx: Float = 0f, val dy: Float = 0f, val zoom: Float = 1f, val turn: Float = 0f) {
-    fun applyTo(layer: ImageLayer, frame: PixelSize): ImageLayer =
-        LayerGestures.transform(layer, frame, Offset(dx * frame.width, dy * frame.height), zoom, turn)
+    fun applyTo(item: CanvasItem, frame: PixelSize): CanvasItem =
+        LayerGestures.transform(item, frame, Offset(dx * frame.width, dy * frame.height), zoom, turn)
 }
 
 @Composable

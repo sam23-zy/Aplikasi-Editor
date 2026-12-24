@@ -87,6 +87,9 @@ import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MAX_EFFECTS
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.Perspective
+import com.frameflow.studio.core.model.PhotoBorder
+import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.Srt
 import com.frameflow.studio.core.model.TextClip
@@ -310,6 +313,27 @@ internal interface EditorActions {
     /** Asks the gallery for photos to put over a photo project's photo. */
     fun addLayers()
 
+    /** Puts a text in the middle of the photo, picks it and opens the Text panel on it. */
+    fun addPhotoText()
+
+    /** Picks photo text [id], or none; with the Text panel open, the panel takes it up. */
+    fun selectPhotoText(id: String?)
+
+    /** The words of photo text [id] as typed; blank words are left out until they come back or the panel closes. */
+    fun typePhotoText(id: String, words: String)
+
+    /** A photo text's look or place as one undo step; its words stay as typed. */
+    fun updatePhotoText(text: PhotoText)
+
+    /** Moves photo text [id] to [toIndex] among the texts, 0 at the bottom. */
+    fun movePhotoText(id: String, toIndex: Int)
+    fun removePhotoText(id: String)
+
+    /** The photo's border, or none. */
+    fun setPhotoBorder(border: PhotoBorder?)
+    fun setPhotoEffects(effects: List<EffectChoice>)
+    fun setPhotoPerspective(perspective: Perspective)
+
     /** Asks for a `.cube` file to import as a look. */
     fun importLut()
 
@@ -497,6 +521,15 @@ private class ViewModelActions(
     override fun moveLayer(layerId: String, toIndex: Int) = viewModel.moveLayer(layerId, toIndex)
     override fun removeLayer(layerId: String) = viewModel.removeLayer(layerId)
     override fun selectLayer(layerId: String?) = viewModel.selectLayer(layerId)
+    override fun addPhotoText() = viewModel.addPhotoText()
+    override fun selectPhotoText(id: String?) = viewModel.selectPhotoText(id)
+    override fun typePhotoText(id: String, words: String) = viewModel.typePhotoText(id, words)
+    override fun updatePhotoText(text: PhotoText) = viewModel.updatePhotoText(text)
+    override fun movePhotoText(id: String, toIndex: Int) = viewModel.movePhotoText(id, toIndex)
+    override fun removePhotoText(id: String) = viewModel.removePhotoText(id)
+    override fun setPhotoBorder(border: PhotoBorder?) = viewModel.setPhotoBorder(border)
+    override fun setPhotoEffects(effects: List<EffectChoice>) = viewModel.setPhotoEffects(effects)
+    override fun setPhotoPerspective(perspective: Perspective) = viewModel.setPhotoPerspective(perspective)
     override fun addText() = viewModel.addText()
     override fun typeText(id: String, text: String) = viewModel.typeText(id, text)
     override fun updateText(text: TextClip) = viewModel.updateText(text)
@@ -1043,6 +1076,8 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.CaptionsExported -> resources.getString(R.string.editor_captions_exported)
     EditorMessage.CaptionsExportFailed -> resources.getString(R.string.editor_captions_export_failed)
     EditorMessage.EffectsFull -> resources.getQuantityString(R.plurals.editor_message_effects_full, MAX_EFFECTS, MAX_EFFECTS)
+    EditorMessage.PhotoEffectsFull -> resources.getQuantityString(R.plurals.photo_message_effects_full, MAX_EFFECTS, MAX_EFFECTS)
+    EditorMessage.PhotoTextsFull -> resources.getQuantityString(R.plurals.photo_message_texts_full, PhotoText.MAX_TEXTS, PhotoText.MAX_TEXTS)
     is EditorMessage.FreezeFailed -> resources.getString(
         if (reason == FreezeException.Reason.NO_SPACE) R.string.editor_message_no_space else R.string.editor_message_freeze_failed,
     )

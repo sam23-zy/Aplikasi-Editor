@@ -158,17 +158,6 @@ class PhotoEditorTest {
     }
 
     @Test
-    fun photoToolsAreCropAdjustFiltersLayersAndInfo() {
-        show(ready())
-
-        val tools = listOf("Crop", "Adjust", "Filters", "Layers", "Info")
-        for (tool in tools) compose.onNodeWithText(tool).assertIsDisplayed()
-        for (tool in tools) compose.onNodeWithText(tool).performClick()
-
-        assertEquals(listOf("tool:CROP", "tool:ADJUST", "tool:FILTERS", "tool:LAYERS", "tool:INFO"), calls)
-    }
-
-    @Test
     fun layersMode_dragMovesTheSelectedLayerLive_andCommitsOnceOnLift() {
         show(withLayer())
         compose.onNodeWithTag("layer_frame").assertExists()

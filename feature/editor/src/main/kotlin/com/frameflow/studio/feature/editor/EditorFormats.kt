@@ -42,6 +42,11 @@ internal fun volumeLabel(volume: Float): String = percentLabel(volume)
 internal fun percentLabel(value: Float): String =
     NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format(value.toDouble())
 
+/** A whole number as "-25", in the person's number format. */
+@Composable
+@ReadOnlyComposable
+internal fun wholeLabel(value: Int): String = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(value.toLong())
+
 /** An angle as "-15°", in the person's number format. */
 @Composable
 @ReadOnlyComposable

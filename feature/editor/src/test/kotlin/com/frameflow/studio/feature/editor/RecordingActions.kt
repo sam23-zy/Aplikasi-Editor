@@ -12,6 +12,9 @@ import com.frameflow.studio.core.model.ImageLayer
 import com.frameflow.studio.core.model.LayerMask
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.Perspective
+import com.frameflow.studio.core.model.PhotoBorder
+import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.Transition
@@ -64,6 +67,15 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun moveLayer(layerId: String, toIndex: Int) { calls += "moveLayer:$layerId:$toIndex" }
     override fun removeLayer(layerId: String) { calls += "removeLayer:$layerId" }
     override fun selectLayer(layerId: String?) { calls += "selectLayer:$layerId" }
+    override fun addPhotoText() { calls += "addPhotoText" }
+    override fun selectPhotoText(id: String?) { calls += "selectPhotoText:$id" }
+    override fun typePhotoText(id: String, words: String) { calls += "typePhotoText:$id:$words" }
+    override fun updatePhotoText(text: PhotoText) { calls += "photoText:$text" }
+    override fun movePhotoText(id: String, toIndex: Int) { calls += "movePhotoText:$id:$toIndex" }
+    override fun removePhotoText(id: String) { calls += "removePhotoText:$id" }
+    override fun setPhotoBorder(border: PhotoBorder?) { calls += "photoBorder:$border" }
+    override fun setPhotoEffects(effects: List<EffectChoice>) { calls += "photoEffects:$effects" }
+    override fun setPhotoPerspective(perspective: Perspective) { calls += "photoPerspective:$perspective" }
     override fun addLayers() { calls += "addLayers" }
     override fun export() { calls += "export" }
     override fun importLut() { calls += "importLut" }

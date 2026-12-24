@@ -455,4 +455,18 @@
     <string name="editor_transition_glitch">Glitch</string>
     <string name="editor_transition_limit">Hingga %1$s</string>
     <string name="editor_transition_apply_all">Guna pada semua</string>
+    <!-- Photo text, border, effects and perspective (Phase 4 Part B) -->
+    <string name="photo_tool_border">Bingkai</string>
+    <string name="photo_border_on">Tunjukkan bingkai</string>
+    <string name="photo_border_width">Lebar</string>
+    <string name="photo_layers_texts">Teks</string>
+    <string name="photo_layers_images">Imej</string>
+    <string name="photo_crop_vertical">Menegak</string>
+    <string name="photo_crop_horizontal">Melintang</string>
+    <plurals name="photo_message_effects_full">
+        <item quantity="other">Hingga %1$d kesan bagi satu foto</item>
+    </plurals>
+    <plurals name="photo_message_texts_full">
+        <item quantity="other">Sehingga %d teks pada foto</item>
+    </plurals>
 </resources>

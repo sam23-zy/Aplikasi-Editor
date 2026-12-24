@@ -5,6 +5,8 @@ import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.fonts.UserFont
 import com.frameflow.studio.core.media.text.SystemFonts
+import java.util.Collections
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,5 +40,15 @@ class FakeFontLibrary(fonts: List<UserFont> = emptyList()) : FontLibrary {
         return if (_fonts.value.any { "font:${it.id}" == fontId }) SystemFonts.sans else null
     }
 
-    override suspend fun warm(fontIds: Collection<String>) = Unit
+    /** The font ids of each call to [warm], in order. */
+    val warmed: MutableList<List<String>> = Collections.synchronizedList(mutableListOf())
+
+    /** When set, warming waits for it, as reading a font file would. */
+    @Volatile
+    var warmGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun warm(fontIds: Collection<String>) {
+        warmed += fontIds.toList()
+        warmGate?.await()
+    }
 }

@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor.effects
 
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -50,7 +51,8 @@ import com.frameflow.studio.feature.editor.overlay.PercentSlider
  * - Applied tiles show their order, 1–3.
  *
  * The selected effect is the one last tapped while it is applied, otherwise the last applied, so the
- * slider always has one while any is on. Reset takes them all off.
+ * slider always has one while any is on; with none, the panel says how many may be on ([limit]).
+ * Reset takes them all off.
  */
 @Composable
 internal fun EffectsPanel(
@@ -60,6 +62,7 @@ internal fun EffectsPanel(
     onFull: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    @PluralsRes limit: Int = R.plurals.editor_message_effects_full,
 ) {
     var chosen by remember { mutableStateOf<EffectKind?>(null) }
     val selected = effects.firstOrNull { it.kind == chosen } ?: effects.lastOrNull()
@@ -98,7 +101,7 @@ internal fun EffectsPanel(
                 )
             } else {
                 Text(
-                    text = pluralStringResource(R.plurals.editor_message_effects_full, MAX_EFFECTS, MAX_EFFECTS),
+                    text = pluralStringResource(limit, MAX_EFFECTS, MAX_EFFECTS),
                     style = FrameflowTheme.typography.bodySmall,
                     color = FrameflowTheme.colors.textSecondary,
                 )

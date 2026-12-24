@@ -236,8 +236,16 @@ class PhotoRendererDeviceTest {
         val top = (0 until out.width).map { out.getPixel(it, 0) }
         val rows = "top ${out.runsOfRow(0)}; middle ${out.runsOfRow(out.height / 2)}; bottom ${out.runsOfRow(out.height - 1)}"
         assertTrue("the top edge shows the middle 70%, without the line: $rows", top.none { Color.green(it) > 100 })
-        assertEquals("the bottom edge shows the whole width", "green", out.colourAt(0.1f, 1f))
+        assertEquals("the bottom edge shows the whole width: $rows", "green", out.colourAt(0.1f, 1f))
         assertEquals("red", out.colourAt(0.3f, 1f))
+    }
+
+    @Test
+    fun aPictureDrawnThroughPassesStaysUpright() {
+        // The first passes of a renderer are made as it draws: the picture must still reach the file, upright.
+        val out = export(spec().copy(effects = listOf(EffectChoice(EffectKind.NOISE_REDUCTION, 0.2f))))
+
+        assertQuadrants(out, "red", "green", "blue", "white")
     }
 
     @Test

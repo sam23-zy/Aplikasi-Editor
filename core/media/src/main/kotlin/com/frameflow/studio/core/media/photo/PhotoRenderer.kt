@@ -174,9 +174,10 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource, private 
         topRowFirst: Boolean,
         drawBase: () -> Unit,
     ) {
+        // Read first: making the passes binds their framebuffers, which must not be taken for the target.
+        val target = GlState.current()
         val passes = passesOf(frame)
         var current = 0
-        val target = GlState.current()
         try {
             GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
             GLES20.glDisable(GLES20.GL_BLEND)

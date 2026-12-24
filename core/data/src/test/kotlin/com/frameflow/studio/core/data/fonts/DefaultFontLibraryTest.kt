@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.files.ContentResolverDocumentStreams
+import com.frameflow.studio.core.media.text.BuiltinFonts
 import com.frameflow.studio.core.media.text.SystemFonts
 import com.frameflow.studio.core.media.text.typefaceOrSans
 import com.frameflow.studio.core.model.TextStyle
@@ -45,6 +46,7 @@ class DefaultFontLibraryTest {
             ids = IdGenerator { "id${++nextId}" },
             io = io,
             scope = backgroundScope,
+            builtins = BuiltinFonts(ApplicationProvider.getApplicationContext()),
         )
     }
 
@@ -57,6 +59,15 @@ class DefaultFontLibraryTest {
         Uri.fromFile(File(tmp.newFolder(), name).apply { writeBytes(fontBytes) }).toString()
 
     private fun fontFiles(): List<String> = root.list()?.filter { it != "library.json" }?.sorted().orEmpty()
+
+    @Test
+    fun builtinFontsResolveThroughTheLibrary() = runTest {
+        val library = library()
+
+        assertNotNull(library.typeface(TextStyle.builtin("bebas")))
+        assertNotNull(library.typeface(TextStyle.builtin("monoton")))
+        assertNull(library.typeface(TextStyle.builtin("nothing")))
+    }
 
     @Test
     fun importsAFontAndListsIt() = runTest {

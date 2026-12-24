@@ -3,6 +3,7 @@ package com.frameflow.studio.core.data.storage
 import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.media.analysis.AnalysisCache
 import com.frameflow.studio.core.media.audio.MusicLibrary
+import com.frameflow.studio.core.media.files.MediaDirectories
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Qualifier
@@ -17,8 +18,12 @@ data class StorageUsage(
     val analysisBytes: Long = 0,
     /** The built-in music rendered so far. Projects use it, so it is not cleared here. */
     val musicBytes: Long = 0,
+    /** The stickers, shapes, backgrounds and frames drawn so far. Projects use them, so they are not cleared here. */
+    val artBytes: Long = 0,
+    /** The templates saved from projects. They are managed in Templates. */
+    val templateBytes: Long = 0,
 ) {
-    val totalBytes: Long get() = projectBytes + thumbnailCacheBytes + tempBytes + analysisBytes + musicBytes
+    val totalBytes: Long get() = projectBytes + thumbnailCacheBytes + tempBytes + analysisBytes + musicBytes + artBytes + templateBytes
 }
 
 /** The image cache used for media and project thumbnails. */
@@ -36,13 +41,17 @@ annotation class ProjectsDir
 @Retention(AnnotationRetention.BINARY)
 annotation class TempDir
 
-/** Space used by the app. Clearing never touches projects, the built-in music they use, or the user's media. */
+/**
+ * Space used by the app. Clearing never touches projects, the built-in music and pictures they
+ * use, saved templates, or the user's media.
+ */
 class StorageRepository @Inject constructor(
     @param:ProjectsDir private val projectsDir: File,
     @param:TempDir private val tempDir: File,
     private val thumbnailCache: ThumbnailCache,
     private val analysis: AnalysisCache,
     private val music: MusicLibrary,
+    private val media: MediaDirectories,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) {
     suspend fun usage(): StorageUsage = withContext(io) {
@@ -52,6 +61,8 @@ class StorageRepository @Inject constructor(
             tempBytes = tempDir.treeSize(),
             analysisBytes = analysis.sizeBytes(),
             musicBytes = music.sizeBytes(),
+            artBytes = media.art.treeSize(),
+            templateBytes = media.templates.treeSize(),
         )
     }
 

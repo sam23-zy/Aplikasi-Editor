@@ -75,6 +75,10 @@
     <string name="storage_temporary_summary">Sisa dari impor dan pratinjau</string>
     <string name="storage_music">Musik bawaan</string>
     <string name="storage_music_summary">Trek orisinal yang dibuat di ponsel ini saat pertama dipakai</string>
+    <string name="storage_art">Stiker, bentuk, dan latar</string>
+    <string name="storage_art_summary">Digambar di ponsel ini saat pertama dipakai</string>
+    <string name="storage_templates">Template tersimpan</string>
+    <string name="storage_templates_summary">Template yang Anda simpan dari proyek Anda</string>
     <string name="storage_analysis">Analisis media</string>
     <string name="storage_analysis_summary">Hasil ukur Auto Edit dan Adegan, dibuat ulang saat diperlukan</string>
     <string name="storage_clear">Bersihkan</string>
@@ -113,7 +117,7 @@
     <string name="licence_apache_components">AndroidX (Jetpack Compose, Media3, Room, DataStore, Navigation, Lifecycle, dan lainnya), library Kotlin dan kotlinx, runtime Compose Multiplatform, Dagger dan Hilt, Coil, Okio, Guava, Accompanist, anotasi Error Prone, anotasi J2ObjC, anotasi JSR 305, anotasi JetBrains, JSpecify, javax.inject, dan Jakarta Inject; serta ikon Material Symbols.</string>
     <string name="licence_mit_components">Checker Framework qualifiers. Copyright 2004-present by the Checker Framework developers.</string>
     <string name="licence_bsd_components">Protocol Buffers, bagian dari AndroidX DataStore. Copyright 2008 Google Inc. All rights reserved.</string>
-    <string name="licence_ofl_components">Font Geist dan Geist Mono, oleh Vercel bekerja sama dengan basement.studio.</string>
+    <string name="licence_ofl_components">Geist dan Geist Mono, oleh Vercel bekerja sama dengan basement.studio; serta font tampilan Bebas Neue, Anton, Archivo Black, Abril Fatface, Pacifico, Great Vibes, Bangers, Press Start 2P, Audiowide, dan Monoton, oleh para perancangnya.</string>
     <string name="licence_show">Tampilkan %1$s</string>
     <string name="licence_hide">Sembunyikan %1$s</string>
 </resources>

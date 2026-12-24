@@ -77,12 +77,29 @@ class InfoPagesTest {
         val list = compose.onNode(hasScrollToNodeAction())
         list.performScrollToNode(hasText("Material Symbols icons", substring = true))
         list.performScrollToNode(hasText("SIL Open Font License 1.1") and isHeading())
-        compose.onNodeWithText("Geist and Geist Mono fonts", substring = true).assertExists()
+        compose.onNodeWithText("Geist and Geist Mono, by Vercel", substring = true).assertExists()
 
         list.performScrollToNode(hasText("Show the SIL Open Font License 1.1"))
         compose.onNode(hasText("Show the SIL Open Font License 1.1") and hasClickAction()).performClick()
         compose.waitForIdle()
         list.performScrollToNode(hasText("Copyright (c) 2023 Vercel, in collaboration with basement.studio", substring = true))
+    }
+
+    @Test
+    fun theOpenFontLicenceNamesTheDisplayFonts() {
+        compose.setContent { FrameflowTheme { LicencesContent(onBack = {}) } }
+
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("SIL Open Font License 1.1") and isHeading())
+        compose.onNodeWithText("Bebas Neue", substring = true).assertExists()
+        compose.onNodeWithText("Monoton", substring = true).assertExists()
+
+        list.performScrollToNode(hasText("Show the SIL Open Font License 1.1"))
+        compose.onNode(hasText("Show the SIL Open Font License 1.1") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        list.performScrollToNode(hasText("Copyright © 2010 by Dharma Type", substring = true))
+        list.performScrollToNode(hasText("Copyright (c) 2011 by vernon adams", substring = true))
+        list.performScrollToNode(hasText("SIL OPEN FONT LICENSE Version 1.1", substring = true))
     }
 
     @Test

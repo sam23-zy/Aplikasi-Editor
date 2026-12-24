@@ -4,6 +4,7 @@ import android.graphics.Typeface
 import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.fonts.UserFont
+import com.frameflow.studio.core.media.text.BuiltinFont
 import com.frameflow.studio.core.media.text.SystemFonts
 import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
@@ -13,7 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * A font library in memory. Imports give [nextImport], adding its font when it is
- * [FontImport.Imported]; a listed font is drawn in Sans, and an unlisted one is missing.
+ * [FontImport.Imported]; a listed font is drawn in Sans, and an unlisted one is missing. The
+ * app's own display fonts are drawn in Sans too, and one this version lacks is missing.
  */
 class FakeFontLibrary(fonts: List<UserFont> = emptyList()) : FontLibrary {
     private val _fonts = MutableStateFlow(fonts)
@@ -36,6 +38,7 @@ class FakeFontLibrary(fonts: List<UserFont> = emptyList()) : FontLibrary {
     }
 
     override fun typeface(fontId: String): Typeface? {
+        if (fontId.startsWith("builtin:")) return BuiltinFont.byFontId(fontId)?.let { SystemFonts.sans }
         if (!fontId.startsWith("font:")) return SystemFonts.typeface(fontId)
         return if (_fonts.value.any { "font:${it.id}" == fontId }) SystemFonts.sans else null
     }

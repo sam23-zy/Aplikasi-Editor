@@ -59,6 +59,7 @@ import com.frameflow.studio.core.media.probe.MediaAccess
 import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
+import com.frameflow.studio.core.media.text.BuiltinFont
 import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.media.thumbnail.ClipStillSource
 import com.frameflow.studio.core.model.AppSettings
@@ -2334,8 +2335,10 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /** A font of the phone's, or one imported here and still there. */
-    private fun isKnownFont(fontId: String, userFonts: List<UserFont>): Boolean =
-        if (fontId.startsWith(USER_FONT_PREFIX)) userFonts.any { TextStyle.font(it.id) == fontId } else fontId in systemFontIds
+    private fun isKnownFont(fontId: String, userFonts: List<UserFont>): Boolean = when {
+        fontId.startsWith(USER_FONT_PREFIX) -> userFonts.any { TextStyle.font(it.id) == fontId }
+        else -> fontId in systemFontIds || BuiltinFont.byFontId(fontId) != null
+    }
 
     /**
      * The Captions panel opened: the fonts' faces are read for its style, and at a selected cue the
@@ -2370,7 +2373,7 @@ class EditorViewModel @AssistedInject constructor(
 
     /** Reads, off the main thread, the typefaces of the fonts the Font tab and the caption style name and has not read yet. */
     private fun loadFaces() {
-        val wanted = systemFontIds + fonts.fonts.value.map { TextStyle.font(it.id) }
+        val wanted = builtinFontIds + systemFontIds + fonts.fonts.value.map { TextStyle.font(it.id) }
         val missing = wanted.filter { it !in faces }
         if (missing.isEmpty()) return
         viewModelScope.launch {
@@ -2797,6 +2800,9 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The phone's typefaces a title can use, by font id. */
         val systemFontIds = TextStyle.SYSTEM_FONTS.map { "system:$it" }
+
+        /** The app's own display fonts, by font id. */
+        val builtinFontIds = BuiltinFont.entries.map { it.fontId }
 
         /** The key typing in title [id] is kept under, so a run of it is one step. */
         fun typingKey(id: String) = "type:$id"

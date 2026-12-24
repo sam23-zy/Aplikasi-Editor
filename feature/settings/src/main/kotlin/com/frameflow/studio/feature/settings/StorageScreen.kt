@@ -117,6 +117,19 @@ internal fun StorageContent(
                     size = size(usage?.musicBytes),
                 )
                 FfDivider(startInset = spacing.screen)
+                // Projects use the drawn pictures too, and saved templates are managed in Templates.
+                StorageRow(
+                    title = stringResource(R.string.storage_art),
+                    summary = stringResource(R.string.storage_art_summary),
+                    size = size(usage?.artBytes),
+                )
+                FfDivider(startInset = spacing.screen)
+                StorageRow(
+                    title = stringResource(R.string.storage_templates),
+                    summary = stringResource(R.string.storage_templates_summary),
+                    size = size(usage?.templateBytes),
+                )
+                FfDivider(startInset = spacing.screen)
                 StorageRow(
                     title = stringResource(R.string.storage_thumbnails),
                     summary = stringResource(R.string.storage_thumbnails_summary),

@@ -33,11 +33,12 @@ class StorageRepositoryTest {
         override fun sizeBytes() = bytes
     }
 
-    private fun analysis(): Pair<File, AnalysisCache> {
-        val dir = tmp.newFolder("analysis")
+    private val media: MediaDirectories by lazy {
         val others = tmp.newFolder("other")
-        return dir to AnalysisCache(MediaDirectories(others, others, others, others, dir, others, others, others, others))
+        MediaDirectories(others, others, others, others, tmp.newFolder("analysis"), others, tmp.newFolder("assets"), tmp.newFolder("templates"), others)
     }
+
+    private fun analysis(): Pair<File, AnalysisCache> = media.analysis to AnalysisCache(media)
 
     private fun File.withFile(name: String, size: Int) = File(this, name).also {
         it.parentFile!!.mkdirs()
@@ -51,7 +52,7 @@ class StorageRepositoryTest {
         val (analysisDir, analysis) = analysis()
         analysisDir.withFile("k1.json", 600)
         analysisDir.withFile("beats-k2.json", 150)
-        val repository = StorageRepository(projects, temp, FakeThumbnailCache(4_000), analysis, FakeMusic(9_000), UnconfinedTestDispatcher(testScheduler))
+        val repository = StorageRepository(projects, temp, FakeThumbnailCache(4_000), analysis, FakeMusic(9_000), media, UnconfinedTestDispatcher(testScheduler))
 
         assertEquals(
             StorageUsage(projectBytes = 500, thumbnailCacheBytes = 4_000, tempBytes = 1_000, analysisBytes = 750, musicBytes = 9_000),
@@ -61,12 +62,32 @@ class StorageRepositoryTest {
     }
 
     @Test
+    fun usage_measuresStickersAndSavedTemplates() = runTest {
+        val (_, analysis) = analysis()
+        media.art.withFile("sticker-heart-v1.png", 2_000)
+        media.art.withFile("bg-snow-1080x1920-v1.png", 500)
+        media.templates.withFile("t1.json", 120)
+        val repository = StorageRepository(tmp.newFolder("projects"), tmp.newFolder("tmp"), FakeThumbnailCache(0), analysis, FakeMusic(0), media, UnconfinedTestDispatcher(testScheduler))
+
+        val usage = repository.usage()
+
+        assertEquals(2_500L, usage.artBytes)
+        assertEquals(120L, usage.templateBytes)
+        assertEquals(2_620L, usage.totalBytes)
+        // Stickers are drawn again when needed, but projects use them: nothing here clears them.
+        repository.clearAnalysis()
+        repository.clearTemporaryFiles()
+        repository.clearThumbnailCache()
+        assertEquals(usage, repository.usage())
+    }
+
+    @Test
     fun clearing_emptiesCacheAndTemporaryFiles_butNeverProjects() = runTest {
         val projects = tmp.newFolder("projects").apply { withFile("a/project.json", 300) }
         val temp = tmp.newFolder("tmp").apply { withFile("x/part.bin", 1_000) }
         val (analysisDir, analysis) = analysis()
         analysisDir.withFile("k1.json", 600)
-        val repository = StorageRepository(projects, temp, FakeThumbnailCache(4_000), analysis, FakeMusic(9_000), UnconfinedTestDispatcher(testScheduler))
+        val repository = StorageRepository(projects, temp, FakeThumbnailCache(4_000), analysis, FakeMusic(9_000), media, UnconfinedTestDispatcher(testScheduler))
 
         repository.clearThumbnailCache()
         repository.clearTemporaryFiles()

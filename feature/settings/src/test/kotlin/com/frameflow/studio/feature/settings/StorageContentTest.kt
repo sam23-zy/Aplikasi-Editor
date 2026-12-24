@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.data.storage.StorageUsage
@@ -52,11 +53,21 @@ class StorageContentTest {
     fun showsWhatEachKindOfDataUses() {
         show(StorageUiState(usage = usage))
 
-        compose.onNode(hasText("Projects") and hasText(size(2_400_000))).assertIsDisplayed()
-        compose.onNode(hasText("Thumbnail cache") and hasText(size(18_000_000))).assertIsDisplayed()
-        compose.onNode(hasText("Temporary files") and hasText(size(0))).assertIsDisplayed()
         // Only the app's own data is counted, not the app itself, so the total says so.
         compose.onNodeWithText("Projects and caches use ${size(usage.totalBytes)}").assertIsDisplayed()
+        compose.onNode(hasText("Projects") and hasText(size(2_400_000))).assertIsDisplayed()
+        compose.onNode(hasText("Thumbnail cache") and hasText(size(18_000_000))).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Temporary files") and hasText(size(0))).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun showsStickersAndTemplatesWithSizes() {
+        val withArt = usage.copy(artBytes = 3_000_000, templateBytes = 40_000)
+        show(StorageUiState(usage = withArt))
+
+        compose.onNode(hasText("Stickers, shapes and backgrounds") and hasText(size(3_000_000))).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Saved templates") and hasText(size(40_000))).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Projects and caches use ${size(withArt.totalBytes)}").assertIsDisplayed()
     }
 
     @Test
@@ -95,7 +106,8 @@ class StorageContentTest {
     fun sizesSayTheyAreBeingMeasuredUntilTheyAreKnown() {
         show(StorageUiState())
 
-        compose.onAllNodes(hasText("Measuring…")).fetchSemanticsNodes().let { assertEquals(5, it.size) }
+        // Projects, music, pictures, templates, thumbnails, analysis and temporary files.
+        compose.onAllNodes(hasText("Measuring…")).fetchSemanticsNodes().let { assertEquals(7, it.size) }
         clearButton("Thumbnail cache").assertIsNotEnabled()
     }
 
@@ -104,7 +116,7 @@ class StorageContentTest {
         show(StorageUiState(unmeasurable = true))
 
         compose.onNodeWithText("Storage couldn't be measured").assertIsDisplayed()
-        compose.onAllNodes(hasText("Unknown")).fetchSemanticsNodes().let { assertEquals(5, it.size) }
+        compose.onAllNodes(hasText("Unknown")).fetchSemanticsNodes().let { assertEquals(7, it.size) }
         clearButton("Thumbnail cache").assertIsEnabled()
         clearButton("Temporary files").assertIsEnabled()
         clearButton("Media analysis").assertIsEnabled()
@@ -146,7 +158,7 @@ class StorageContentTest {
     fun yourMediaIsNotCountedOrCopied() {
         show(StorageUiState(usage = usage))
 
-        compose.onNodeWithText("never copies them", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("never copies them", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

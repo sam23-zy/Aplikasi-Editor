@@ -235,6 +235,21 @@ class EditorTextTest : EditorTestRig() {
     }
 
     @Test
+    fun aBuiltinFontIsKnownAndNamedInItsFace() = runTest {
+        repository.put(withTitle(EditorState(selectedClipId = "t1"), style = TextStyle(fontId = TextStyle.builtin("anton"))))
+        val viewModel = viewModel()
+        viewModel.openTool(EditorTool.TEXT)
+        viewModel.setTextTab(TextTab.FONT)
+
+        val panel = viewModel.uiState.value.textPanel!!
+        assertFalse(panel.missingFont)
+        assertTrue(TextStyle.builtin("anton") in panel.faces, "the bundled fonts' faces are read for the picker")
+
+        viewModel.updateText(panel.text.copy(style = panel.text.style.copy(fontId = TextStyle.builtin("gone"))))
+        assertTrue(viewModel.uiState.value.textPanel!!.missingFont, "a bundled font this version lacks is named missing")
+    }
+
+    @Test
     fun importedFontIsOffered() = runTest {
         repository.put(withTitle(EditorState(selectedClipId = "t1")))
         val viewModel = viewModel()

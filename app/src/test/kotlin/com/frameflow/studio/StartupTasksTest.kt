@@ -57,14 +57,17 @@ class StartupTasksTest {
         assertEquals(0, temp.listFiles()!!.size)
     }
 
+    private val media: MediaDirectories by lazy { tmp.newFolder("media").let { MediaDirectories(it, it, it, it, File(it, "analysis"), it, it, it, it) } }
+
     private fun TestScope.startup(temp: File) = StartupTasks(
         projects = repository,
         storage = StorageRepository(
             tmp.newFolder("projects"),
             temp,
             NoCache,
-            tmp.newFolder("media").let { AnalysisCache(MediaDirectories(it, it, it, it, File(it, "analysis"), it, it, it, it)) },
+            AnalysisCache(media),
             FakeMusicLibrary(),
+            media,
             UnconfinedTestDispatcher(testScheduler),
         ),
         scope = backgroundScope,

@@ -22,6 +22,7 @@ import com.frameflow.studio.core.model.TextExit
 import com.frameflow.studio.core.model.TextLoop
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +94,20 @@ class TextPanelTest {
 
         assertEquals(listOf(false, false), changes.map { it.style.bold })
         assertEquals(listOf(false, true), changes.map { it.style.italic })
+    }
+
+    @Test
+    fun builtinFontsComeFirstInThePicker() {
+        show(TextTab.FONT)
+
+        // Unclipped positions: the row scrolls, and Sans starts out of view.
+        val bebas = compose.onNodeWithText("Bebas Neue").fetchSemanticsNode().positionInRoot
+        val sans = compose.onNodeWithText("Sans").fetchSemanticsNode().positionInRoot
+        assertTrue(bebas.x < sans.x, "the bundled fonts come before the phone's")
+        compose.onNodeWithText("Monoton").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Bebas Neue").performScrollTo().performClick()
+        assertEquals("builtin:bebas", changes.single().style.fontId)
     }
 
     @Test

@@ -75,6 +75,10 @@
     <string name="storage_temporary_summary">Baki daripada import dan pratonton</string>
     <string name="storage_music">Muzik terbina dalam</string>
     <string name="storage_music_summary">Trek asli yang dibuat pada telefon ini apabila mula digunakan</string>
+    <string name="storage_art">Pelekat, bentuk dan latar</string>
+    <string name="storage_art_summary">Dilukis pada telefon ini apabila mula digunakan</string>
+    <string name="storage_templates">Templat disimpan</string>
+    <string name="storage_templates_summary">Templat yang anda simpan daripada projek anda</string>
     <string name="storage_analysis">Analisis media</string>
     <string name="storage_analysis_summary">Ukuran Auto Edit dan Babak, dibuat semula apabila perlu</string>
     <string name="storage_clear">Kosongkan</string>
@@ -113,7 +117,7 @@
     <string name="licence_apache_components">AndroidX (Jetpack Compose, Media3, Room, DataStore, Navigation, Lifecycle dan lain-lain), pustaka Kotlin dan kotlinx, masa jalan Compose Multiplatform, Dagger dan Hilt, Coil, Okio, Guava, Accompanist, anotasi Error Prone, anotasi J2ObjC, anotasi JSR 305, anotasi JetBrains, JSpecify, javax.inject dan Jakarta Inject; serta ikon Material Symbols.</string>
     <string name="licence_mit_components">Checker Framework qualifiers. Copyright 2004-present by the Checker Framework developers.</string>
     <string name="licence_bsd_components">Protocol Buffers, sebahagian daripada AndroidX DataStore. Copyright 2008 Google Inc. All rights reserved.</string>
-    <string name="licence_ofl_components">Fon Geist dan Geist Mono, oleh Vercel dengan kerjasama basement.studio.</string>
+    <string name="licence_ofl_components">Geist dan Geist Mono, oleh Vercel dengan kerjasama basement.studio; dan fon paparan Bebas Neue, Anton, Archivo Black, Abril Fatface, Pacifico, Great Vibes, Bangers, Press Start 2P, Audiowide dan Monoton, oleh pereka masing-masing.</string>
     <string name="licence_show">Tunjukkan %1$s</string>
     <string name="licence_hide">Sembunyikan %1$s</string>
 </resources>

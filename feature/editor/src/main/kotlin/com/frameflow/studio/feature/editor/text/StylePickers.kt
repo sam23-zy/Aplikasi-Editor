@@ -26,6 +26,7 @@ import com.frameflow.studio.core.designsystem.component.FfConfirmDialog
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.media.text.BuiltinFont
 import com.frameflow.studio.core.model.TextStyle
 import com.frameflow.studio.feature.editor.ChipRow
 import com.frameflow.studio.feature.editor.R
@@ -41,8 +42,9 @@ import kotlin.math.roundToInt
  */
 
 /**
- * The phone's fonts and the user's, each named in its own face from [faces]; a long press on an
- * imported one offers Delete. Then Bold, Italic and Import font, and a note when [missingFont].
+ * The app's display fonts, then the phone's and the user's, each named in its own face from
+ * [faces]; a long press on an imported one offers Delete. Then Bold, Italic and Import font, and a
+ * note when [missingFont]. The display fonts' names are their own, in every language.
  */
 @Composable
 internal fun FontPicker(
@@ -58,6 +60,14 @@ internal fun FontPicker(
     var deleting by remember { mutableStateOf<UserFont?>(null) }
     val deleteLabel = stringResource(R.string.editor_tool_delete)
     ChipRow {
+        for (font in BuiltinFont.entries) {
+            FfChip(
+                text = font.displayName,
+                selected = style.fontId == font.fontId,
+                onClick = { onStyle(style.copy(fontId = font.fontId)) },
+                fontFamily = families[font.fontId],
+            )
+        }
         for (name in TextStyle.SYSTEM_FONTS) {
             val id = "system:$name"
             FfChip(

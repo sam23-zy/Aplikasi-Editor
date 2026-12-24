@@ -68,7 +68,7 @@ private enum class Licence(@StringRes val title: Int, @StringRes val components:
     APACHE(R.string.licence_apache_name, R.string.licence_apache_components, R.raw.licence_apache_2_0),
     MIT(R.string.licence_mit_name, R.string.licence_mit_components, R.raw.licence_mit_checker_framework),
     BSD(R.string.licence_bsd_name, R.string.licence_bsd_components, R.raw.licence_bsd_protobuf),
-    OFL(R.string.licence_ofl_name, R.string.licence_ofl_components, R.raw.licence_ofl_geist),
+    OFL(R.string.licence_ofl_name, R.string.licence_ofl_components, R.raw.licence_ofl),
 }
 
 /** Every licence the app's components come under, with its full text on request. */

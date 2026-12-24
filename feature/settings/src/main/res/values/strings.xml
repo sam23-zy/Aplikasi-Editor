@@ -81,6 +81,10 @@
     <string name="storage_temporary_summary">Left over from imports and previews</string>
     <string name="storage_music">Built-in music</string>
     <string name="storage_music_summary">Original tracks made on this phone when first used</string>
+    <string name="storage_art">Stickers, shapes and backgrounds</string>
+    <string name="storage_art_summary">Drawn on this phone when first used</string>
+    <string name="storage_templates">Saved templates</string>
+    <string name="storage_templates_summary">Templates you saved from your projects</string>
     <string name="storage_analysis">Media analysis</string>
     <string name="storage_analysis_summary">What Auto Edit and Scenes measured, made again when needed</string>
     <string name="storage_clear">Clear</string>
@@ -126,7 +130,7 @@
     <string name="licence_bsd_name" translatable="false">BSD 3-Clause License</string>
     <string name="licence_bsd_components">Protocol Buffers, included in AndroidX DataStore. Copyright 2008 Google Inc. All rights reserved.</string>
     <string name="licence_ofl_name" translatable="false">SIL Open Font License 1.1</string>
-    <string name="licence_ofl_components">Geist and Geist Mono fonts, by Vercel in collaboration with basement.studio.</string>
+    <string name="licence_ofl_components">Geist and Geist Mono, by Vercel in collaboration with basement.studio; and the display fonts Bebas Neue, Anton, Archivo Black, Abril Fatface, Pacifico, Great Vibes, Bangers, Press Start 2P, Audiowide and Monoton, by their designers.</string>
     <string name="licence_show">Show the %1$s</string>
     <string name="licence_hide">Hide the %1$s</string>
 </resources>

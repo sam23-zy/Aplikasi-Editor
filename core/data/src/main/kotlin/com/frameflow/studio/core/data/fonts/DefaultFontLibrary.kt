@@ -7,6 +7,7 @@ import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.data.files.DocumentStreams
 import com.frameflow.studio.core.data.project.AtomicFileWriter
+import com.frameflow.studio.core.media.text.BuiltinFonts
 import com.frameflow.studio.core.media.text.SystemFonts
 import java.io.File
 import java.io.IOException
@@ -45,6 +46,7 @@ internal data class StoredFont(val id: String, val name: String, val addedAtMill
 
 /**
  * The font library kept in [root]: each font as `<id>.<ttf|otf|ttc>`, listed in `library.json`.
+ * The phone's typefaces and the app's own display fonts ([builtins]) are answered too.
  * The index is read on [io] when the library is made, and the list is empty until it has been;
  * every change rewrites it whole, through a temporary file. Typefaces are loaded when first asked
  * for, or ahead by [warm], and kept.
@@ -57,6 +59,7 @@ class DefaultFontLibrary @Inject constructor(
     private val ids: IdGenerator,
     @param:IoDispatcher private val io: CoroutineDispatcher,
     @ApplicationScope scope: CoroutineScope,
+    private val builtins: BuiltinFonts,
 ) : FontLibrary {
     private val indexFile = File(root, INDEX)
     private val mutex = Mutex()
@@ -76,6 +79,7 @@ class DefaultFontLibrary @Inject constructor(
     }
 
     override fun typeface(fontId: String): Typeface? {
+        if (fontId.startsWith(BUILTIN_PREFIX)) return builtins.typeface(fontId)
         if (!fontId.startsWith(FONT_PREFIX)) return SystemFonts.typeface(fontId)
         val id = fontId.removePrefix(FONT_PREFIX)
         typefaces[id]?.let { return it }
@@ -211,6 +215,7 @@ class DefaultFontLibrary @Inject constructor(
         const val INDEX = "library.json"
         const val PART = ".part"
         const val FONT_PREFIX = "font:"
+        const val BUILTIN_PREFIX = "builtin:"
         const val DEFAULT_NAME = "Font"
         val ID = Regex("[A-Za-z0-9_-]{1,64}")
         val FILE = Regex("[A-Za-z0-9_-]{1,64}\\.(ttf|otf|ttc)")

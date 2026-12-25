@@ -139,7 +139,7 @@ class ExportManager @Inject constructor(
         }
         is ExportJob.Photo -> {
             val document = projects.document(job.projectId)
-            val spec = PhotoSpec.of(document) ?: throw ExportFailure(ExportFailure.Reason.MEDIA_MISSING)
+            val spec = PhotoSpec.of(document) { locator.uriOf(it, job.projectId) } ?: throw ExportFailure(ExportFailure.Reason.MEDIA_MISSING)
             Work(
                 bytes = photoBytes(job.size, job.format),
                 displayName = ExportRules.fileName(document.name, clock.nowMillis(), ZoneId.systemDefault(), job.format.extension),

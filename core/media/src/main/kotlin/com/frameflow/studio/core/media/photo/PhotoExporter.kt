@@ -53,8 +53,8 @@ class PhotoExporter @Inject constructor(
     private var maxTextureSize = 0
 
     /**
-     * The sizes this photo can be saved at, largest first: with perspective or effects, at most
-     * [PhotoRenderer.PASS_MAX_SIDE] a side. Throws [PhotoExportException] when it cannot be read.
+     * The sizes this photo can be saved at, largest first: with a cut-out, retouching, perspective
+     * or effects, at most [PhotoRenderer.PASS_MAX_SIDE] a side. Throws [PhotoExportException] when it cannot be read.
      */
     suspend fun sizes(spec: PhotoSpec): List<PhotoSizeOption> = withContext(Dispatchers.IO) {
         val maxSide = if (spec.needsPasses) PhotoRenderer.PASS_MAX_SIDE else Int.MAX_VALUE
@@ -63,12 +63,13 @@ class PhotoExporter @Inject constructor(
 
     /**
      * Writes [spec] at [size] into [output] as [format] ([quality] 0–100; PNG ignores it).
-     * Throws [PhotoExportException]; on any failure [output] is deleted.
+     * A see-through photo stays see-through as PNG and WebP, and shows white behind it as JPEG,
+     * which keeps no transparency. Throws [PhotoExportException]; on any failure [output] is deleted.
      */
     suspend fun export(spec: PhotoSpec, size: PixelSize, format: PhotoFormat, quality: Int, output: File) {
         withContext(Dispatchers.IO) {
             try {
-                val bitmap = render(spec, size)
+                val bitmap = render(spec, size, overWhite = format == PhotoFormat.JPEG)
                 try {
                     val written = output.outputStream().buffered().use { bitmap.compress(format.compressFormat(), quality.coerceIn(0, 100), it) }
                     if (!written) throw PhotoExportException(PhotoExportException.Reason.ENCODE)
@@ -85,12 +86,12 @@ class PhotoExporter @Inject constructor(
         }
     }
 
-    /** The photo as a JPEG with its long side at most [maxSide], for covers; null when it cannot be drawn. */
+    /** The photo as a JPEG with its long side at most [maxSide] (white behind see-through parts), for covers; null when it cannot be drawn. */
     suspend fun jpeg(spec: PhotoSpec, maxSide: Int = 512): ByteArray? = withContext(Dispatchers.IO) {
         try {
             val cropped = croppedSize(spec)
             val size = if (max(cropped.width, cropped.height) <= maxSide) cropped else PhotoGeometry.withLongSide(cropped, maxSide)
-            val bitmap = render(spec, size)
+            val bitmap = render(spec, size, overWhite = true)
             try {
                 ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, COVER_QUALITY, it) }.toByteArray()
             } finally {
@@ -108,7 +109,8 @@ class PhotoExporter @Inject constructor(
         return PhotoGeometry.croppedSize(spec.base.copy(storedSize = stored), spec.transform)
     }
 
-    private suspend fun render(spec: PhotoSpec, size: PixelSize): Bitmap {
+    /** [spec] drawn at [size]; a see-through photo over white when [overWhite], else over nothing. */
+    private suspend fun render(spec: PhotoSpec, size: PixelSize, overWhite: Boolean): Bitmap {
         require(size.width > 0 && size.height > 0) { "Empty size $size" }
         if (spec.needsPasses && max(size.width, size.height) > PhotoRenderer.PASS_MAX_SIDE) {
             throw PhotoExportException(PhotoExportException.Reason.TOO_LARGE)
@@ -123,7 +125,7 @@ class PhotoExporter @Inject constructor(
                 }
                 gl.run {
                     gl.focusPlaceholder()
-                    drawToBitmap(spec, size)
+                    drawToBitmap(spec, size, overWhite)
                 }
             }
         } catch (e: GlUtil.GlException) {
@@ -133,8 +135,11 @@ class PhotoExporter @Inject constructor(
         }
     }
 
-    /** Draws into a framebuffer of [size], top row first, and reads it back as a bitmap. Runs on the GL thread. */
-    private fun drawToBitmap(spec: PhotoSpec, size: PixelSize): Bitmap {
+    /**
+     * Draws into a framebuffer of [size], top row first, and reads it back as a bitmap (its colour
+     * premultiplied, as bitmaps hold it). Runs on the GL thread.
+     */
+    private fun drawToBitmap(spec: PhotoSpec, size: PixelSize, overWhite: Boolean): Bitmap {
         val renderer = PhotoRenderer(context, lutSource, texts)
         var target = 0
         var framebuffer = 0
@@ -142,7 +147,11 @@ class PhotoExporter @Inject constructor(
             target = GlUtil.createTexture(size.width, size.height, false)
             framebuffer = GlUtil.createFboForTexture(target)
             GlUtil.focusFramebufferUsingCurrentContext(framebuffer, size.width, size.height)
-            GLES20.glClearColor(0f, 0f, 0f, 1f)
+            when {
+                !spec.isTransparent -> GLES20.glClearColor(0f, 0f, 0f, 1f)
+                overWhite -> GLES20.glClearColor(1f, 1f, 1f, 1f)
+                else -> GLES20.glClearColor(0f, 0f, 0f, 0f)
+            }
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             renderer.drawForFile(spec, size, maxTileSide)
             val pixels = ByteBuffer.allocateDirect(size.width * size.height * 4).order(ByteOrder.nativeOrder())

@@ -2039,7 +2039,7 @@ class EditorViewModel @AssistedInject constructor(
         _previewPlayer.value = player
         if (type == ProjectType.PHOTO) {
             _photoPreview.value = photoPreviews.create()
-            coverSpec = PhotoSpec.of(opened.document.value)
+            coverSpec = PhotoSpec.of(opened.document.value, ::projectUri)
         }
         _uiState.update { it.copy(recovered = opened.recovered != null) }
         reportImportSkipped()
@@ -2201,7 +2201,7 @@ class EditorViewModel @AssistedInject constructor(
         } else {
             null
         }
-        val photoEditor = if (document.type == ProjectType.PHOTO) photoEditorOf(document, offline, selected, photoTextLooks.value) else null
+        val photoEditor = if (document.type == ProjectType.PHOTO) photoEditorOf(document, offline, selected, photoTextLooks.value, ::projectUri) else null
         val keyframes = keyframesUiOf(document, offline)
         val keyframeTimes = document.editorState.selectedClipId?.let(document::keyframeTimes).orEmpty()
         val picking = keepPicking(document, openPanel)
@@ -2332,11 +2332,14 @@ class EditorViewModel @AssistedInject constructor(
         if (document.type == ProjectType.PHOTO) setPhotoGrade(edit(grade)) else panel?.clipId?.let { setClipGrade(it, edit(grade)) }
     }
 
+    /** The URI to open for [uri] in this project: its own files are in its folder. */
+    private fun projectUri(uri: String): String = locator.uriOf(uri, route.projectId)
+
     /** What the open Filters panel shows its looks on; null when Filters is not open. */
     private fun filtersTargetOf(document: ProjectDocument, open: OpenPanel?): LookShelf.Target? {
         if (open?.tool != EditorTool.FILTERS) return null
         if (document.type == ProjectType.PHOTO) {
-            val spec = PhotoSpec.of(document) ?: return null
+            val spec = PhotoSpec.of(document, ::projectUri) ?: return null
             return LookShelf.Target(LookPicture.Photo(spec.base, spec.transform), spec.grade)
         }
         val clip = document.timeline.clips.firstOrNull { it.id == open.clipId } ?: return null
@@ -2356,7 +2359,7 @@ class EditorViewModel @AssistedInject constructor(
         if (document.type != ProjectType.PHOTO) return
         val base = document.basePhoto ?: return
         if (base.id in offlineIds(document, readable.value)) return
-        val spec = PhotoSpec.of(document) ?: return
+        val spec = PhotoSpec.of(document, ::projectUri) ?: return
         if (spec == coverSpec) return
         coverSpec = spec
         appScope.launch {
@@ -3106,9 +3109,15 @@ private fun PhotoText.asTitle() = TextClip(id, startUs = 0, durationUs = TextCli
  * opened. [selectedId] is the picked layer or text. A text whose font has not loaded is left off
  * the canvas until it has, so it never shows in another font meanwhile.
  */
-private fun photoEditorOf(document: ProjectDocument, offline: Set<String>, selectedId: String?, looks: PhotoTextLooks): PhotoEditorUi {
+private fun photoEditorOf(
+    document: ProjectDocument,
+    offline: Set<String>,
+    selectedId: String?,
+    looks: PhotoTextLooks,
+    uriOf: (String) -> String,
+): PhotoEditorUi {
     val base = document.basePhoto
-    val spec = if (base == null || base.id in offline) null else PhotoSpec.of(document)
+    val spec = if (base == null || base.id in offline) null else PhotoSpec.of(document, uriOf)
     return PhotoEditorUi(
         spec = spec?.copy(texts = spec.texts.filter { it.style.fontId in looks.warmFonts }),
         edit = document.photo,
@@ -3131,6 +3140,7 @@ private data class PhotoTextLooks(val warmFonts: Set<String> = emptySet(), val b
 
 /** What [document]'s texts are measured from, at a frame [TEXT_MEASURE_LONG_SIDE] pixels long; null with no text to measure. */
 private fun textMeasuresOf(document: ProjectDocument, userFonts: List<UserFont>): TextMeasures? {
+    // Only the frame's size and the texts are measured, so the pictures' URIs are left as they are.
     val spec = PhotoSpec.of(document)?.takeIf { it.texts.isNotEmpty() } ?: return null
     if (spec.base.storedSize.width <= 0 || spec.base.storedSize.height <= 0) return null
     val cropped = PhotoGeometry.croppedSize(spec.base, spec.transform)

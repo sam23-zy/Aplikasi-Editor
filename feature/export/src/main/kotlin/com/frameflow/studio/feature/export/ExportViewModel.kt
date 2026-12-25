@@ -212,7 +212,7 @@ internal class ExportViewModel @AssistedInject constructor(
     }
 
     private suspend fun loadPhoto(document: ProjectDocument, defaults: AppSettings) {
-        val spec = PhotoSpec.of(document)
+        val spec = PhotoSpec.of(document) { locator.uriOf(it, projectId) }
         if (spec == null) {
             sheet.update { it.copy(status = ExportUiState.Status.NOTHING_TO_EXPORT) }
             return

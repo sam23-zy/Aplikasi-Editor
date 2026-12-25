@@ -7,15 +7,15 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.ai.TestInstaller
+import com.frameflow.studio.core.ai.testLocator
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.CutoutResult
-import com.frameflow.studio.core.ai.engine.EngineInstaller
 import com.frameflow.studio.core.ai.engine.EngineStatus
 import com.frameflow.studio.core.ai.engine.UnavailableReason
 import com.frameflow.studio.core.ai.mlkit.SubjectModel
 import com.frameflow.studio.core.common.Clock
-import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.photo.UprightPictures
 import com.frameflow.studio.core.model.MediaAsset
@@ -57,9 +57,7 @@ class SubjectCutterTest {
     @Before
     fun setUp() {
         val root = folder.newFolder()
-        locator = MediaLocator(
-            MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms"), File(root, "analysis"), File(root, "music"), File(root, "assets"), File(root, "templates"), File(root, "placeholders")),
-        )
+        locator = testLocator(root)
         var next = 0
         cutter = MlKitSubjectCutter(UprightPictures(context), locator, installer, { "m${++next}" }, Clock { 42 }, Dispatchers.Unconfined, model)
         val photo = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).apply {
@@ -171,22 +169,6 @@ class SubjectCutterTest {
 
         assertNotEquals(first.maskUri, second.maskUri)
         assertTrue(fileOf(first.maskUri).exists() && fileOf(second.maskUri).exists())
-    }
-}
-
-/** Answers [status]; an install records the engine, reports half and gives [installResult]. */
-internal class TestInstaller : EngineInstaller {
-    var status = EngineStatus(EngineState.READY)
-    var installResult = EngineStatus(EngineState.READY)
-    val installs = mutableListOf<AiEngine>()
-
-    override suspend fun status(engine: AiEngine): EngineStatus = status
-
-    override suspend fun install(engine: AiEngine, onProgress: (Float) -> Unit): EngineStatus {
-        installs += engine
-        onProgress(0.5f)
-        status = installResult
-        return installResult
     }
 }
 

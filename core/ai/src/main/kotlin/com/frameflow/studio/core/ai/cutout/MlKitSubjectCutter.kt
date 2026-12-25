@@ -6,6 +6,7 @@ import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.CutoutResult
 import com.frameflow.studio.core.ai.engine.EngineInstaller
 import com.frameflow.studio.core.ai.engine.SubjectCutter
+import com.frameflow.studio.core.ai.engine.failureBeforeRun
 import com.frameflow.studio.core.ai.mlkit.MlKitSubjectModel
 import com.frameflow.studio.core.ai.mlkit.SubjectModel
 import com.frameflow.studio.core.common.Clock
@@ -17,7 +18,6 @@ import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.OwnedMedia
 import com.frameflow.studio.core.model.ai.AiEngine
-import com.frameflow.studio.core.model.ai.EngineState
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -107,7 +107,7 @@ class MlKitSubjectCutter internal constructor(
         onProgress: (AiProgress) -> Unit,
         save: suspend (Bitmap, FloatArray) -> CutoutResult,
     ): CutoutResult {
-        engineFailure(onProgress)?.let { return CutoutResult.Failed(it) }
+        installer.failureBeforeRun(AiEngine.SUBJECTS, onProgress)?.let { return CutoutResult.Failed(it) }
         if (picture.kind != MediaKind.IMAGE) return CutoutResult.Failed(AiFailure.UNREADABLE)
         val bitmap = withContext(io) { pictures.decode(locator.uriOf(picture, projectId), picture.rotationDegrees, MAX_SIDE) }
             ?: return CutoutResult.Failed(AiFailure.UNREADABLE)
@@ -132,20 +132,6 @@ class MlKitSubjectCutter internal constructor(
             return result
         } finally {
             bitmap.recycle()
-        }
-    }
-
-    /** Why the model cannot run, after downloading it when it is missing; null when it is ready. */
-    private suspend fun engineFailure(onProgress: (AiProgress) -> Unit): AiFailure? {
-        var status = installer.status(AiEngine.SUBJECTS)
-        if (status.state == EngineState.DOWNLOADABLE || status.state == EngineState.DOWNLOADING) {
-            onProgress(AiProgress.Downloading(0f))
-            status = installer.install(AiEngine.SUBJECTS) { onProgress(AiProgress.Downloading(it.coerceIn(0f, 1f))) }
-        }
-        return when (status.state) {
-            EngineState.READY -> null
-            EngineState.UNAVAILABLE -> AiFailure.ENGINE_UNAVAILABLE
-            EngineState.DOWNLOADABLE, EngineState.DOWNLOADING -> AiFailure.DOWNLOAD_FAILED
         }
     }
 

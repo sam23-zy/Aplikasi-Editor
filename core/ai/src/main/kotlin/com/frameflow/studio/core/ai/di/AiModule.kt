@@ -1,7 +1,9 @@
 package com.frameflow.studio.core.ai.di
 
 import com.frameflow.studio.core.ai.cutout.MlKitSubjectCutter
+import com.frameflow.studio.core.ai.framing.MlKitFaceFinder
 import com.frameflow.studio.core.ai.engine.EngineInstaller
+import com.frameflow.studio.core.ai.engine.FaceFinder
 import com.frameflow.studio.core.ai.engine.SubjectCutter
 import com.frameflow.studio.core.ai.mlkit.PlayModules
 import dagger.Binds
@@ -18,4 +20,7 @@ abstract class AiBindingsModule {
 
     @Binds
     abstract fun engineInstaller(modules: PlayModules): EngineInstaller
+
+    @Binds
+    abstract fun faceFinder(finder: MlKitFaceFinder): FaceFinder
 }

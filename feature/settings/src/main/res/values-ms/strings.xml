@@ -51,6 +51,8 @@
     <string name="settings_section_storage_privacy">Storan &amp; privasi</string>
     <string name="settings_ai_on_phone">AI pada telefon ini</string>
     <string name="settings_ai_on_phone_summary">Model, bahasa pertuturan dan suara</string>
+    <string name="settings_ai_providers">Penyedia AI</string>
+    <string name="settings_ai_providers_summary">Kunci, kebenaran dan had bulanan</string>
     <string name="settings_storage">Storan</string>
     <string name="settings_storage_summary">Ruang yang digunakan, dan cache yang boleh dikosongkan</string>
 
@@ -102,13 +104,15 @@
     <string name="privacy_device_title">Pada peranti ini</string>
     <string name="privacy_device_body">Projek, thumbnailnya dan tetapan anda disimpan dalam storan peribadi FRAMEFLOW pada peranti ini. Tiada akaun.</string>
     <string name="privacy_media_title">Media anda</string>
-    <string name="privacy_media_body">Foto, video dan bunyi anda kekal pada telefon anda dan tidak pernah dimuat naik. Fail yang anda pilih tidak pernah dipindahkan, disalin atau diubah: projek hanya mengingati fail yang anda pilih. Alat AI dalam versi ini berjalan pada telefon. Anda boleh menarik balik akses FRAMEFLOW kepada fail anda pada bila-bila masa dalam tetapan Android.</string>
+    <string name="privacy_media_body">Foto, video dan bunyi anda kekal pada telefon anda. Ia hanya keluar apabila anda menggunakan ciri AI awan, dan hanya kepada penyedia yang anda benarkan. Fail yang anda pilih tidak pernah dipindahkan, disalin atau diubah: projek hanya mengingati fail yang anda pilih. Anda boleh menarik balik akses FRAMEFLOW kepada fail anda pada bila-bila masa dalam tetapan Android.</string>
     <string name="privacy_tracking_title">Tiada penjejakan</string>
-    <string name="privacy_tracking_body">FRAMEFLOW tidak menjejaki anda atau menunjukkan iklan. Aplikasi ini sendiri tidak bersambung ke internet; perkhidmatan Google Play memuat turun model AI pada peranti apabila model itu mula-mula diperlukan.</string>
+    <string name="privacy_tracking_body">FRAMEFLOW tidak menjejaki anda atau menunjukkan iklan. Ia bersambung ke internet hanya untuk ciri AI awan yang anda hidupkan, dan hanya kepada penyedia yang anda benarkan; perkhidmatan Google Play memuat turun model AI pada peranti apabila model itu mula-mula diperlukan.</string>
     <string name="privacy_backup_title">Sandaran</string>
     <string name="privacy_backup_body">Jika sandaran Android dihidupkan, projek dan tetapan anda boleh menjadi sebahagian daripada sandaran peranti anda. Cache tidak disertakan.</string>
     <string name="privacy_ai_title">Ciri AI</string>
-    <string name="privacy_ai_body">AI berjalan pada telefon ini, dengan ML Kit Google dan teks ke pertuturan telefon itu sendiri. ML Kit mungkin menghantar data penggunaan dan prestasi tanpa nama kepada Google di bawah terma Google, tetapi tidak sekali-kali foto, video atau bunyi anda. Ciri awan akan bertanya sebelum apa-apa dihantar, dan hanya kepada penyedia yang anda benarkan.</string>
+    <string name="privacy_ai_body">AI pada peranti berjalan pada telefon ini, dengan ML Kit Google dan teks ke pertuturan telefon itu sendiri. ML Kit mungkin menghantar data penggunaan dan prestasi tanpa nama kepada Google di bawah terma Google, tetapi tidak sekali-kali foto, video atau bunyi anda.</string>
+    <string name="privacy_cloud_title">AI awan</string>
+    <string name="privacy_cloud_body">Ciri AI awan menggunakan kunci anda sendiri untuk Groq, Stability AI atau Google Gemini API. Sebelum permintaan pertama kepada setiap satu, FRAMEFLOW bertanya dahulu; kemudian ia hanya menghantar apa yang diperlukan oleh ciri itu — bunyi klip anda, foto, atau perkataan anda — ke alamat penyedia itu sendiri. Kunci anda disulitkan pada telefon ini dengan Android Keystore dan tidak pernah disandarkan. Hasil menunggu dalam storan FRAMEFLOW selama 7 hari melainkan anda menyimpan atau menggunakannya.</string>
 
     <string name="about_title">Perihal</string>
     <string name="about_tagline">Penyunting video dan foto</string>
@@ -153,4 +157,40 @@
     <plurals name="ai_on_phone_offline_voices">
         <item quantity="other">%1$d suara luar talian</item>
     </plurals>
+    <!-- AI providers -->
+    <string name="ai_providers_title">Penyedia AI</string>
+    <string name="ai_providers_note">Ciri awan menggunakan kunci anda sendiri dengan setiap penyedia. Tiada apa-apa dihantar sehingga anda membenarkannya.</string>
+    <string name="ai_providers_groq_powers">Sari kata dan pertuturan ke teks</string>
+    <string name="ai_providers_stability_powers">Penjanaan imej, padam, naikkan resolusi, perbaiki dan muzik</string>
+    <string name="ai_providers_gemini_powers">Video daripada perkataan atau foto (Veo)</string>
+    <string name="ai_providers_key">Kunci</string>
+    <string name="ai_providers_key_not_set">Belum ditetapkan</string>
+    <string name="ai_providers_key_saved">Disimpan</string>
+    <string name="ai_providers_key_enter_again">Masukkan semula kunci anda</string>
+    <plurals name="ai_providers_usage_of">
+        <item quantity="other">%1$d daripada %2$d permintaan bulan ini</item>
+    </plurals>
+    <plurals name="ai_providers_usage">
+        <item quantity="other">%d permintaan bulan ini</item>
+    </plurals>
+    <string name="ai_providers_limit">Had bulanan</string>
+    <string name="ai_providers_limit_off">Mati</string>
+    <string name="ai_providers_model">Model</string>
+    <string name="ai_providers_model_turbo">Whisper large v3 turbo (lebih pantas)</string>
+    <string name="ai_providers_model_large">Whisper large v3 (lebih tepat)</string>
+    <string name="ai_providers_allowed">Dibenarkan menghantar</string>
+    <string name="ai_providers_enter_key">Masukkan kunci</string>
+    <string name="ai_providers_change_key">Tukar kunci</string>
+    <string name="ai_providers_test">Uji</string>
+    <string name="ai_providers_testing">Menguji…</string>
+    <string name="ai_providers_remove_key">Buang kunci</string>
+    <string name="ai_providers_get_key">Dapatkan kunci</string>
+    <string name="ai_providers_remove_title">Buang kunci %1$s anda?</string>
+    <string name="ai_providers_remove_message">Ciri yang menggunakan %1$s berhenti berfungsi sehingga anda memasukkan kunci semula.</string>
+    <string name="ai_providers_remove_confirm">Buang</string>
+    <string name="ai_providers_key_saved_message">Kunci %1$s disimpan</string>
+    <string name="ai_providers_key_removed_message">Kunci %1$s dibuang</string>
+    <string name="ai_providers_test_passed">%1$s menerima kunci anda.</string>
+    <string name="ai_providers_test_passed_credits">%1$s menerima kunci anda. Baki kredit: %2$s</string>
+    <string name="ai_providers_not_saved">Perubahan itu tidak dapat disimpan. Cuba lagi.</string>
 </resources>

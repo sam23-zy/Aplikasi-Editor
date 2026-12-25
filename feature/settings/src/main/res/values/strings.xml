@@ -56,6 +56,8 @@
     <string name="settings_section_storage_privacy">Storage &amp; privacy</string>
     <string name="settings_ai_on_phone">AI on this phone</string>
     <string name="settings_ai_on_phone_summary">Models, speech languages and voices</string>
+    <string name="settings_ai_providers">AI providers</string>
+    <string name="settings_ai_providers_summary">Keys, consent and monthly limits</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_storage_summary">Space used, and caches you can clear</string>
 
@@ -109,13 +111,15 @@
     <string name="privacy_device_title">On this device</string>
     <string name="privacy_device_body">Projects, their thumbnails and your settings are kept in FRAMEFLOW\'s private storage on this device. There is no account.</string>
     <string name="privacy_media_title">Your media</string>
-    <string name="privacy_media_body">Your photos, videos and sound stay on your phone and are never uploaded. The files you pick are never moved, copied or changed: a project only remembers which ones you picked. The AI tools in this version run on the phone. You can take back FRAMEFLOW\'s access to your files at any time in Android settings.</string>
+    <string name="privacy_media_body">Your photos, videos and sound stay on your phone. They leave it only when you use a cloud AI feature, and then only for the provider you allowed. The files you pick are never moved, copied or changed: a project only remembers which ones you picked. You can take back FRAMEFLOW\'s access to your files at any time in Android settings.</string>
     <string name="privacy_tracking_title">No tracking</string>
-    <string name="privacy_tracking_body">FRAMEFLOW doesn\'t track you or show ads. The app itself doesn\'t connect to the internet; Google Play services downloads the on-device AI models when they are first needed.</string>
+    <string name="privacy_tracking_body">FRAMEFLOW doesn\'t track you or show ads. It connects to the internet only for the cloud AI features you turn on, and only to the provider you allow; Google Play services downloads the on-device AI models when they are first needed.</string>
     <string name="privacy_backup_title">Backups</string>
     <string name="privacy_backup_body">If Android backup is on, your projects and settings can be part of your device backup. Caches are left out.</string>
     <string name="privacy_ai_title">AI features</string>
-    <string name="privacy_ai_body">AI runs on this phone, with Google\'s ML Kit and the phone\'s own text-to-speech. ML Kit may send Google anonymous usage and performance data under Google\'s terms, never your photos, videos or sound. Cloud features will ask before anything is sent, and only to the provider you allow.</string>
+    <string name="privacy_ai_body">On-device AI runs on this phone, with Google\'s ML Kit and the phone\'s own text-to-speech. ML Kit may send Google anonymous usage and performance data under Google\'s terms, never your photos, videos or sound.</string>
+    <string name="privacy_cloud_title">Cloud AI</string>
+    <string name="privacy_cloud_body">Cloud AI features use your own key for Groq, Stability AI or the Google Gemini API. Before the first request to each, FRAMEFLOW asks; then it sends only what the feature needs — the sound of your clips, a photo, or your words — to that provider\'s own address. Your keys are encrypted on this phone with the Android Keystore and are never backed up. Results wait in FRAMEFLOW\'s storage for 7 days unless you save or use them.</string>
 
     <string name="about_title">About</string>
     <string name="about_app_name" translatable="false">FRAMEFLOW Studio</string>
@@ -167,4 +171,42 @@
         <item quantity="one">%1$d offline voice</item>
         <item quantity="other">%1$d offline voices</item>
     </plurals>
+    <!-- AI providers -->
+    <string name="ai_providers_title">AI providers</string>
+    <string name="ai_providers_note">Cloud features use your own key with each provider. Nothing is sent until you allow it.</string>
+    <string name="ai_providers_groq_powers">Captions and speech to text</string>
+    <string name="ai_providers_stability_powers">Image generation, erase, upscale, enhance and music</string>
+    <string name="ai_providers_gemini_powers">Video from words or a photo (Veo)</string>
+    <string name="ai_providers_key">Key</string>
+    <string name="ai_providers_key_not_set">Not set</string>
+    <string name="ai_providers_key_saved">Saved</string>
+    <string name="ai_providers_key_enter_again">Enter your key again</string>
+    <plurals name="ai_providers_usage_of">
+        <item quantity="one">%1$d of %2$d request this month</item>
+        <item quantity="other">%1$d of %2$d requests this month</item>
+    </plurals>
+    <plurals name="ai_providers_usage">
+        <item quantity="one">%d request this month</item>
+        <item quantity="other">%d requests this month</item>
+    </plurals>
+    <string name="ai_providers_limit">Monthly limit</string>
+    <string name="ai_providers_limit_off">Off</string>
+    <string name="ai_providers_model">Model</string>
+    <string name="ai_providers_model_turbo">Whisper large v3 turbo (faster)</string>
+    <string name="ai_providers_model_large">Whisper large v3 (more accurate)</string>
+    <string name="ai_providers_allowed">Allowed to send</string>
+    <string name="ai_providers_enter_key">Enter key</string>
+    <string name="ai_providers_change_key">Change key</string>
+    <string name="ai_providers_test">Test</string>
+    <string name="ai_providers_testing">Testing…</string>
+    <string name="ai_providers_remove_key">Remove key</string>
+    <string name="ai_providers_get_key">Get a key</string>
+    <string name="ai_providers_remove_title">Remove your %1$s key?</string>
+    <string name="ai_providers_remove_message">Features that use %1$s stop working until you enter a key again.</string>
+    <string name="ai_providers_remove_confirm">Remove</string>
+    <string name="ai_providers_key_saved_message">%1$s key saved</string>
+    <string name="ai_providers_key_removed_message">%1$s key removed</string>
+    <string name="ai_providers_test_passed">%1$s accepted your key.</string>
+    <string name="ai_providers_test_passed_credits">%1$s accepted your key. Credits left: %2$s</string>
+    <string name="ai_providers_not_saved">Couldn\'t save that change. Try again.</string>
 </resources>

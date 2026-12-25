@@ -58,6 +58,7 @@ class SettingsContentTest {
                     onPhotoFormatChange = { calls += "photoFormat:$it" },
                     onPhotoQualityChange = { calls += "photoQuality:$it" },
                     onOpenAiOnPhone = { calls += "aiOnPhone" },
+                    onOpenAiProviders = { calls += "aiProviders" },
                     onOpenStorage = { calls += "storage" },
                     onOpenPrivacy = { calls += "privacy" },
                     onOpenHelp = { calls += "help" },
@@ -96,6 +97,17 @@ class SettingsContentTest {
         compose.onNode(hasText("AI on this phone") and hasClickAction()).performClick()
 
         assertEquals(listOf("aiOnPhone"), calls)
+    }
+
+    @Test
+    fun aiProvidersRowOpensThePage() {
+        show()
+
+        scrollTo("AI providers")
+        compose.onNode(hasText("Keys, consent and monthly limits")).assertExists()
+        compose.onNode(hasText("AI providers") and hasClickAction()).performClick()
+
+        assertEquals(listOf("aiProviders"), calls)
     }
 
     @Test

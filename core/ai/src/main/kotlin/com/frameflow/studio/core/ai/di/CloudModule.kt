@@ -18,6 +18,8 @@ import com.frameflow.studio.core.ai.cloud.GroqTranscriber
 import com.frameflow.studio.core.ai.cloud.KeyCipher
 import com.frameflow.studio.core.ai.cloud.KeystoreKeyCipher
 import com.frameflow.studio.core.ai.cloud.NetworkCheck
+import com.frameflow.studio.core.ai.cloud.HttpProviderTester
+import com.frameflow.studio.core.ai.cloud.ProviderTester
 import com.frameflow.studio.core.media.files.MediaDirectories
 import dagger.Binds
 import dagger.Module
@@ -73,4 +75,7 @@ abstract class CloudBindingsModule {
 
     @Binds
     abstract fun cloudJobStore(store: DataStoreCloudJobStore): CloudJobStore
+
+    @Binds
+    abstract fun providerTester(tester: HttpProviderTester): ProviderTester
 }

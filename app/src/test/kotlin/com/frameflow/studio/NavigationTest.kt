@@ -206,6 +206,19 @@ class NavigationTest {
     }
 
     @Test
+    fun settingsOpensAiProviders() {
+        compose.onNode(hasText("Settings") and isTab).performClick()
+        openSettingsRow("AI providers")
+
+        compose.onNode(hasText("AI providers") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithText("Groq").assertIsDisplayed()
+        compose.onAllNodes(isTab).assertCountEquals(0)
+
+        compose.onNode(hasContentDescription("Back") and hasClickAction()).performClick()
+        compose.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
     fun aboutShowsThisBuildAndOpensTheLicences() {
         compose.onNode(hasText("Settings") and isTab).performClick()
         openSettingsRow("About FRAMEFLOW Studio")

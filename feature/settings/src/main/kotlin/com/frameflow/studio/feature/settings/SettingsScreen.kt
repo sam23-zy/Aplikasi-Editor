@@ -54,6 +54,7 @@ internal fun SettingsScreen(
     viewModel: SettingsViewModel,
     versionName: String,
     onOpenAiOnPhone: () -> Unit,
+    onOpenAiProviders: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -88,6 +89,7 @@ internal fun SettingsScreen(
             onPhotoFormatChange = viewModel::setPhotoFormat,
             onPhotoQualityChange = viewModel::setPhotoQuality,
             onOpenAiOnPhone = onOpenAiOnPhone,
+            onOpenAiProviders = onOpenAiProviders,
             onOpenStorage = onOpenStorage,
             onOpenPrivacy = onOpenPrivacy,
             onOpenHelp = {
@@ -132,6 +134,7 @@ internal fun SettingsContent(
     onPhotoFormatChange: (PhotoFormat) -> Unit,
     onPhotoQualityChange: (Int) -> Unit,
     onOpenAiOnPhone: () -> Unit,
+    onOpenAiProviders: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -226,6 +229,11 @@ internal fun SettingsContent(
                     title = stringResource(R.string.settings_ai_on_phone),
                     subtitle = stringResource(R.string.settings_ai_on_phone_summary),
                     onClick = onOpenAiOnPhone,
+                )
+                FfListRow(
+                    title = stringResource(R.string.settings_ai_providers),
+                    subtitle = stringResource(R.string.settings_ai_providers_summary),
+                    onClick = onOpenAiProviders,
                 )
                 FfListRow(
                     title = stringResource(R.string.settings_storage),

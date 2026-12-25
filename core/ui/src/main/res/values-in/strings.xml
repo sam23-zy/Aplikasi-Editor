@@ -7,4 +7,37 @@
     <string name="voice_speed">Kecepatan</string>
     <string name="voice_pitch">Nada</string>
     <string name="voice_rate">%1$s×</string>
+    <!-- Cloud AI, shared by every feature that sends to a provider -->
+    <string name="cloud_error_no_internet">Tidak ada koneksi internet.</string>
+    <string name="cloud_error_timed_out">%1$s tidak menjawab tepat waktu. Coba lagi.</string>
+    <string name="cloud_error_key_rejected">%1$s tidak menerima kunci Anda. Periksa di Pengaturan › Penyedia AI.</string>
+    <string name="cloud_error_no_credits">Kredit akun %1$s Anda sudah habis.</string>
+    <string name="cloud_error_too_many_requests_in">Terlalu banyak permintaan — coba lagi dalam %1$d dtk</string>
+    <string name="cloud_error_too_many_requests">Terlalu banyak permintaan — coba lagi sebentar lagi</string>
+    <string name="cloud_error_content_filtered">%1$s menolak ini berdasarkan aturan keamanannya.</string>
+    <string name="cloud_error_too_large">File ini terlalu besar untuk %1$s.</string>
+    <string name="cloud_error_provider_message">%1$s berkata: %2$s</string>
+    <string name="cloud_error_provider_trouble">%1$s sedang bermasalah. Coba lagi nanti.</string>
+    <string name="cloud_error_unexpected_answer">%1$s memberi jawaban yang tidak bisa dibaca FRAMEFLOW.</string>
+    <string name="cloud_error_no_key">Tambahkan kunci %1$s Anda di Pengaturan › Penyedia AI.</string>
+    <string name="cloud_error_enter_key_again">Masukkan lagi kunci %1$s Anda di Pengaturan › Penyedia AI.</string>
+    <string name="cloud_error_needs_consent">Izinkan FRAMEFLOW mengirim ke %1$s terlebih dahulu.</string>
+    <plurals name="cloud_error_limit_reached">
+        <item quantity="other">Anda sudah mencapai batas bulan ini, yaitu %2$d permintaan ke %1$s. Ubah di Pengaturan › Penyedia AI.</item>
+    </plurals>
+    <string name="cloud_error_unreadable">FRAMEFLOW tidak bisa membaca file ini.</string>
+    <string name="cloud_error_not_enough_memory">Memori kosong tidak cukup untuk foto ini sekarang. Tutup aplikasi lain dan coba lagi.</string>
+    <string name="cloud_consent_title">Kirim ke %1$s?</string>
+    <string name="cloud_consent_groq">Suara klip atau file Anda dikirim ke api.groq.com, dalam potongan hingga 10 menit, untuk diubah menjadi kata-kata.</string>
+    <string name="cloud_consent_stability">Foto Anda, atau kata-kata Anda, dikirim ke api.stability.ai, lalu gambar atau musik yang dibuatnya dikirim kembali.</string>
+    <string name="cloud_consent_gemini">Kata-kata Anda, dan foto jika Anda menambahkannya, dikirim ke generativelanguage.googleapis.com untuk membuat video.</string>
+    <string name="cloud_consent_terms">Ketentuan dan kebijakan privasi %1$s berlaku, dan setiap permintaan memakai kredit Anda di %1$s. Anda bisa mencabut izin ini di Pengaturan › Penyedia AI.</string>
+    <string name="cloud_consent_allow">Izinkan dan lanjutkan</string>
+    <string name="cloud_cancel">Batal</string>
+    <string name="cloud_key_title">Kunci %1$s</string>
+    <string name="cloud_key_field">Tempel kunci Anda</string>
+    <string name="cloud_key_note">Kunci dienkripsi di ponsel ini dan tidak pernah dicadangkan.</string>
+    <string name="cloud_key_refused">Itu tidak terlihat seperti kunci: 8–256 karakter, tanpa spasi.</string>
+    <string name="cloud_key_save">Simpan</string>
+    <string name="cloud_add_key">Tambah kunci</string>
 </resources>

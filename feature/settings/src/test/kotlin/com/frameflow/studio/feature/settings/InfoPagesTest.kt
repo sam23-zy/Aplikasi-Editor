@@ -9,6 +9,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
@@ -47,8 +48,21 @@ class InfoPagesTest {
         compose.setContent { FrameflowTheme { PrivacyContent(onBack = { calls += "back" }) } }
 
         compose.onNodeWithText("Privacy").assertIsDisplayed()
-        compose.onNodeWithText("never uploaded", substring = true).assertExists()
+        compose.onNodeWithText("never moved, copied or changed", substring = true).assertExists()
         compose.onNodeWithText("doesn't track you or show ads", substring = true).assertExists()
+    }
+
+    @Test
+    fun privacySaysWhatCloudAiSendsAndWhere() {
+        compose.setContent { FrameflowTheme { PrivacyContent(onBack = {}) } }
+
+        compose.onNodeWithText("only for the cloud AI features you turn on", substring = true).assertExists()
+        compose.onNodeWithText("leave it only when you use a cloud AI feature", substring = true).assertExists()
+        compose.onNodeWithText("Cloud AI").performScrollTo()
+        compose.onNodeWithText("encrypted on this phone with the Android Keystore", substring = true).assertExists()
+        compose.onNodeWithText("7 days", substring = true).assertExists()
+        compose.onNodeWithText("never uploaded", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("run on the phone.", substring = true).assertDoesNotExist()
     }
 
     @Test

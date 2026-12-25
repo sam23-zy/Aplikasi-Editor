@@ -21,13 +21,16 @@ dependencies {
     implementation(libs.mlkit.face.detection)
     implementation(libs.mlkit.genai.speech)
     implementation(libs.play.services.base)
+    implementation(libs.okhttp)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.okhttp.mockwebserver)
 }

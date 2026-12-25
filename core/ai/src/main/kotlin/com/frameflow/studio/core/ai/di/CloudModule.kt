@@ -7,10 +7,12 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.frameflow.studio.core.ai.cloud.AiCloudPreferences
 import com.frameflow.studio.core.ai.cloud.AiKeysPreferences
+import com.frameflow.studio.core.ai.cloud.AndroidNetworkCheck
 import com.frameflow.studio.core.ai.cloud.CloudAccounts
 import com.frameflow.studio.core.ai.cloud.CloudGate
 import com.frameflow.studio.core.ai.cloud.KeyCipher
 import com.frameflow.studio.core.ai.cloud.KeystoreKeyCipher
+import com.frameflow.studio.core.ai.cloud.NetworkCheck
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -52,4 +54,7 @@ abstract class CloudBindingsModule {
 
     @Binds
     abstract fun cloudGate(accounts: CloudAccounts): CloudGate
+
+    @Binds
+    abstract fun networkCheck(check: AndroidNetworkCheck): NetworkCheck
 }

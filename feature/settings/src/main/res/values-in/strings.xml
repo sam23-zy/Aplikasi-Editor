@@ -49,6 +49,8 @@
     <string name="settings_photo_quality_value">%1$d%%</string>
 
     <string name="settings_section_storage_privacy">Penyimpanan &amp; privasi</string>
+    <string name="settings_ai_on_phone">AI di ponsel ini</string>
+    <string name="settings_ai_on_phone_summary">Model, bahasa ucapan, dan suara</string>
     <string name="settings_storage">Penyimpanan</string>
     <string name="settings_storage_summary">Ruang yang terpakai, dan cache yang bisa dibersihkan</string>
 
@@ -97,13 +99,13 @@
     <string name="privacy_device_title">Di perangkat ini</string>
     <string name="privacy_device_body">Proyek, thumbnail-nya, dan pengaturan Anda disimpan di penyimpanan pribadi FRAMEFLOW di perangkat ini. Tidak ada akun.</string>
     <string name="privacy_media_title">Media Anda</string>
-    <string name="privacy_media_body">Foto dan video Anda tidak pernah diunggah, dipindahkan, disalin, atau diubah. Proyek hanya mengingat file yang Anda pilih. Anda bisa mencabut akses FRAMEFLOW ke file tersebut kapan saja di pengaturan Android.</string>
+    <string name="privacy_media_body">Foto, video, dan suara Anda tetap di ponsel Anda dan tidak pernah diunggah. File yang Anda pilih tidak pernah dipindahkan, disalin, atau diubah: proyek hanya mengingat file yang Anda pilih. Alat AI di versi ini berjalan di ponsel. Anda bisa mencabut akses FRAMEFLOW ke file Anda kapan saja di pengaturan Android.</string>
     <string name="privacy_tracking_title">Tanpa pelacakan</string>
-    <string name="privacy_tracking_body">FRAMEFLOW tidak memiliki analitik, iklan, atau pelacakan, dan versi ini tidak pernah terhubung ke internet.</string>
+    <string name="privacy_tracking_body">FRAMEFLOW tidak melacak Anda atau menampilkan iklan. Aplikasi ini sendiri tidak terhubung ke internet; layanan Google Play mengunduh model AI di perangkat saat pertama kali diperlukan.</string>
     <string name="privacy_backup_title">Cadangan</string>
     <string name="privacy_backup_body">Jika cadangan Android aktif, proyek dan pengaturan Anda bisa ikut dalam cadangan perangkat. Cache tidak disertakan.</string>
     <string name="privacy_ai_title">Fitur AI</string>
-    <string name="privacy_ai_body">Saat ini tidak ada yang dikirim ke mana pun. Fitur AI bertanda API cloud di Studio AI akan memerlukan layanan online; saat tersedia, fitur itu akan memberi tahu Anda sebelum apa pun keluar dari perangkat Anda.</string>
+    <string name="privacy_ai_body">AI berjalan di ponsel ini, dengan ML Kit dari Google dan text-to-speech ponsel itu sendiri. ML Kit dapat mengirim data penggunaan dan performa anonim ke Google sesuai ketentuan Google, tetapi tidak pernah foto, video, atau suara Anda. Fitur cloud akan bertanya sebelum apa pun dikirim, dan hanya ke penyedia yang Anda izinkan.</string>
 
     <string name="about_title">Tentang</string>
     <string name="about_tagline">Editor video dan foto</string>
@@ -120,4 +122,32 @@
     <string name="licence_ofl_components">Geist dan Geist Mono, oleh Vercel bekerja sama dengan basement.studio; serta font tampilan Bebas Neue, Anton, Archivo Black, Abril Fatface, Pacifico, Great Vibes, Bangers, Press Start 2P, Audiowide, dan Monoton, oleh para perancangnya.</string>
     <string name="licence_show">Tampilkan %1$s</string>
     <string name="licence_hide">Sembunyikan %1$s</string>
+    <!-- AI on this phone -->
+    <string name="ai_on_phone_title">AI di ponsel ini</string>
+    <string name="ai_on_phone_note">Semua ini berjalan di ponsel Anda. Foto, video, dan suara Anda tidak keluar dari ponsel.</string>
+    <string name="ai_on_phone_section_pictures">Foto dan video</string>
+    <string name="ai_on_phone_subjects">Potongan subjek</string>
+    <string name="ai_on_phone_faces">Deteksi wajah</string>
+    <string name="ai_on_phone_section_speech">Pengenalan ucapan</string>
+    <string name="ai_on_phone_speech_tools">Subtitel otomatis dan ucapan ke teks</string>
+    <string name="ai_on_phone_section_voices">Suara</string>
+    <string name="ai_on_phone_voices_engine">Text-to-speech</string>
+    <string name="ai_on_phone_voice_settings">Setelan suara</string>
+    <string name="ai_on_phone_ready">Siap</string>
+    <string name="ai_on_phone_downloads_when_used">Diunduh saat pertama kali digunakan</string>
+    <string name="ai_on_phone_downloading">Mengunduh %1$d%%</string>
+    <string name="ai_on_phone_downloading_elsewhere">Mengunduh…</string>
+    <string name="ai_on_phone_waiting">Menunggu untuk diunduh</string>
+    <string name="ai_on_phone_not_available">Tidak tersedia: %1$s</string>
+    <string name="ai_on_phone_reason_play_services">Layanan Google Play tidak ada atau sudah usang</string>
+    <string name="ai_on_phone_reason_android">Memerlukan Android 12 atau yang lebih baru</string>
+    <string name="ai_on_phone_reason_no_voice">Tidak ada suara yang berfungsi offline</string>
+    <string name="ai_on_phone_reason_not_offered">Tidak ditawarkan di ponsel ini</string>
+    <string name="ai_on_phone_download_now">Unduh sekarang</string>
+    <string name="ai_on_phone_download">Unduh</string>
+    <string name="ai_on_phone_download_failed">Unduhan tidak selesai. Periksa koneksi dan coba lagi.</string>
+    <string name="ai_on_phone_no_settings_app">Aplikasi setelan tidak ditemukan</string>
+    <plurals name="ai_on_phone_offline_voices">
+        <item quantity="other">%1$d suara offline</item>
+    </plurals>
 </resources>

@@ -51,8 +51,10 @@ import com.frameflow.studio.feature.projects.navigation.projectsScreen
 import com.frameflow.studio.feature.projects.navigation.trashScreen
 import com.frameflow.studio.feature.settings.AppInfo
 import com.frameflow.studio.feature.settings.navigation.aboutScreen
+import com.frameflow.studio.feature.settings.navigation.aiOnPhoneScreen
 import com.frameflow.studio.feature.settings.navigation.licencesScreen
 import com.frameflow.studio.feature.settings.navigation.navigateToAbout
+import com.frameflow.studio.feature.settings.navigation.navigateToAiOnPhone
 import com.frameflow.studio.feature.settings.navigation.navigateToLicences
 import com.frameflow.studio.feature.settings.navigation.navigateToPrivacy
 import com.frameflow.studio.feature.settings.navigation.navigateToStorage
@@ -113,10 +115,12 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
         )
         settingsScreen(
             appInfo = appInfo,
+            onOpenAiOnPhone = { navController.navigateToAiOnPhone() },
             onOpenStorage = { navController.navigateToStorage() },
             onOpenPrivacy = { navController.navigateToPrivacy() },
             onOpenAbout = { navController.navigateToAbout() },
         )
+        aiOnPhoneScreen(onBack = { navController.popBackStack() })
         storageScreen(onBack = { navController.popBackStack() })
         privacyScreen(onBack = { navController.popBackStack() })
         aboutScreen(

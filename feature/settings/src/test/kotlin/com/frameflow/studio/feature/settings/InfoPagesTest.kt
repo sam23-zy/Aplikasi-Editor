@@ -43,13 +43,23 @@ class InfoPagesTest {
     }
 
     @Test
-    fun privacySaysWhatIsKeptAndThatNothingIsSent() {
+    fun privacySaysWhatIsKeptAndThatNothingIsTracked() {
         compose.setContent { FrameflowTheme { PrivacyContent(onBack = { calls += "back" }) } }
 
         compose.onNodeWithText("Privacy").assertIsDisplayed()
-        compose.onNodeWithText("never uploaded, moved, copied or changed", substring = true).assertExists()
-        compose.onNodeWithText("no analytics, ads or tracking", substring = true).assertExists()
-        compose.onNodeWithText("never connects to the internet", substring = true).assertExists()
+        compose.onNodeWithText("never uploaded", substring = true).assertExists()
+        compose.onNodeWithText("doesn't track you or show ads", substring = true).assertExists()
+    }
+
+    @Test
+    fun privacyMentionsPlayServicesAndMlKit() {
+        compose.setContent { FrameflowTheme { PrivacyContent(onBack = {}) } }
+
+        compose.onNodeWithText("Google Play services downloads the on-device AI models", substring = true).assertExists()
+        compose.onNodeWithText("ML Kit", substring = true).assertExists()
+        compose.onNodeWithText("never your photos, videos or sound", substring = true).assertExists()
+        compose.onNodeWithText("never connects to the internet", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Nothing is sent anywhere", substring = true).assertDoesNotExist()
     }
 
     @Test

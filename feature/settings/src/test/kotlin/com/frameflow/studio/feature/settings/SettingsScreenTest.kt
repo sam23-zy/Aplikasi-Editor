@@ -47,7 +47,7 @@ class SettingsScreenTest {
         val viewModel = SettingsViewModel(settings, SystemLanguage, { _, _, _ -> true }, H264Only, Dispatchers.Unconfined)
         compose.setContent {
             FrameflowTheme {
-                SettingsScreen(viewModel, versionName = "0.1.0", onOpenStorage = {}, onOpenPrivacy = {}, onOpenAbout = {})
+                SettingsScreen(viewModel, versionName = "0.1.0", onOpenAiOnPhone = {}, onOpenStorage = {}, onOpenPrivacy = {}, onOpenAbout = {})
             }
         }
 

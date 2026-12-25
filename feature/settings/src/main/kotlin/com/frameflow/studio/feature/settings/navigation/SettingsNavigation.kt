@@ -10,10 +10,14 @@ import com.frameflow.studio.feature.settings.LicencesContent
 import com.frameflow.studio.feature.settings.PrivacyContent
 import com.frameflow.studio.feature.settings.SettingsScreen
 import com.frameflow.studio.feature.settings.StorageScreen
+import com.frameflow.studio.feature.settings.ai.AiOnPhoneScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
 data object SettingsRoute
+
+@Serializable
+data object AiOnPhoneRoute
 
 @Serializable
 data object StorageRoute
@@ -27,6 +31,8 @@ data object AboutRoute
 @Serializable
 data object LicencesRoute
 
+fun NavController.navigateToAiOnPhone() = navigate(AiOnPhoneRoute) { launchSingleTop = true }
+
 fun NavController.navigateToStorage() = navigate(StorageRoute) { launchSingleTop = true }
 
 fun NavController.navigateToPrivacy() = navigate(PrivacyRoute) { launchSingleTop = true }
@@ -37,6 +43,7 @@ fun NavController.navigateToLicences() = navigate(LicencesRoute) { launchSingleT
 
 fun NavGraphBuilder.settingsScreen(
     appInfo: AppInfo,
+    onOpenAiOnPhone: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -45,11 +52,16 @@ fun NavGraphBuilder.settingsScreen(
         SettingsScreen(
             viewModel = hiltViewModel(),
             versionName = appInfo.versionName,
+            onOpenAiOnPhone = onOpenAiOnPhone,
             onOpenStorage = onOpenStorage,
             onOpenPrivacy = onOpenPrivacy,
             onOpenAbout = onOpenAbout,
         )
     }
+}
+
+fun NavGraphBuilder.aiOnPhoneScreen(onBack: () -> Unit) {
+    composable<AiOnPhoneRoute> { AiOnPhoneScreen(viewModel = hiltViewModel(), onBack = onBack) }
 }
 
 fun NavGraphBuilder.storageScreen(onBack: () -> Unit) {

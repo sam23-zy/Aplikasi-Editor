@@ -54,6 +54,8 @@
     <string name="settings_photo_quality_value">%1$d%%</string>
 
     <string name="settings_section_storage_privacy">Storage &amp; privacy</string>
+    <string name="settings_ai_on_phone">AI on this phone</string>
+    <string name="settings_ai_on_phone_summary">Models, speech languages and voices</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_storage_summary">Space used, and caches you can clear</string>
 
@@ -104,13 +106,13 @@
     <string name="privacy_device_title">On this device</string>
     <string name="privacy_device_body">Projects, their thumbnails and your settings are kept in FRAMEFLOW\'s private storage on this device. There is no account.</string>
     <string name="privacy_media_title">Your media</string>
-    <string name="privacy_media_body">Your photos and videos are never uploaded, moved, copied or changed. A project only remembers which files you picked. You can take back FRAMEFLOW\'s access to them at any time in Android settings.</string>
+    <string name="privacy_media_body">Your photos, videos and sound stay on your phone and are never uploaded. The files you pick are never moved, copied or changed: a project only remembers which ones you picked. The AI tools in this version run on the phone. You can take back FRAMEFLOW\'s access to your files at any time in Android settings.</string>
     <string name="privacy_tracking_title">No tracking</string>
-    <string name="privacy_tracking_body">FRAMEFLOW has no analytics, ads or tracking, and this version never connects to the internet.</string>
+    <string name="privacy_tracking_body">FRAMEFLOW doesn\'t track you or show ads. The app itself doesn\'t connect to the internet; Google Play services downloads the on-device AI models when they are first needed.</string>
     <string name="privacy_backup_title">Backups</string>
     <string name="privacy_backup_body">If Android backup is on, your projects and settings can be part of your device backup. Caches are left out.</string>
     <string name="privacy_ai_title">AI features</string>
-    <string name="privacy_ai_body">Nothing is sent anywhere today. AI features marked Cloud API in AI Studio will need an online service; when they arrive, they\'ll say so before anything leaves your device.</string>
+    <string name="privacy_ai_body">AI runs on this phone, with Google\'s ML Kit and the phone\'s own text-to-speech. ML Kit may send Google anonymous usage and performance data under Google\'s terms, never your photos, videos or sound. Cloud features will ask before anything is sent, and only to the provider you allow.</string>
 
     <string name="about_title">About</string>
     <string name="about_app_name" translatable="false">FRAMEFLOW Studio</string>
@@ -133,4 +135,33 @@
     <string name="licence_ofl_components">Geist and Geist Mono, by Vercel in collaboration with basement.studio; and the display fonts Bebas Neue, Anton, Archivo Black, Abril Fatface, Pacifico, Great Vibes, Bangers, Press Start 2P, Audiowide and Monoton, by their designers.</string>
     <string name="licence_show">Show the %1$s</string>
     <string name="licence_hide">Hide the %1$s</string>
+    <!-- AI on this phone -->
+    <string name="ai_on_phone_title">AI on this phone</string>
+    <string name="ai_on_phone_note">These run on your phone. Your photos, videos and sound don\'t leave it.</string>
+    <string name="ai_on_phone_section_pictures">Photos and video</string>
+    <string name="ai_on_phone_subjects">Subject cut-out</string>
+    <string name="ai_on_phone_faces">Face finding</string>
+    <string name="ai_on_phone_section_speech">Speech recognition</string>
+    <string name="ai_on_phone_speech_tools">Auto captions and speech to text</string>
+    <string name="ai_on_phone_section_voices">Voices</string>
+    <string name="ai_on_phone_voices_engine">Text-to-speech</string>
+    <string name="ai_on_phone_voice_settings">Voice settings</string>
+    <string name="ai_on_phone_ready">Ready</string>
+    <string name="ai_on_phone_downloads_when_used">Downloads when first used</string>
+    <string name="ai_on_phone_downloading">Downloading %1$d%%</string>
+    <string name="ai_on_phone_downloading_elsewhere">Downloading…</string>
+    <string name="ai_on_phone_waiting">Waiting to download</string>
+    <string name="ai_on_phone_not_available">Not available: %1$s</string>
+    <string name="ai_on_phone_reason_play_services">Google Play services is missing or out of date</string>
+    <string name="ai_on_phone_reason_android">Needs Android 12 or later</string>
+    <string name="ai_on_phone_reason_no_voice">No voice that works offline</string>
+    <string name="ai_on_phone_reason_not_offered">Not offered on this phone</string>
+    <string name="ai_on_phone_download_now">Download now</string>
+    <string name="ai_on_phone_download">Download</string>
+    <string name="ai_on_phone_download_failed">The download didn\'t finish. Check the connection and try again.</string>
+    <string name="ai_on_phone_no_settings_app">No settings app was found</string>
+    <plurals name="ai_on_phone_offline_voices">
+        <item quantity="one">%1$d offline voice</item>
+        <item quantity="other">%1$d offline voices</item>
+    </plurals>
 </resources>

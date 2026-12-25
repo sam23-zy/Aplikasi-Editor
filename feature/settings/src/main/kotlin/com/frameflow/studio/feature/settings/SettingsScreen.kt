@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 internal fun SettingsScreen(
     viewModel: SettingsViewModel,
     versionName: String,
+    onOpenAiOnPhone: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -86,6 +87,7 @@ internal fun SettingsScreen(
             onExportQualityChange = viewModel::setExportQuality,
             onPhotoFormatChange = viewModel::setPhotoFormat,
             onPhotoQualityChange = viewModel::setPhotoQuality,
+            onOpenAiOnPhone = onOpenAiOnPhone,
             onOpenStorage = onOpenStorage,
             onOpenPrivacy = onOpenPrivacy,
             onOpenHelp = {
@@ -129,6 +131,7 @@ internal fun SettingsContent(
     onExportQualityChange: (ExportQuality) -> Unit,
     onPhotoFormatChange: (PhotoFormat) -> Unit,
     onPhotoQualityChange: (Int) -> Unit,
+    onOpenAiOnPhone: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenHelp: () -> Unit,
@@ -219,6 +222,11 @@ internal fun SettingsContent(
             }
             item(key = "storage_privacy") {
                 FfSectionHeader(stringResource(R.string.settings_section_storage_privacy))
+                FfListRow(
+                    title = stringResource(R.string.settings_ai_on_phone),
+                    subtitle = stringResource(R.string.settings_ai_on_phone_summary),
+                    onClick = onOpenAiOnPhone,
+                )
                 FfListRow(
                     title = stringResource(R.string.settings_storage),
                     subtitle = stringResource(R.string.settings_storage_summary),

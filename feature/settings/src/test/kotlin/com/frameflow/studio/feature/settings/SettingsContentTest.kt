@@ -57,6 +57,7 @@ class SettingsContentTest {
                     onExportQualityChange = { calls += "quality:$it" },
                     onPhotoFormatChange = { calls += "photoFormat:$it" },
                     onPhotoQualityChange = { calls += "photoQuality:$it" },
+                    onOpenAiOnPhone = { calls += "aiOnPhone" },
                     onOpenStorage = { calls += "storage" },
                     onOpenPrivacy = { calls += "privacy" },
                     onOpenHelp = { calls += "help" },
@@ -85,6 +86,16 @@ class SettingsContentTest {
         compose.onNode(row("Aspect ratio", "Auto (matches the first clip)")).assertIsDisplayed()
         scrollTo("Photo length")
         compose.onNode(row("Photo length", "3 seconds")).assertIsDisplayed()
+    }
+
+    @Test
+    fun aiOnPhoneRowOpensThePage() {
+        show()
+
+        scrollTo("AI on this phone")
+        compose.onNode(hasText("AI on this phone") and hasClickAction()).performClick()
+
+        assertEquals(listOf("aiOnPhone"), calls)
     }
 
     @Test

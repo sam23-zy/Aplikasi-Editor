@@ -49,6 +49,8 @@
     <string name="settings_photo_quality_value">%1$d%%</string>
 
     <string name="settings_section_storage_privacy">Storan &amp; privasi</string>
+    <string name="settings_ai_on_phone">AI pada telefon ini</string>
+    <string name="settings_ai_on_phone_summary">Model, bahasa pertuturan dan suara</string>
     <string name="settings_storage">Storan</string>
     <string name="settings_storage_summary">Ruang yang digunakan, dan cache yang boleh dikosongkan</string>
 
@@ -97,13 +99,13 @@
     <string name="privacy_device_title">Pada peranti ini</string>
     <string name="privacy_device_body">Projek, thumbnailnya dan tetapan anda disimpan dalam storan peribadi FRAMEFLOW pada peranti ini. Tiada akaun.</string>
     <string name="privacy_media_title">Media anda</string>
-    <string name="privacy_media_body">Foto dan video anda tidak pernah dimuat naik, dipindahkan, disalin atau diubah. Projek hanya mengingati fail yang anda pilih. Anda boleh menarik balik akses FRAMEFLOW kepadanya pada bila-bila masa dalam tetapan Android.</string>
+    <string name="privacy_media_body">Foto, video dan bunyi anda kekal pada telefon anda dan tidak pernah dimuat naik. Fail yang anda pilih tidak pernah dipindahkan, disalin atau diubah: projek hanya mengingati fail yang anda pilih. Alat AI dalam versi ini berjalan pada telefon. Anda boleh menarik balik akses FRAMEFLOW kepada fail anda pada bila-bila masa dalam tetapan Android.</string>
     <string name="privacy_tracking_title">Tiada penjejakan</string>
-    <string name="privacy_tracking_body">FRAMEFLOW tidak mempunyai analitik, iklan atau penjejakan, dan versi ini tidak pernah bersambung ke internet.</string>
+    <string name="privacy_tracking_body">FRAMEFLOW tidak menjejaki anda atau menunjukkan iklan. Aplikasi ini sendiri tidak bersambung ke internet; perkhidmatan Google Play memuat turun model AI pada peranti apabila model itu mula-mula diperlukan.</string>
     <string name="privacy_backup_title">Sandaran</string>
     <string name="privacy_backup_body">Jika sandaran Android dihidupkan, projek dan tetapan anda boleh menjadi sebahagian daripada sandaran peranti anda. Cache tidak disertakan.</string>
     <string name="privacy_ai_title">Ciri AI</string>
-    <string name="privacy_ai_body">Tiada apa-apa dihantar ke mana-mana pada masa ini. Ciri AI bertanda API awan dalam Studio AI akan memerlukan perkhidmatan dalam talian; apabila tiba, ciri itu akan memberitahu anda sebelum apa-apa keluar dari peranti anda.</string>
+    <string name="privacy_ai_body">AI berjalan pada telefon ini, dengan ML Kit Google dan teks ke pertuturan telefon itu sendiri. ML Kit mungkin menghantar data penggunaan dan prestasi tanpa nama kepada Google di bawah terma Google, tetapi tidak sekali-kali foto, video atau bunyi anda. Ciri awan akan bertanya sebelum apa-apa dihantar, dan hanya kepada penyedia yang anda benarkan.</string>
 
     <string name="about_title">Perihal</string>
     <string name="about_tagline">Penyunting video dan foto</string>
@@ -120,4 +122,32 @@
     <string name="licence_ofl_components">Geist dan Geist Mono, oleh Vercel dengan kerjasama basement.studio; dan fon paparan Bebas Neue, Anton, Archivo Black, Abril Fatface, Pacifico, Great Vibes, Bangers, Press Start 2P, Audiowide dan Monoton, oleh pereka masing-masing.</string>
     <string name="licence_show">Tunjukkan %1$s</string>
     <string name="licence_hide">Sembunyikan %1$s</string>
+    <!-- AI on this phone -->
+    <string name="ai_on_phone_title">AI pada telefon ini</string>
+    <string name="ai_on_phone_note">Semua ini berjalan pada telefon anda. Foto, video dan bunyi anda tidak keluar daripadanya.</string>
+    <string name="ai_on_phone_section_pictures">Foto dan video</string>
+    <string name="ai_on_phone_subjects">Potongan subjek</string>
+    <string name="ai_on_phone_faces">Pengesanan wajah</string>
+    <string name="ai_on_phone_section_speech">Pengecaman pertuturan</string>
+    <string name="ai_on_phone_speech_tools">Sari kata automatik dan pertuturan ke teks</string>
+    <string name="ai_on_phone_section_voices">Suara</string>
+    <string name="ai_on_phone_voices_engine">Teks ke pertuturan</string>
+    <string name="ai_on_phone_voice_settings">Tetapan suara</string>
+    <string name="ai_on_phone_ready">Sedia</string>
+    <string name="ai_on_phone_downloads_when_used">Dimuat turun apabila mula-mula digunakan</string>
+    <string name="ai_on_phone_downloading">Memuat turun %1$d%%</string>
+    <string name="ai_on_phone_downloading_elsewhere">Memuat turun…</string>
+    <string name="ai_on_phone_waiting">Menunggu untuk dimuat turun</string>
+    <string name="ai_on_phone_not_available">Tidak tersedia: %1$s</string>
+    <string name="ai_on_phone_reason_play_services">Perkhidmatan Google Play tiada atau sudah lapuk</string>
+    <string name="ai_on_phone_reason_android">Memerlukan Android 12 atau lebih baharu</string>
+    <string name="ai_on_phone_reason_no_voice">Tiada suara yang berfungsi di luar talian</string>
+    <string name="ai_on_phone_reason_not_offered">Tidak ditawarkan pada telefon ini</string>
+    <string name="ai_on_phone_download_now">Muat turun sekarang</string>
+    <string name="ai_on_phone_download">Muat turun</string>
+    <string name="ai_on_phone_download_failed">Muat turun tidak selesai. Semak sambungan dan cuba lagi.</string>
+    <string name="ai_on_phone_no_settings_app">Tiada aplikasi tetapan ditemui</string>
+    <plurals name="ai_on_phone_offline_voices">
+        <item quantity="other">%1$d suara luar talian</item>
+    </plurals>
 </resources>

@@ -164,7 +164,8 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # The Play Store image, whose Play services can download the ML Kit models.
+          target: google_apis_playstore
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           # On failure the device log goes into the job log, so nothing is uploaded as a zip.

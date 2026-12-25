@@ -351,9 +351,26 @@
     <plurals name="editor_smart_crop_no_faces">
         <item quantity="other">Wajah tidak ditemukan, jadi %1$d klip diletakkan di tengah.</item>
     </plurals>
+    <string name="editor_auto_captions">Subtitel otomatis</string>
+    <string name="editor_auto_captions_privacy">Mendengarkan di ponsel ini. Suara tidak dikirim ke mana pun.</string>
+    <string name="editor_auto_captions_language">Bahasa</string>
+    <string name="editor_auto_captions_replace">Ganti subtitel yang sudah ada</string>
+    <string name="editor_auto_captions_start">Mulai</string>
+    <string name="editor_speech_ready">Siap</string>
+    <string name="editor_speech_download">Unduh</string>
+    <string name="editor_speech_downloading">Mengunduh…</string>
+    <string name="editor_speech_percent">%1$d%%</string>
+    <string name="editor_speech_not_on_this_phone">Tidak ada di ponsel ini</string>
+    <string name="editor_listening">Mendengarkan… %1$d dari %2$d</string>
+    <string name="editor_downloading_speech_model">Mengunduh model ucapan… %1$d%%</string>
+    <string name="editor_message_no_speech">Tidak ada ucapan yang ditemukan</string>
+    <string name="editor_message_speech_too_long">Subtitel dapat mendengarkan hingga 60 menit sekaligus</string>
+    <plurals name="editor_message_captions_added">
+        <item quantity="other">%1$d subtitel ditambahkan</item>
+    </plurals>
     <string name="editor_ai_engine_unavailable">Ponsel ini tidak dapat menjalankan alat itu.</string>
     <string name="editor_ai_download_failed">Model tidak dapat diunduh. Periksa koneksi lalu coba lagi.</string>
-    <string name="editor_ai_unreadable">Gambar itu tidak dapat dibaca.</string>
+    <string name="editor_ai_unreadable">File itu tidak dapat dibaca.</string>
     <string name="editor_ai_engine_failed">Tidak berhasil kali ini. Coba lagi.</string>
     <string name="editor_sticker_heart">Hati</string>
     <string name="editor_sticker_star">Bintang</string>

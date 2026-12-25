@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.ai.engine.HeardResult
 import com.frameflow.studio.core.ai.speech.MlKitSpeechListener
+import com.frameflow.studio.core.common.AppLocales
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.media.files.MediaDirectories
@@ -97,7 +98,11 @@ class SpeechDeviceTest {
         )
         var next = 0
         val probe = AndroidMediaProbe(context, IdGenerator { "speech${++next}" }, Clock.System, Dispatchers.IO)
-        val listener = MlKitSpeechListener(context, locator, probe, Dispatchers.IO)
+        val phone = object : AppLocales {
+            override val appLanguage: String? = null
+            override val phone: Locale = Locale.US
+        }
+        val listener = MlKitSpeechListener(context, locator, probe, phone, Dispatchers.IO)
         var state = listener.languages().firstOrNull { it.tag == "en-US" }?.state
         if (state == EngineState.DOWNLOADABLE || state == EngineState.DOWNLOADING) {
             state = withTimeoutOrNull(180_000) { listener.download("en-US") {} } ?: state

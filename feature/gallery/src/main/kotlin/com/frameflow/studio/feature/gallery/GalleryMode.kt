@@ -60,6 +60,9 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
 
     /** AI Studio's smart crop: one video becomes a new video project, turned to the other orientation and framed on its faces. */
     QUICK_REFRAME(setOf(MediaKind.VIDEO), 1),
+
+    /** AI Studio's auto captions: one video becomes a new video project, opened with Auto captions ready to listen. */
+    QUICK_CAPTIONS(setOf(MediaKind.VIDEO), 1),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

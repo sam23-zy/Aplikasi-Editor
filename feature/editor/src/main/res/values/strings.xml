@@ -362,9 +362,27 @@
         <item quantity="one">No faces were found, so the clip is centred.</item>
         <item quantity="other">No faces were found, so the %1$d clips are centred.</item>
     </plurals>
+    <string name="editor_auto_captions">Auto captions</string>
+    <string name="editor_auto_captions_privacy">Listens on this phone. The sound is not sent anywhere.</string>
+    <string name="editor_auto_captions_language">Language</string>
+    <string name="editor_auto_captions_replace">Replace the captions already there</string>
+    <string name="editor_auto_captions_start">Start</string>
+    <string name="editor_speech_ready">Ready</string>
+    <string name="editor_speech_download">Download</string>
+    <string name="editor_speech_downloading">Downloading…</string>
+    <string name="editor_speech_percent">%1$d%%</string>
+    <string name="editor_speech_not_on_this_phone">Not on this phone</string>
+    <string name="editor_listening">Listening… %1$d of %2$d</string>
+    <string name="editor_downloading_speech_model">Downloading the speech model… %1$d%%</string>
+    <string name="editor_message_no_speech">No speech found</string>
+    <string name="editor_message_speech_too_long">Captions can listen to up to 60 minutes at a time</string>
+    <plurals name="editor_message_captions_added">
+        <item quantity="one">Added %1$d caption</item>
+        <item quantity="other">Added %1$d captions</item>
+    </plurals>
     <string name="editor_ai_engine_unavailable">This phone cannot run that tool.</string>
     <string name="editor_ai_download_failed">The model could not be downloaded. Check the connection and try again.</string>
-    <string name="editor_ai_unreadable">The picture could not be read.</string>
+    <string name="editor_ai_unreadable">The file could not be read.</string>
     <string name="editor_ai_engine_failed">That did not work this time. Try again.</string>
     <string name="editor_sticker_heart">Heart</string>
     <string name="editor_sticker_star">Star</string>

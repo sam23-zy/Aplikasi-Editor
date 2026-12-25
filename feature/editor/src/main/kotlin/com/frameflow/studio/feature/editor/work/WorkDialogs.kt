@@ -72,6 +72,11 @@ internal fun WorkDialog(work: EditorWork, onCancel: () -> Unit) {
                         } else {
                             stringResource(R.string.editor_following_faces, work.part, work.of)
                         }
+                        is EditorWork.Listening -> if (work.downloading) {
+                            stringResource(R.string.editor_downloading_speech_model, percent)
+                        } else {
+                            stringResource(R.string.editor_listening, work.part, work.of)
+                        }
                     }
                     Text(
                         text = title,

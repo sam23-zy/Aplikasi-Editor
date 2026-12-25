@@ -43,4 +43,12 @@ sealed interface EditorWork {
     data class SmartCropping(override val progress: Float, val part: Int, val of: Int, val downloading: Boolean = false) : Measured {
         override fun at(progress: Float) = copy(progress = progress)
     }
+
+    /**
+     * Auto captions is listening to item [part] of [of]; [progress] is of all of them, or, while
+     * [downloading], of the language's speech model being downloaded first.
+     */
+    data class Listening(override val progress: Float, val part: Int, val of: Int, val downloading: Boolean) : Measured {
+        override fun at(progress: Float) = copy(progress = progress)
+    }
 }

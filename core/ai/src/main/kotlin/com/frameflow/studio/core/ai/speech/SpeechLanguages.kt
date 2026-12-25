@@ -1,5 +1,7 @@
 package com.frameflow.studio.core.ai.speech
 
+import com.frameflow.studio.core.ai.engine.SpeechLanguage
+import com.frameflow.studio.core.model.ai.EngineState
 import java.util.Locale
 
 /** The languages captions and speech to text offer. */
@@ -21,6 +23,18 @@ object SpeechLanguages {
         "ms" -> "ms-MY"
         "in", "id" -> "id-ID"
         else -> null
+    }
+
+    /**
+     * The language to listen in first, of [languages]: the app's language ([appLanguage], null
+     * when the app follows the phone), else the [phone]'s, else the first that can run here; a
+     * language not on this phone is never chosen. Null when none can run.
+     */
+    fun preferred(languages: List<SpeechLanguage>, appLanguage: String?, phone: Locale): String? {
+        val usable = languages.filter { it.state != EngineState.UNAVAILABLE }.map { it.tag }
+        val app = forAppLanguage(appLanguage)
+        val phones = forAppLanguage(phone.language) ?: phone.toLanguageTag()
+        return app?.takeIf { it in usable } ?: phones.takeIf { it in usable } ?: usable.firstOrNull()
     }
 
     /** Indonesian is "in" to older Java and "id" to newer. */

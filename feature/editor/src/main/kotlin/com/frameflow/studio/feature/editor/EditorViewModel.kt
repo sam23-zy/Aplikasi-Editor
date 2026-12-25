@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.autoedit.music.MusicTrack
 import com.frameflow.studio.core.autoedit.template.TemplateMaker
+import com.frameflow.studio.core.common.AppLocales
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.DefaultDispatcher
@@ -19,8 +20,13 @@ import com.frameflow.studio.core.ai.engine.CutoutResult
 import com.frameflow.studio.core.ai.engine.FaceFinder
 import com.frameflow.studio.core.ai.engine.FacesResult
 import com.frameflow.studio.core.ai.engine.FramingResult
+import com.frameflow.studio.core.ai.engine.HeardResult
+import com.frameflow.studio.core.ai.engine.SpeechLanguage
+import com.frameflow.studio.core.ai.engine.SpeechListener
 import com.frameflow.studio.core.ai.engine.SubjectCutter
 import com.frameflow.studio.core.ai.engine.overall
+import com.frameflow.studio.core.ai.speech.CaptionCues
+import com.frameflow.studio.core.ai.speech.SpeechLanguages
 import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.fonts.UserFont
@@ -133,6 +139,7 @@ import com.frameflow.studio.core.model.addFrameOverlay
 import com.frameflow.studio.core.model.addOverlay
 import com.frameflow.studio.core.model.addPhotoText
 import com.frameflow.studio.core.model.addText
+import com.frameflow.studio.core.model.ai.EngineState
 import com.frameflow.studio.core.model.applyFramings
 import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canAddCaption
@@ -417,6 +424,8 @@ data class EditorUiState(
     val cutout: CutoutUi? = null,
     /** The photo's retouch as saved, for the Retouch panel; null when the photo has none. */
     val retouch: RetouchUi? = null,
+    /** The Auto captions sheet; null while it is closed. */
+    val autoCaptions: AutoCaptionsUi? = null,
 ) {
     /**
      * A video project with a photo or video of the person's on its main track, for a template's
@@ -455,6 +464,26 @@ data class CutoutUi(val cutout: PhotoCutout, val backgroundName: String?)
 
 /** A photo's retouch as saved: the faces found and the four strengths. */
 data class RetouchUi(val retouch: PhotoRetouch)
+
+/**
+ * The Auto captions sheet: the [languages] it can listen in, each with its state on this phone,
+ * the [selected] one (null when none can run here), whether the cues [replace] the captions
+ * already there, which the project [hasCaptions], the share of each language's model being
+ * [downloading], by tag, and the language whose download last failed, said in its row because
+ * the sheet covers the editor's messages.
+ */
+data class AutoCaptionsUi(
+    val languages: List<SpeechLanguage>,
+    val selected: String?,
+    val replace: Boolean,
+    val hasCaptions: Boolean,
+    val downloading: Map<String, Float>,
+    val downloadFailed: String? = null,
+) {
+    /** Start can run: a language is chosen, and it is one this phone can listen in. */
+    val canStart: Boolean
+        get() = selected != null && languages.any { it.tag == selected && it.state != EngineState.UNAVAILABLE }
+}
 
 /**
  * The Save as template dialog: [name] to start from, the project's; [tooMany] when the main track
@@ -595,6 +624,15 @@ sealed interface EditorMessage {
     /** Smart crop found no video or photo on the main track to frame; nothing changed. */
     data object NothingToFrame : EditorMessage
 
+    /** Auto captions put [count] cues on the caption track. */
+    data class CaptionsAdded(val count: Int) : EditorMessage
+
+    /** Auto captions heard no words; nothing changed. */
+    data object NoSpeech : EditorMessage
+
+    /** There was more sound to listen to than one run takes; nothing changed. */
+    data object SpeechTooLong : EditorMessage
+
     /** An on-device AI job did not finish, for [failure]'s reason; nothing changed. */
     data class AiFailed(val failure: AiFailure) : EditorMessage
 }
@@ -640,6 +678,8 @@ class EditorViewModel @AssistedInject constructor(
     private val templates: TemplateStore,
     private val cutter: SubjectCutter,
     private val faceFinder: FaceFinder,
+    private val speech: SpeechListener,
+    private val locales: AppLocales,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -745,6 +785,12 @@ class EditorViewModel @AssistedInject constructor(
 
     /** The cut-out or retouch as a slider still being dragged would make it: the canvas shows it; the project does not have it yet. */
     private val photoDraft = MutableStateFlow<PhotoDraft?>(null)
+
+    /** The language chosen in the Auto captions sheet, kept for the next time it opens. */
+    private var captionLanguage: String? = null
+
+    /** The share of each speech model being downloaded, by language tag; downloads go on with the sheet closed. */
+    private val speechDownloads = MutableStateFlow<Map<String, Float>>(emptyMap())
 
     /** The typefaces the Font tab names fonts in, by font id, read as it first shows them. */
     private var faces: Map<String, Typeface> = emptyMap()
@@ -1218,6 +1264,119 @@ class EditorViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Opens the Auto captions sheet on the languages the phone can listen in: the one chosen last
+     * time selected, else the app's, else the phone's, else the first that can run here, and
+     * Replace on.
+     */
+    fun openAutoCaptions() {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.VIDEO) return
+        viewModelScope.launch {
+            val languages = speech.languages()
+            val usable = languages.filter { it.state != EngineState.UNAVAILABLE }.map { it.tag }
+            val selected = captionLanguage?.takeIf { it in usable } ?: SpeechLanguages.preferred(languages, locales.appLanguage, locales.phone)
+            val hasCaptions = session?.document?.value?.captions.orEmpty().isNotEmpty()
+            _uiState.update {
+                it.copy(autoCaptions = AutoCaptionsUi(languages, selected, replace = true, hasCaptions = hasCaptions, downloading = speechDownloads.value))
+            }
+        }
+    }
+
+    /** Chooses the language Auto captions listens in; one the phone cannot listen in is refused. */
+    fun chooseCaptionLanguage(tag: String) {
+        val sheet = _uiState.value.autoCaptions ?: return
+        if (sheet.languages.none { it.tag == tag && it.state != EngineState.UNAVAILABLE }) return
+        captionLanguage = tag
+        updateCaptionsSheet { it.copy(selected = tag) }
+    }
+
+    /**
+     * Downloads [tag]'s speech model while the editor goes on, its share shown in the sheet, then
+     * shows the language ready; a download that fails says so, and can be tried again.
+     */
+    fun downloadCaptionLanguage(tag: String) {
+        val sheet = _uiState.value.autoCaptions ?: return
+        val language = sheet.languages.firstOrNull { it.tag == tag } ?: return
+        if (language.state != EngineState.DOWNLOADABLE && language.state != EngineState.DOWNLOADING) return
+        if (tag in speechDownloads.value) return
+        updateCaptionsSheet { it.copy(downloadFailed = null) }
+        showSpeechDownload(tag, 0f)
+        viewModelScope.launch {
+            val after = try {
+                speech.download(tag) { share -> showSpeechDownload(tag, share) }
+            } finally {
+                showSpeechDownload(tag, null)
+            }
+            val languages = speech.languages()
+            val failed = after != EngineState.READY
+            updateCaptionsSheet { it.copy(languages = languages, downloadFailed = if (failed) tag else it.downloadFailed) }
+            if (failed) show(EditorMessage.AiFailed(AiFailure.DOWNLOAD_FAILED))
+        }
+    }
+
+    /** Whether Auto captions replaces the captions already there, or adds among them. */
+    fun setReplaceCaptions(replace: Boolean) {
+        updateCaptionsSheet { it.copy(replace = replace) }
+    }
+
+    /**
+     * Listens, on the phone, to the project's clips and recordings in the sheet's language, and
+     * puts what was heard on the caption track as one undo step, grouped into cues. The sheet
+     * closes while the editor waits with how far it has come shown and Cancel offered. No words
+     * heard, more than one run takes, or a failure says so and changes nothing.
+     */
+    fun startAutoCaptions() {
+        if (busy) return
+        val sheet = _uiState.value.autoCaptions ?: return
+        val tag = sheet.selected?.takeIf { sheet.canStart } ?: return
+        val document = session?.document?.value ?: return
+        val replace = sheet.replace
+        captionLanguage = tag
+        _uiState.update { it.copy(autoCaptions = null) }
+        startWork(EditorWork.Listening(0f, part = 1, of = 1, downloading = false)) {
+            when (val heard = speech.captions(route.projectId, document, tag, ::showAiProgress)) {
+                is HeardResult.Heard -> {
+                    val cues = CaptionCues.group(heard.words)
+                    if (cues.isEmpty()) {
+                        show(EditorMessage.NoSpeech)
+                        return@startWork null
+                    }
+                    return@startWork { placeHeardCaptions(cues, replace) }
+                }
+                HeardResult.NoSpeech -> show(EditorMessage.NoSpeech)
+                HeardResult.TooLong -> show(EditorMessage.SpeechTooLong)
+                is HeardResult.Failed -> show(EditorMessage.AiFailed(heard.failure))
+            }
+            null
+        }
+    }
+
+    /** Closes the Auto captions sheet; a download it started goes on. */
+    fun closeAutoCaptions() {
+        _uiState.update { it.copy(autoCaptions = null) }
+    }
+
+    /** Puts heard [cues] on the caption track as one step, and says how many went in. */
+    private fun placeHeardCaptions(cues: List<Cue>, replace: Boolean) {
+        val kept = if (replace) 0 else session?.document?.value?.captions.orEmpty().size
+        // The same cues heard again change nothing, and are still the ones there.
+        applyEdit { it.importCaptions(cues, replace, ids::newId, ids::newId, clock.nowMillis()) }
+        val added = session?.document?.value?.captions.orEmpty().size - kept
+        show(EditorMessage.CaptionsAdded(added.coerceAtLeast(0)))
+    }
+
+    private fun updateCaptionsSheet(change: (AutoCaptionsUi) -> AutoCaptionsUi) {
+        _uiState.update { state -> state.autoCaptions?.let { state.copy(autoCaptions = change(it)) } ?: state }
+    }
+
+    /** How much of [tag]'s speech model is downloaded; null once it is done or stopped. */
+    private fun showSpeechDownload(tag: String, share: Float?) {
+        speechDownloads.update { if (share == null) it - tag else it + (tag to share) }
+        updateCaptionsSheet { it.copy(downloading = speechDownloads.value) }
+    }
+
     /** Starts [findScenes]; false when the selection is no clip Scenes can look through, or the editor is busy. */
     private fun lookForScenes(): Boolean {
         if (busy) return false
@@ -1449,6 +1608,11 @@ class EditorViewModel @AssistedInject constructor(
                 // The clip it is on comes with the work; a download keeps the clip it was on.
                 is EditorWork.SmartCropping -> if (progress is AiProgress.Working) {
                     EditorWork.SmartCropping(shownFraction, progress.part, progress.of)
+                } else {
+                    work.copy(progress = shownFraction, downloading = true)
+                }
+                is EditorWork.Listening -> if (progress is AiProgress.Working) {
+                    EditorWork.Listening(shownFraction, progress.part, progress.of, downloading = false)
                 } else {
                     work.copy(progress = shownFraction, downloading = true)
                 }
@@ -2457,6 +2621,12 @@ class EditorViewModel @AssistedInject constructor(
             smartCrop()
             return
         }
+        // Captions opens its panel with the Auto captions sheet over it, waiting for Start.
+        if (tool == EditorStartTool.CAPTIONS) {
+            openTool(EditorTool.CAPTIONS)
+            openAutoCaptions()
+            return
+        }
         val first = session?.document?.value?.timeline?.clips?.firstOrNull() ?: return
         selectClip(first.id)
         when (tool) {
@@ -2464,7 +2634,7 @@ class EditorViewModel @AssistedInject constructor(
             EditorStartTool.SPEED -> openTool(EditorTool.SPEED)
             EditorStartTool.SCENES -> if (!lookForScenes()) show(EditorMessage.NoScenes)
             // Opened above.
-            EditorStartTool.CUT_OUT, EditorStartTool.RETOUCH, EditorStartTool.SMART_CROP -> Unit
+            EditorStartTool.CUT_OUT, EditorStartTool.RETOUCH, EditorStartTool.SMART_CROP, EditorStartTool.CAPTIONS -> Unit
         }
     }
 

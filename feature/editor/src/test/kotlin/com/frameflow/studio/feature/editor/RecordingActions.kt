@@ -141,6 +141,12 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
 
     override fun findScenes() { calls += "findScenes" }
     override fun smartCrop() { calls += "smartCrop" }
+    override fun openAutoCaptions() { calls += "openAutoCaptions" }
+    override fun chooseCaptionLanguage(tag: String) { calls += "chooseCaptionLanguage:$tag" }
+    override fun downloadCaptionLanguage(tag: String) { calls += "downloadCaptionLanguage:$tag" }
+    override fun setReplaceCaptions(replace: Boolean) { calls += "replaceCaptions:$replace" }
+    override fun startAutoCaptions() { calls += "startAutoCaptions" }
+    override fun closeAutoCaptions() { calls += "closeAutoCaptions" }
     override fun toggleKeyframe() { calls += "toggleKeyframe" }
     override fun setKeyframeEasing(easing: Easing) { calls += "easing:$easing" }
     override fun importFont() { calls += "importFont" }

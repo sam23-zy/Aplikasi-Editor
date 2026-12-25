@@ -316,7 +316,7 @@ private fun CueField(cue: TextClip, selectAll: Boolean, onWords: (String) -> Uni
     )
 }
 
-/** Add, Delete, Set start, Set end, the shifts, Style, Import and Export, scrolling sideways when they do not fit. */
+/** Auto captions, Add, Delete, Set start, Set end, the shifts, Style, Import and Export, scrolling sideways when they do not fit. */
 @Composable
 private fun CaptionButtons(captions: CaptionsUi, actions: EditorActions, onAdd: () -> Unit, onStyle: () -> Unit) {
     val selected = captions.selectedId?.takeIf { id -> captions.cues.any { it.id == id } }
@@ -328,6 +328,12 @@ private fun CaptionButtons(captions: CaptionsUi, actions: EditorActions, onAdd: 
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.xs),
     ) {
+        ToolButton(
+            icon = FfIcons.SpeechToText,
+            label = stringResource(R.string.editor_auto_captions),
+            onClick = actions::openAutoCaptions,
+            modifier = Modifier.testTag("caption_auto"),
+        )
         ToolButton(
             icon = FfIcons.Add,
             label = stringResource(R.string.editor_caption_add),

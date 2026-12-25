@@ -105,6 +105,7 @@ import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.maxTracks
+import com.frameflow.studio.feature.editor.captions.AutoCaptionsSheet
 import com.frameflow.studio.feature.editor.captions.CaptionImportDialog
 import com.frameflow.studio.feature.editor.crop.CropEditor
 import com.frameflow.studio.feature.editor.keyframes.KeyframeControls
@@ -470,6 +471,24 @@ internal interface EditorActions {
     /** Makes every main clip fill the frame, following the faces in it. */
     fun smartCrop()
 
+    /** Opens the Auto captions sheet. */
+    fun openAutoCaptions()
+
+    /** Chooses the language Auto captions listens in. */
+    fun chooseCaptionLanguage(tag: String)
+
+    /** Downloads a language's speech model for Auto captions. */
+    fun downloadCaptionLanguage(tag: String)
+
+    /** Whether Auto captions replaces the captions already there. */
+    fun setReplaceCaptions(replace: Boolean)
+
+    /** Listens and puts the words heard on the caption track. */
+    fun startAutoCaptions()
+
+    /** Closes the Auto captions sheet. */
+    fun closeAutoCaptions()
+
     /** Stops the work that can be stopped: a reverse, finding scenes or a subject. */
     fun cancelWork()
 
@@ -647,6 +666,12 @@ private class ViewModelActions(
     override fun reverse() = viewModel.reverse()
     override fun findScenes() = viewModel.findScenes()
     override fun smartCrop() = viewModel.smartCrop()
+    override fun openAutoCaptions() = viewModel.openAutoCaptions()
+    override fun chooseCaptionLanguage(tag: String) = viewModel.chooseCaptionLanguage(tag)
+    override fun downloadCaptionLanguage(tag: String) = viewModel.downloadCaptionLanguage(tag)
+    override fun setReplaceCaptions(replace: Boolean) = viewModel.setReplaceCaptions(replace)
+    override fun startAutoCaptions() = viewModel.startAutoCaptions()
+    override fun closeAutoCaptions() = viewModel.closeAutoCaptions()
 
     override fun cancelWork() = viewModel.cancelWork()
     override fun importFont() = onPickFont()
@@ -825,6 +850,7 @@ internal fun EditorContent(
     state.captionImport?.takeIf { ready }?.let { ask ->
         CaptionImportDialog(ask = ask, onAnswer = actions::answerCaptionImport)
     }
+    state.autoCaptions?.takeIf { ready }?.let { sheet -> AutoCaptionsSheet(sheet, actions) }
     state.saveTemplate?.takeIf { ready }?.let { dialog ->
         SaveAsTemplateDialog(dialog, onSave = actions::saveAsTemplate, onDismiss = actions::dismissSaveAsTemplate)
     }
@@ -1224,6 +1250,9 @@ internal fun EditorMessage.text(resources: Resources): String = when (this) {
             resources.getQuantityString(R.plurals.editor_smart_crop_centred, centred, centred)
     }
     EditorMessage.NothingToFrame -> resources.getString(R.string.editor_message_nothing_to_frame)
+    is EditorMessage.CaptionsAdded -> resources.getQuantityString(R.plurals.editor_message_captions_added, count, count)
+    EditorMessage.NoSpeech -> resources.getString(R.string.editor_message_no_speech)
+    EditorMessage.SpeechTooLong -> resources.getString(R.string.editor_message_speech_too_long)
     is EditorMessage.AiFailed -> resources.getString(failure.sentence)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))

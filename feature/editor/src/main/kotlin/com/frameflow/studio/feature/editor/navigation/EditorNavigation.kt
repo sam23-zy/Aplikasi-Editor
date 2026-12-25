@@ -25,11 +25,12 @@ data class EditorRoute(val projectId: String, val importSkipped: Int = 0, val st
  * How a project made by a quick tool opens: its clip selected with the trim handles out; for
  * [SPEED] the Speed panel open too, and for [SCENES] the clip's scenes being found. [SMART_CROP]
  * turns the frame to the other orientation from the clip's and follows its faces, with the Ratio
- * panel open. A photo project opens with [CUT_OUT]'s tool finding its subject, or [RETOUCH]'s
- * finding its faces. Kept by name because navigation looks route enums up by class name.
+ * panel open, and [CAPTIONS] opens the Captions panel with the Auto captions sheet over it. A photo
+ * project opens with [CUT_OUT]'s tool finding its subject, or [RETOUCH]'s finding its faces. Kept
+ * by name because navigation looks route enums up by class name.
  */
 @Keep
-enum class EditorStartTool { TRIM, SPEED, SCENES, CUT_OUT, RETOUCH, SMART_CROP }
+enum class EditorStartTool { TRIM, SPEED, SCENES, CUT_OUT, RETOUCH, SMART_CROP, CAPTIONS }
 
 /**
  * Saved-state key a screen opened from the editor (the gallery adding or relinking) sets on

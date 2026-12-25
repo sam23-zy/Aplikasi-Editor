@@ -120,10 +120,26 @@ class AiFeatureOpeningTest {
     }
 
     @Test
-    fun aFeatureWithNowhereToGoStaysInAiStudio() {
+    fun captionsOpensTheGalleryForOneVideo() {
         showAiStudio()
 
         compose.runOnIdle { nav.openAiFeature(AiFeatureId.CAPTIONS) }
+
+        compose.runOnIdle {
+            val route = nav.currentBackStackEntry!!.toRoute<GalleryRoute>()
+            assertEquals(GalleryMode.QUICK_CAPTIONS, route.mode)
+            assertEquals(1, route.maxSelection)
+            assertEquals(setOf(MediaKind.VIDEO), route.mode.kinds)
+        }
+        assertEquals(EditorStartTool.CAPTIONS, startToolFor(GalleryMode.QUICK_CAPTIONS))
+    }
+
+    @Test
+    fun aFeatureWithNowhereToGoStaysInAiStudio() {
+        showAiStudio()
+
+        // Made with a cloud provider, which Part B adds.
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.IMAGE_GENERATION) }
 
         compose.runOnIdle { assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>()) }
     }

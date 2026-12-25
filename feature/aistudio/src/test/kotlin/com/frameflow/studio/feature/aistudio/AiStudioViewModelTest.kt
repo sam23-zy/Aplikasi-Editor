@@ -35,8 +35,8 @@ class AiStudioViewModelTest {
         }
 
     private val builtCounts = mapOf(
-        AiFeatureStatus.AVAILABLE to 6,
-        AiFeatureStatus.IN_DEVELOPMENT to 10,
+        AiFeatureStatus.AVAILABLE to 7,
+        AiFeatureStatus.IN_DEVELOPMENT to 9,
         AiFeatureStatus.REQUIRES_API to 0,
         AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
     )
@@ -54,6 +54,7 @@ class AiStudioViewModelTest {
                 AiFeatureId.AUTO_EDIT,
                 AiFeatureId.SCENE_DETECTION,
                 AiFeatureId.SMART_CROP,
+                AiFeatureId.CAPTIONS,
                 AiFeatureId.BACKGROUND_REMOVER,
                 AiFeatureId.BACKGROUND_REPLACEMENT,
                 AiFeatureId.PORTRAIT_ENHANCEMENT,
@@ -105,6 +106,7 @@ class AiStudioViewModelTest {
                 AiFeatureId.AUTO_EDIT,
                 AiFeatureId.SCENE_DETECTION,
                 AiFeatureId.SMART_CROP,
+                AiFeatureId.CAPTIONS,
                 AiFeatureId.BACKGROUND_REMOVER,
                 AiFeatureId.BACKGROUND_REPLACEMENT,
                 AiFeatureId.PORTRAIT_ENHANCEMENT,

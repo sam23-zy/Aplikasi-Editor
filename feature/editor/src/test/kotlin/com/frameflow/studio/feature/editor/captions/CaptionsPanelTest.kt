@@ -66,6 +66,16 @@ class CaptionsPanelTest {
     private val onScreen = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On screen")
 
     @Test
+    fun autoCaptionsComesFirstAndOpensTheSheet() {
+        captions = captionsOf(emptyList())
+        show()
+
+        compose.onNodeWithTag("caption_auto").assertTextContains("Auto captions").performClick()
+
+        assertEquals(listOf("openAutoCaptions"), calls)
+    }
+
+    @Test
     fun listsCuesWithTimes() {
         show()
 

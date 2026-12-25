@@ -29,7 +29,9 @@ import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeAudioPreview
 import com.frameflow.studio.core.testing.FakeClipStillSource
 import com.frameflow.studio.core.testing.FakeDocumentStreams
+import com.frameflow.studio.core.testing.FakeAppLocales
 import com.frameflow.studio.core.testing.FakeFaceFinder
+import com.frameflow.studio.core.testing.FakeSpeechListener
 import com.frameflow.studio.core.testing.FakeFontLibrary
 import com.frameflow.studio.core.testing.FakeFrameStills
 import com.frameflow.studio.core.testing.FakeLookLibrary
@@ -90,6 +92,8 @@ abstract class EditorTestRig {
     protected val templates = FakeTemplateStore()
     protected val cutter = FakeSubjectCutter()
     protected val faces = FakeFaceFinder()
+    protected val speech = FakeSpeechListener()
+    protected val locales = FakeAppLocales()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
     protected var nextId = 0
     protected val players = mutableListOf<FakePreviewPlayer>()
@@ -186,6 +190,8 @@ abstract class EditorTestRig {
         templates = templates,
         cutter = cutter,
         faceFinder = faces,
+        speech = speech,
+        locales = locales,
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },
         appScope = eagerScope(),

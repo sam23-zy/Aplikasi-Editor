@@ -29,7 +29,8 @@ class QuickToolsTest {
     fun eachAvailableAiFeatureOpensItsGallery() = runTest {
         assertEquals(GalleryMode.AUTO_EDIT, galleryModeFor(AiFeatureId.AUTO_EDIT))
         assertEquals(GalleryMode.QUICK_SCENES, galleryModeFor(AiFeatureId.SCENE_DETECTION))
-        assertNull(galleryModeFor(AiFeatureId.CAPTIONS))
+        assertEquals(GalleryMode.QUICK_CAPTIONS, galleryModeFor(AiFeatureId.CAPTIONS))
+        assertNull(galleryModeFor(AiFeatureId.IMAGE_GENERATION), "made in the cloud, which Part B adds")
 
         val available = AiCatalogRepository(FakeAiEngines()).features.first().filter { it.status == AiFeatureStatus.AVAILABLE }
         assertTrue(available.isNotEmpty())

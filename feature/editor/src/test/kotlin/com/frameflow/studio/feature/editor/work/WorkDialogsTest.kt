@@ -80,6 +80,26 @@ class WorkDialogsTest {
     }
 
     @Test
+    fun listeningNamesThePart() {
+        show(EditorWork.Listening(0.375f, part = 2, of = 4, downloading = false))
+
+        compose.onNodeWithText("Listening… 2 of 4").assertIsDisplayed()
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0.375f, 0f..1f)),
+        ).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun listeningShowsTheSpeechModelDownloading() {
+        show(EditorWork.Listening(0.4f, part = 1, of = 3, downloading = true))
+
+        compose.onNodeWithText("Downloading the speech model… 40%").assertIsDisplayed()
+    }
+
+    @Test
     fun freezingWaitsWithoutCancel() {
         show(EditorWork.Freezing)
 

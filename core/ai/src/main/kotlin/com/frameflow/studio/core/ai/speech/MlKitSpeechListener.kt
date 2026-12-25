@@ -8,6 +8,7 @@ import com.frameflow.studio.core.ai.engine.HeardResult
 import com.frameflow.studio.core.ai.engine.HeardWord
 import com.frameflow.studio.core.ai.engine.SpeechLanguage
 import com.frameflow.studio.core.ai.engine.SpeechListener
+import com.frameflow.studio.core.common.AppLocales
 import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.media.audio.PcmDecoder
 import com.frameflow.studio.core.media.files.MediaLocator
@@ -45,8 +46,9 @@ class MlKitSpeechListener internal constructor(
         @ApplicationContext context: Context,
         locator: MediaLocator,
         probe: MediaProbe,
+        locales: AppLocales,
         @IoDispatcher io: CoroutineDispatcher,
-    ) : this(locator, probe, SpeechAudio(DecoderPcm(PcmDecoder(context))), MlKitSpeechModel(), File(context.cacheDir, CACHE_FOLDER), { Locale.getDefault() }, io)
+    ) : this(locator, probe, SpeechAudio(DecoderPcm(PcmDecoder(context))), MlKitSpeechModel(), File(context.cacheDir, CACHE_FOLDER), { locales.phone }, io)
 
     private val supported: Boolean get() = Build.VERSION.SDK_INT >= MIN_SDK
 

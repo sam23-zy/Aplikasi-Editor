@@ -13,6 +13,11 @@ import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.DefaultDispatcher
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.ai.engine.AiFailure
+import com.frameflow.studio.core.ai.engine.AiProgress
+import com.frameflow.studio.core.ai.engine.CutoutResult
+import com.frameflow.studio.core.ai.engine.SubjectCutter
+import com.frameflow.studio.core.ai.engine.overall
 import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.fonts.UserFont
@@ -79,6 +84,7 @@ import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.CutoutBackground
 import com.frameflow.studio.core.model.Cue
 import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.EffectChoice
@@ -97,6 +103,7 @@ import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.OwnedMedia
 import com.frameflow.studio.core.model.Perspective
 import com.frameflow.studio.core.model.PhotoBorder
+import com.frameflow.studio.core.model.PhotoCutout
 import com.frameflow.studio.core.model.PhotoEdit
 import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.core.model.ProjectDocument
@@ -170,6 +177,7 @@ import com.frameflow.studio.core.model.setClipVolume
 import com.frameflow.studio.core.model.setItemPlacement
 import com.frameflow.studio.core.model.setKeyframeEasing
 import com.frameflow.studio.core.model.setPhotoBorder
+import com.frameflow.studio.core.model.setPhotoCutout
 import com.frameflow.studio.core.model.setPhotoEffects
 import com.frameflow.studio.core.model.setPhotoGrade
 import com.frameflow.studio.core.model.setPhotoPerspective
@@ -180,6 +188,7 @@ import com.frameflow.studio.core.model.setTransitionForAll
 import com.frameflow.studio.core.model.shiftCaptions
 import com.frameflow.studio.core.model.splitClipAtAll
 import com.frameflow.studio.core.model.splitItem
+import com.frameflow.studio.core.model.swapLayerPicture
 import com.frameflow.studio.core.model.takesKeyframes
 import com.frameflow.studio.core.model.toggleKeyframe
 import com.frameflow.studio.core.model.transitionLimitUs
@@ -396,6 +405,8 @@ data class EditorUiState(
     val saveTemplate: SaveTemplateDialog? = null,
     /** The colour and style the Shapes panel draws its next shape in. */
     val shape: ShapeChoice = ShapeChoice(),
+    /** The photo's cut-out as saved, for the Cut out panel; null when the photo has none. */
+    val cutout: CutoutUi? = null,
 ) {
     /**
      * A video project with a photo or video of the person's on its main track, for a template's
@@ -429,6 +440,9 @@ data class EditorUiState(
         }
 }
 
+/** A photo's cut-out as saved, with the name of the photo behind its subject when [cutout] shows one. */
+data class CutoutUi(val cutout: PhotoCutout, val backgroundName: String?)
+
 /**
  * The Save as template dialog: [name] to start from, the project's; [tooMany] when the main track
  * has more clips than a template has slots, so only the first [Template.MAX_SLOTS] become slots.
@@ -452,6 +466,9 @@ sealed interface EditorEffect {
 
     /** Open the gallery for one photo or video to put over the picture at [atUs]. */
     data class AddOverlay(val atUs: Long) : EditorEffect
+
+    /** Open the gallery for one photo to show behind the cut-out subject of photo project [projectId]. */
+    data class PickCutoutPhoto(val projectId: String) : EditorEffect
 }
 
 sealed interface EditorMessage {
@@ -549,6 +566,12 @@ sealed interface EditorMessage {
 
     /** A sticker, shape or frame could not be drawn and kept, as when storage is full; nothing changed. */
     data object ArtFailed : EditorMessage
+
+    /** The cut-out engine found no subject in the picture; nothing changed. */
+    data object NoSubject : EditorMessage
+
+    /** An on-device AI job did not finish, for [failure]'s reason; nothing changed. */
+    data class AiFailed(val failure: AiFailure) : EditorMessage
 }
 
 /**
@@ -590,6 +613,7 @@ class EditorViewModel @AssistedInject constructor(
     private val texts: TextRenderer,
     private val captionFiles: CaptionFiles,
     private val templates: TemplateStore,
+    private val cutter: SubjectCutter,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -692,6 +716,9 @@ class EditorViewModel @AssistedInject constructor(
 
     /** A photo's texts as last measured, and the fonts loaded for them. */
     private val photoTextLooks = MutableStateFlow(PhotoTextLooks())
+
+    /** The cut-out as a slider still being dragged would make it: the canvas shows it; the project does not have it yet. */
+    private val cutoutDraft = MutableStateFlow<CutoutDraft?>(null)
 
     /** The typefaces the Font tab names fonts in, by font id, read as it first shows them. */
     private var faces: Map<String, Typeface> = emptyMap()
@@ -800,6 +827,13 @@ class EditorViewModel @AssistedInject constructor(
         // A transition is opened at its boundary (openTransition), not for the selection.
         if (busy || tool == EditorTool.TRANSITION) return
         val document = session?.document?.value ?: return
+        // Cut out first finds the photo's subject; its panel opens on what was found.
+        if (tool == EditorTool.CUT_OUT && document.type == ProjectType.PHOTO && document.photo.cutout == null) {
+            openTool(null)
+            findSubject()
+            return
+        }
+        cutoutDraft.value = null
         val clipId = when {
             // A photo's Text panel is for its picked text; its other panels are for the whole photo.
             document.type == ProjectType.PHOTO -> selectedLayer.value?.takeIf { tool == EditorTool.TEXT }
@@ -1145,7 +1179,129 @@ class EditorViewModel @AssistedInject constructor(
         show(EditorMessage.ScenesSplit(1 + clips.count { it.id in newIds }))
     }
 
-    /** Stops a reverse or finding scenes; the clip stays as it was. */
+    /**
+     * Finds the photo's subject and cuts it out, as one undo step, while the editor waits with how
+     * far it has come shown and Cancel offered; the cut-out model is downloaded first when the phone
+     * does not have it yet. A cut-out there already keeps its background, feather and edge with the
+     * new mask, which is a new file, so undo still has the old one. The Cut out panel then opens. No
+     * subject, or a failure, says so and changes nothing.
+     */
+    fun findSubject() {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.PHOTO) return
+        val photo = document.basePhoto?.takeIf { it.id !in offlineIds(document, readable.value) } ?: return
+        startWork(EditorWork.FindingSubject(0f, downloading = false)) {
+            when (val found = cutter.findSubject(route.projectId, photo, ::showAiProgress)) {
+                is CutoutResult.Mask -> return@startWork { useSubjectMask(found.maskUri) }
+                CutoutResult.NoSubject -> show(EditorMessage.NoSubject)
+                is CutoutResult.Failed -> show(EditorMessage.AiFailed(found.failure))
+                // Finding gives a mask; a whole picture is not what was asked for.
+                is CutoutResult.Picture -> show(EditorMessage.AiFailed(AiFailure.ENGINE_FAILED))
+            }
+            null
+        }
+    }
+
+    /** Cuts the photo's subject out along the mask at [maskUri], as one undo step, and opens the Cut out panel. */
+    private fun useSubjectMask(maskUri: String) {
+        val saved = session?.document?.value?.photo?.cutout
+        val cutout = saved?.copy(maskUri = maskUri) ?: PhotoCutout(maskUri)
+        if (!applyEdit { it.setPhotoCutout(cutout, clock.nowMillis()) } && session?.document?.value?.photo?.cutout != cutout) {
+            show(EditorMessage.AiFailed(AiFailure.ENGINE_FAILED))
+            return
+        }
+        if (panel?.tool != EditorTool.CUT_OUT) openTool(EditorTool.CUT_OUT)
+    }
+
+    /**
+     * Shows [background] behind the cut-out subject, as one undo step; a photo is picked in the
+     * gallery ([pickCutoutPhoto]) and set through the project's session.
+     */
+    fun setCutoutBackground(background: CutoutBackground) {
+        val cutout = session?.document?.value?.photo?.cutout ?: return
+        applyEdit { it.setPhotoCutout(cutout.copy(background = background), clock.nowMillis()) }
+        cutoutDraft.value = null
+    }
+
+    /** Shows the cut-out's edge with [feather] and [edge] while a slider moves; saved only by [commitCutout]. */
+    fun previewCutout(feather: Float, edge: Float) {
+        if (busy || !feather.isFinite() || !edge.isFinite()) return
+        val cutout = session?.document?.value?.photo?.cutout ?: return
+        cutoutDraft.value = CutoutDraft(cutout, cutout.copy(feather = feather.coerceIn(0f, 1f), edge = edge.coerceIn(-1f, 1f)))
+    }
+
+    /** Sets the cut-out's [feather] (0..1) and [edge] (-1..1) as one undo step. */
+    fun commitCutout(feather: Float, edge: Float) {
+        if (!feather.isFinite() || !edge.isFinite()) return
+        val cutout = session?.document?.value?.photo?.cutout ?: return
+        applyEdit { it.setPhotoCutout(cutout.copy(feather = feather.coerceIn(0f, 1f), edge = edge.coerceIn(-1f, 1f)), clock.nowMillis()) }
+        cutoutDraft.value = null
+    }
+
+    /** Shows a blur of [amount] behind the subject while its slider moves; saved by [setCutoutBackground]. */
+    fun previewCutoutBlur(amount: Float) {
+        if (busy || !amount.isFinite()) return
+        val cutout = session?.document?.value?.photo?.cutout?.takeIf { it.background is CutoutBackground.Blur } ?: return
+        cutoutDraft.value = CutoutDraft(cutout, cutout.copy(background = CutoutBackground.Blur(amount.coerceIn(0f, 1f))))
+    }
+
+    /** Opens the gallery for one photo to show behind the cut-out subject. */
+    fun pickCutoutPhoto() {
+        if (busy || session?.document?.value?.photo?.cutout == null) return
+        _effects.trySend(EditorEffect.PickCutoutPhoto(route.projectId))
+    }
+
+    /** Takes the cut-out away, with the photo behind it, as one undo step; its panel closes with nothing left to change. */
+    fun removeCutout() {
+        applyEdit { it.setPhotoCutout(null, clock.nowMillis()) }
+        cutoutDraft.value = null
+    }
+
+    /**
+     * Cuts the background away from photo layer [layerId]'s picture, as one undo step, while the
+     * editor waits with how far it has come shown and Cancel offered: the layer shows the cut-out
+     * picture instead, in the same place, size, turn and opacity. No subject, or a failure, says so
+     * and changes nothing.
+     */
+    fun cutOutLayer(layerId: String) {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.PHOTO) return
+        val layer = document.photo.layers.firstOrNull { it.id == layerId } ?: return
+        val picture = document.asset(layer.assetId)?.takeIf { it.canBeCutOut && it.id !in offlineIds(document, readable.value) } ?: return
+        startWork(EditorWork.FindingSubject(0f, downloading = false)) {
+            when (val cut = cutter.cutOut(route.projectId, picture, ::showAiProgress)) {
+                is CutoutResult.Picture -> return@startWork {
+                    if (!applyEdit { it.swapLayerPicture(layerId, cut.asset, clock.nowMillis()) }) {
+                        show(EditorMessage.AiFailed(AiFailure.ENGINE_FAILED))
+                    }
+                }
+                CutoutResult.NoSubject -> show(EditorMessage.NoSubject)
+                is CutoutResult.Failed -> show(EditorMessage.AiFailed(cut.failure))
+                // Cutting out gives a picture; a mask alone is not what was asked for.
+                is CutoutResult.Mask -> show(EditorMessage.AiFailed(AiFailure.ENGINE_FAILED))
+            }
+            null
+        }
+    }
+
+    /** How far finding a subject has come, in whole percent, and whether its model is still being downloaded. */
+    private fun showAiProgress(progress: AiProgress) {
+        val fraction = when (progress) {
+            is AiProgress.Downloading -> progress.fraction
+            is AiProgress.Working -> progress.overall()
+        }
+        val percent = (fraction.coerceIn(0f, 1f) * PERCENT).toInt()
+        val downloading = progress is AiProgress.Downloading
+        _uiState.update { state ->
+            val shown = state.work as? EditorWork.FindingSubject ?: return@update state
+            val next = EditorWork.FindingSubject(percent / PERCENT.toFloat(), downloading)
+            if (next == shown) state else state.copy(work = next)
+        }
+    }
+
+    /** Stops a reverse, finding scenes or a subject; the project stays as it was. */
     fun cancelWork() {
         if (_uiState.value.work is EditorWork.Measured) workJob?.cancel()
     }
@@ -2055,7 +2211,7 @@ class EditorViewModel @AssistedInject constructor(
                 .collect { uris -> check(uris, recheck = false) }
         }
         viewModelScope.launch {
-            combine(opened.document, readable, selectedLayer, photoTextLooks) { document, readable, layer, _ -> Triple(document, readable, layer) }
+            combine(opened.document, readable, selectedLayer, photoTextLooks, cutoutDraft) { document, readable, layer, _, _ -> Triple(document, readable, layer) }
                 .collect { (document, readable, layer) -> publish(document, readable, layer) }
         }
         if (type == ProjectType.PHOTO) {
@@ -2131,12 +2287,18 @@ class EditorViewModel @AssistedInject constructor(
         val tool = route.startTool ?: return
         if (savedState.get<Boolean>(KEY_START_TOOL_APPLIED) == true) return
         savedState[KEY_START_TOOL_APPLIED] = true
+        // A photo has no clip to select: Cut out finds its subject.
+        if (tool == EditorStartTool.CUT_OUT) {
+            openTool(EditorTool.CUT_OUT)
+            return
+        }
         val first = session?.document?.value?.timeline?.clips?.firstOrNull() ?: return
         selectClip(first.id)
         when (tool) {
             EditorStartTool.TRIM -> Unit
             EditorStartTool.SPEED -> openTool(EditorTool.SPEED)
             EditorStartTool.SCENES -> if (!lookForScenes()) show(EditorMessage.NoScenes)
+            EditorStartTool.CUT_OUT -> Unit
         }
     }
 
@@ -2201,7 +2363,13 @@ class EditorViewModel @AssistedInject constructor(
         } else {
             null
         }
-        val photoEditor = if (document.type == ProjectType.PHOTO) photoEditorOf(document, offline, selected, photoTextLooks.value, ::projectUri) else null
+        // A slider's draft shows over the cut-out it was dragged from; once that changes (saved, undone) it is let go.
+        val shownCutout = cutoutDraft.value?.takeIf { it.from == document.photo.cutout }?.shown
+        val photoEditor = if (document.type == ProjectType.PHOTO) {
+            photoEditorOf(document, offline, selected, photoTextLooks.value, shownCutout, ::projectUri)
+        } else {
+            null
+        }
         val keyframes = keyframesUiOf(document, offline)
         val keyframeTimes = document.editorState.selectedClipId?.let(document::keyframeTimes).orEmpty()
         val picking = keepPicking(document, openPanel)
@@ -2231,6 +2399,7 @@ class EditorViewModel @AssistedInject constructor(
                 textPanel = textPanelOf(document, openPanel),
                 captions = captionsOf(document, openPanel),
                 transitionPanel = transitionPanelOf(document, openPanel),
+                cutout = cutoutUiOf(document),
                 keyframes = keyframes,
                 // The same instance while it is the same, so the timeline is not redrawn on every playhead tick.
                 keyframeTimesUs = if (keyframeTimes == state.keyframeTimesUs) state.keyframeTimesUs else keyframeTimes,
@@ -2935,6 +3104,8 @@ class EditorViewModel @AssistedInject constructor(
                         photo.id !in offline
                     // For the picked text, while it is there.
                     EditorTool.TEXT -> photo.id !in offline && clipId != null && document.photo.texts.any { it.id == clipId }
+                    // For the cut-out, while there is one: without it the tool finds the subject instead.
+                    EditorTool.CUT_OUT -> photo.id !in offline && document.photo.cutout != null
                     else -> false
                 }
             }
@@ -2961,7 +3132,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.TRANSFORM -> track.kind == TrackKind.MAIN && asset.isVisual
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.EFFECTS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
-                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER -> false
+                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER, EditorTool.CUT_OUT -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS,
                 EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS,
                 -> true
@@ -3114,10 +3285,13 @@ private fun photoEditorOf(
     offline: Set<String>,
     selectedId: String?,
     looks: PhotoTextLooks,
+    shownCutout: PhotoCutout?,
     uriOf: (String) -> String,
 ): PhotoEditorUi {
     val base = document.basePhoto
-    val spec = if (base == null || base.id in offline) null else PhotoSpec.of(document, uriOf)
+    // The canvas draws a cut-out slider's draft; the edit stays as saved.
+    val drawn = if (shownCutout == null) document else document.copy(photo = document.photo.copy(cutout = shownCutout))
+    val spec = if (base == null || base.id in offline) null else PhotoSpec.of(drawn, uriOf)
     return PhotoEditorUi(
         spec = spec?.copy(texts = spec.texts.filter { it.style.fontId in looks.warmFonts }),
         edit = document.photo,
@@ -3129,6 +3303,19 @@ private fun photoEditorOf(
         textBoxes = looks.boxes,
     )
 }
+
+/** [document]'s cut-out for the Cut out panel, with the name of the photo behind its subject. */
+private fun cutoutUiOf(document: ProjectDocument): CutoutUi? {
+    if (document.type != ProjectType.PHOTO) return null
+    val cutout = document.photo.cutout ?: return null
+    return CutoutUi(cutout, backgroundName = cutout.backgroundPhotoId?.let { document.asset(it)?.displayName })
+}
+
+/** A photo of the person's (or a cut-out of one), not a picture the app draws: one with a subject to cut out. */
+internal val MediaAsset.canBeCutOut: Boolean get() = kind == MediaKind.IMAGE && !OwnedMedia.isArt(uri)
+
+/** A cut-out slider's draft: [shown] on the canvas while the saved cut-out is still [from]. */
+private data class CutoutDraft(val from: PhotoCutout, val shown: PhotoCutout)
 
 /** What a photo's texts are measured from: the frame they are drawn for, each text's words, look and size, and the fonts on offer. */
 private data class TextMeasures(val frame: PixelSize, val texts: List<MeasuredText>, val fontIds: List<String>)

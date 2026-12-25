@@ -288,9 +288,10 @@ class GalleryViewModel @AssistedInject constructor(
         }
         return when (mode) {
             GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED,
-            GalleryMode.QUICK_SCENES,
+            GalleryMode.QUICK_SCENES, GalleryMode.QUICK_CUTOUT,
             -> {
-                val type = if (mode == GalleryMode.NEW_PHOTO_PROJECT) ProjectType.PHOTO else ProjectType.VIDEO
+                val photo = mode == GalleryMode.NEW_PHOTO_PROJECT || mode == GalleryMode.QUICK_CUTOUT
+                val type = if (photo) ProjectType.PHOTO else ProjectType.VIDEO
                 val result = importer.createProject(type, items, onProgress)
                 val projectId = result.projectId ?: return GalleryEffect.ShowMessage(GalleryMessage.NothingImported)
                 GalleryEffect.OpenEditor(projectId, result.skipped)
@@ -326,6 +327,13 @@ class GalleryViewModel @AssistedInject constructor(
                     OverlayAdd.ADDED -> GalleryEffect.Finished(skipped = 0)
                     OverlayAdd.UNREADABLE -> GalleryEffect.ShowMessage(GalleryMessage.NothingImported)
                     OverlayAdd.NO_ROOM -> GalleryEffect.ShowMessage(GalleryMessage.NoRoomForOverlay)
+                }
+            }
+            GalleryMode.CUTOUT_BACKGROUND -> withProjectSession { session ->
+                if (importer.setCutoutBackground(session, items.first())) {
+                    GalleryEffect.Finished(skipped = 0)
+                } else {
+                    GalleryEffect.ShowMessage(GalleryMessage.CannotUse)
                 }
             }
             GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE -> withProjectSession { session ->

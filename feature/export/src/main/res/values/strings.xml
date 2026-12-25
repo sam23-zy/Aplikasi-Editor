@@ -24,6 +24,7 @@
     <string name="export_audio_kbps">%1$d kb/s</string>
     <string name="export_estimated_size">Estimated size</string>
     <string name="export_format">Format</string>
+    <string name="export_jpeg_no_transparency">JPEG has no transparency: the background will be white</string>
     <string name="export_size">Size</string>
     <string name="export_size_original">Original · %1$d × %2$d</string>
     <string name="export_size_largest">Largest possible · %1$d × %2$d</string>

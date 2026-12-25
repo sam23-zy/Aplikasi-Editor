@@ -23,11 +23,12 @@ data class EditorRoute(val projectId: String, val importSkipped: Int = 0, val st
 
 /**
  * How a project made by a quick tool opens: its clip selected with the trim handles out; for
- * [SPEED] the Speed panel open too, and for [SCENES] the clip's scenes being found. Kept by name
- * because navigation looks route enums up by class name.
+ * [SPEED] the Speed panel open too, and for [SCENES] the clip's scenes being found. A photo
+ * project opens with [CUT_OUT]'s tool finding its subject. Kept by name because navigation looks
+ * route enums up by class name.
  */
 @Keep
-enum class EditorStartTool { TRIM, SPEED, SCENES }
+enum class EditorStartTool { TRIM, SPEED, SCENES, CUT_OUT }
 
 /**
  * Saved-state key a screen opened from the editor (the gallery adding or relinking) sets on
@@ -68,6 +69,7 @@ fun NavGraphBuilder.editorScreen(
     onPickMusic: (projectId: String, relinkAssetId: String?) -> Unit,
     onAddOverlay: (projectId: String, atUs: Long) -> Unit,
     onReplaceClip: (projectId: String, clipId: String) -> Unit,
+    onPickCutoutPhoto: (projectId: String) -> Unit,
 ) {
     composable<EditorRoute> { entry ->
         val route = entry.toRoute<EditorRoute>()
@@ -100,6 +102,7 @@ fun NavGraphBuilder.editorScreen(
             onPickMusic = { onPickMusic(route.projectId, it) },
             onAddOverlay = { atUs -> onAddOverlay(route.projectId, atUs) },
             onReplaceClip = onReplaceClip,
+            onPickCutoutPhoto = onPickCutoutPhoto,
         )
     }
 }

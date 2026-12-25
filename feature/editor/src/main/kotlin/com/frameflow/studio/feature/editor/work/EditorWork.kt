@@ -22,4 +22,12 @@ sealed interface EditorWork {
     data class FindingScenes(override val progress: Float) : Measured {
         override fun at(progress: Float) = copy(progress = progress)
     }
+
+    /**
+     * A photo's subject is being found, or a layer's cut out; while [downloading], [progress] is of
+     * the cut-out model being downloaded first.
+     */
+    data class FindingSubject(override val progress: Float, val downloading: Boolean) : Measured {
+        override fun at(progress: Float) = copy(progress = progress)
+    }
 }

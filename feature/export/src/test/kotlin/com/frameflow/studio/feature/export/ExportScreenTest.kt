@@ -131,6 +131,21 @@ class ExportScreenTest {
     }
 
     @Test
+    fun jpegOfATransparentCutoutShowsTheNote() {
+        val note = "JPEG has no transparency: the background will be white"
+        val transparent = photoReady.copy(photo = photoReady.photo!!.copy(format = PhotoFormat.PNG, transparent = true))
+        show(transparent)
+        compose.onNodeWithText(note).assertDoesNotExist()
+
+        current = transparent.copy(photo = transparent.photo!!.copy(format = PhotoFormat.JPEG))
+
+        compose.onNodeWithText(note).assertIsDisplayed()
+
+        current = photoReady
+        compose.onNodeWithText(note).assertDoesNotExist()
+    }
+
+    @Test
     fun videoChoicesAskForWhatIsTapped() {
         show(videoReady)
 

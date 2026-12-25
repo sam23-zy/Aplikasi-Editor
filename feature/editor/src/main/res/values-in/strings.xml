@@ -164,6 +164,7 @@
     <string name="editor_lut_unreadable">File tidak dapat dibaca.</string>
     <string name="editor_not_a_lut">Pilih file .cube.</string>
     <string name="editor_tool_layers">Lapisan</string>
+    <string name="editor_tool_cut_out">Potong subjek</string>
     <string name="editor_layers_empty">Letakkan foto, stiker, atau logo di atas foto Anda.</string>
     <string name="editor_layers_add">Tambahkan gambar</string>
     <string name="editor_layer_forward">Bawa ke depan</string>
@@ -312,6 +313,8 @@
     <string name="editor_message_reverse_failed">Klip ini tidak dapat diputar balik</string>
     <string name="editor_message_reverse_hdr">Putar balik belum dapat mempertahankan warna HDR; klip ini tetap seperti semula</string>
     <string name="editor_finding_scenes">Mencari adegan… %1$d%%</string>
+    <string name="editor_finding_subject">Mencari subjek… %1$d%%</string>
+    <string name="editor_downloading_cutout_model">Mengunduh model potong objek… %1$d%%</string>
     <plurals name="editor_message_scenes_split">
         <item quantity="other">Dibagi menjadi %d adegan</item>
     </plurals>
@@ -331,6 +334,11 @@
     <string name="editor_shape_filled">Terisi</string>
     <string name="editor_shape_outline">Garis tepi</string>
     <string name="editor_message_art_failed">Gambar itu tidak dapat dibuat. Kosongkan sebagian penyimpanan lalu coba lagi.</string>
+    <string name="editor_message_no_subject">Subjek tidak ditemukan</string>
+    <string name="editor_ai_engine_unavailable">Ponsel ini tidak dapat menjalankan alat itu.</string>
+    <string name="editor_ai_download_failed">Model tidak dapat diunduh. Periksa koneksi lalu coba lagi.</string>
+    <string name="editor_ai_unreadable">Gambar itu tidak dapat dibaca.</string>
+    <string name="editor_ai_engine_failed">Tidak berhasil kali ini. Coba lagi.</string>
     <string name="editor_sticker_heart">Hati</string>
     <string name="editor_sticker_star">Bintang</string>
     <string name="editor_sticker_sparkle">Kilau</string>
@@ -482,6 +490,9 @@
     <string name="editor_color_coral">Koral</string>
     <string name="editor_color_brown">Cokelat</string>
     <string name="editor_color_cream">Krem</string>
+    <string name="editor_color_mint">Mint</string>
+    <string name="editor_color_rose">Mawar</string>
+    <string name="editor_color_sand">Pasir</string>
     <string name="editor_font_too_large">File font ini lebih dari %1$d MB, terlalu besar untuk digunakan.</string>
     <string name="editor_font_not_a_font">File itu bukan font yang dapat digunakan aplikasi ini. Pilih file .ttf atau .otf.</string>
     <string name="editor_font_unreadable">File font tidak dapat dibaca.</string>
@@ -562,6 +573,16 @@
     <string name="photo_tool_border">Bingkai</string>
     <string name="photo_border_on">Tampilkan bingkai</string>
     <string name="photo_border_width">Lebar</string>
+    <string name="photo_cutout_background">Latar</string>
+    <string name="photo_cutout_colour">Warna</string>
+    <string name="photo_cutout_blur">Buram</string>
+    <string name="photo_cutout_photo">Foto</string>
+    <string name="photo_cutout_amount">Kekuatan</string>
+    <string name="photo_cutout_change">Ganti</string>
+    <string name="photo_cutout_feather">Kehalusan</string>
+    <string name="photo_cutout_edge">Tepi</string>
+    <string name="photo_cutout_find_again">Cari lagi</string>
+    <string name="photo_cutout_remove">Hapus potongan</string>
     <string name="photo_layers_texts">Teks</string>
     <string name="photo_layers_images">Gambar</string>
     <string name="photo_crop_perspective">Perspektif</string>

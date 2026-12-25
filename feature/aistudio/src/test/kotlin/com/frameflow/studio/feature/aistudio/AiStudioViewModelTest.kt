@@ -35,14 +35,14 @@ class AiStudioViewModelTest {
         }
 
     private val phaseFiveCounts = mapOf(
-        AiFeatureStatus.AVAILABLE to 2,
-        AiFeatureStatus.IN_DEVELOPMENT to 14,
+        AiFeatureStatus.AVAILABLE to 4,
+        AiFeatureStatus.IN_DEVELOPMENT to 12,
         AiFeatureStatus.REQUIRES_API to 0,
         AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
     )
 
     @Test
-    fun listsSixteenFeaturesWithAutoEditAndSceneDetectionAvailable() = runTest {
+    fun listsSixteenFeaturesWithTheBuiltOnesAvailable() = runTest {
         val state = viewModel().uiState.value
 
         val features = state.groups.flatMap { it.features }
@@ -50,7 +50,7 @@ class AiStudioViewModelTest {
         assertNull(state.filter)
         assertEquals(16, features.size)
         assertEquals(
-            listOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION),
+            listOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION, AiFeatureId.BACKGROUND_REMOVER, AiFeatureId.BACKGROUND_REPLACEMENT),
             features.filter { it.status == AiFeatureStatus.AVAILABLE }.map { it.id },
         )
         assertEquals(phaseFiveCounts, state.counts)
@@ -92,8 +92,11 @@ class AiStudioViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(AiFeatureStatus.AVAILABLE, state.filter)
-        assertEquals(listOf(AiCategory.VIDEO), state.groups.map { it.category })
-        assertEquals(listOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION), state.groups.single().features.map { it.id })
+        assertEquals(listOf(AiCategory.VIDEO, AiCategory.PHOTO), state.groups.map { it.category })
+        assertEquals(
+            listOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION, AiFeatureId.BACKGROUND_REMOVER, AiFeatureId.BACKGROUND_REPLACEMENT),
+            state.groups.flatMap { it.features }.map { it.id },
+        )
         assertEquals(phaseFiveCounts, state.counts)
     }
 

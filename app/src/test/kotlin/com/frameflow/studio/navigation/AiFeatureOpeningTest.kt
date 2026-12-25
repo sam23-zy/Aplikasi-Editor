@@ -9,11 +9,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
+import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,6 +65,28 @@ class AiFeatureOpeningTest {
         compose.runOnIdle { nav.openAiFeature(AiFeatureId.AUTO_EDIT) }
 
         compose.runOnIdle { assertEquals(GalleryMode.AUTO_EDIT, nav.currentBackStackEntry!!.toRoute<GalleryRoute>().mode) }
+    }
+
+    @Test
+    fun backgroundToolsOpenTheGalleryForOnePhoto() {
+        showAiStudio()
+        for (feature in listOf(AiFeatureId.BACKGROUND_REMOVER, AiFeatureId.BACKGROUND_REPLACEMENT)) {
+            compose.runOnIdle { nav.openAiFeature(feature) }
+
+            compose.runOnIdle {
+                val route = nav.currentBackStackEntry!!.toRoute<GalleryRoute>()
+                assertEquals(GalleryMode.QUICK_CUTOUT, route.mode, "$feature")
+                assertEquals(1, route.maxSelection)
+                assertEquals(setOf(MediaKind.IMAGE), route.mode.kinds)
+                nav.popBackStack()
+            }
+        }
+    }
+
+    @Test
+    fun quickCutoutOpensCutOut() {
+        assertEquals(EditorStartTool.CUT_OUT, startToolFor(GalleryMode.QUICK_CUTOUT))
+        assertNull(startToolFor(GalleryMode.CUTOUT_BACKGROUND))
     }
 
     @Test

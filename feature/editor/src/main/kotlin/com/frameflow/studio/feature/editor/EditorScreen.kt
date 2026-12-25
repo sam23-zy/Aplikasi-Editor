@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
+import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.looks.LookLibrary
@@ -84,6 +86,7 @@ import com.frameflow.studio.core.model.CaptionStyle
 import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.CutoutBackground
 import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.EffectChoice
 import com.frameflow.studio.core.model.ImageLayer
@@ -131,6 +134,7 @@ internal fun EditorScreen(
     onPickMusic: (relinkAssetId: String?) -> Unit,
     onAddOverlay: (atUs: Long) -> Unit,
     onReplaceClip: (projectId: String, clipId: String) -> Unit,
+    onPickCutoutPhoto: (projectId: String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
@@ -148,6 +152,7 @@ internal fun EditorScreen(
 
     val addOverlay by rememberUpdatedState(onAddOverlay)
     val replaceClip by rememberUpdatedState(onReplaceClip)
+    val pickCutoutPhoto by rememberUpdatedState(onPickCutoutPhoto)
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.effects.collect { effect ->
@@ -166,6 +171,7 @@ internal fun EditorScreen(
                         is EditorEffect.ShowMessage -> snackbar.showSnackbar(effect.message.text(resources))
                         is EditorEffect.AddOverlay -> addOverlay(effect.atUs)
                         is EditorEffect.ReplaceClip -> replaceClip(effect.projectId, effect.clipId)
+                        is EditorEffect.PickCutoutPhoto -> pickCutoutPhoto(effect.projectId)
                     }
                 }
             }
@@ -370,6 +376,20 @@ internal interface EditorActions {
     fun setPhotoEffects(effects: List<EffectChoice>)
     fun setPhotoPerspective(perspective: Perspective)
 
+    /** Finds the photo's subject anew, keeping what is behind it. */
+    fun findSubject()
+
+    /** What shows behind the cut-out subject; a photo comes from the gallery ([pickCutoutPhoto]). */
+    fun setCutoutBackground(background: CutoutBackground)
+    fun previewCutout(feather: Float, edge: Float)
+    fun commitCutout(feather: Float, edge: Float)
+    fun previewCutoutBlur(amount: Float)
+    fun pickCutoutPhoto()
+    fun removeCutout()
+
+    /** Cuts the background away from photo layer [layerId]'s picture. */
+    fun cutOutLayer(layerId: String)
+
     /** Asks for a `.cube` file to import as a look. */
     fun importLut()
 
@@ -436,7 +456,7 @@ internal interface EditorActions {
     /** Splits the selected video at its scene changes. */
     fun findScenes()
 
-    /** Stops the work that can be stopped: a reverse, or finding scenes. */
+    /** Stops the work that can be stopped: a reverse, finding scenes or a subject. */
     fun cancelWork()
 
     /** Asks for a font file to add to the user's fonts. */
@@ -580,6 +600,14 @@ private class ViewModelActions(
     override fun setPhotoBorder(border: PhotoBorder?) = viewModel.setPhotoBorder(border)
     override fun setPhotoEffects(effects: List<EffectChoice>) = viewModel.setPhotoEffects(effects)
     override fun setPhotoPerspective(perspective: Perspective) = viewModel.setPhotoPerspective(perspective)
+    override fun findSubject() = viewModel.findSubject()
+    override fun setCutoutBackground(background: CutoutBackground) = viewModel.setCutoutBackground(background)
+    override fun previewCutout(feather: Float, edge: Float) = viewModel.previewCutout(feather, edge)
+    override fun commitCutout(feather: Float, edge: Float) = viewModel.commitCutout(feather, edge)
+    override fun previewCutoutBlur(amount: Float) = viewModel.previewCutoutBlur(amount)
+    override fun pickCutoutPhoto() = viewModel.pickCutoutPhoto()
+    override fun removeCutout() = viewModel.removeCutout()
+    override fun cutOutLayer(layerId: String) = viewModel.cutOutLayer(layerId)
     override fun addText() = viewModel.addText()
     override fun typeText(id: String, text: String) = viewModel.typeText(id, text)
     override fun updateText(text: TextClip) = viewModel.updateText(text)
@@ -1111,7 +1139,18 @@ private fun VideoStage(
     }
 }
 
-private fun EditorMessage.text(resources: Resources): String = when (this) {
+/** Why an on-device AI job did not finish, in one sentence that says what to do about it. */
+@get:StringRes
+internal val AiFailure.sentence: Int
+    get() = when (this) {
+        AiFailure.ENGINE_UNAVAILABLE -> R.string.editor_ai_engine_unavailable
+        AiFailure.DOWNLOAD_FAILED -> R.string.editor_ai_download_failed
+        AiFailure.UNREADABLE -> R.string.editor_ai_unreadable
+        AiFailure.NO_SPACE -> R.string.editor_message_no_space
+        AiFailure.ENGINE_FAILED -> R.string.editor_ai_engine_failed
+    }
+
+internal fun EditorMessage.text(resources: Resources): String = when (this) {
     is EditorMessage.ItemsSkipped -> resources.getQuantityString(R.plurals.editor_items_skipped, count, count)
     EditorMessage.VersionRestored -> resources.getString(R.string.editor_version_restored)
     EditorMessage.RestoreFailed -> resources.getString(R.string.editor_restore_failed)
@@ -1156,6 +1195,8 @@ private fun EditorMessage.text(resources: Resources): String = when (this) {
         resources.getQuantityString(R.plurals.editor_message_templates_full, TemplateStore.MAX_TEMPLATES, TemplateStore.MAX_TEMPLATES)
     EditorMessage.TemplateSaveFailed -> resources.getString(R.string.editor_message_template_failed)
     EditorMessage.ArtFailed -> resources.getString(R.string.editor_message_art_failed)
+    EditorMessage.NoSubject -> resources.getString(R.string.editor_message_no_subject)
+    is EditorMessage.AiFailed -> resources.getString(failure.sentence)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

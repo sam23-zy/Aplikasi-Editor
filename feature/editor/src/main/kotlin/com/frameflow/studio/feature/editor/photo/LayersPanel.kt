@@ -48,6 +48,7 @@ import com.frameflow.studio.feature.editor.LayerUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolButton
 import com.frameflow.studio.feature.editor.ToolPanel
+import com.frameflow.studio.feature.editor.canBeCutOut
 import com.frameflow.studio.feature.editor.percentLabel
 
 /**
@@ -76,6 +77,7 @@ internal fun LayersPanel(
     onMoveText: (textId: String, toIndex: Int) -> Unit = { _, _ -> },
     onRemoveText: (textId: String) -> Unit = {},
     onEditText: (textId: String) -> Unit = {},
+    onCutOut: ((layerId: String) -> Unit)? = null,
 ) {
     val spacing = FrameflowTheme.spacing
     val colors = FrameflowTheme.colors
@@ -151,6 +153,16 @@ internal fun LayersPanel(
                     onClick = { move(index - 1) },
                     enabled = picked && index > 0,
                 )
+                if (onCutOut != null && layers.isNotEmpty()) {
+                    val layer = layers.getOrNull(layerIndex)
+                    ToolButton(
+                        icon = FfIcons.BackgroundRemove,
+                        label = stringResource(R.string.editor_tool_cut_out),
+                        onClick = { if (layer != null) onCutOut(layer.id) },
+                        // A photo of the person's, there to read; the app's own pictures have nothing behind them to cut away.
+                        enabled = layer != null && !layer.offline && layer.asset.canBeCutOut,
+                    )
+                }
                 ToolButton(
                     icon = FfIcons.Delete,
                     label = stringResource(R.string.editor_tool_delete),

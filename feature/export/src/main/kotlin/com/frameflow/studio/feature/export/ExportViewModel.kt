@@ -90,6 +90,8 @@ internal data class PhotoOptions(
     val format: PhotoFormat,
     /** 50–100; PNG keeps every detail and ignores it. */
     val quality: Int,
+    /** The photo is see-through outside its cut-out subject; a JPEG of it shows white there instead. */
+    val transparent: Boolean = false,
 )
 
 /** What the sheet can be asked; Export itself goes through Android's permissions first. */
@@ -227,7 +229,10 @@ internal class ExportViewModel @AssistedInject constructor(
             return
         }
         val quality = defaults.photoQuality.coerceIn(MIN_PHOTO_QUALITY, MAX_PHOTO_QUALITY)
-        sheet.update { it.copy(status = ExportUiState.Status.READY, photo = PhotoOptions(sizes, sizes.first(), defaults.photoFormat, quality)) }
+        // A cut-out with nothing behind it starts as PNG, which keeps it see-through; it can still be changed.
+        val format = if (spec.isTransparent) PhotoFormat.PNG else defaults.photoFormat
+        val photo = PhotoOptions(sizes, sizes.first(), format, quality, transparent = spec.isTransparent)
+        sheet.update { it.copy(status = ExportUiState.Status.READY, photo = photo) }
     }
 
     private fun videoOptions(source: Source, choice: VideoExportSettings): VideoOptions {

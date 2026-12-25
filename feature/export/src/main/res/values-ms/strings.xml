@@ -24,6 +24,7 @@
     <string name="export_audio_kbps">%1$d kb/s</string>
     <string name="export_estimated_size">Anggaran saiz</string>
     <string name="export_format">Format</string>
+    <string name="export_jpeg_no_transparency">JPEG tiada ketelusan: latarnya akan menjadi putih</string>
     <string name="export_size">Saiz</string>
     <string name="export_size_original">Asal · %1$d × %2$d</string>
     <string name="export_size_largest">Terbesar yang boleh · %1$d × %2$d</string>

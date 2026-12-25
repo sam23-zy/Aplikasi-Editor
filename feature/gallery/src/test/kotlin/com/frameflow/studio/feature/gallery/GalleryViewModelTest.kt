@@ -6,10 +6,14 @@ import com.frameflow.studio.core.data.importing.ImportMediaUseCase
 import com.frameflow.studio.core.data.project.ProjectSession
 import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.model.AppSettings
+import com.frameflow.studio.core.model.CutoutBackground
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.OwnedMedia
+import com.frameflow.studio.core.model.PhotoCutout
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.Template
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.setPhotoCutout
 import com.frameflow.studio.core.testing.FakeMediaProbe
 import com.frameflow.studio.core.testing.FakeMediaStoreSource
 import com.frameflow.studio.core.testing.FakeProjectRepository
@@ -214,6 +218,81 @@ class GalleryViewModelTest {
             assertEquals(ProjectType.VIDEO, document.type)
             assertEquals(listOf(second.uri), document.assets.map { it.uri })
         }
+    }
+
+    @Test
+    fun quickCutoutMakesAPhotoProject() = runTest {
+        val photo = deviceMedia(1, MediaKind.IMAGE)
+        library(photo, deviceMedia(2, MediaKind.IMAGE), deviceMedia(3))
+        assertEquals(1, GalleryMode.QUICK_CUTOUT.maxSelection)
+        val viewModel = viewModel(GalleryMode.QUICK_CUTOUT)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertEquals(listOf(GalleryTab.PHOTO, GalleryTab.ALBUM), viewModel.uiState.value.tabs)
+        assertTrue(viewModel.uiState.value.videos.isEmpty())
+        viewModel.toggle(photo)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+            val document = repository.stored(effect.projectId)!!
+            assertEquals(ProjectType.PHOTO, document.type)
+            assertEquals(listOf(photo.uri), document.assets.map { it.uri })
+        }
+    }
+
+    @Test
+    fun cutoutBackgroundSetsThePhotoAndFinishes() = runTest {
+        val base = probe.probe("content://base", deviceMedia(90, MediaKind.IMAGE)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.PHOTO, listOf(base), settings.settings.value)
+        val session = repository.openSession(projectId, backgroundScope)
+        session.edit { it.setPhotoCutout(PhotoCutout(OwnedMedia.projectUri("cutout-m1.png")), nowMillis = 1) }
+        val beach = deviceMedia(1, MediaKind.IMAGE)
+        library(beach, deviceMedia(2, MediaKind.VIDEO))
+        assertEquals(1, GalleryMode.CUTOUT_BACKGROUND.maxSelection)
+        val viewModel = viewModel(GalleryMode.CUTOUT_BACKGROUND, projectId = projectId)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertEquals(listOf(GalleryTab.PHOTO, GalleryTab.ALBUM), viewModel.uiState.value.tabs)
+        viewModel.toggle(beach)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Finished(skipped = 0), awaitItem())
+        }
+        val document = session.document.value
+        val behind = assertIs<CutoutBackground.Photo>(document.photo.cutout!!.background)
+        assertEquals(beach.uri, document.asset(behind.assetId)!!.uri)
+        assertEquals(1, repository.openedSessions.size, "through the session the editor has open")
+
+        // The same photo again is no change, and no failure.
+        assertEquals(listOf(beach), viewModel.uiState.value.selectedItems)
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.Finished(skipped = 0), awaitItem())
+        }
+    }
+
+    @Test
+    fun aCutoutBackgroundThatCannotBeReadSaysSo() = runTest {
+        val base = probe.probe("content://base", deviceMedia(90, MediaKind.IMAGE)).getOrThrow()
+        val projectId = repository.createProject(ProjectType.PHOTO, listOf(base), settings.settings.value)
+        val session = repository.openSession(projectId, backgroundScope)
+        session.edit { it.setPhotoCutout(PhotoCutout(OwnedMedia.projectUri("cutout-m1.png")), nowMillis = 1) }
+        val broken = deviceMedia(1, MediaKind.IMAGE)
+        probe.failing += broken.uri
+        library(broken)
+        val viewModel = viewModel(GalleryMode.CUTOUT_BACKGROUND, projectId = projectId)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(broken)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            assertEquals(GalleryEffect.ShowMessage(GalleryMessage.CannotUse), awaitItem())
+        }
+        assertEquals(CutoutBackground.None, session.document.value.photo.cutout!!.background)
     }
 
     @Test

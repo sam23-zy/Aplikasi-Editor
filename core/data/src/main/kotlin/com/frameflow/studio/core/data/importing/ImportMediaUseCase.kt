@@ -18,6 +18,7 @@ import com.frameflow.studio.core.model.addOverlay
 import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.relinkAsset
 import com.frameflow.studio.core.model.replaceClipMedia
+import com.frameflow.studio.core.model.setCutoutBackgroundPhoto
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -174,6 +175,22 @@ class ImportMediaUseCase @Inject constructor(
             replaced ?: document
         }
         return result
+    }
+
+    /**
+     * Probes [item] and shows it behind the cut-out subject of the photo project open in [session],
+     * as one edit, so one undo takes it back. False when it cannot be read, is not a photo, or the
+     * photo has no cut-out; the photo that is there already is no change, and true.
+     */
+    suspend fun setCutoutBackground(session: ProjectSession, item: ImportItem): Boolean {
+        val asset = probe.probe(item.uri, item.hint).getOrNull()?.takeIf { it.kind == MediaKind.IMAGE } ?: return false
+        var shown = false
+        session.edit { document ->
+            document.setCutoutBackgroundPhoto(asset, clock.nowMillis()).also { edited ->
+                shown = edited.photo.cutout?.backgroundPhotoId?.let(edited::asset)?.uri == asset.uri
+            }
+        }
+        return shown
     }
 
     /** Points [assetId] at the media in [item]; rejected when it cannot be read or is a different kind. */

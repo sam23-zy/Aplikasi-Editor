@@ -67,7 +67,6 @@ internal fun ColorSwatches(
     modifier: Modifier = Modifier,
     onNone: (() -> Unit)? = null,
 ) {
-    val colors = FrameflowTheme.colors
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.sm),
@@ -78,26 +77,32 @@ internal fun ColorSwatches(
         }
         for (swatch in Swatch.entries) {
             val picked = selectedArgb != null && selectedArgb and 0xFFFFFF == swatch.rgb
-            val name = stringResource(swatch.label)
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .selectable(selected = picked, role = Role.RadioButton, onClick = { onPick(swatch.rgb) })
-                    .semantics { contentDescription = name }
-                    .border(2.dp, if (picked) colors.textPrimary else Color.Transparent, CircleShape)
-                    .padding(4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF000000.toInt() or swatch.rgb))
-                        // A hairline keeps black on the dark panel, and white on light, in sight.
-                        .border(1.dp, colors.hairline, CircleShape),
-                )
-            }
+            SwatchDot(argb = 0xFF000000.toInt() or swatch.rgb, name = stringResource(swatch.label), picked = picked) { onPick(swatch.rgb) }
         }
+    }
+}
+
+/** One colour to pick, [argb], as a dot ringed while [picked]; [name] says which for TalkBack. */
+@Composable
+internal fun SwatchDot(argb: Int, name: String, picked: Boolean, onPick: () -> Unit) {
+    val colors = FrameflowTheme.colors
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .selectable(selected = picked, role = Role.RadioButton, onClick = onPick)
+            .semantics { contentDescription = name }
+            .border(2.dp, if (picked) colors.textPrimary else Color.Transparent, CircleShape)
+            .padding(4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(Color(argb))
+                // A hairline keeps black on the dark panel, and white on light, in sight.
+                .border(1.dp, colors.hairline, CircleShape),
+        )
     }
 }

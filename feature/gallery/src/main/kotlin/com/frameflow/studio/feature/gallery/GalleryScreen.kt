@@ -384,7 +384,7 @@ private fun ImportOverlay(progress: ImportProgress, mode: GalleryMode, onCancel:
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
     // One file to check, not a count of files read.
-    val reading = !mode.isRelink && mode != GalleryMode.REPLACE_CLIP && progress.done < progress.total
+    val reading = !mode.isRelink && mode != GalleryMode.REPLACE_CLIP && mode != GalleryMode.CUTOUT_BACKGROUND && progress.done < progress.total
     Box(
         Modifier
             .fillMaxSize()
@@ -437,25 +437,30 @@ private fun GalleryMode.titleRes(): Int = when (this) {
     GalleryMode.AUTO_EDIT -> R.string.gallery_title_auto_edit
     GalleryMode.TEMPLATE -> R.string.gallery_title_template
     GalleryMode.TEMPLATE_SLOT, GalleryMode.REPLACE_CLIP -> R.string.gallery_title_replace_clip
+    GalleryMode.QUICK_CUTOUT -> R.string.gallery_title_quick_cutout
+    GalleryMode.CUTOUT_BACKGROUND -> R.string.gallery_title_cutout_background
 }
 
 @StringRes
 internal fun GalleryMode.actionRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT -> R.string.gallery_action_create
-    GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES, GalleryMode.COMPRESS -> R.string.gallery_action_open
+    GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES, GalleryMode.QUICK_CUTOUT, GalleryMode.COMPRESS ->
+        R.string.gallery_action_open
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_action_add
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.TEMPLATE_SLOT, GalleryMode.REPLACE_CLIP -> R.string.gallery_action_replace
     GalleryMode.AUTO_EDIT, GalleryMode.TEMPLATE -> R.string.gallery_action_next
+    GalleryMode.CUTOUT_BACKGROUND -> R.string.gallery_action_use
 }
 
 @StringRes
 private fun GalleryMode.finishingRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES,
+    GalleryMode.QUICK_CUTOUT,
     -> R.string.gallery_progress_creating
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_progress_adding
     // Compress, Auto Edit and templates take the picks as they are, at once, so this is never on screen for them.
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.REPLACE_CLIP, GalleryMode.COMPRESS, GalleryMode.AUTO_EDIT,
-    GalleryMode.TEMPLATE, GalleryMode.TEMPLATE_SLOT,
+    GalleryMode.TEMPLATE, GalleryMode.TEMPLATE_SLOT, GalleryMode.CUTOUT_BACKGROUND,
     -> R.string.gallery_progress_checking
 }
 

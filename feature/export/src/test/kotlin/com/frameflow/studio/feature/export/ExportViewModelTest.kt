@@ -13,9 +13,12 @@ import com.frameflow.studio.core.media.gl.PixelSize
 import com.frameflow.studio.core.media.photo.PhotoExportException
 import com.frameflow.studio.core.media.photo.PhotoSizeOption
 import com.frameflow.studio.core.model.AppSettings
+import com.frameflow.studio.core.model.CutoutBackground
 import com.frameflow.studio.core.model.ExportQuality
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.OwnedMedia
+import com.frameflow.studio.core.model.PhotoCutout
 import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
@@ -27,13 +30,16 @@ import com.frameflow.studio.core.model.ResolutionPreset.P720
 import com.frameflow.studio.core.model.VideoCodec
 import com.frameflow.studio.core.model.VideoCodec.H264
 import com.frameflow.studio.core.model.VideoCodec.H265
+import com.frameflow.studio.core.model.setPhotoCutout
 import com.frameflow.studio.core.testing.FakeMediaAccess
 import com.frameflow.studio.core.testing.testMediaLocator
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -148,6 +154,22 @@ class ExportViewModelTest {
     }
 
     @Test
+    fun aTransparentCutoutExportsAsPngByDefault() = runTest {
+        settings.setPhotoFormat(PhotoFormat.JPEG)
+        engine.sizes = listOf(PhotoSizeOption(PixelSize(6000, 4000), PhotoSizeOption.Kind.ORIGINAL))
+        val clear = cutoutProject(CutoutBackground.None)
+        val filled = cutoutProject(CutoutBackground.Colour(0xFFFFFFFF))
+
+        val transparent = viewModel(clear).uiState.value.photo!!
+        assertEquals(PhotoFormat.PNG, transparent.format, "a JPEG would lose the see-through background")
+        assertTrue(transparent.transparent)
+
+        val opaque = viewModel(filled).uiState.value.photo!!
+        assertEquals(PhotoFormat.JPEG, opaque.format, "with a background the saved default stands")
+        assertFalse(opaque.transparent)
+    }
+
+    @Test
     fun silentProjectHidesAudio() = runTest {
         val catalog = FakeCatalog()
         val id = projects.createProject(ProjectType.VIDEO, listOf(video("v1", hasAudio = false)), PROJECT, name = "Trip")
@@ -231,6 +253,13 @@ class ExportViewModelTest {
         exports = exports,
         io = main.dispatcher,
     )
+
+    private suspend fun cutoutProject(background: CutoutBackground): String {
+        val id = projects.createProject(ProjectType.PHOTO, listOf(photo("p1")), AppSettings(), name = "Cut")
+        val cut = projects.stored(id)!!.setPhotoCutout(PhotoCutout(OwnedMedia.projectUri("cutout-m1.png"), background), nowMillis = 2)
+        projects.put(cut)
+        return id
+    }
 
     private suspend fun videoProject(): String =
         projects.createProject(ProjectType.VIDEO, listOf(video("v1")), PROJECT, name = "Trip")

@@ -9,6 +9,8 @@
     <string name="gallery_title_quick_speed">Change a video\'s speed</string>
     <string name="gallery_title_quick_scenes">Find a video\'s scenes</string>
     <string name="gallery_title_add_layers">Add images as layers</string>
+    <string name="gallery_title_quick_cutout">Cut a photo\'s subject out</string>
+    <string name="gallery_title_cutout_background">Choose a photo for behind the subject</string>
     <string name="gallery_title_add_overlay">Add overlay</string>
     <string name="gallery_title_compress">Compress a video</string>
     <string name="gallery_title_auto_edit">Choose for Auto Edit</string>
@@ -51,6 +53,7 @@
     <string name="gallery_action_replace">Replace</string>
     <string name="gallery_action_open">Open</string>
     <string name="gallery_action_next">Next</string>
+    <string name="gallery_action_use">Use</string>
 
     <string name="gallery_progress_reading">Reading %1$d of %2$d</string>
     <string name="gallery_progress_creating">Creating project…</string>

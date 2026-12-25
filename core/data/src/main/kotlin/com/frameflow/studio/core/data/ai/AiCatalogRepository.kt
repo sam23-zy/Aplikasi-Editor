@@ -47,6 +47,11 @@ class AiCatalogRepository internal constructor(
 
     companion object {
         /** The features whose on-phone side is built: each tool adds its own. */
-        val BUILT_ON_DEVICE: Set<AiFeatureId> = setOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION)
+        val BUILT_ON_DEVICE: Set<AiFeatureId> = setOf(
+            AiFeatureId.AUTO_EDIT,
+            AiFeatureId.SCENE_DETECTION,
+            AiFeatureId.BACKGROUND_REMOVER,
+            AiFeatureId.BACKGROUND_REPLACEMENT,
+        )
     }
 }

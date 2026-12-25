@@ -25,7 +25,8 @@ import kotlin.math.roundToInt
 
 /**
  * What the editor waits for, in front of it: a spinner while a frame is frozen, which takes a
- * moment; while a clip is reversed or its scenes are found, how far it has come and Cancel, which
+ * moment; while a clip is reversed, its scenes or a photo's subject are found (or the cut-out model
+ * is downloaded for it), how far it has come and Cancel, which
  * back also means. A tap outside does nothing, so the work is never stopped by accident.
  */
 @Composable
@@ -56,6 +57,8 @@ internal fun WorkDialog(work: EditorWork, onCancel: () -> Unit) {
                     val title = when (work) {
                         is EditorWork.Reversing -> R.string.editor_reversing
                         is EditorWork.FindingScenes -> R.string.editor_finding_scenes
+                        is EditorWork.FindingSubject ->
+                            if (work.downloading) R.string.editor_downloading_cutout_model else R.string.editor_finding_subject
                     }
                     Text(
                         text = stringResource(title, (work.progress * PERCENT).roundToInt()),

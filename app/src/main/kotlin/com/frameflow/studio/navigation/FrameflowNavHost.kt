@@ -159,6 +159,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onPickMusic = { projectId, relinkAssetId -> navController.navigateToMusic(projectId, relinkAssetId) },
             onAddOverlay = { projectId, atUs -> navController.navigateToGallery(GalleryMode.ADD_OVERLAY, projectId, atUs = atUs) },
             onReplaceClip = { projectId, clipId -> navController.replaceClipFromEditor(projectId, clipId) },
+            onPickCutoutPhoto = { projectId -> navController.pickCutoutPhotoFromEditor(projectId) },
         )
         exportScreen(onBack = { navController.popBackStack() })
         compressScreen(onBack = { navController.popBackStack() })
@@ -177,6 +178,7 @@ internal fun galleryModeFor(tool: HomeQuickTool): GalleryMode = when (tool) {
 internal fun galleryModeFor(feature: AiFeatureId): GalleryMode? = when (feature) {
     AiFeatureId.AUTO_EDIT -> GalleryMode.AUTO_EDIT
     AiFeatureId.SCENE_DETECTION -> GalleryMode.QUICK_SCENES
+    AiFeatureId.BACKGROUND_REMOVER, AiFeatureId.BACKGROUND_REPLACEMENT -> GalleryMode.QUICK_CUTOUT
     else -> null
 }
 
@@ -199,11 +201,19 @@ internal fun NavController.replaceClipFromEditor(projectId: String, clipId: Stri
     }
 }
 
+/** Opens the gallery for a photo to go behind the cut-out subject, from the editor only. */
+internal fun NavController.pickCutoutPhotoFromEditor(projectId: String) {
+    if (currentDestination?.hasRoute<EditorRoute>() == true) {
+        navigateToGallery(GalleryMode.CUTOUT_BACKGROUND, projectId = projectId)
+    }
+}
+
 /** How the editor opens a project the gallery made in [mode]: ready for the quick tool, or as usual. */
 internal fun startToolFor(mode: GalleryMode): EditorStartTool? = when (mode) {
     GalleryMode.QUICK_TRIM -> EditorStartTool.TRIM
     GalleryMode.QUICK_SPEED -> EditorStartTool.SPEED
     GalleryMode.QUICK_SCENES -> EditorStartTool.SCENES
+    GalleryMode.QUICK_CUTOUT -> EditorStartTool.CUT_OUT
     else -> null
 }
 

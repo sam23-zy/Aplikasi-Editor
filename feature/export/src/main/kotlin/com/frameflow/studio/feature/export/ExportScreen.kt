@@ -279,7 +279,8 @@ private fun VideoSheet(video: VideoOptions, actions: ExportActions) {
 
 @Composable
 private fun PhotoSheet(photo: PhotoOptions, actions: ExportActions) {
-    ChoiceGroup(stringResource(R.string.export_format)) {
+    val note = if (photo.transparent && photo.format == PhotoFormat.JPEG) stringResource(R.string.export_jpeg_no_transparency) else null
+    ChoiceGroup(stringResource(R.string.export_format), note = note) {
         PhotoFormat.entries.forEach { format ->
             FfChip(text = format.label, selected = format == photo.format, onClick = { actions.selectPhotoFormat(format) })
         }

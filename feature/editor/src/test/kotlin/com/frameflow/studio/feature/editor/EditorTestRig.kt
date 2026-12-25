@@ -41,6 +41,7 @@ import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.FakeSceneFinder
 import com.frameflow.studio.core.testing.FakeSettingsRepository
+import com.frameflow.studio.core.testing.FakeSubjectCutter
 import com.frameflow.studio.core.testing.FakeTemplateStore
 import com.frameflow.studio.core.testing.FakeVideoReverser
 import com.frameflow.studio.core.testing.FakeVoiceRecorder
@@ -86,6 +87,7 @@ abstract class EditorTestRig {
     protected val scenes = FakeSceneFinder()
     protected val documents = FakeDocumentStreams()
     protected val templates = FakeTemplateStore()
+    protected val cutter = FakeSubjectCutter()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
     protected var nextId = 0
     protected val players = mutableListOf<FakePreviewPlayer>()
@@ -180,6 +182,7 @@ abstract class EditorTestRig {
         texts = texts,
         captionFiles = CaptionFiles(documents, main.dispatcher),
         templates = templates,
+        cutter = cutter,
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },
         appScope = eagerScope(),

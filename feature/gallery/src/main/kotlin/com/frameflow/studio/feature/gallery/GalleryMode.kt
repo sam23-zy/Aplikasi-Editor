@@ -48,6 +48,12 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
 
     /** One photo or video in place of the route's main clip's media, keeping the clip's place and length. */
     REPLACE_CLIP(setOf(MediaKind.VIDEO, MediaKind.IMAGE), 1),
+
+    /** AI Studio's background tools: one photo becomes a new photo project, opened with its subject being found. */
+    QUICK_CUTOUT(setOf(MediaKind.IMAGE), 1),
+
+    /** One photo to show behind the cut-out subject of the route's photo project. */
+    CUTOUT_BACKGROUND(setOf(MediaKind.IMAGE), 1),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

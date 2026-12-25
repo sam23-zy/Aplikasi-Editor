@@ -9,6 +9,7 @@ import com.frameflow.studio.core.model.CaptionStyle
 import com.frameflow.studio.core.model.ChromaKey
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.CutoutBackground
 import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.EffectChoice
 import com.frameflow.studio.core.model.ImageLayer
@@ -91,6 +92,14 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun setPhotoBorder(border: PhotoBorder?) { calls += "photoBorder:$border" }
     override fun setPhotoEffects(effects: List<EffectChoice>) { calls += "photoEffects:$effects" }
     override fun setPhotoPerspective(perspective: Perspective) { calls += "photoPerspective:$perspective" }
+    override fun findSubject() { calls += "findSubject" }
+    override fun setCutoutBackground(background: CutoutBackground) { calls += "cutoutBackground:$background" }
+    override fun previewCutout(feather: Float, edge: Float) { calls += "previewCutout:$feather,$edge" }
+    override fun commitCutout(feather: Float, edge: Float) { calls += "commitCutout:$feather,$edge" }
+    override fun previewCutoutBlur(amount: Float) { calls += "previewCutoutBlur:$amount" }
+    override fun pickCutoutPhoto() { calls += "pickCutoutPhoto" }
+    override fun removeCutout() { calls += "removeCutout" }
+    override fun cutOutLayer(layerId: String) { calls += "cutOutLayer:$layerId" }
     override fun addLayers() { calls += "addLayers" }
     override fun export() { calls += "export" }
     override fun importLut() { calls += "importLut" }

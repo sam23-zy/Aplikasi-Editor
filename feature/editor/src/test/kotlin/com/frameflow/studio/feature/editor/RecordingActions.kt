@@ -24,6 +24,7 @@ import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.core.model.ai.HearWith
 import com.frameflow.studio.feature.editor.text.TextTab
 
 /** Writes every action the screen asks for into [calls]; Go to time accepts what the model can read. */
@@ -142,7 +143,11 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun findScenes() { calls += "findScenes" }
     override fun smartCrop() { calls += "smartCrop" }
     override fun openAutoCaptions() { calls += "openAutoCaptions" }
-    override fun chooseCaptionLanguage(tag: String) { calls += "chooseCaptionLanguage:$tag" }
+    override fun chooseCaptionLanguage(tag: String?) { calls += "chooseCaptionLanguage:$tag" }
+    override fun chooseHearWith(choice: HearWith) { calls += "chooseHearWith:$choice" }
+    override fun allowCloud() { calls += "allowCloud" }
+    override fun refuseCloud() { calls += "refuseCloud" }
+    override fun openAiProviders() { calls += "openAiProviders" }
     override fun downloadCaptionLanguage(tag: String) { calls += "downloadCaptionLanguage:$tag" }
     override fun setReplaceCaptions(replace: Boolean) { calls += "replaceCaptions:$replace" }
     override fun startAutoCaptions() { calls += "startAutoCaptions" }

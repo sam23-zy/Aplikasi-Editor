@@ -64,6 +64,6 @@ class AiCatalogRepository internal constructor(
         )
 
         /** The features whose cloud side is built: each cloud tool adds its own. */
-        val BUILT_CLOUD: Set<AiFeatureId> = emptySet()
+        val BUILT_CLOUD: Set<AiFeatureId> = setOf(AiFeatureId.CAPTIONS, AiFeatureId.SPEECH_TO_TEXT)
     }
 }

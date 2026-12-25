@@ -18,6 +18,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.ai.engine.SpeechLanguage
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.EngineState
+import com.frameflow.studio.core.model.ai.HearWith
+import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.feature.editor.AutoCaptionsUi
 import com.frameflow.studio.feature.editor.RecordingActions
 import org.junit.Rule
@@ -98,5 +100,53 @@ class AutoCaptionsSheetTest {
         compose.onNodeWithText("Start").assertIsEnabled().performClick()
 
         assertEquals(listOf("startAutoCaptions"), calls)
+    }
+
+    @Test
+    fun theSoundCanBeHeardOnThePhoneOrByGroq() {
+        show()
+
+        compose.onNodeWithText("On this phone").assertIsSelected()
+        compose.onNodeWithText("Groq").assertIsNotSelected().performClick()
+
+        assertEquals(listOf("chooseHearWith:GROQ"), calls)
+    }
+
+    @Test
+    fun groqWithoutAKeySaysWhereToAddOne() {
+        sheet = sheet.copy(hearWith = HearWith.GROQ, groqKey = KeyState.NOT_SET)
+        show()
+
+        compose.onNodeWithText("Add your Groq key in Settings › AI providers.").assertExists()
+        compose.onNodeWithText("Add key").performClick()
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+
+        assertEquals(listOf("openAiProviders"), calls)
+    }
+
+    @Test
+    fun aKeyToEnterAgainSaysSo() {
+        sheet = sheet.copy(hearWith = HearWith.GROQ, groqKey = KeyState.ENTER_AGAIN)
+        show()
+
+        compose.onNodeWithText("Enter your Groq key again in Settings › AI providers.").assertExists()
+    }
+
+    @Test
+    fun groqHearsEveryLanguageOrTellsItself() {
+        sheet = sheet.copy(hearWith = HearWith.GROQ, groqKey = KeyState.SAVED)
+        show()
+
+        compose.onNodeWithText("Sends the sound to Groq (api.groq.com) with your key.").assertExists()
+        compose.onNodeWithText("Ready").assertDoesNotExist()
+        compose.onNodeWithText("Download").assertDoesNotExist()
+        compose.onNodeWithText("French").assertIsEnabled().performClick()
+        compose.onNodeWithText("Detect language").assertIsNotSelected().performClick()
+        compose.onNodeWithText("Start").assertIsEnabled().performClick()
+
+        assertEquals(listOf("chooseCaptionLanguage:fr-FR", "chooseCaptionLanguage:null", "startAutoCaptions"), calls)
+
+        sheet = sheet.copy(selected = null)
+        compose.onNodeWithText("Detect language").assertIsSelected()
     }
 }

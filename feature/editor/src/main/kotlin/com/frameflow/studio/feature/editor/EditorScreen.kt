@@ -104,7 +104,10 @@ import com.frameflow.studio.core.model.TextClip
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
+import com.frameflow.studio.core.model.ai.HearWith
 import com.frameflow.studio.core.model.maxTracks
+import com.frameflow.studio.core.ui.cloud.ConsentDialog
+import com.frameflow.studio.core.ui.cloud.cloudErrorText
 import com.frameflow.studio.core.ui.voice.openVoiceSettings
 import com.frameflow.studio.feature.editor.captions.AutoCaptionsSheet
 import com.frameflow.studio.feature.editor.captions.CaptionImportDialog
@@ -123,6 +126,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.frameflow.studio.core.ui.R as CoreUiR
 
 /** The project workspace, bound to its [EditorViewModel]. */
 @Composable
@@ -137,6 +141,7 @@ internal fun EditorScreen(
     onAddOverlay: (atUs: Long) -> Unit,
     onReplaceClip: (projectId: String, clipId: String) -> Unit,
     onPickCutoutPhoto: (projectId: String) -> Unit,
+    onOpenAiProviders: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val preview by viewModel.previewPlayer.collectAsStateWithLifecycle()
@@ -248,6 +253,7 @@ internal fun EditorScreen(
     val pickFontFile by rememberUpdatedState(pickFont)
     val pickSrtFile by rememberUpdatedState(pickSrt)
     val saveSrtFile by rememberUpdatedState(saveSrt)
+    val openAiProviders by rememberUpdatedState(onOpenAiProviders)
     val actions = remember(viewModel) {
         ViewModelActions(
             viewModel,
@@ -261,6 +267,7 @@ internal fun EditorScreen(
             onPickFont = { pickFontFile() },
             onPickSrt = { pickSrtFile() },
             onSaveSrt = { saveSrtFile() },
+            onOpenAiProviders = { openAiProviders() },
         )
     }
     EditorContent(state = state, player = player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
@@ -486,8 +493,20 @@ internal interface EditorActions {
     /** Opens the Auto captions sheet. */
     fun openAutoCaptions()
 
-    /** Chooses the language Auto captions listens in. */
-    fun chooseCaptionLanguage(tag: String)
+    /** Chooses the language Auto captions listens in; null lets Groq tell it itself. */
+    fun chooseCaptionLanguage(tag: String?)
+
+    /** Chooses where Auto captions hears the sound: on this phone, or by Groq. */
+    fun chooseHearWith(choice: HearWith)
+
+    /** Allows sending to the provider the editor asked about, and starts the job waiting for it. */
+    fun allowCloud()
+
+    /** Does not allow sending: nothing is sent. */
+    fun refuseCloud()
+
+    /** Opens Settings › AI providers, to add a key. */
+    fun openAiProviders()
 
     /** Downloads a language's speech model for Auto captions. */
     fun downloadCaptionLanguage(tag: String)
@@ -573,6 +592,7 @@ private class ViewModelActions(
     private val onPickFont: () -> Unit,
     private val onPickSrt: () -> Unit,
     private val onSaveSrt: () -> Unit,
+    private val onOpenAiProviders: () -> Unit,
 ) : EditorActions {
     override fun addLayers() {
         viewModel.onAddLayers()
@@ -688,7 +708,11 @@ private class ViewModelActions(
     override fun findScenes() = viewModel.findScenes()
     override fun smartCrop() = viewModel.smartCrop()
     override fun openAutoCaptions() = viewModel.openAutoCaptions()
-    override fun chooseCaptionLanguage(tag: String) = viewModel.chooseCaptionLanguage(tag)
+    override fun chooseCaptionLanguage(tag: String?) = viewModel.chooseCaptionLanguage(tag)
+    override fun chooseHearWith(choice: HearWith) = viewModel.chooseHearWith(choice)
+    override fun allowCloud() = viewModel.allowCloud()
+    override fun refuseCloud() = viewModel.refuseCloud()
+    override fun openAiProviders() = onOpenAiProviders()
     override fun downloadCaptionLanguage(tag: String) = viewModel.downloadCaptionLanguage(tag)
     override fun setReplaceCaptions(replace: Boolean) = viewModel.setReplaceCaptions(replace)
     override fun startAutoCaptions() = viewModel.startAutoCaptions()
@@ -840,7 +864,9 @@ internal fun EditorContent(
     }
 
     // Freezing or reversing: the editor waits behind it; only Reverse can be cancelled.
-    state.work?.let { work -> WorkDialog(work, onCancel = actions::cancelWork) }
+    // Back while a cloud job runs leaves the editor; the job goes on, and is used when it opens again.
+    state.work?.let { work -> WorkDialog(work, onCancel = actions::cancelWork, onLeave = actions::back) }
+    state.consent?.let { provider -> ConsentDialog(provider, onAllow = actions::allowCloud, onCancel = actions::refuseCloud) }
     if (renaming && ready) {
         RenameDialog(
             name = state.name,
@@ -1280,6 +1306,8 @@ internal fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.NoSpeech -> resources.getString(R.string.editor_message_no_speech)
     EditorMessage.SpeechTooLong -> resources.getString(R.string.editor_message_speech_too_long)
     is EditorMessage.AiFailed -> resources.getString(failure.sentence)
+    is EditorMessage.CloudFailed -> cloudErrorText(resources, error, provider)
+    is EditorMessage.CloudStopped -> resources.getString(CoreUiR.string.cloud_stopped, provider.displayName)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

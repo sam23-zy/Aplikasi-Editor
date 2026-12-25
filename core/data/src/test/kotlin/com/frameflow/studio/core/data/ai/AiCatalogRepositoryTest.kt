@@ -16,6 +16,7 @@ import com.frameflow.studio.core.model.ai.AiProviderId.STABILITY
 import com.frameflow.studio.core.model.ai.EngineState
 import com.frameflow.studio.core.model.ai.KeyState
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -75,6 +76,11 @@ class AiCatalogRepositoryTest {
 
         assertEquals(AiFeatureStatus.AVAILABLE, features.status(CAPTIONS))
         assertEquals(AiPlace.BOTH, features.single { it.id == CAPTIONS }.place)
+    }
+
+    @Test
+    fun captionsAndSpeechToTextAreBuiltWithGroq() {
+        assertTrue(setOf(CAPTIONS, AiFeatureId.SPEECH_TO_TEXT).all { it in AiCatalogRepository.BUILT_CLOUD })
     }
 
     @Test

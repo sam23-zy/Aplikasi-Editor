@@ -40,4 +40,10 @@
     <string name="cloud_key_refused">Itu tidak kelihatan seperti kunci: 8–256 aksara, tanpa ruang.</string>
     <string name="cloud_key_save">Simpan</string>
     <string name="cloud_add_key">Tambah kunci</string>
+    <string name="cloud_on_this_phone">Pada telefon ini</string>
+    <string name="cloud_listen_with">Dengar dengan</string>
+    <string name="cloud_detect_language">Kesan bahasa</string>
+    <string name="cloud_cancel_note">Batal berhenti menunggu. %1$s mungkin masih mengira permintaan ini.</string>
+    <string name="cloud_stopped">Berhenti menunggu. %1$s mungkin masih mengira permintaan ini.</string>
+    <string name="cloud_open_ai_providers">Buka Penyedia AI</string>
 </resources>

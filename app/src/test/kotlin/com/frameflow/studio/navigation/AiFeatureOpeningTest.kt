@@ -14,6 +14,7 @@ import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
 import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
 import com.frameflow.studio.feature.aistudio.navigation.VoiceoverRoute
+import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
@@ -43,6 +44,7 @@ class AiFeatureOpeningTest {
                 composable<SpeechToTextRoute> { Text("speech to text") }
                 composable<VoiceoverRoute> { Text("voiceover") }
                 composable<AiProvidersRoute> { Text("ai providers") }
+                composable<EditorRoute> { Text("editor") }
             }
         }
         compose.waitForIdle()
@@ -185,6 +187,40 @@ class AiFeatureOpeningTest {
             assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
             nav.popBackStack()
             assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one AI providers page, however fast the taps come")
+        }
+    }
+
+    @Test
+    fun addKeyInTheEditorOpensOneAiProvidersPage() {
+        showAiStudio()
+        compose.runOnIdle { nav.navigate(EditorRoute("p1")) }
+
+        compose.runOnIdle {
+            nav.openAiProvidersFromEditor()
+            nav.openAiProvidersFromEditor()
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<EditorRoute>(), "one AI providers page, so one Back returns to the editor")
+        }
+    }
+
+    @Test
+    fun addKeyInSpeechToTextOpensOneAiProvidersPage() {
+        showAiStudio()
+        compose.runOnIdle { nav.navigate(SpeechToTextRoute) }
+
+        compose.runOnIdle {
+            nav.openAiProvidersFromSpeechToText()
+            nav.openAiProvidersFromSpeechToText()
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<SpeechToTextRoute>())
         }
     }
 

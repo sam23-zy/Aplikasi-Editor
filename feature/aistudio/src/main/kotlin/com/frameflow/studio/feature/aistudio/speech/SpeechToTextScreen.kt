@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,15 +57,36 @@ import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.TimeFormat
+import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.EngineState
+import com.frameflow.studio.core.model.ai.HearWith
+import com.frameflow.studio.core.model.ai.KeyState
+import com.frameflow.studio.core.ui.cloud.AddKeyLine
+import com.frameflow.studio.core.ui.cloud.ConsentDialog
+import com.frameflow.studio.core.ui.cloud.HearWithChips
+import com.frameflow.studio.core.ui.cloud.cloudErrorText
 import com.frameflow.studio.feature.aistudio.R
 import kotlinx.coroutines.launch
+import com.frameflow.studio.core.ui.R as CoreUiR
 
 /** What the Speech to text screen can be asked to do. */
 internal interface SpeechToTextActions {
     fun chooseFile()
 
-    fun chooseLanguage(tag: String)
+    /** Null lets Groq tell the language itself. */
+    fun chooseLanguage(tag: String?)
+
+    fun chooseHearWith(choice: HearWith)
+
+    /** Allows sending the file to Groq, and sends it. */
+    fun allow()
+
+    /** Does not allow sending: nothing is sent. */
+    fun refuse()
+
+    /** Opens Settings › AI providers, to add or check a key. */
+    fun openAiProviders()
 
     fun cancel()
 
@@ -82,9 +104,10 @@ internal interface SpeechToTextActions {
 /**
  * Speech to text, bound to its [SpeechToTextViewModel]: Android's file picker opens once, as the
  * screen first appears; the transcript can be copied, shared, or saved where the person chooses.
+ * [onOpenAiProviders] opens Settings › AI providers, for a Groq key.
  */
 @Composable
-internal fun SpeechToTextScreen(viewModel: SpeechToTextViewModel, onBack: () -> Unit) {
+internal fun SpeechToTextScreen(viewModel: SpeechToTextViewModel, onBack: () -> Unit, onOpenAiProviders: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -96,10 +119,11 @@ internal fun SpeechToTextScreen(viewModel: SpeechToTextViewModel, onBack: () -> 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             val text = when (message) {
-                SpeechToTextMessage.Saved -> R.string.speech_saved
-                SpeechToTextMessage.SaveFailed -> R.string.speech_save_failed
+                SpeechToTextMessage.Saved -> resources.getString(R.string.speech_saved)
+                SpeechToTextMessage.SaveFailed -> resources.getString(R.string.speech_save_failed)
+                is SpeechToTextMessage.Stopped -> resources.getString(CoreUiR.string.cloud_stopped, message.provider.displayName)
             }
-            snackbar.showSnackbar(resources.getString(text))
+            snackbar.showSnackbar(text)
         }
     }
 
@@ -113,6 +137,7 @@ internal fun SpeechToTextScreen(viewModel: SpeechToTextViewModel, onBack: () -> 
         if (uri != null) viewModel.saveSubtitles(uri.toString())
     }
     val fileName = stringResource(R.string.speech_file_name)
+    val openAiProviders by rememberUpdatedState(onOpenAiProviders)
 
     val actions = remember(viewModel, picker, textSaver, subtitleSaver, fileName) {
         object : SpeechToTextActions {
@@ -124,7 +149,15 @@ internal fun SpeechToTextScreen(viewModel: SpeechToTextViewModel, onBack: () -> 
                 }
             }
 
-            override fun chooseLanguage(tag: String) = viewModel.chooseLanguage(tag)
+            override fun chooseLanguage(tag: String?) = viewModel.chooseLanguage(tag)
+
+            override fun chooseHearWith(choice: HearWith) = viewModel.chooseHearWith(choice)
+
+            override fun allow() = viewModel.allow()
+
+            override fun refuse() = viewModel.refuse()
+
+            override fun openAiProviders() = openAiProviders()
 
             override fun cancel() = viewModel.cancel()
 
@@ -192,8 +225,18 @@ internal fun SpeechToTextContent(
         Column(Modifier.fillMaxSize()) {
             FfTopBar(title = stringResource(R.string.ai_feature_speech_to_text), onBack = onBack)
             val phase = state.phase
-            if (phase !is SpeechToTextPhase.Listening && state.languages.isNotEmpty()) {
-                Languages(state, actions)
+            val groq = state.hearWith == HearWith.GROQ
+            if (phase !is SpeechToTextPhase.Listening) {
+                HearWithChips(state.hearWith, actions::chooseHearWith, Modifier.padding(bottom = FrameflowTheme.spacing.sm))
+                if (groq && state.groqKey != KeyState.SAVED) {
+                    AddKeyLine(
+                        AiProviderId.GROQ,
+                        onOpenAiProviders = actions::openAiProviders,
+                        modifier = Modifier.padding(bottom = FrameflowTheme.spacing.sm),
+                        state = state.groqKey,
+                    )
+                }
+                if (groq) GroqLanguages(state, actions) else if (state.languages.isNotEmpty()) Languages(state, actions)
             }
             val body = Modifier
                 .weight(1f)
@@ -236,9 +279,24 @@ internal fun SpeechToTextContent(
                         onAction = if (unreadable) actions::chooseFile else actions::retry,
                     )
                 }
+                is SpeechToTextPhase.CloudFailed -> {
+                    val (label, action) = when (phase.error.remedy) {
+                        Remedy.SETTINGS -> stringResource(CoreUiR.string.cloud_open_ai_providers) to actions::openAiProviders
+                        Remedy.ANOTHER_FILE -> stringResource(R.string.speech_choose_another) to actions::chooseFile
+                        Remedy.TRY_AGAIN -> stringResource(R.string.speech_try_again) to actions::retry
+                    }
+                    FfEmptyState(
+                        icon = FfIcons.Warning,
+                        title = cloudErrorText(phase.error, AiProviderId.GROQ),
+                        modifier = body,
+                        actionLabel = label,
+                        onAction = action,
+                    )
+                }
             }
             if (phase is SpeechToTextPhase.Done) TranscriptActions(actions)
         }
+        if (state.consent) ConsentDialog(AiProviderId.GROQ, onAllow = actions::allow, onCancel = actions::refuse)
         FfSnackbarHost(
             snackbar,
             Modifier
@@ -280,17 +338,50 @@ private fun Languages(state: SpeechToTextUiState, actions: SpeechToTextActions) 
     }
 }
 
+/** Groq's languages, as chips, after Detect language: Groq hears each of them, models or not. */
+@Composable
+private fun GroqLanguages(state: SpeechToTextUiState, actions: SpeechToTextActions) {
+    val spacing = FrameflowTheme.spacing
+    val shownIn = LocalConfiguration.current.locales[0]
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = spacing.sm)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = spacing.screen),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        FfChip(
+            text = stringResource(CoreUiR.string.cloud_detect_language),
+            selected = state.selected == null,
+            onClick = { actions.chooseLanguage(null) },
+        )
+        state.groqLanguages.forEach { tag ->
+            FfChip(
+                text = SpeechLanguages.name(tag, shownIn),
+                selected = tag == state.selected,
+                onClick = { actions.chooseLanguage(tag) },
+            )
+        }
+    }
+}
+
 @Composable
 private fun Listening(phase: SpeechToTextPhase.Listening, onCancel: () -> Unit, modifier: Modifier) {
     val spacing = FrameflowTheme.spacing
     val percent = (phase.progress * PERCENT).toInt()
+    val provider = phase.provider
     Column(
         modifier = modifier.padding(horizontal = spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = stringResource(if (phase.downloading) R.string.speech_downloading_model else R.string.speech_listening, percent),
+            text = when {
+                provider != null -> stringResource(R.string.speech_listening_with, provider.displayName, percent)
+                phase.downloading -> stringResource(R.string.speech_downloading_model, percent)
+                else -> stringResource(R.string.speech_listening, percent)
+            },
             style = FrameflowTheme.typography.body,
             color = FrameflowTheme.colors.textPrimary,
         )
@@ -298,8 +389,30 @@ private fun Listening(phase: SpeechToTextPhase.Listening, onCancel: () -> Unit, 
         FfLinearProgress(progress = phase.progress, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(spacing.lg))
         FfButton(text = stringResource(R.string.speech_cancel), onClick = onCancel, style = FfButtonStyle.Ghost, compact = true)
+        if (provider != null) {
+            Spacer(Modifier.height(spacing.sm))
+            Text(
+                text = stringResource(CoreUiR.string.cloud_cancel_note, provider.displayName),
+                style = FrameflowTheme.typography.caption,
+                color = FrameflowTheme.colors.textTertiary,
+            )
+        }
     }
 }
+
+/** What a cloud refusal asks of the person: a look at Settings › AI providers, another file, or another try. */
+private enum class Remedy { SETTINGS, ANOTHER_FILE, TRY_AGAIN }
+
+private val CloudError.remedy: Remedy
+    get() = when (this) {
+        CloudError.NoKey, CloudError.EnterKeyAgain, CloudError.KeyRejected, CloudError.NoCredits, is CloudError.LimitReached,
+        CloudError.NeedsConsent,
+        -> Remedy.SETTINGS
+        CloudError.TooLarge, CloudError.Unreadable, CloudError.ContentFiltered -> Remedy.ANOTHER_FILE
+        CloudError.NoInternet, CloudError.TimedOut, is CloudError.TooManyRequests, is CloudError.ProviderMessage,
+        CloudError.ProviderTrouble, CloudError.UnexpectedAnswer, CloudError.NotEnoughMemory,
+        -> Remedy.TRY_AGAIN
+    }
 
 /** Each paragraph under its time; the words can be selected and copied a part at a time. */
 @Composable

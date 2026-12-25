@@ -15,6 +15,7 @@ import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
+import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
 import com.frameflow.studio.feature.aistudio.navigation.navigateToSpeechToText
 import com.frameflow.studio.feature.aistudio.navigation.navigateToVoiceover
@@ -157,7 +158,10 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenExport = { projectId -> navController.openGeneratedProject(projectId, export = true) },
             onPickMusic = { navController.pickMusicForAutoEdit() },
         )
-        speechToTextScreen(onBack = { navController.popBackStack() })
+        speechToTextScreen(
+            onBack = { navController.popBackStack() },
+            onOpenAiProviders = { navController.openAiProvidersFromSpeechToText() },
+        )
         voiceoverScreen(onBack = { navController.popBackStack() })
         musicScreen(
             onClose = { navController.popBackStack() },
@@ -178,6 +182,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onAddOverlay = { projectId, atUs -> navController.navigateToGallery(GalleryMode.ADD_OVERLAY, projectId, atUs = atUs) },
             onReplaceClip = { projectId, clipId -> navController.replaceClipFromEditor(projectId, clipId) },
             onPickCutoutPhoto = { projectId -> navController.pickCutoutPhotoFromEditor(projectId) },
+            onOpenAiProviders = { navController.openAiProvidersFromEditor() },
         )
         exportScreen(onBack = { navController.popBackStack() })
         compressScreen(onBack = { navController.popBackStack() })
@@ -226,6 +231,16 @@ internal fun NavController.openAiFeature(feature: AiFeatureId) {
 /** Opens Settings › AI providers for a feature that waits for a key, once however fast the taps come. */
 internal fun NavController.openAiProvidersFromAiStudio() {
     if (currentDestination?.hasRoute<AiStudioRoute>() == true) navigateToAiProviders()
+}
+
+/** Opens Settings › AI providers to add a key, from the editor only, so taps in a row open one page. */
+internal fun NavController.openAiProvidersFromEditor() {
+    if (currentDestination?.hasRoute<EditorRoute>() == true) navigateToAiProviders()
+}
+
+/** Opens Settings › AI providers for a Groq key, from Speech to text only, so taps in a row open one page. */
+internal fun NavController.openAiProvidersFromSpeechToText() {
+    if (currentDestination?.hasRoute<SpeechToTextRoute>() == true) navigateToAiProviders()
 }
 
 /**

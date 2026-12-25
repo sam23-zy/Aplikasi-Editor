@@ -14,6 +14,17 @@ import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.DefaultDispatcher
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.ai.cloud.CloudGate
+import com.frameflow.studio.core.ai.cloud.CloudJob
+import com.frameflow.studio.core.ai.cloud.CloudJobKind
+import com.frameflow.studio.core.ai.cloud.CloudJobState
+import com.frameflow.studio.core.ai.cloud.CloudJobs
+import com.frameflow.studio.core.ai.cloud.CloudListener
+import com.frameflow.studio.core.ai.cloud.CloudOutcome
+import com.frameflow.studio.core.ai.cloud.CloudOutput
+import com.frameflow.studio.core.ai.cloud.CloudStart
+import com.frameflow.studio.core.ai.cloud.CloudWork
+import com.frameflow.studio.core.ai.cloud.KeyVault
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.CutoutResult
@@ -144,7 +155,11 @@ import com.frameflow.studio.core.model.addFrameOverlay
 import com.frameflow.studio.core.model.addOverlay
 import com.frameflow.studio.core.model.addPhotoText
 import com.frameflow.studio.core.model.addText
+import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.EngineState
+import com.frameflow.studio.core.model.ai.HearWith
+import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.model.applyFramings
 import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canAddCaption
@@ -433,6 +448,8 @@ data class EditorUiState(
     val autoCaptions: AutoCaptionsUi? = null,
     /** The Voiceover panel; null while it is closed. */
     val voiceover: VoiceoverUi? = null,
+    /** The provider the editor asks to send to before a cloud job starts; null when it is not asking. */
+    val consent: AiProviderId? = null,
 ) {
     /**
      * A video project with a photo or video of the person's on its main track, for a template's
@@ -486,10 +503,20 @@ data class AutoCaptionsUi(
     val hasCaptions: Boolean,
     val downloading: Map<String, Float>,
     val downloadFailed: String? = null,
+    /** Where the sound is heard; with Groq, a null [selected] lets it tell the language itself. */
+    val hearWith: HearWith = HearWith.PHONE,
+    /** Whether a Groq key is saved, and can be read. */
+    val groqKey: KeyState = KeyState.NOT_SET,
 ) {
-    /** Start can run: a language is chosen, and it is one this phone can listen in. */
+    /**
+     * Start can run: on the phone, a language is chosen and it is one this phone can listen in;
+     * with Groq, its key is saved, whatever the language.
+     */
     val canStart: Boolean
-        get() = selected != null && languages.any { it.tag == selected && it.state != EngineState.UNAVAILABLE }
+        get() = when (hearWith) {
+            HearWith.PHONE -> selected != null && languages.any { it.tag == selected && it.state != EngineState.UNAVAILABLE }
+            HearWith.GROQ -> groqKey == KeyState.SAVED && (selected == null || languages.any { it.tag == selected })
+        }
 }
 
 /**
@@ -654,6 +681,12 @@ sealed interface EditorMessage {
 
     /** An on-device AI job did not finish, for [failure]'s reason; nothing changed. */
     data class AiFailed(val failure: AiFailure) : EditorMessage
+
+    /** A cloud job with [provider] was refused or did not finish, for [error]'s reason; nothing changed. */
+    data class CloudFailed(val error: CloudError, val provider: AiProviderId) : EditorMessage
+
+    /** The editor stopped waiting for [provider], which may still count the request; nothing changed. */
+    data class CloudStopped(val provider: AiProviderId) : EditorMessage
 }
 
 /**
@@ -698,6 +731,10 @@ class EditorViewModel @AssistedInject constructor(
     private val cutter: SubjectCutter,
     private val faceFinder: FaceFinder,
     private val speech: SpeechListener,
+    private val cloudListener: CloudListener,
+    private val cloudJobs: CloudJobs,
+    private val keys: KeyVault,
+    private val cloudGate: CloudGate,
     private val voices: VoiceMaker,
     private val locales: AppLocales,
     private val settings: SettingsRepository,
@@ -780,8 +817,17 @@ class EditorViewModel @AssistedInject constructor(
     /** The frame being frozen or the clip being reversed; null when neither is. */
     private var workJob: Job? = null
 
-    /** Recording, freezing or reversing: the timeline, tools and transport wait until it ends. */
-    private val busy: Boolean get() = take != null || workJob != null
+    /**
+     * Recording, freezing, reversing, or a cloud job for this project: the timeline, tools and
+     * transport wait until it ends.
+     */
+    private val busy: Boolean get() = take != null || workJob != null || _uiState.value.work is EditorWork.Cloud
+
+    /** The cloud job waiting for the person to allow sending to [EditorUiState.consent]'s provider. */
+    private var pendingCloud: (() -> Unit)? = null
+
+    /** The finished cloud jobs already used, by id: each is used once, then let go. */
+    private val usedJobs = HashSet<String>()
 
     /** A take being stopped and put on a sound lane; the project closes only after it. */
     private var placing: Job? = null
@@ -843,6 +889,12 @@ class EditorViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch { open() }
         viewModelScope.launch { shelf.state.collect { shelved -> _uiState.update { it.copy(looks = shelved) } } }
+        viewModelScope.launch {
+            // A key saved in Settings while the sheet is open lets it start.
+            keys.states.map { it[AiProviderId.GROQ] ?: KeyState.NOT_SET }.distinctUntilChanged().collect { key ->
+                updateCaptionsSheet { it.copy(groqKey = key) }
+            }
+        }
         viewModelScope.launch {
             settings.settings.map { it.photoDurationUs }.distinctUntilChanged().collect { durationUs ->
                 _uiState.update { it.copy(defaultPhotoDurationUs = durationUs) }
@@ -1415,9 +1467,10 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * Opens the Auto captions sheet on the languages the phone can listen in: the one chosen last
-     * time selected, else the app's, else the phone's, else the first that can run here, and
-     * Replace on.
+     * Opens the Auto captions sheet, Replace on. On the phone it listens in the language chosen
+     * last time, else the app's, else the phone's, else the first that can run here. Groq is
+     * chosen instead when the phone cannot listen in the language chosen last time, or in any, and
+     * a Groq key is saved; it listens in that language, or tells it itself.
      */
     fun openAutoCaptions() {
         if (busy) return
@@ -1425,21 +1478,62 @@ class EditorViewModel @AssistedInject constructor(
         if (document.type != ProjectType.VIDEO) return
         viewModelScope.launch {
             val languages = speech.languages()
-            val usable = languages.filter { it.state != EngineState.UNAVAILABLE }.map { it.tag }
-            val selected = captionLanguage?.takeIf { it in usable } ?: SpeechLanguages.preferred(languages, locales.appLanguage, locales.phone)
+            val groqKey = keys.states.first()[AiProviderId.GROQ] ?: KeyState.NOT_SET
+            val remembered = captionLanguage
+            val onPhone = phoneLanguage(languages, remembered)
+            val rememberedOffPhone = remembered != null && remembered != onPhone && languages.any { it.tag == remembered }
+            val hearWith = if (groqKey == KeyState.SAVED && (onPhone == null || rememberedOffPhone)) HearWith.GROQ else HearWith.PHONE
+            val selected = if (hearWith == HearWith.GROQ) remembered?.takeIf { tag -> languages.any { it.tag == tag } } else onPhone
             val hasCaptions = session?.document?.value?.captions.orEmpty().isNotEmpty()
+            if (busy) return@launch
             _uiState.update {
-                it.copy(autoCaptions = AutoCaptionsUi(languages, selected, replace = true, hasCaptions = hasCaptions, downloading = speechDownloads.value))
+                it.copy(
+                    autoCaptions = AutoCaptionsUi(
+                        languages,
+                        selected,
+                        replace = true,
+                        hasCaptions = hasCaptions,
+                        downloading = speechDownloads.value,
+                        hearWith = hearWith,
+                        groqKey = groqKey,
+                    ),
+                )
             }
         }
     }
 
-    /** Chooses the language Auto captions listens in; one the phone cannot listen in is refused. */
-    fun chooseCaptionLanguage(tag: String) {
+    /** The language the phone listens in: [wanted] if it can, else the app's, else the phone's, else the first it can; null when it can listen in none. */
+    private fun phoneLanguage(languages: List<SpeechLanguage>, wanted: String?): String? =
+        wanted?.takeIf { tag -> languages.any { it.tag == tag && it.state != EngineState.UNAVAILABLE } }
+            ?: SpeechLanguages.preferred(languages, locales.appLanguage, locales.phone)
+
+    /**
+     * Chooses the language Auto captions listens in. On the phone, one it cannot listen in is
+     * refused, as is none; Groq hears every language offered, and with none ([tag] null) tells it
+     * itself.
+     */
+    fun chooseCaptionLanguage(tag: String?) {
         val sheet = _uiState.value.autoCaptions ?: return
-        if (sheet.languages.none { it.tag == tag && it.state != EngineState.UNAVAILABLE }) return
-        captionLanguage = tag
+        when (sheet.hearWith) {
+            HearWith.PHONE -> if (tag == null || sheet.languages.none { it.tag == tag && it.state != EngineState.UNAVAILABLE }) return
+            HearWith.GROQ -> if (tag != null && sheet.languages.none { it.tag == tag }) return
+        }
+        if (tag != null) captionLanguage = tag
         updateCaptionsSheet { it.copy(selected = tag) }
+    }
+
+    /**
+     * Chooses where Auto captions hears the sound. Groq keeps the language chosen; back on the
+     * phone, a language it cannot listen in, or none, gives way to one it can.
+     */
+    fun chooseHearWith(choice: HearWith) {
+        val sheet = _uiState.value.autoCaptions ?: return
+        if (sheet.hearWith == choice) return
+        val selected = when (choice) {
+            HearWith.GROQ -> sheet.selected
+            HearWith.PHONE -> phoneLanguage(sheet.languages, sheet.selected)
+        }
+        updateCaptionsSheet { it.copy(hearWith = choice, selected = selected) }
     }
 
     /**
@@ -1472,35 +1566,170 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * Listens, on the phone, to the project's clips and recordings in the sheet's language, and
-     * puts what was heard on the caption track as one undo step, grouped into cues. The sheet
-     * closes while the editor waits with how far it has come shown and Cancel offered. No words
-     * heard, more than one run takes, or a failure says so and changes nothing.
+     * Listens to the project's clips and recordings in the sheet's language, and puts what was
+     * heard on the caption track as one undo step, grouped into cues. The sheet closes while the
+     * editor waits with how far it has come shown and Cancel offered. On the phone the sound stays
+     * here; with Groq it is sent with the person's key, once they allow it, as an app-wide job that
+     * goes on if the editor is left, and is placed when it is next open. No words heard, more than
+     * one run takes, or a failure says so and changes nothing.
      */
     fun startAutoCaptions() {
         if (busy) return
         val sheet = _uiState.value.autoCaptions ?: return
-        val tag = sheet.selected?.takeIf { sheet.canStart } ?: return
+        if (!sheet.canStart) return
         val document = session?.document?.value ?: return
         val replace = sheet.replace
-        captionLanguage = tag
+        val tag = sheet.selected
+        if (tag != null) captionLanguage = tag
         _uiState.update { it.copy(autoCaptions = null) }
-        startWork(EditorWork.Listening(0f, part = 1, of = 1, downloading = false)) {
-            when (val heard = speech.captions(route.projectId, document, tag, ::showAiProgress)) {
-                is HeardResult.Heard -> {
-                    val cues = CaptionCues.group(heard.words)
-                    if (cues.isEmpty()) {
-                        show(EditorMessage.NoSpeech)
-                        return@startWork null
-                    }
-                    return@startWork { placeHeardCaptions(cues, replace) }
+        if (sheet.hearWith == HearWith.GROQ) {
+            // The job outlives the editor: it holds the listener and the document, not the editor.
+            val listener = cloudListener
+            val projectId = route.projectId
+            startCloud(
+                key = captionsJobKey(projectId),
+                kind = CloudJobKind.CAPTIONS,
+                provider = AiProviderId.GROQ,
+                title = document.name,
+                note = if (replace) NOTE_REPLACE else NOTE_ADD,
+            ) {
+                when (val heard = listener.captions(projectId, document, tag) { progress(it.overall()) }) {
+                    is CloudOutcome.Ok -> CloudOutcome.Ok(CloudOutput.Heard(heard.value))
+                    is CloudOutcome.Failed -> heard
                 }
-                HeardResult.NoSpeech -> show(EditorMessage.NoSpeech)
-                HeardResult.TooLong -> show(EditorMessage.SpeechTooLong)
-                is HeardResult.Failed -> show(EditorMessage.AiFailed(heard.failure))
             }
+            return
+        }
+        val phoneTag = tag ?: return
+        startWork(EditorWork.Listening(0f, part = 1, of = 1, downloading = false)) {
+            val heard = speech.captions(route.projectId, document, phoneTag, ::showAiProgress)
+            if (heard is HeardResult.Heard) {
+                val cues = CaptionCues.group(heard.words)
+                if (cues.isNotEmpty()) return@startWork { placeHeardCaptions(cues, replace) }
+            }
+            sayWhyNoCaptions(heard)
             null
         }
+    }
+
+    /** Says why [heard] gave no captions: no words, too much to listen to, or a failure. */
+    private fun sayWhyNoCaptions(heard: HeardResult) {
+        when (heard) {
+            is HeardResult.Heard, HeardResult.NoSpeech -> show(EditorMessage.NoSpeech)
+            HeardResult.TooLong -> show(EditorMessage.SpeechTooLong)
+            is HeardResult.Failed -> show(EditorMessage.AiFailed(heard.failure))
+        }
+    }
+
+    /**
+     * Starts app-wide cloud job [key] for this project, the editor waiting while it runs. A
+     * provider not yet allowed is asked first, and the job starts once allowed; any other refusal
+     * (no key, the monthly limit) says why and sends nothing. A job already running for [key] goes on.
+     */
+    private fun startCloud(
+        key: String,
+        kind: CloudJobKind,
+        provider: AiProviderId,
+        title: String,
+        note: String? = null,
+        baseAssetId: String? = null,
+        work: suspend CloudWork.() -> CloudOutcome<CloudOutput>,
+    ) {
+        stopTransitionPreview()
+        stopSoundPreview()
+        _previewPlayer.value?.pause()
+        viewModelScope.launch {
+            val started = cloudJobs.start(key, kind, provider, route.projectId, baseAssetId, title, note, work)
+            if (started is CloudStart.Blocked) {
+                if (started.error == CloudError.NeedsConsent) {
+                    pendingCloud = { startCloud(key, kind, provider, title, note, baseAssetId, work) }
+                    _uiState.update { it.copy(consent = provider) }
+                } else {
+                    show(EditorMessage.CloudFailed(started.error, provider))
+                }
+            }
+        }
+    }
+
+    /** The person allowed sending to the provider asked about: the job waiting for it starts. */
+    fun allowCloud() {
+        val provider = _uiState.value.consent ?: return
+        val pending = pendingCloud
+        pendingCloud = null
+        _uiState.update { it.copy(consent = null) }
+        viewModelScope.launch {
+            try {
+                cloudGate.allow(provider)
+            } catch (_: IOException) {
+                // Not kept: the job asks again rather than sending without it.
+            }
+            pending?.invoke()
+        }
+    }
+
+    /** The person did not allow sending: nothing is sent, and nothing changes. */
+    fun refuseCloud() {
+        pendingCloud = null
+        _uiState.update { it.copy(consent = null) }
+    }
+
+    /**
+     * Shows this project's cloud job while it runs, the editor waiting with it, and uses each one
+     * that has ended, once: captions are placed, and a refusal or a stop is said. A job that ended
+     * while the editor was closed is used as it opens.
+     */
+    private fun watchCloudJobs() {
+        viewModelScope.launch {
+            cloudJobs.jobs
+                .map { jobs -> jobs.filter { it.projectId == route.projectId && it.kind in EDITOR_CLOUD_JOBS } }
+                .distinctUntilChanged()
+                .collect(::onCloudJobs)
+        }
+    }
+
+    private fun onCloudJobs(jobs: List<CloudJob>) {
+        val running = jobs.firstOrNull { it.state is CloudJobState.Running }
+        _uiState.update { state ->
+            when {
+                running != null -> {
+                    val progress = (running.state as CloudJobState.Running).progress
+                        ?.let { (it.coerceIn(0f, 1f) * PERCENT).toInt() / PERCENT.toFloat() }
+                    val shown = EditorWork.Cloud(running.id, running.kind, running.provider, progress, running.startedAtMillis)
+                    if (state.work == shown) state else state.copy(work = shown, autoCaptions = null)
+                }
+                state.work is EditorWork.Cloud -> state.copy(work = null)
+                else -> state
+            }
+        }
+        jobs.filter { it.state !is CloudJobState.Running && usedJobs.add(it.id) }.forEach(::useCloudJob)
+    }
+
+    /** Uses cloud job [job], which has ended, then lets it go. */
+    private fun useCloudJob(job: CloudJob) {
+        when (val state = job.state) {
+            is CloudJobState.Done -> if (job.kind == CloudJobKind.CAPTIONS) {
+                when (val output = state.output) {
+                    is CloudOutput.Heard -> useHeardCaptions(output.result, replace = job.note != NOTE_ADD)
+                    is CloudOutput.FileResult -> show(EditorMessage.CloudFailed(CloudError.UnexpectedAnswer, job.provider))
+                }
+            }
+            is CloudJobState.Failed -> show(EditorMessage.CloudFailed(state.error, job.provider))
+            CloudJobState.Cancelled -> show(EditorMessage.CloudStopped(job.provider))
+            is CloudJobState.Running -> return
+        }
+        appScope.launch { cloudJobs.dismiss(job.id) }
+    }
+
+    /** Puts what a cloud job heard on the caption track as one step, or says why there is nothing to put. */
+    private fun useHeardCaptions(heard: HeardResult, replace: Boolean) {
+        if (heard is HeardResult.Heard) {
+            val cues = CaptionCues.group(heard.words)
+            if (cues.isNotEmpty()) {
+                placeHeardCaptions(cues, replace)
+                return
+            }
+        }
+        sayWhyNoCaptions(heard)
     }
 
     /** Closes the Auto captions sheet; a download it started goes on. */
@@ -1772,9 +2001,16 @@ class EditorViewModel @AssistedInject constructor(
         }
     }
 
-    /** Stops a reverse, finding scenes, a subject or faces; the project stays as it was. */
+    /**
+     * Stops a reverse, finding scenes, a subject or faces; the project stays as it was. For a
+     * cloud job it stops waiting: the provider may still count the request, as the editor says.
+     */
     fun cancelWork() {
-        if (_uiState.value.work is EditorWork.Measured) workJob?.cancel()
+        when (val work = _uiState.value.work) {
+            is EditorWork.Measured -> workJob?.cancel()
+            is EditorWork.Cloud -> cloudJobs.cancel(work.jobId)
+            else -> Unit
+        }
     }
 
     /**
@@ -2672,6 +2908,8 @@ class EditorViewModel @AssistedInject constructor(
         }
         _uiState.update { it.copy(recovered = opened.recovered != null) }
         reportImportSkipped()
+        // A job still running for this project keeps the editor waiting, even for its start tool.
+        watchCloudJobs()
         applyStartTool()
 
         viewModelScope.launch {
@@ -3688,6 +3926,16 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The key typing in title [id] is kept under, so a run of it is one step. */
         fun typingKey(id: String) = "type:$id"
+
+        /** The key of project [projectId]'s cloud captions job: one runs at a time. */
+        fun captionsJobKey(projectId: String) = "captions:$projectId"
+
+        /** Whether cloud captions replace the captions there, or add among them, kept in the job's note. */
+        const val NOTE_REPLACE = "replace"
+        const val NOTE_ADD = "add"
+
+        /** The cloud jobs the editor waits for and uses; the others are AI Studio's. */
+        val EDITOR_CLOUD_JOBS = setOf(CloudJobKind.CAPTIONS, CloudJobKind.ERASE, CloudJobKind.UPSCALE, CloudJobKind.ENHANCE)
     }
 }
 

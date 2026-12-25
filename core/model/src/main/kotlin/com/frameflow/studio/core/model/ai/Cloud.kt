@@ -36,6 +36,9 @@ sealed interface CloudError {
 /** Whether a provider has a key saved, and whether it can still be read. */
 enum class KeyState { NOT_SET, SAVED, ENTER_AGAIN }
 
+/** Where speech is heard: on this phone, or by Groq with the person's key. */
+enum class HearWith { PHONE, GROQ }
+
 /** What Settings shows for a provider: its key, consent, monthly limit (null is Off) and use. */
 data class ProviderAccount(
     val key: KeyState = KeyState.NOT_SET,

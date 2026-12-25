@@ -3,6 +3,7 @@ package com.frameflow.studio.feature.editor
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.transformer.Composition
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.ai.cloud.CloudJobs
 import com.frameflow.studio.core.media.art.ArtLibrary
 import com.frameflow.studio.core.media.art.Backdrop
 import com.frameflow.studio.core.media.art.FrameArt
@@ -28,6 +29,7 @@ import com.frameflow.studio.core.model.appendAssets
 import com.frameflow.studio.core.model.withEditorState
 import com.frameflow.studio.core.testing.FakeAudioPreview
 import com.frameflow.studio.core.testing.FakeClipStillSource
+import com.frameflow.studio.core.testing.FakeCloudListener
 import com.frameflow.studio.core.testing.FakeDocumentStreams
 import com.frameflow.studio.core.testing.FakeAppLocales
 import com.frameflow.studio.core.testing.FakeFaceFinder
@@ -51,7 +53,9 @@ import com.frameflow.studio.core.testing.FakeVoiceMaker
 import com.frameflow.studio.core.testing.FakeVoiceRecorder
 import com.frameflow.studio.core.testing.FakeWaveformSource
 import com.frameflow.studio.core.testing.MainDispatcherRule
+import com.frameflow.studio.core.testing.TestCloudAccounts
 import com.frameflow.studio.core.testing.TestSessionTracker
+import com.frameflow.studio.core.testing.testCloudJobs
 import com.frameflow.studio.feature.editor.captions.CaptionFiles
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import java.io.File
@@ -94,6 +98,7 @@ abstract class EditorTestRig {
     protected val cutter = FakeSubjectCutter()
     protected val faces = FakeFaceFinder()
     protected val speech = FakeSpeechListener()
+    protected val cloudListener = FakeCloudListener()
     protected val voiceMaker = FakeVoiceMaker()
     protected val locales = FakeAppLocales()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
@@ -104,6 +109,8 @@ abstract class EditorTestRig {
     protected val covers = mutableListOf<PhotoSpec>()
     protected var coverJpeg: ByteArray? = byteArrayOf(1, 2, 3)
     private var sessionTracker: TestSessionTracker? = null
+    private var cloudAccounts: TestCloudAccounts? = null
+    private var jobs: CloudJobs? = null
 
     /** Where the app keeps its own media in these tests. */
     protected val directories: MediaDirectories by lazy {
@@ -153,6 +160,14 @@ abstract class EditorTestRig {
     protected fun TestScope.sessions(): TestSessionTracker =
         sessionTracker ?: TestSessionTracker(tmp.root, eagerScope()).also { sessionTracker = it }
 
+    /** The person's keys and consent, real over files under [tmp]; no key is saved to start. */
+    protected fun TestScope.cloud(): TestCloudAccounts =
+        cloudAccounts ?: TestCloudAccounts(eagerScope(), File(tmp.root, "cloud").apply { mkdirs() }).also { cloudAccounts = it }
+
+    /** The app-wide cloud jobs, real, running eagerly; they outlive any one editor. */
+    protected fun TestScope.cloudJobs(): CloudJobs =
+        jobs ?: testCloudJobs(eagerScope(), File(tmp.root, "ai-results"), gate = cloud().accounts).also { jobs = it }
+
     protected fun TestScope.viewModel(
         route: EditorRoute = EditorRoute("p1"),
         savedState: SavedStateHandle = SavedStateHandle(),
@@ -193,6 +208,10 @@ abstract class EditorTestRig {
         cutter = cutter,
         faceFinder = faces,
         speech = speech,
+        cloudListener = cloudListener,
+        cloudJobs = cloudJobs(),
+        keys = cloud().vault,
+        cloudGate = cloud().accounts,
         voices = voiceMaker,
         locales = locales,
         ids = IdGenerator { "n${++nextId}" },

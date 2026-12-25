@@ -354,6 +354,12 @@
     </plurals>
     <string name="editor_auto_captions">Sari kata automatik</string>
     <string name="editor_auto_captions_privacy">Mendengar pada telefon ini. Bunyi tidak dihantar ke mana-mana.</string>
+    <string name="editor_auto_captions_cloud_privacy">Menghantar bunyi ke %1$s (%2$s) dengan kunci anda.</string>
+    <string name="editor_cloud_captions">Membuat sari kata dengan %1$s</string>
+    <string name="editor_cloud_erasing">Memadam dengan %1$s</string>
+    <string name="editor_cloud_upscaling">Membesarkan dengan %1$s</string>
+    <string name="editor_cloud_enhancing">Mempertingkat dengan %1$s</string>
+    <string name="editor_cloud_waiting">Menunggu %1$s</string>
     <string name="editor_auto_captions_language">Bahasa</string>
     <string name="editor_auto_captions_replace">Ganti sari kata yang sedia ada</string>
     <string name="editor_auto_captions_start">Mula</string>

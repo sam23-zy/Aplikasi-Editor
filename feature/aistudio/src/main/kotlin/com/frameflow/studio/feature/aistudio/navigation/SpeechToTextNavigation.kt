@@ -13,7 +13,9 @@ data object SpeechToTextRoute
 /** Speech to text, over the screen it was opened from. */
 fun NavController.navigateToSpeechToText() = navigate(SpeechToTextRoute) { launchSingleTop = true }
 
-/** Speech to text; Back goes to [onBack]. */
-fun NavGraphBuilder.speechToTextScreen(onBack: () -> Unit) {
-    composable<SpeechToTextRoute> { SpeechToTextScreen(viewModel = hiltViewModel(), onBack = onBack) }
+/** Speech to text; Back goes to [onBack]; [onOpenAiProviders] opens Settings › AI providers, for a Groq key. */
+fun NavGraphBuilder.speechToTextScreen(onBack: () -> Unit, onOpenAiProviders: () -> Unit) {
+    composable<SpeechToTextRoute> {
+        SpeechToTextScreen(viewModel = hiltViewModel(), onBack = onBack, onOpenAiProviders = onOpenAiProviders)
+    }
 }

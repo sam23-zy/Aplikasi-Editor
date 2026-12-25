@@ -354,6 +354,12 @@
     </plurals>
     <string name="editor_auto_captions">Subtitel otomatis</string>
     <string name="editor_auto_captions_privacy">Mendengarkan di ponsel ini. Suara tidak dikirim ke mana pun.</string>
+    <string name="editor_auto_captions_cloud_privacy">Mengirim suara ke %1$s (%2$s) dengan kunci Anda.</string>
+    <string name="editor_cloud_captions">Membuat subtitel dengan %1$s</string>
+    <string name="editor_cloud_erasing">Menghapus dengan %1$s</string>
+    <string name="editor_cloud_upscaling">Memperbesar dengan %1$s</string>
+    <string name="editor_cloud_enhancing">Menyempurnakan dengan %1$s</string>
+    <string name="editor_cloud_waiting">Menunggu %1$s</string>
     <string name="editor_auto_captions_language">Bahasa</string>
     <string name="editor_auto_captions_replace">Ganti subtitel yang sudah ada</string>
     <string name="editor_auto_captions_start">Mulai</string>

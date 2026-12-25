@@ -13,11 +13,15 @@ import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfButtonStyle
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.ui.R
 
-/** Where a cloud feature would be: the provider needs a key first, and a way to add one. */
+/**
+ * Where a cloud feature would be: the provider needs a key first, or its key entered again
+ * ([state] [KeyState.ENTER_AGAIN]), and a way to Settings › AI providers.
+ */
 @Composable
-fun AddKeyLine(provider: AiProviderId, onOpenAiProviders: () -> Unit, modifier: Modifier = Modifier) {
+fun AddKeyLine(provider: AiProviderId, onOpenAiProviders: () -> Unit, modifier: Modifier = Modifier, state: KeyState = KeyState.NOT_SET) {
     val spacing = FrameflowTheme.spacing
     Row(
         modifier.fillMaxWidth().padding(horizontal = spacing.screen, vertical = spacing.sm),
@@ -25,7 +29,10 @@ fun AddKeyLine(provider: AiProviderId, onOpenAiProviders: () -> Unit, modifier: 
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Text(
-            text = stringResource(R.string.cloud_error_no_key, provider.displayName),
+            text = stringResource(
+                if (state == KeyState.ENTER_AGAIN) R.string.cloud_error_enter_key_again else R.string.cloud_error_no_key,
+                provider.displayName,
+            ),
             modifier = Modifier.weight(1f),
             style = FrameflowTheme.typography.bodySmall,
             color = FrameflowTheme.colors.textSecondary,

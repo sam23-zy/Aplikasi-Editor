@@ -33,6 +33,7 @@ import com.frameflow.studio.core.data.project.SnapshotInfo
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.Easing
 import com.frameflow.studio.core.model.MediaAsset
@@ -443,6 +444,20 @@ class EditorContentTest {
     fun noWorkShowsNoDialog() {
         show(ready)
 
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun theEditorAsksBeforeSendingToAProvider() {
+        show(ready.copy(consent = AiProviderId.GROQ))
+
+        compose.onNodeWithText("Send to Groq?").assertIsDisplayed()
+        compose.onNode(hasText("api.groq.com", substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        compose.onNodeWithText("Allow and continue").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf("allowCloud", "refuseCloud"), calls)
+        current = ready
         compose.onNode(isDialog()).assertDoesNotExist()
     }
 }

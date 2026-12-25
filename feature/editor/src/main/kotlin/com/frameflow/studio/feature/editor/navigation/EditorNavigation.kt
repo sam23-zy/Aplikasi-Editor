@@ -60,7 +60,7 @@ fun NavController.navigateToEditor(
  * [relinkAssetId], answering with [AUDIO_PICK_RESULT]; [onAddOverlay] opens the gallery for one
  * photo or video to put over the picture at `atUs`, answering with [IMPORT_SKIPPED_RESULT];
  * [onReplaceClip] opens it for one to put in place of main clip `clipId`'s media, which it does
- * through the project's session.
+ * through the project's session; [onOpenAiProviders] opens Settings › AI providers to add a key.
  */
 fun NavGraphBuilder.editorScreen(
     onBack: () -> Unit,
@@ -72,6 +72,7 @@ fun NavGraphBuilder.editorScreen(
     onAddOverlay: (projectId: String, atUs: Long) -> Unit,
     onReplaceClip: (projectId: String, clipId: String) -> Unit,
     onPickCutoutPhoto: (projectId: String) -> Unit,
+    onOpenAiProviders: () -> Unit,
 ) {
     composable<EditorRoute> { entry ->
         val route = entry.toRoute<EditorRoute>()
@@ -105,6 +106,7 @@ fun NavGraphBuilder.editorScreen(
             onAddOverlay = { atUs -> onAddOverlay(route.projectId, atUs) },
             onReplaceClip = onReplaceClip,
             onPickCutoutPhoto = onPickCutoutPhoto,
+            onOpenAiProviders = onOpenAiProviders,
         )
     }
 }

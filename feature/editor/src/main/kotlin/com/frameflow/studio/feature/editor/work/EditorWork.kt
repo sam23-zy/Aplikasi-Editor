@@ -1,5 +1,8 @@
 package com.frameflow.studio.feature.editor.work
 
+import com.frameflow.studio.core.ai.cloud.CloudJobKind
+import com.frameflow.studio.core.model.ai.AiProviderId
+
 /** What the editor waits for while it makes or reads media; the timeline, tools and transport wait with it. */
 sealed interface EditorWork {
     /** A frame is being saved as a picture for Freeze. */
@@ -54,4 +57,17 @@ sealed interface EditorWork {
     data class Listening(override val progress: Float, val part: Int, val of: Int, val downloading: Boolean) : Measured {
         override fun at(progress: Float) = copy(progress = progress)
     }
+
+    /**
+     * App-wide cloud job [jobId], of [kind], with [provider]: [progress] where the provider's work is
+     * measured (0..1, in whole percent), else null; [startedAtMillis] for the time waited. Cancel
+     * stops waiting; the provider may still count the request.
+     */
+    data class Cloud(
+        val jobId: String,
+        val kind: CloudJobKind,
+        val provider: AiProviderId,
+        val progress: Float?,
+        val startedAtMillis: Long,
+    ) : EditorWork
 }

@@ -41,4 +41,10 @@
     <string name="cloud_key_refused">That doesn\'t look like a key: 8–256 characters, no spaces.</string>
     <string name="cloud_key_save">Save</string>
     <string name="cloud_add_key">Add key</string>
+    <string name="cloud_on_this_phone">On this phone</string>
+    <string name="cloud_listen_with">Listen with</string>
+    <string name="cloud_detect_language">Detect language</string>
+    <string name="cloud_cancel_note">Cancel stops waiting. %1$s may still count this request.</string>
+    <string name="cloud_stopped">Stopped waiting. %1$s may still count this request.</string>
+    <string name="cloud_open_ai_providers">Open AI providers</string>
 </resources>

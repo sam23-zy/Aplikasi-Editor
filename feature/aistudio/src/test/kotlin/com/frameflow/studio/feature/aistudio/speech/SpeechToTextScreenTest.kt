@@ -13,7 +13,11 @@ import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.SpeechLanguage
 import com.frameflow.studio.core.ai.speech.Paragraph
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.EngineState
+import com.frameflow.studio.core.model.ai.HearWith
+import com.frameflow.studio.core.model.ai.KeyState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +34,11 @@ class SpeechToTextScreenTest {
 
     private val actions = object : SpeechToTextActions {
         override fun chooseFile() { calls += "chooseFile" }
-        override fun chooseLanguage(tag: String) { calls += "language:$tag" }
+        override fun chooseLanguage(tag: String?) { calls += "language:$tag" }
+        override fun chooseHearWith(choice: HearWith) { calls += "hearWith:$choice" }
+        override fun allow() { calls += "allow" }
+        override fun refuse() { calls += "refuse" }
+        override fun openAiProviders() { calls += "openAiProviders" }
         override fun cancel() { calls += "cancel" }
         override fun retry() { calls += "retry" }
         override fun copy() { calls += "copy" }
@@ -123,5 +131,82 @@ class SpeechToTextScreenTest {
         compose.onNodeWithText("Choose another file").performClick()
 
         assertEquals(listOf("chooseFile", "retry", "chooseFile"), calls)
+    }
+
+    private val groq = state.copy(hearWith = HearWith.GROQ, groqKey = KeyState.SAVED, groqLanguages = listOf("en-US", "ms-MY", "fr-FR"))
+
+    @Test
+    fun theFileCanBeHeardOnThePhoneOrByGroq() {
+        show()
+
+        compose.onNodeWithText("On this phone").assertIsSelected()
+        compose.onNodeWithText("Groq").performClick()
+
+        assertEquals(listOf("hearWith:GROQ"), calls)
+    }
+
+    @Test
+    fun groqHearsEveryLanguageOrTellsItself() {
+        state = groq
+        show()
+
+        compose.onNodeWithText("Detect language").performClick()
+        compose.onNodeWithText("French").performClick()
+        compose.onNodeWithText("The Malay speech model is downloaded first.").assertDoesNotExist()
+
+        state = groq.copy(selected = null)
+        compose.onNodeWithText("Detect language").assertIsSelected()
+        assertEquals(listOf("language:null", "language:fr-FR"), calls)
+    }
+
+    @Test
+    fun groqWithoutAKeySaysWhereToAddOne() {
+        state = groq.copy(groqKey = KeyState.NOT_SET)
+        show()
+
+        compose.onNodeWithText("Add your Groq key in Settings › AI providers.").assertIsDisplayed()
+        compose.onNodeWithText("Add key").performClick()
+
+        assertEquals(listOf("openAiProviders"), calls)
+    }
+
+    @Test
+    fun listeningWithGroqSaysCancelMayStillCount() {
+        state = groq.copy(phase = SpeechToTextPhase.Listening(0.5f, downloading = false, provider = AiProviderId.GROQ))
+        show()
+
+        compose.onNodeWithText("Cancel stops waiting. Groq may still count this request.").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf("cancel"), calls)
+    }
+
+    @Test
+    fun aGroqRefusalSaysWhyAndWhereToFixIt() {
+        state = groq.copy(phase = SpeechToTextPhase.CloudFailed(CloudError.KeyRejected))
+        show()
+        compose.onNodeWithText("Groq didn't accept your key. Check it in Settings › AI providers.").assertIsDisplayed()
+        compose.onNodeWithText("Open AI providers").performClick()
+
+        state = groq.copy(phase = SpeechToTextPhase.CloudFailed(CloudError.TimedOut))
+        compose.onNodeWithText("Groq didn't answer in time. Try again.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+
+        state = groq.copy(phase = SpeechToTextPhase.CloudFailed(CloudError.TooLarge))
+        compose.onNodeWithText("Choose another file").performClick()
+
+        assertEquals(listOf("openAiProviders", "retry", "chooseFile"), calls)
+    }
+
+    @Test
+    fun groqIsAskedForBeforeTheFileIsSent() {
+        state = groq.copy(consent = true)
+        show()
+
+        compose.onNodeWithText("Send to Groq?").assertIsDisplayed()
+        compose.onNodeWithText("Allow and continue").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf("allow", "refuse"), calls)
     }
 }

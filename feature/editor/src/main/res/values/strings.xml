@@ -365,6 +365,12 @@
     </plurals>
     <string name="editor_auto_captions">Auto captions</string>
     <string name="editor_auto_captions_privacy">Listens on this phone. The sound is not sent anywhere.</string>
+    <string name="editor_auto_captions_cloud_privacy">Sends the sound to %1$s (%2$s) with your key.</string>
+    <string name="editor_cloud_captions">Making captions with %1$s</string>
+    <string name="editor_cloud_erasing">Erasing with %1$s</string>
+    <string name="editor_cloud_upscaling">Upscaling with %1$s</string>
+    <string name="editor_cloud_enhancing">Enhancing with %1$s</string>
+    <string name="editor_cloud_waiting">Waiting for %1$s</string>
     <string name="editor_auto_captions_language">Language</string>
     <string name="editor_auto_captions_replace">Replace the captions already there</string>
     <string name="editor_auto_captions_start">Start</string>

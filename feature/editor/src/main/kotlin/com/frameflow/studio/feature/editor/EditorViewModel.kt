@@ -193,6 +193,7 @@ import com.frameflow.studio.core.model.shiftCaptions
 import com.frameflow.studio.core.model.splitClipAtAll
 import com.frameflow.studio.core.model.splitItem
 import com.frameflow.studio.core.model.swapLayerPicture
+import com.frameflow.studio.core.model.swapOverlayPicture
 import com.frameflow.studio.core.model.takesKeyframes
 import com.frameflow.studio.core.model.toggleKeyframe
 import com.frameflow.studio.core.model.transitionLimitUs
@@ -1288,12 +1289,30 @@ class EditorViewModel @AssistedInject constructor(
         if (document.type != ProjectType.PHOTO) return
         val layer = document.photo.layers.firstOrNull { it.id == layerId } ?: return
         val picture = document.asset(layer.assetId)?.takeIf { it.canBeCutOut && it.id !in offlineIds(document, readable.value) } ?: return
+        cutOutPicture(picture) { edited, cut -> edited.swapLayerPicture(layerId, cut, clock.nowMillis()) }
+    }
+
+    /**
+     * Cuts the background away from photo overlay [clipId]'s picture, as one undo step, while the
+     * editor waits with how far it has come shown and Cancel offered: the overlay shows the cut-out
+     * picture instead, at the same time and in the same place, size and turn. No subject, or a
+     * failure, says so and changes nothing.
+     */
+    fun cutOutOverlay(clipId: String) {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        val track = document.timeline.trackOf(clipId)?.takeIf { it.kind == TrackKind.OVERLAY } ?: return
+        val clip = track.clips.firstOrNull { it.id == clipId } ?: return
+        val picture = document.asset(clip.assetId)?.takeIf { it.canBeCutOut && it.id !in offlineIds(document, readable.value) } ?: return
+        cutOutPicture(picture) { edited, cut -> edited.swapOverlayPicture(clipId, cut, clock.nowMillis()) }
+    }
+
+    /** Cuts [picture]'s subject out and, once it is cut, shows it through [swap] as one undo step. */
+    private fun cutOutPicture(picture: MediaAsset, swap: (ProjectDocument, MediaAsset) -> ProjectDocument) {
         startWork(EditorWork.FindingSubject(0f, downloading = false)) {
             when (val cut = cutter.cutOut(route.projectId, picture, ::showAiProgress)) {
                 is CutoutResult.Picture -> return@startWork {
-                    if (!applyEdit { it.swapLayerPicture(layerId, cut.asset, clock.nowMillis()) }) {
-                        show(EditorMessage.AiFailed(AiFailure.ENGINE_FAILED))
-                    }
+                    if (!applyEdit { swap(it, cut.asset) }) show(EditorMessage.AiFailed(AiFailure.ENGINE_FAILED))
                 }
                 CutoutResult.NoSubject -> show(EditorMessage.NoSubject)
                 is CutoutResult.Failed -> show(EditorMessage.AiFailed(cut.failure))
@@ -3396,8 +3415,9 @@ private fun cutoutUiOf(document: ProjectDocument): CutoutUi? {
     return CutoutUi(cutout, backgroundName = cutout.backgroundPhotoId?.let { document.asset(it)?.displayName })
 }
 
-/** A photo of the person's (or a cut-out of one), not a picture the app draws: one with a subject to cut out. */
-internal val MediaAsset.canBeCutOut: Boolean get() = kind == MediaKind.IMAGE && !OwnedMedia.isArt(uri)
+/** A photo of the person's, not a picture the app draws or one already cut out: one with a background to cut away. */
+internal val MediaAsset.canBeCutOut: Boolean
+    get() = kind == MediaKind.IMAGE && !OwnedMedia.isArt(uri) && !OwnedMedia.isCutoutFile(uri)
 
 /** A Cut out or Retouch slider's draft: shown on the canvas while what is saved is still what it was dragged from. */
 private sealed interface PhotoDraft {

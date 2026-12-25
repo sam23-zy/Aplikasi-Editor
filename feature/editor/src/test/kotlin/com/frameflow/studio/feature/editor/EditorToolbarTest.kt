@@ -3,7 +3,10 @@ package com.frameflow.studio.feature.editor
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
+import com.frameflow.studio.core.model.OwnedMedia
 import com.frameflow.studio.core.model.ReverseSource
+import com.frameflow.studio.core.model.ShapeKind
+import com.frameflow.studio.core.model.ShapeSpec
 import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.TrimRange
 import kotlin.test.assertEquals
@@ -21,11 +24,43 @@ class EditorToolbarTest {
     }
 
     @Test
-    fun overlayPhoto_toolsAreSplitOpacityKeyMaskCropAdjustFiltersEffectsDuplicateDelete() {
+    fun overlayPhoto_toolsAreSplitOpacityKeyMaskCutOutCropAdjustFiltersEffectsDuplicateDelete() {
         assertEquals(
-            listOf(Tool.SPLIT, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE, Tool.DELETE),
+            listOf(
+                Tool.SPLIT, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CUT_OUT, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS,
+                Tool.DUPLICATE, Tool.DELETE,
+            ),
             toolsFor(overlay(photo())),
         )
+    }
+
+    @Test
+    fun photoOverlaysOfferCutOut() {
+        val tools = toolsFor(overlay(photo()))
+        assertEquals(tools.indexOf(Tool.MASK) + 1, tools.indexOf(Tool.CUT_OUT), "after Mask: $tools")
+        assertEquals("cut_out", Tool.CUT_OUT.tag)
+        assertEquals(R.string.editor_tool_cut_out, Tool.CUT_OUT.label)
+    }
+
+    @Test
+    fun artAndCutOutsDoNotOfferCutOut() {
+        val art = listOf(
+            OwnedMedia.stickerUri("heart"),
+            OwnedMedia.shapeUri(ShapeSpec(ShapeKind.CIRCLE, argb = 0xFFFFFFFF.toInt(), filled = true)),
+            OwnedMedia.projectUri("cutout-cut-a2.png"),
+        )
+        for (uri in art) {
+            val tools = toolsFor(overlay(photo().copy(uri = uri)))
+            assertFalse(Tool.CUT_OUT in tools, "$uri: $tools")
+            assertTrue(Tool.MASK in tools, "the other photo tools stay: $tools")
+        }
+    }
+
+    @Test
+    fun videoOverlaysDoNotOfferCutOut() {
+        assertFalse(Tool.CUT_OUT in toolsFor(overlay(video(sound = true))))
+        assertFalse(Tool.CUT_OUT in toolsFor(main(photo())), "a main clip fills the frame, with nothing behind it to show")
+        assertFalse(Tool.CUT_OUT in toolsFor(overlay(photo(), offline = true)))
     }
 
     @Test

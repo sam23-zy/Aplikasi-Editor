@@ -265,11 +265,15 @@ class ToolPanelsTest {
     fun overlayRowOffersChromaKeyAndMaskAfterOpacity() {
         show(overlaySelected(ChromaKey()))
 
-        assertEquals(listOf("split", "opacity", "chroma_key", "mask", "crop", "adjust", "filters", "effects", "duplicate", "delete"), tools())
+        assertEquals(
+            listOf("split", "opacity", "chroma_key", "mask", "cut_out", "crop", "adjust", "filters", "effects", "duplicate", "delete"),
+            tools(),
+        )
         compose.onNodeWithTag("tool_chroma_key").performClick()
         compose.onNodeWithTag("tool_mask").performClick()
+        compose.onNodeWithTag("tool_cut_out").performClick()
 
-        assertEquals(listOf("tool:CHROMA_KEY", "tool:MASK"), calls)
+        assertEquals(listOf("tool:CHROMA_KEY", "tool:MASK", "cutOutOverlay:o1"), calls, "Cut out starts at once, with no panel")
     }
 
     @Test

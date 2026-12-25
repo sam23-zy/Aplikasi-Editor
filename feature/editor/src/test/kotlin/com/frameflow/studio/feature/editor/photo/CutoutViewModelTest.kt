@@ -315,6 +315,19 @@ class CutoutViewModelTest : EditorTestRig() {
     }
 
     @Test
+    fun aLayerAlreadyCutOutIsNotCutAgain() = runTest {
+        repository.put(photoProject().addImageLayers(listOf(logo), newId = { "l1" }, nowMillis = 1))
+        val viewModel = viewModel()
+        viewModel.cutOutLayer("l1")
+        assertEquals("cut-a2", saved().layers.single().assetId)
+
+        viewModel.cutOutLayer("l1")
+
+        assertEquals(listOf("cutOut:a2"), cutter.requests, "a cut-out picture has no background left to cut away")
+        assertNull(viewModel.uiState.value.work)
+    }
+
+    @Test
     fun theCutOutStartToolFindsTheSubject() = runTest {
         repository.put(photoProject())
         val viewModel = viewModel(EditorRoute("p1", startTool = EditorStartTool.CUT_OUT))

@@ -398,6 +398,9 @@ internal interface EditorActions {
     /** Cuts the background away from photo layer [layerId]'s picture. */
     fun cutOutLayer(layerId: String)
 
+    /** Cuts the background away from photo overlay [clipId]'s picture. */
+    fun cutOutOverlay(clipId: String)
+
     /** Asks for a `.cube` file to import as a look. */
     fun importLut()
 
@@ -620,6 +623,7 @@ private class ViewModelActions(
     override fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) = viewModel.commitRetouch(smooth, even, eyes, teeth)
     override fun removeRetouch() = viewModel.removeRetouch()
     override fun cutOutLayer(layerId: String) = viewModel.cutOutLayer(layerId)
+    override fun cutOutOverlay(clipId: String) = viewModel.cutOutOverlay(clipId)
     override fun addText() = viewModel.addText()
     override fun typeText(id: String, text: String) = viewModel.typeText(id, text)
     override fun updateText(text: TextClip) = viewModel.updateText(text)

@@ -64,6 +64,7 @@ internal enum class Tool(val tag: String, val icon: FfIcon, @StringRes val label
     OPACITY("opacity", FfIcons.Opacity, R.string.editor_tool_opacity),
     CHROMA_KEY("chroma_key", FfIcons.ChromaKey, R.string.editor_tool_chroma_key),
     MASK("mask", FfIcons.Mask, R.string.editor_tool_mask),
+    CUT_OUT("cut_out", FfIcons.BackgroundRemove, R.string.editor_tool_cut_out),
     TRANSFORM("transform", FfIcons.Transform, R.string.editor_tool_transform),
     EXTRACT_AUDIO("extract_audio", FfIcons.ExtractAudio, R.string.editor_tool_extract_audio),
     DURATION("duration", FfIcons.Timer, R.string.editor_tool_duration),
@@ -188,8 +189,9 @@ internal fun Tool.isEnabledIn(state: EditorUiState): Boolean = when (this) {
 }
 
 /**
- * A photo or video over the picture: a main clip's tools with Opacity, Chroma key and Mask, and
- * a video's Reverse and Extract audio after the colour tools and Effects; no Duration, as an
+ * A photo or video over the picture: a main clip's tools with Opacity, Chroma key and Mask, then
+ * a photo's Cut out (for a photo of the person's, not the app's art or a picture already cut out),
+ * and a video's Reverse and Extract audio after the colour tools and Effects; no Duration, as an
  * overlay is made longer or shorter by trimming it, and no Freeze, as a frozen frame goes on the
  * main track.
  */
@@ -197,8 +199,17 @@ private fun overlayToolsFor(item: LaneItemUi): List<Tool> {
     val clip = item.toClipUi() ?: return listOf(Tool.DELETE)
     return when {
         clip.offline -> listOf(Tool.RELINK, Tool.DELETE)
-        clip.kind == MediaKind.IMAGE -> listOf(
-            Tool.SPLIT, Tool.OPACITY, Tool.CHROMA_KEY, Tool.MASK, Tool.CROP, Tool.ADJUST, Tool.FILTERS, Tool.EFFECTS, Tool.DUPLICATE,
+        clip.kind == MediaKind.IMAGE -> listOfNotNull(
+            Tool.SPLIT,
+            Tool.OPACITY,
+            Tool.CHROMA_KEY,
+            Tool.MASK,
+            Tool.CUT_OUT.takeIf { clip.asset.canBeCutOut },
+            Tool.CROP,
+            Tool.ADJUST,
+            Tool.FILTERS,
+            Tool.EFFECTS,
+            Tool.DUPLICATE,
             Tool.DELETE,
         )
         else -> listOfNotNull(
@@ -418,6 +429,7 @@ private fun use(tool: Tool, selectedId: String?, clip: ClipUi?, actions: EditorA
         Tool.OPACITY -> actions.openTool(EditorTool.OPACITY)
         Tool.CHROMA_KEY -> actions.openTool(EditorTool.CHROMA_KEY)
         Tool.MASK -> actions.openTool(EditorTool.MASK)
+        Tool.CUT_OUT -> clip?.let { actions.cutOutOverlay(it.id) }
         Tool.TRANSFORM -> actions.openTool(EditorTool.TRANSFORM)
         Tool.DURATION -> actions.openTool(EditorTool.DURATION)
         Tool.REPLACE -> actions.replaceClip()

@@ -104,6 +104,7 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) { calls += "commitRetouch:$smooth,$even,$eyes,$teeth" }
     override fun removeRetouch() { calls += "removeRetouch" }
     override fun cutOutLayer(layerId: String) { calls += "cutOutLayer:$layerId" }
+    override fun cutOutOverlay(clipId: String) { calls += "cutOutOverlay:$clipId" }
     override fun addLayers() { calls += "addLayers" }
     override fun export() { calls += "export" }
     override fun importLut() { calls += "importLut" }

@@ -167,6 +167,7 @@
     <string name="editor_not_a_lut">Choose a .cube file.</string>
     <string name="editor_tool_layers">Layers</string>
     <string name="editor_tool_cut_out">Cut out</string>
+    <string name="editor_tool_retouch">Retouch</string>
     <string name="editor_layers_empty">Put photos, stickers or a logo over your photo.</string>
     <string name="editor_layers_add">Add image</string>
     <string name="editor_layer_forward">Bring forward</string>
@@ -321,6 +322,8 @@
     <string name="editor_finding_scenes">Finding scenes… %1$d%%</string>
     <string name="editor_finding_subject">Finding the subject… %1$d%%</string>
     <string name="editor_downloading_cutout_model">Downloading the cut-out model… %1$d%%</string>
+    <string name="editor_finding_faces">Finding faces… %1$d%%</string>
+    <string name="editor_downloading_face_model">Downloading the face model… %1$d%%</string>
     <plurals name="editor_message_scenes_split">
         <item quantity="one">Split into %d scene</item>
         <item quantity="other">Split into %d scenes</item>
@@ -343,6 +346,7 @@
     <string name="editor_shape_outline">Outline</string>
     <string name="editor_message_art_failed">That picture could not be made. Free some storage and try again.</string>
     <string name="editor_message_no_subject">No subject found</string>
+    <string name="editor_message_no_face">No face found</string>
     <string name="editor_ai_engine_unavailable">This phone cannot run that tool.</string>
     <string name="editor_ai_download_failed">The model could not be downloaded. Check the connection and try again.</string>
     <string name="editor_ai_unreadable">The picture could not be read.</string>
@@ -596,6 +600,16 @@
     <string name="photo_cutout_edge">Edge</string>
     <string name="photo_cutout_find_again">Find again</string>
     <string name="photo_cutout_remove">Remove cut-out</string>
+    <string name="photo_retouch_smooth">Smooth skin</string>
+    <string name="photo_retouch_even">Even tone</string>
+    <string name="photo_retouch_eyes">Brighten eyes</string>
+    <string name="photo_retouch_teeth">Whiten teeth</string>
+    <string name="photo_retouch_find_again">Find faces again</string>
+    <string name="photo_retouch_remove">Remove retouch</string>
+    <plurals name="photo_retouch_faces_found">
+        <item quantity="one">%1$d face found</item>
+        <item quantity="other">%1$d faces found</item>
+    </plurals>
     <string name="photo_layers_texts">Text</string>
     <string name="photo_layers_images">Images</string>
     <string name="photo_crop_perspective">Perspective</string>

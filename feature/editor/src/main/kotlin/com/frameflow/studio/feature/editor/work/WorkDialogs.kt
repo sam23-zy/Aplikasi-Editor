@@ -59,6 +59,8 @@ internal fun WorkDialog(work: EditorWork, onCancel: () -> Unit) {
                         is EditorWork.FindingScenes -> R.string.editor_finding_scenes
                         is EditorWork.FindingSubject ->
                             if (work.downloading) R.string.editor_downloading_cutout_model else R.string.editor_finding_subject
+                        is EditorWork.FindingFaces ->
+                            if (work.downloading) R.string.editor_downloading_face_model else R.string.editor_finding_faces
                     }
                     Text(
                         text = stringResource(title, (work.progress * PERCENT).roundToInt()),

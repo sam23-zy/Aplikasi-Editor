@@ -99,6 +99,10 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun previewCutoutBlur(amount: Float) { calls += "previewCutoutBlur:$amount" }
     override fun pickCutoutPhoto() { calls += "pickCutoutPhoto" }
     override fun removeCutout() { calls += "removeCutout" }
+    override fun findFaces() { calls += "findFaces" }
+    override fun previewRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) { calls += "previewRetouch:$smooth,$even,$eyes,$teeth" }
+    override fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) { calls += "commitRetouch:$smooth,$even,$eyes,$teeth" }
+    override fun removeRetouch() { calls += "removeRetouch" }
     override fun cutOutLayer(layerId: String) { calls += "cutOutLayer:$layerId" }
     override fun addLayers() { calls += "addLayers" }
     override fun export() { calls += "export" }

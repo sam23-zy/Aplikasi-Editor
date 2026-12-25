@@ -30,4 +30,9 @@ sealed interface EditorWork {
     data class FindingSubject(override val progress: Float, val downloading: Boolean) : Measured {
         override fun at(progress: Float) = copy(progress = progress)
     }
+
+    /** The faces in a photo are being found; while [downloading], [progress] is of the face model being downloaded first. */
+    data class FindingFaces(override val progress: Float, val downloading: Boolean) : Measured {
+        override fun at(progress: Float) = copy(progress = progress)
+    }
 }

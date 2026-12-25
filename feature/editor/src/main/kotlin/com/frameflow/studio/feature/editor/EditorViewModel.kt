@@ -16,6 +16,8 @@ import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.CutoutResult
+import com.frameflow.studio.core.ai.engine.FaceFinder
+import com.frameflow.studio.core.ai.engine.FacesResult
 import com.frameflow.studio.core.ai.engine.SubjectCutter
 import com.frameflow.studio.core.ai.engine.overall
 import com.frameflow.studio.core.data.fonts.FontImport
@@ -105,6 +107,7 @@ import com.frameflow.studio.core.model.Perspective
 import com.frameflow.studio.core.model.PhotoBorder
 import com.frameflow.studio.core.model.PhotoCutout
 import com.frameflow.studio.core.model.PhotoEdit
+import com.frameflow.studio.core.model.PhotoRetouch
 import com.frameflow.studio.core.model.PhotoText
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
@@ -181,6 +184,7 @@ import com.frameflow.studio.core.model.setPhotoCutout
 import com.frameflow.studio.core.model.setPhotoEffects
 import com.frameflow.studio.core.model.setPhotoGrade
 import com.frameflow.studio.core.model.setPhotoPerspective
+import com.frameflow.studio.core.model.setPhotoRetouch
 import com.frameflow.studio.core.model.setPhotoTransform
 import com.frameflow.studio.core.model.setTrackOff
 import com.frameflow.studio.core.model.setTransition
@@ -407,6 +411,8 @@ data class EditorUiState(
     val shape: ShapeChoice = ShapeChoice(),
     /** The photo's cut-out as saved, for the Cut out panel; null when the photo has none. */
     val cutout: CutoutUi? = null,
+    /** The photo's retouch as saved, for the Retouch panel; null when the photo has none. */
+    val retouch: RetouchUi? = null,
 ) {
     /**
      * A video project with a photo or video of the person's on its main track, for a template's
@@ -442,6 +448,9 @@ data class EditorUiState(
 
 /** A photo's cut-out as saved, with the name of the photo behind its subject when [cutout] shows one. */
 data class CutoutUi(val cutout: PhotoCutout, val backgroundName: String?)
+
+/** A photo's retouch as saved: the faces found and the four strengths. */
+data class RetouchUi(val retouch: PhotoRetouch)
 
 /**
  * The Save as template dialog: [name] to start from, the project's; [tooMany] when the main track
@@ -570,6 +579,9 @@ sealed interface EditorMessage {
     /** The cut-out engine found no subject in the picture; nothing changed. */
     data object NoSubject : EditorMessage
 
+    /** The face engine found no face in the photo; nothing changed. */
+    data object NoFace : EditorMessage
+
     /** An on-device AI job did not finish, for [failure]'s reason; nothing changed. */
     data class AiFailed(val failure: AiFailure) : EditorMessage
 }
@@ -614,6 +626,7 @@ class EditorViewModel @AssistedInject constructor(
     private val captionFiles: CaptionFiles,
     private val templates: TemplateStore,
     private val cutter: SubjectCutter,
+    private val faceFinder: FaceFinder,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -717,8 +730,8 @@ class EditorViewModel @AssistedInject constructor(
     /** A photo's texts as last measured, and the fonts loaded for them. */
     private val photoTextLooks = MutableStateFlow(PhotoTextLooks())
 
-    /** The cut-out as a slider still being dragged would make it: the canvas shows it; the project does not have it yet. */
-    private val cutoutDraft = MutableStateFlow<CutoutDraft?>(null)
+    /** The cut-out or retouch as a slider still being dragged would make it: the canvas shows it; the project does not have it yet. */
+    private val photoDraft = MutableStateFlow<PhotoDraft?>(null)
 
     /** The typefaces the Font tab names fonts in, by font id, read as it first shows them. */
     private var faces: Map<String, Typeface> = emptyMap()
@@ -827,13 +840,18 @@ class EditorViewModel @AssistedInject constructor(
         // A transition is opened at its boundary (openTransition), not for the selection.
         if (busy || tool == EditorTool.TRANSITION) return
         val document = session?.document?.value ?: return
-        // Cut out first finds the photo's subject; its panel opens on what was found.
+        // Cut out first finds the photo's subject, and Retouch its faces; the panel opens on what was found.
         if (tool == EditorTool.CUT_OUT && document.type == ProjectType.PHOTO && document.photo.cutout == null) {
             openTool(null)
             findSubject()
             return
         }
-        cutoutDraft.value = null
+        if (tool == EditorTool.RETOUCH && document.type == ProjectType.PHOTO && document.photo.retouch == null) {
+            openTool(null)
+            findFaces()
+            return
+        }
+        photoDraft.value = null
         val clipId = when {
             // A photo's Text panel is for its picked text; its other panels are for the whole photo.
             document.type == ProjectType.PHOTO -> selectedLayer.value?.takeIf { tool == EditorTool.TEXT }
@@ -1221,14 +1239,14 @@ class EditorViewModel @AssistedInject constructor(
     fun setCutoutBackground(background: CutoutBackground) {
         val cutout = session?.document?.value?.photo?.cutout ?: return
         applyEdit { it.setPhotoCutout(cutout.copy(background = background), clock.nowMillis()) }
-        cutoutDraft.value = null
+        photoDraft.value = null
     }
 
     /** Shows the cut-out's edge with [feather] and [edge] while a slider moves; saved only by [commitCutout]. */
     fun previewCutout(feather: Float, edge: Float) {
         if (busy || !feather.isFinite() || !edge.isFinite()) return
         val cutout = session?.document?.value?.photo?.cutout ?: return
-        cutoutDraft.value = CutoutDraft(cutout, cutout.copy(feather = feather.coerceIn(0f, 1f), edge = edge.coerceIn(-1f, 1f)))
+        photoDraft.value = PhotoDraft.Cutout(cutout, cutout.copy(feather = feather.coerceIn(0f, 1f), edge = edge.coerceIn(-1f, 1f)))
     }
 
     /** Sets the cut-out's [feather] (0..1) and [edge] (-1..1) as one undo step. */
@@ -1236,14 +1254,14 @@ class EditorViewModel @AssistedInject constructor(
         if (!feather.isFinite() || !edge.isFinite()) return
         val cutout = session?.document?.value?.photo?.cutout ?: return
         applyEdit { it.setPhotoCutout(cutout.copy(feather = feather.coerceIn(0f, 1f), edge = edge.coerceIn(-1f, 1f)), clock.nowMillis()) }
-        cutoutDraft.value = null
+        photoDraft.value = null
     }
 
     /** Shows a blur of [amount] behind the subject while its slider moves; saved by [setCutoutBackground]. */
     fun previewCutoutBlur(amount: Float) {
         if (busy || !amount.isFinite()) return
         val cutout = session?.document?.value?.photo?.cutout?.takeIf { it.background is CutoutBackground.Blur } ?: return
-        cutoutDraft.value = CutoutDraft(cutout, cutout.copy(background = CutoutBackground.Blur(amount.coerceIn(0f, 1f))))
+        photoDraft.value = PhotoDraft.Cutout(cutout, cutout.copy(background = CutoutBackground.Blur(amount.coerceIn(0f, 1f))))
     }
 
     /** Opens the gallery for one photo to show behind the cut-out subject. */
@@ -1255,7 +1273,7 @@ class EditorViewModel @AssistedInject constructor(
     /** Takes the cut-out away, with the photo behind it, as one undo step; its panel closes with nothing left to change. */
     fun removeCutout() {
         applyEdit { it.setPhotoCutout(null, clock.nowMillis()) }
-        cutoutDraft.value = null
+        photoDraft.value = null
     }
 
     /**
@@ -1286,22 +1304,84 @@ class EditorViewModel @AssistedInject constructor(
         }
     }
 
-    /** How far finding a subject has come, in whole percent, and whether its model is still being downloaded. */
+    /**
+     * Finds the faces in the photo and retouches them, as one undo step, while the editor waits with
+     * how far it has come shown and Cancel offered; the face model is downloaded first when the
+     * phone does not have it yet. A retouch there already keeps its four strengths with the new
+     * faces. The Retouch panel then opens. No face, or a failure, says so and changes nothing.
+     */
+    fun findFaces() {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.PHOTO) return
+        val photo = document.basePhoto?.takeIf { it.id !in offlineIds(document, readable.value) } ?: return
+        startWork(EditorWork.FindingFaces(0f, downloading = false)) {
+            when (val found = faceFinder.findFaces(route.projectId, photo, ::showAiProgress)) {
+                is FacesResult.Found -> return@startWork { useFaces(found) }
+                FacesResult.NoFace -> show(EditorMessage.NoFace)
+                is FacesResult.Failed -> show(EditorMessage.AiFailed(found.failure))
+            }
+            null
+        }
+    }
+
+    /** Retouches the faces [found], as one undo step, and opens the Retouch panel. */
+    private fun useFaces(found: FacesResult.Found) {
+        // Largest first; a photo holds at most so many retouched faces.
+        val faces = found.faces.take(PhotoRetouch.MAX_FACES)
+        if (faces.isEmpty()) {
+            show(EditorMessage.NoFace)
+            return
+        }
+        val saved = session?.document?.value?.photo?.retouch
+        val retouch = saved?.copy(faces = faces) ?: PhotoRetouch(faces)
+        if (!applyEdit { it.setPhotoRetouch(retouch, clock.nowMillis()) } && session?.document?.value?.photo?.retouch != retouch) {
+            show(EditorMessage.AiFailed(AiFailure.ENGINE_FAILED))
+            return
+        }
+        if (panel?.tool != EditorTool.RETOUCH) openTool(EditorTool.RETOUCH)
+    }
+
+    /** Shows the retouch at these strengths (each 0..1) while a slider moves; saved only by [commitRetouch]. */
+    fun previewRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) {
+        if (busy || !allFinite(smooth, even, eyes, teeth)) return
+        val retouch = session?.document?.value?.photo?.retouch ?: return
+        photoDraft.value = PhotoDraft.Retouch(retouch, retouch.strengths(smooth, even, eyes, teeth))
+    }
+
+    /** Sets the retouch's four strengths (each 0..1) as one undo step. */
+    fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) {
+        if (!allFinite(smooth, even, eyes, teeth)) return
+        val retouch = session?.document?.value?.photo?.retouch ?: return
+        applyEdit { it.setPhotoRetouch(retouch.strengths(smooth, even, eyes, teeth), clock.nowMillis()) }
+        photoDraft.value = null
+    }
+
+    /** Takes the retouch away as one undo step; its panel closes with nothing left to change. */
+    fun removeRetouch() {
+        applyEdit { it.setPhotoRetouch(null, clock.nowMillis()) }
+        photoDraft.value = null
+    }
+
+    /** How far finding a subject or faces has come, in whole percent, and whether its model is still being downloaded. */
     private fun showAiProgress(progress: AiProgress) {
         val fraction = when (progress) {
             is AiProgress.Downloading -> progress.fraction
             is AiProgress.Working -> progress.overall()
         }
-        val percent = (fraction.coerceIn(0f, 1f) * PERCENT).toInt()
+        val shownFraction = (fraction.coerceIn(0f, 1f) * PERCENT).toInt() / PERCENT.toFloat()
         val downloading = progress is AiProgress.Downloading
         _uiState.update { state ->
-            val shown = state.work as? EditorWork.FindingSubject ?: return@update state
-            val next = EditorWork.FindingSubject(percent / PERCENT.toFloat(), downloading)
-            if (next == shown) state else state.copy(work = next)
+            val next = when (state.work) {
+                is EditorWork.FindingSubject -> EditorWork.FindingSubject(shownFraction, downloading)
+                is EditorWork.FindingFaces -> EditorWork.FindingFaces(shownFraction, downloading)
+                else -> return@update state
+            }
+            if (next == state.work) state else state.copy(work = next)
         }
     }
 
-    /** Stops a reverse, finding scenes or a subject; the project stays as it was. */
+    /** Stops a reverse, finding scenes, a subject or faces; the project stays as it was. */
     fun cancelWork() {
         if (_uiState.value.work is EditorWork.Measured) workJob?.cancel()
     }
@@ -2211,7 +2291,7 @@ class EditorViewModel @AssistedInject constructor(
                 .collect { uris -> check(uris, recheck = false) }
         }
         viewModelScope.launch {
-            combine(opened.document, readable, selectedLayer, photoTextLooks, cutoutDraft) { document, readable, layer, _, _ -> Triple(document, readable, layer) }
+            combine(opened.document, readable, selectedLayer, photoTextLooks, photoDraft) { document, readable, layer, _, _ -> Triple(document, readable, layer) }
                 .collect { (document, readable, layer) -> publish(document, readable, layer) }
         }
         if (type == ProjectType.PHOTO) {
@@ -2287,9 +2367,9 @@ class EditorViewModel @AssistedInject constructor(
         val tool = route.startTool ?: return
         if (savedState.get<Boolean>(KEY_START_TOOL_APPLIED) == true) return
         savedState[KEY_START_TOOL_APPLIED] = true
-        // A photo has no clip to select: Cut out finds its subject.
-        if (tool == EditorStartTool.CUT_OUT) {
-            openTool(EditorTool.CUT_OUT)
+        // A photo has no clip to select: Cut out finds its subject, and Retouch its faces.
+        if (tool == EditorStartTool.CUT_OUT || tool == EditorStartTool.RETOUCH) {
+            openTool(if (tool == EditorStartTool.CUT_OUT) EditorTool.CUT_OUT else EditorTool.RETOUCH)
             return
         }
         val first = session?.document?.value?.timeline?.clips?.firstOrNull() ?: return
@@ -2363,10 +2443,10 @@ class EditorViewModel @AssistedInject constructor(
         } else {
             null
         }
-        // A slider's draft shows over the cut-out it was dragged from; once that changes (saved, undone) it is let go.
-        val shownCutout = cutoutDraft.value?.takeIf { it.from == document.photo.cutout }?.shown
+        // A slider's draft shows over what it was dragged from; once that changes (saved, undone) it is let go.
+        val drafted = photoDraft.value?.over(document.photo)
         val photoEditor = if (document.type == ProjectType.PHOTO) {
-            photoEditorOf(document, offline, selected, photoTextLooks.value, shownCutout, ::projectUri)
+            photoEditorOf(document, offline, selected, photoTextLooks.value, drafted, ::projectUri)
         } else {
             null
         }
@@ -2400,6 +2480,7 @@ class EditorViewModel @AssistedInject constructor(
                 captions = captionsOf(document, openPanel),
                 transitionPanel = transitionPanelOf(document, openPanel),
                 cutout = cutoutUiOf(document),
+                retouch = document.photo.retouch?.takeIf { document.type == ProjectType.PHOTO }?.let(::RetouchUi),
                 keyframes = keyframes,
                 // The same instance while it is the same, so the timeline is not redrawn on every playhead tick.
                 keyframeTimesUs = if (keyframeTimes == state.keyframeTimesUs) state.keyframeTimesUs else keyframeTimes,
@@ -3106,6 +3187,8 @@ class EditorViewModel @AssistedInject constructor(
                     EditorTool.TEXT -> photo.id !in offline && clipId != null && document.photo.texts.any { it.id == clipId }
                     // For the cut-out, while there is one: without it the tool finds the subject instead.
                     EditorTool.CUT_OUT -> photo.id !in offline && document.photo.cutout != null
+                    // For the retouch, while there is one: without it the tool finds faces instead.
+                    EditorTool.RETOUCH -> photo.id !in offline && document.photo.retouch != null
                     else -> false
                 }
             }
@@ -3132,7 +3215,9 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.TRANSFORM -> track.kind == TrackKind.MAIN && asset.isVisual
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.EFFECTS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
-                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER, EditorTool.CUT_OUT -> false
+                EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER, EditorTool.CUT_OUT,
+                EditorTool.RETOUCH,
+                -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS,
                 EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS,
                 -> true
@@ -3285,12 +3370,12 @@ private fun photoEditorOf(
     offline: Set<String>,
     selectedId: String?,
     looks: PhotoTextLooks,
-    shownCutout: PhotoCutout?,
+    drafted: PhotoEdit?,
     uriOf: (String) -> String,
 ): PhotoEditorUi {
     val base = document.basePhoto
-    // The canvas draws a cut-out slider's draft; the edit stays as saved.
-    val drawn = if (shownCutout == null) document else document.copy(photo = document.photo.copy(cutout = shownCutout))
+    // The canvas draws a slider's draft; the edit stays as saved.
+    val drawn = if (drafted == null) document else document.copy(photo = drafted)
     val spec = if (base == null || base.id in offline) null else PhotoSpec.of(drawn, uriOf)
     return PhotoEditorUi(
         spec = spec?.copy(texts = spec.texts.filter { it.style.fontId in looks.warmFonts }),
@@ -3314,8 +3399,29 @@ private fun cutoutUiOf(document: ProjectDocument): CutoutUi? {
 /** A photo of the person's (or a cut-out of one), not a picture the app draws: one with a subject to cut out. */
 internal val MediaAsset.canBeCutOut: Boolean get() = kind == MediaKind.IMAGE && !OwnedMedia.isArt(uri)
 
-/** A cut-out slider's draft: [shown] on the canvas while the saved cut-out is still [from]. */
-private data class CutoutDraft(val from: PhotoCutout, val shown: PhotoCutout)
+/** A Cut out or Retouch slider's draft: shown on the canvas while what is saved is still what it was dragged from. */
+private sealed interface PhotoDraft {
+    /** [photo] with the draft drawn in, or null once what it was dragged from has changed (saved, undone). */
+    fun over(photo: PhotoEdit): PhotoEdit?
+
+    data class Cutout(val from: PhotoCutout, val shown: PhotoCutout) : PhotoDraft {
+        override fun over(photo: PhotoEdit) = if (photo.cutout == from) photo.copy(cutout = shown) else null
+    }
+
+    data class Retouch(val from: PhotoRetouch, val shown: PhotoRetouch) : PhotoDraft {
+        override fun over(photo: PhotoEdit) = if (photo.retouch == from) photo.copy(retouch = shown) else null
+    }
+}
+
+/** This retouch at these strengths, each kept within 0..1. */
+private fun PhotoRetouch.strengths(smooth: Float, even: Float, eyes: Float, teeth: Float) = copy(
+    smooth = smooth.coerceIn(0f, 1f),
+    even = even.coerceIn(0f, 1f),
+    eyes = eyes.coerceIn(0f, 1f),
+    teeth = teeth.coerceIn(0f, 1f),
+)
+
+private fun allFinite(vararg values: Float) = values.all { it.isFinite() }
 
 /** What a photo's texts are measured from: the frame they are drawn for, each text's words, look and size, and the fonts on offer. */
 private data class TextMeasures(val frame: PixelSize, val texts: List<MeasuredText>, val fontIds: List<String>)

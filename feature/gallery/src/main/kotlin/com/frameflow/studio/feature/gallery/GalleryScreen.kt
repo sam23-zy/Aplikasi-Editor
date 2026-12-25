@@ -439,13 +439,15 @@ private fun GalleryMode.titleRes(): Int = when (this) {
     GalleryMode.TEMPLATE_SLOT, GalleryMode.REPLACE_CLIP -> R.string.gallery_title_replace_clip
     GalleryMode.QUICK_CUTOUT -> R.string.gallery_title_quick_cutout
     GalleryMode.CUTOUT_BACKGROUND -> R.string.gallery_title_cutout_background
+    GalleryMode.QUICK_RETOUCH -> R.string.gallery_title_quick_retouch
 }
 
 @StringRes
 internal fun GalleryMode.actionRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT -> R.string.gallery_action_create
-    GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES, GalleryMode.QUICK_CUTOUT, GalleryMode.COMPRESS ->
-        R.string.gallery_action_open
+    GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES, GalleryMode.QUICK_CUTOUT, GalleryMode.QUICK_RETOUCH,
+    GalleryMode.COMPRESS,
+    -> R.string.gallery_action_open
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_action_add
     GalleryMode.RELINK_VIDEO, GalleryMode.RELINK_IMAGE, GalleryMode.TEMPLATE_SLOT, GalleryMode.REPLACE_CLIP -> R.string.gallery_action_replace
     GalleryMode.AUTO_EDIT, GalleryMode.TEMPLATE -> R.string.gallery_action_next
@@ -455,7 +457,7 @@ internal fun GalleryMode.actionRes(): Int = when (this) {
 @StringRes
 private fun GalleryMode.finishingRes(): Int = when (this) {
     GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED, GalleryMode.QUICK_SCENES,
-    GalleryMode.QUICK_CUTOUT,
+    GalleryMode.QUICK_CUTOUT, GalleryMode.QUICK_RETOUCH,
     -> R.string.gallery_progress_creating
     GalleryMode.ADD_TO_PROJECT, GalleryMode.ADD_LAYERS, GalleryMode.ADD_OVERLAY -> R.string.gallery_progress_adding
     // Compress, Auto Edit and templates take the picks as they are, at once, so this is never on screen for them.

@@ -165,6 +165,7 @@
     <string name="editor_not_a_lut">Pilih file .cube.</string>
     <string name="editor_tool_layers">Lapisan</string>
     <string name="editor_tool_cut_out">Potong subjek</string>
+    <string name="editor_tool_retouch">Retus wajah</string>
     <string name="editor_layers_empty">Letakkan foto, stiker, atau logo di atas foto Anda.</string>
     <string name="editor_layers_add">Tambahkan gambar</string>
     <string name="editor_layer_forward">Bawa ke depan</string>
@@ -315,6 +316,8 @@
     <string name="editor_finding_scenes">Mencari adegan… %1$d%%</string>
     <string name="editor_finding_subject">Mencari subjek… %1$d%%</string>
     <string name="editor_downloading_cutout_model">Mengunduh model potong objek… %1$d%%</string>
+    <string name="editor_finding_faces">Mencari wajah… %1$d%%</string>
+    <string name="editor_downloading_face_model">Mengunduh model wajah… %1$d%%</string>
     <plurals name="editor_message_scenes_split">
         <item quantity="other">Dibagi menjadi %d adegan</item>
     </plurals>
@@ -335,6 +338,7 @@
     <string name="editor_shape_outline">Garis tepi</string>
     <string name="editor_message_art_failed">Gambar itu tidak dapat dibuat. Kosongkan sebagian penyimpanan lalu coba lagi.</string>
     <string name="editor_message_no_subject">Subjek tidak ditemukan</string>
+    <string name="editor_message_no_face">Wajah tidak ditemukan</string>
     <string name="editor_ai_engine_unavailable">Ponsel ini tidak dapat menjalankan alat itu.</string>
     <string name="editor_ai_download_failed">Model tidak dapat diunduh. Periksa koneksi lalu coba lagi.</string>
     <string name="editor_ai_unreadable">Gambar itu tidak dapat dibaca.</string>
@@ -583,6 +587,15 @@
     <string name="photo_cutout_edge">Tepi</string>
     <string name="photo_cutout_find_again">Cari lagi</string>
     <string name="photo_cutout_remove">Hapus potongan</string>
+    <string name="photo_retouch_smooth">Haluskan kulit</string>
+    <string name="photo_retouch_even">Ratakan warna kulit</string>
+    <string name="photo_retouch_eyes">Cerahkan mata</string>
+    <string name="photo_retouch_teeth">Putihkan gigi</string>
+    <string name="photo_retouch_find_again">Cari wajah lagi</string>
+    <string name="photo_retouch_remove">Hapus retus</string>
+    <plurals name="photo_retouch_faces_found">
+        <item quantity="other">%1$d wajah ditemukan</item>
+    </plurals>
     <string name="photo_layers_texts">Teks</string>
     <string name="photo_layers_images">Gambar</string>
     <string name="photo_crop_perspective">Perspektif</string>

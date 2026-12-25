@@ -179,6 +179,7 @@ internal fun galleryModeFor(feature: AiFeatureId): GalleryMode? = when (feature)
     AiFeatureId.AUTO_EDIT -> GalleryMode.AUTO_EDIT
     AiFeatureId.SCENE_DETECTION -> GalleryMode.QUICK_SCENES
     AiFeatureId.BACKGROUND_REMOVER, AiFeatureId.BACKGROUND_REPLACEMENT -> GalleryMode.QUICK_CUTOUT
+    AiFeatureId.PORTRAIT_ENHANCEMENT -> GalleryMode.QUICK_RETOUCH
     else -> null
 }
 
@@ -214,6 +215,7 @@ internal fun startToolFor(mode: GalleryMode): EditorStartTool? = when (mode) {
     GalleryMode.QUICK_SPEED -> EditorStartTool.SPEED
     GalleryMode.QUICK_SCENES -> EditorStartTool.SCENES
     GalleryMode.QUICK_CUTOUT -> EditorStartTool.CUT_OUT
+    GalleryMode.QUICK_RETOUCH -> EditorStartTool.RETOUCH
     else -> null
 }
 

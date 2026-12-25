@@ -90,6 +90,21 @@ class AiFeatureOpeningTest {
     }
 
     @Test
+    fun portraitEnhancementOpensRetouch() {
+        showAiStudio()
+
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.PORTRAIT_ENHANCEMENT) }
+
+        compose.runOnIdle {
+            val route = nav.currentBackStackEntry!!.toRoute<GalleryRoute>()
+            assertEquals(GalleryMode.QUICK_RETOUCH, route.mode)
+            assertEquals(1, route.maxSelection)
+            assertEquals(setOf(MediaKind.IMAGE), route.mode.kinds)
+        }
+        assertEquals(EditorStartTool.RETOUCH, startToolFor(GalleryMode.QUICK_RETOUCH))
+    }
+
+    @Test
     fun aFeatureWithNowhereToGoStaysInAiStudio() {
         showAiStudio()
 

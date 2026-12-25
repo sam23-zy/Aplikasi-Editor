@@ -52,6 +52,7 @@ class AiCatalogRepository internal constructor(
             AiFeatureId.SCENE_DETECTION,
             AiFeatureId.BACKGROUND_REMOVER,
             AiFeatureId.BACKGROUND_REPLACEMENT,
+            AiFeatureId.PORTRAIT_ENHANCEMENT,
         )
     }
 }

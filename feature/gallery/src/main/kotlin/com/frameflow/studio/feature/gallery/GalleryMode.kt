@@ -54,6 +54,9 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
 
     /** One photo to show behind the cut-out subject of the route's photo project. */
     CUTOUT_BACKGROUND(setOf(MediaKind.IMAGE), 1),
+
+    /** AI Studio's portrait tool: one photo becomes a new photo project, opened with its faces being found. */
+    QUICK_RETOUCH(setOf(MediaKind.IMAGE), 1),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

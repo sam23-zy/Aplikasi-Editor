@@ -31,7 +31,8 @@ class AiCatalogRepositoryTest {
     fun builtFeaturesFollowTheirEngines() = runTest {
         engines.states[AiEngine.FACES] = EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.PLAY_SERVICES_MISSING)
         engines.states[AiEngine.SUBJECTS] = EngineStatus(EngineState.DOWNLOADABLE)
-        val built = AiCatalogRepository.BUILT_ON_DEVICE + AiFeatureId.SMART_CROP + AiFeatureId.BACKGROUND_REMOVER
+        // Built here as the test needs, so it holds whichever tools are built in the app.
+        val built = setOf(AiFeatureId.SMART_CROP, AiFeatureId.BACKGROUND_REMOVER)
 
         val features = AiCatalogRepository(engines, built).features.first().associateBy { it.id }
 

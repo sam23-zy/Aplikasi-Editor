@@ -242,6 +242,26 @@ class GalleryViewModelTest {
     }
 
     @Test
+    fun quickRetouchMakesAPhotoProject() = runTest {
+        val photo = deviceMedia(1, MediaKind.IMAGE)
+        library(photo, deviceMedia(2))
+        assertEquals(1, GalleryMode.QUICK_RETOUCH.maxSelection)
+        assertEquals(setOf(MediaKind.IMAGE), GalleryMode.QUICK_RETOUCH.kinds)
+        val viewModel = viewModel(GalleryMode.QUICK_RETOUCH)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(photo)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+            val document = repository.stored(effect.projectId)!!
+            assertEquals(ProjectType.PHOTO, document.type)
+            assertEquals(listOf(photo.uri), document.assets.map { it.uri })
+        }
+    }
+
+    @Test
     fun cutoutBackgroundSetsThePhotoAndFinishes() = runTest {
         val base = probe.probe("content://base", deviceMedia(90, MediaKind.IMAGE)).getOrThrow()
         val projectId = repository.createProject(ProjectType.PHOTO, listOf(base), settings.settings.value)

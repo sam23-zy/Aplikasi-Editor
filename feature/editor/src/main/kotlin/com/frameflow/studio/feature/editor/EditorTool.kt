@@ -39,6 +39,9 @@ enum class EditorTool {
 
     /** The photo's subject cut out, and what shows behind it. */
     CUT_OUT,
+
+    /** The faces in the photo retouched: smoother skin, an even tone, brighter eyes, whiter teeth. */
+    RETOUCH,
 }
 
 /** A panel for the whole project, not the selected clip: it stays open whatever is selected. */

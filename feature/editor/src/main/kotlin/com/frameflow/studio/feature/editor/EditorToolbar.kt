@@ -381,7 +381,7 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
         // Shown above; photo tools a video project never opens (OpenPanel.isValidIn).
         EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.CAPTIONS, EditorTool.TRANSITION,
         EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS, EditorTool.LAYERS, EditorTool.INFO,
-        EditorTool.BORDER, EditorTool.CUT_OUT,
+        EditorTool.BORDER, EditorTool.CUT_OUT, EditorTool.RETOUCH,
         ->
             ToolRow(state, clip, actions, modifier)
     }

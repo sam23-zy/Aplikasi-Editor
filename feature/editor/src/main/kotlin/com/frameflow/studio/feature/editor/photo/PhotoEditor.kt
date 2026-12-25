@@ -243,6 +243,14 @@ internal fun PhotoEditor(
                         onDone = close,
                         limit = R.plurals.photo_message_effects_full,
                     )
+                    state.tool == EditorTool.RETOUCH && committed != null && state.retouch != null -> RetouchPanel(
+                        retouch = state.retouch,
+                        onPreview = actions::previewRetouch,
+                        onCommit = actions::commitRetouch,
+                        onFindAgain = actions::findFaces,
+                        onRemove = actions::removeRetouch,
+                        onDone = close,
+                    )
                     state.tool == EditorTool.CUT_OUT && committed != null && state.cutout != null -> CutoutPanel(
                         cutout = state.cutout,
                         onBackground = actions::setCutoutBackground,
@@ -315,10 +323,10 @@ private fun PhotoSpec.withDrafts(
 private fun TextClip.asPhotoText() = PhotoText(id = id, text = text, style = style, placement = placement)
 
 /**
- * The photo tools, in a row that scrolls sideways: Crop, Adjust, Filters, Cut out, Layers, Text,
- * Effects and Border while the photo can be opened, and Info. Text adds words; words already on
- * the photo are taken up from the canvas or the Layers panel. Cut out finds the subject the first
- * time it is opened.
+ * The photo tools, in a row that scrolls sideways: Crop, Adjust, Filters, Cut out, Retouch, Layers,
+ * Text, Effects and Border while the photo can be opened, and Info. Text adds words; words already
+ * on the photo are taken up from the canvas or the Layers panel. Cut out finds the subject, and
+ * Retouch the faces, the first time each is opened.
  */
 @Composable
 private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText: () -> Unit) {
@@ -336,6 +344,7 @@ private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText
                 PhotoTool(FfIcons.Adjust, R.string.editor_tool_adjust, "tool_adjust") { onTool(EditorTool.ADJUST) }
                 PhotoTool(FfIcons.Filters, R.string.editor_tool_filters, "tool_filters") { onTool(EditorTool.FILTERS) }
                 PhotoTool(FfIcons.BackgroundRemove, R.string.editor_tool_cut_out, "tool_cut_out") { onTool(EditorTool.CUT_OUT) }
+                PhotoTool(FfIcons.Portrait, R.string.editor_tool_retouch, "tool_retouch") { onTool(EditorTool.RETOUCH) }
                 PhotoTool(FfIcons.Layers, R.string.editor_tool_layers, "tool_layers") { onTool(EditorTool.LAYERS) }
                 PhotoTool(FfIcons.Text, R.string.editor_tool_text, "tool_text", onAddText)
                 PhotoTool(FfIcons.Effects, R.string.editor_tool_effects, "tool_effects") { onTool(EditorTool.EFFECTS) }

@@ -387,6 +387,14 @@ internal interface EditorActions {
     fun pickCutoutPhoto()
     fun removeCutout()
 
+    /** Finds the photo's faces anew, keeping the four strengths. */
+    fun findFaces()
+
+    /** Tries the retouch at these strengths as a slider moves; [commitRetouch] keeps them. */
+    fun previewRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float)
+    fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float)
+    fun removeRetouch()
+
     /** Cuts the background away from photo layer [layerId]'s picture. */
     fun cutOutLayer(layerId: String)
 
@@ -607,6 +615,10 @@ private class ViewModelActions(
     override fun previewCutoutBlur(amount: Float) = viewModel.previewCutoutBlur(amount)
     override fun pickCutoutPhoto() = viewModel.pickCutoutPhoto()
     override fun removeCutout() = viewModel.removeCutout()
+    override fun findFaces() = viewModel.findFaces()
+    override fun previewRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) = viewModel.previewRetouch(smooth, even, eyes, teeth)
+    override fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) = viewModel.commitRetouch(smooth, even, eyes, teeth)
+    override fun removeRetouch() = viewModel.removeRetouch()
     override fun cutOutLayer(layerId: String) = viewModel.cutOutLayer(layerId)
     override fun addText() = viewModel.addText()
     override fun typeText(id: String, text: String) = viewModel.typeText(id, text)
@@ -1196,6 +1208,7 @@ internal fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.TemplateSaveFailed -> resources.getString(R.string.editor_message_template_failed)
     EditorMessage.ArtFailed -> resources.getString(R.string.editor_message_art_failed)
     EditorMessage.NoSubject -> resources.getString(R.string.editor_message_no_subject)
+    EditorMessage.NoFace -> resources.getString(R.string.editor_message_no_face)
     is EditorMessage.AiFailed -> resources.getString(failure.sentence)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))

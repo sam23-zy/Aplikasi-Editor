@@ -17,7 +17,9 @@ import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
 import com.frameflow.studio.feature.aistudio.navigation.navigateToSpeechToText
+import com.frameflow.studio.feature.aistudio.navigation.navigateToVoiceover
 import com.frameflow.studio.feature.aistudio.navigation.speechToTextScreen
+import com.frameflow.studio.feature.aistudio.navigation.voiceoverScreen
 import com.frameflow.studio.feature.autoedit.navigation.AUTO_EDIT_MUSIC_RESULT
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
 import com.frameflow.studio.feature.autoedit.navigation.autoEditScreen
@@ -144,6 +146,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onPickMusic = { navController.pickMusicForAutoEdit() },
         )
         speechToTextScreen(onBack = { navController.popBackStack() })
+        voiceoverScreen(onBack = { navController.popBackStack() })
         musicScreen(
             onClose = { navController.popBackStack() },
             onPicked = { uri, name, relinkAssetId, handBack ->
@@ -189,7 +192,7 @@ internal fun galleryModeFor(feature: AiFeatureId): GalleryMode? = when (feature)
 }
 
 /** The AI Studio features with a screen of their own, rather than a gallery first. */
-private val aiFeaturesWithAScreen: Set<AiFeatureId> = setOf(AiFeatureId.SPEECH_TO_TEXT)
+private val aiFeaturesWithAScreen: Set<AiFeatureId> = setOf(AiFeatureId.SPEECH_TO_TEXT, AiFeatureId.VOICEOVER)
 
 /** The AI Studio features a tap opens. */
 internal val aiFeaturesThatOpen: Set<AiFeatureId> =
@@ -203,6 +206,7 @@ internal fun NavController.openAiFeature(feature: AiFeatureId) {
     if (currentDestination?.hasRoute<AiStudioRoute>() != true) return
     when (feature) {
         AiFeatureId.SPEECH_TO_TEXT -> navigateToSpeechToText()
+        AiFeatureId.VOICEOVER -> navigateToVoiceover()
         else -> galleryModeFor(feature)?.let { navigateToGallery(it) }
     }
 }

@@ -5,6 +5,9 @@ sealed interface EditorWork {
     /** A frame is being saved as a picture for Freeze. */
     data object Freezing : EditorWork
 
+    /** The words of a voiceover are being spoken into a file, to go on a sound lane. */
+    data object MakingVoiceover : EditorWork
+
     /** Work that shows how far it has come, [progress] of the way (0..1, in whole percent), and can be cancelled. */
     sealed interface Measured : EditorWork {
         val progress: Float

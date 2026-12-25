@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Voiceover controls, shared by the editor and AI Studio -->
+    <string name="voice_text_label">Words for the voice to say</string>
+    <string name="voice_text_count">%1$d / %2$d</string>
+    <string name="voice_number">Voice %1$d</string>
+    <string name="voice_speed">Speed</string>
+    <string name="voice_pitch">Pitch</string>
+    <string name="voice_rate">%1$s×</string>
+</resources>

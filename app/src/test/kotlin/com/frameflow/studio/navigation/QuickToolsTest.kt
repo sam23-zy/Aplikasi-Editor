@@ -35,6 +35,7 @@ class QuickToolsTest {
         assertTrue(available.isNotEmpty())
         available.forEach { assertTrue(it.id in aiFeaturesThatOpen, "${it.id} is available, so it opens somewhere") }
         assertTrue(AiFeatureId.SPEECH_TO_TEXT in aiFeaturesThatOpen, "its own screen, not a gallery")
+        assertTrue(AiFeatureId.VOICEOVER in aiFeaturesThatOpen, "its own screen, not a gallery")
     }
 
     @Test

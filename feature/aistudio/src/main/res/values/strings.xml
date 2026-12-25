@@ -92,4 +92,19 @@
     <string name="speech_file_name">Transcript</string>
     <string name="speech_no_file_app">No app on this device can pick files.</string>
     <string name="speech_no_share_app">No app on this device can share text.</string>
+    <!-- Voiceover -->
+    <string name="voiceover_title">Voiceover</string>
+    <string name="voiceover_voice">Voice</string>
+    <string name="voiceover_preview">Preview</string>
+    <string name="voiceover_stop">Stop</string>
+    <string name="voiceover_save_to_music">Save to Music</string>
+    <string name="voiceover_saving">Saving…</string>
+    <string name="voiceover_where">Saved as a WAV file in Music/FRAMEFLOW. The voice is the phone\'s own, so nothing leaves the phone.</string>
+    <string name="voiceover_saved">Saved to Music</string>
+    <string name="voiceover_save_failed">Couldn\'t save the voiceover</string>
+    <string name="voiceover_storage_needed">Saving to Music needs storage access</string>
+    <string name="voiceover_no_voice_title">No voice on this phone</string>
+    <string name="voiceover_no_voice_message">Voiceover uses the phone\'s offline voices. Add one in Android\'s voice settings, then come back.</string>
+    <string name="voiceover_voice_settings">Voice settings</string>
+    <string name="voiceover_no_settings_app">No settings app was found</string>
 </resources>

@@ -229,6 +229,7 @@
     <string name="editor_audio_music">Music</string>
     <string name="editor_audio_sounds">Sounds</string>
     <string name="editor_audio_record">Record</string>
+    <string name="editor_audio_voiceover">Voiceover</string>
     <string name="editor_sounds_title">Sounds</string>
     <string name="editor_sound_play">Play %1$s</string>
     <string name="editor_sound_stop">Stop %1$s</string>
@@ -656,4 +657,14 @@
         <item quantity="one">Up to %d text on a photo</item>
         <item quantity="other">Up to %d texts on a photo</item>
     </plurals>
+    <!-- Voiceover -->
+    <string name="editor_voiceover_title">Voiceover</string>
+    <string name="editor_voiceover_finding_voices">Finding the phone\'s voices…</string>
+    <string name="editor_voiceover_preview">Preview</string>
+    <string name="editor_voiceover_stop">Stop</string>
+    <string name="editor_voiceover_add">Add</string>
+    <string name="editor_making_voiceover">Making the voiceover…</string>
+    <string name="editor_message_no_voice">This phone has no offline voice to speak with. Add one in Android\'s voice settings.</string>
+    <string name="editor_message_voiceover_shortened">The voiceover was longer than the room on the sound lanes, so it was shortened. Make room after it, then drag its end to bring back the rest.</string>
+    <string name="editor_voice_settings">Voice settings</string>
 </resources>

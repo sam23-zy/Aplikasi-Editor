@@ -15,7 +15,8 @@ import kotlinx.coroutines.CompletableDeferred
  * Offers [voiceList]; a voiceover gives [voiceoverResult], or by default a two-second project
  * recording named by the words; [toFileResult] says whether a file was written (with a few bytes
  * in it). [spoken] lists what was spoken or made, and [stops] and [releases] count those calls.
- * While [gate] is set, speaking waits on it, as speech does until it ends.
+ * While [gate] is set, speaking waits on it, as speech does until it ends; while [voiceoverGate] is
+ * set, making a voiceover waits on it.
  */
 class FakeVoiceMaker : VoiceMaker {
     var voiceList = VoiceList(
@@ -28,6 +29,7 @@ class FakeVoiceMaker : VoiceMaker {
     var voiceoverResult: VoiceResult? = null
     var toFileResult = true
     var gate: CompletableDeferred<Unit>? = null
+    var voiceoverGate: CompletableDeferred<Unit>? = null
     val spoken = mutableListOf<VoiceRequest>()
     var stops = 0
     var releases = 0
@@ -54,6 +56,7 @@ class FakeVoiceMaker : VoiceMaker {
 
     override suspend fun voiceover(projectId: String, request: VoiceRequest): VoiceResult {
         spoken += request
+        voiceoverGate?.await()
         voiceoverResult?.let { return it }
         made++
         return VoiceResult.Made(

@@ -42,6 +42,7 @@ import com.frameflow.studio.feature.editor.art.StickersPanel
 import com.frameflow.studio.feature.editor.audio.AudioMenuPanel
 import com.frameflow.studio.feature.editor.audio.RecordTool
 import com.frameflow.studio.feature.editor.audio.SoundsPanel
+import com.frameflow.studio.feature.editor.audio.VoiceoverPanel
 import com.frameflow.studio.feature.editor.captions.CaptionsPanel
 import com.frameflow.studio.feature.editor.color.AdjustPanel
 import com.frameflow.studio.feature.editor.color.FiltersPanel
@@ -254,6 +255,7 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             onMusic = actions::addMusic,
             onSounds = { actions.openTool(EditorTool.SOUNDS) },
             onRecord = { actions.openTool(EditorTool.RECORD) },
+            onVoiceover = { actions.openTool(EditorTool.VOICEOVER) },
             onDone = close,
             modifier = modifier,
         )
@@ -306,6 +308,16 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
         }
         EditorTool.CAPTIONS -> state.captions?.let { captions ->
             return CaptionsPanel(captions = captions, playheadUs = state.playheadUs, actions = actions, modifier = modifier)
+        }
+        EditorTool.VOICEOVER -> state.voiceover?.let { voiceover ->
+            return VoiceoverPanel(
+                voiceover = voiceover,
+                onPreview = actions::previewVoiceover,
+                onStop = actions::stopVoiceover,
+                onAdd = actions::addVoiceover,
+                onDone = close,
+                modifier = modifier,
+            )
         }
         EditorTool.TRANSITION -> state.transitionPanel?.let { panel ->
             return TransitionsPanel(panel = panel, actions = actions, modifier = modifier)
@@ -397,8 +409,8 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
             modifier = modifier,
         )
         // Shown above; photo tools a video project never opens (OpenPanel.isValidIn).
-        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.TEXT, EditorTool.CAPTIONS, EditorTool.TRANSITION,
-        EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS, EditorTool.LAYERS, EditorTool.INFO,
+        EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.VOICEOVER, EditorTool.TEXT, EditorTool.CAPTIONS,
+        EditorTool.TRANSITION, EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS, EditorTool.LAYERS, EditorTool.INFO,
         EditorTool.BORDER, EditorTool.CUT_OUT, EditorTool.RETOUCH,
         ->
             ToolRow(state, clip, actions, modifier)

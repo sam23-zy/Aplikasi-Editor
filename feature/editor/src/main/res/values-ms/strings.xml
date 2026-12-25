@@ -225,6 +225,7 @@
     <string name="editor_audio_music">Muzik</string>
     <string name="editor_audio_sounds">Bunyi</string>
     <string name="editor_audio_record">Rakam</string>
+    <string name="editor_audio_voiceover">Alih suara</string>
     <string name="editor_sounds_title">Bunyi</string>
     <string name="editor_sound_play">Main %1$s</string>
     <string name="editor_sound_stop">Henti %1$s</string>
@@ -636,4 +637,14 @@
     <plurals name="photo_message_texts_full">
         <item quantity="other">Sehingga %d teks pada foto</item>
     </plurals>
+    <!-- Voiceover -->
+    <string name="editor_voiceover_title">Alih suara</string>
+    <string name="editor_voiceover_finding_voices">Mencari suara telefon…</string>
+    <string name="editor_voiceover_preview">Pratonton</string>
+    <string name="editor_voiceover_stop">Berhenti</string>
+    <string name="editor_voiceover_add">Tambah</string>
+    <string name="editor_making_voiceover">Membuat alih suara…</string>
+    <string name="editor_message_no_voice">Telefon ini tiada suara luar talian untuk bercakap. Tambah satu dalam tetapan suara Android.</string>
+    <string name="editor_message_voiceover_shortened">Alih suara lebih panjang daripada ruang di lorong bunyi, jadi ia dipendekkan. Buat ruang selepasnya, kemudian seret hujungnya untuk mengembalikan bakinya.</string>
+    <string name="editor_voice_settings">Tetapan suara</string>
 </resources>

@@ -111,7 +111,7 @@ class AudioPanelsTest {
         .map { it.config[SemanticsProperties.TestTag].removePrefix("tool_") }
 
     @Test
-    fun audioMenuOffersThreeSources() {
+    fun audioMenuOffersFourSources() {
         showTools(nothingSelected)
         assertEquals(listOf("split", "add", "overlay", "audio", "text", "captions", "stickers", "shapes", "frames", "backgrounds", "ratio"), tools())
         compose.onNodeWithTag("tool_audio").performClick()
@@ -120,9 +120,10 @@ class AudioPanelsTest {
         compose.onNodeWithText("Music").performClick()
         compose.onNodeWithText("Sounds").performClick()
         compose.onNodeWithText("Record").performClick()
+        compose.onNodeWithText("Voiceover").performClick()
         compose.onNodeWithContentDescription("Done").performClick()
 
-        assertEquals(listOf("tool:AUDIO", "addMusic", "tool:SOUNDS", "tool:RECORD", "tool:null"), calls)
+        assertEquals(listOf("tool:AUDIO", "addMusic", "tool:SOUNDS", "tool:RECORD", "tool:VOICEOVER", "tool:null"), calls)
     }
 
     @Test

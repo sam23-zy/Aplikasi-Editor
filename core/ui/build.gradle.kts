@@ -11,5 +11,6 @@ dependencies {
     api(project(":core:designsystem"))
     api(project(":core:model"))
     implementation(project(":core:media"))
+    implementation(project(":core:ai"))
     implementation(libs.coil.compose)
 }

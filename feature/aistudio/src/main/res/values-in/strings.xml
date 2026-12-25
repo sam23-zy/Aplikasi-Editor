@@ -92,4 +92,19 @@
     <string name="speech_file_name">Transkrip</string>
     <string name="speech_no_file_app">Tidak ada aplikasi di perangkat ini yang dapat memilih file.</string>
     <string name="speech_no_share_app">Tidak ada aplikasi di perangkat ini yang dapat membagikan teks.</string>
+    <!-- Voiceover -->
+    <string name="voiceover_title">Sulih suara</string>
+    <string name="voiceover_voice">Suara</string>
+    <string name="voiceover_preview">Pratinjau</string>
+    <string name="voiceover_stop">Berhenti</string>
+    <string name="voiceover_save_to_music">Simpan ke Musik</string>
+    <string name="voiceover_saving">Menyimpan…</string>
+    <string name="voiceover_where">Disimpan sebagai file WAV di Music/FRAMEFLOW. Suaranya milik ponsel sendiri, jadi tidak ada yang keluar dari ponsel.</string>
+    <string name="voiceover_saved">Disimpan ke Musik</string>
+    <string name="voiceover_save_failed">Tidak dapat menyimpan sulih suara</string>
+    <string name="voiceover_storage_needed">Menyimpan ke Musik memerlukan akses penyimpanan</string>
+    <string name="voiceover_no_voice_title">Tidak ada suara di ponsel ini</string>
+    <string name="voiceover_no_voice_message">Sulih suara memakai suara offline ponsel. Tambahkan satu di setelan suara Android, lalu kembali.</string>
+    <string name="voiceover_voice_settings">Setelan suara</string>
+    <string name="voiceover_no_settings_app">Aplikasi setelan tidak ditemukan</string>
 </resources>

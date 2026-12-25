@@ -24,9 +24,14 @@ import com.frameflow.studio.core.ai.engine.HeardResult
 import com.frameflow.studio.core.ai.engine.SpeechLanguage
 import com.frameflow.studio.core.ai.engine.SpeechListener
 import com.frameflow.studio.core.ai.engine.SubjectCutter
+import com.frameflow.studio.core.ai.engine.VoiceList
+import com.frameflow.studio.core.ai.engine.VoiceMaker
+import com.frameflow.studio.core.ai.engine.VoiceRequest
+import com.frameflow.studio.core.ai.engine.VoiceResult
 import com.frameflow.studio.core.ai.engine.overall
 import com.frameflow.studio.core.ai.speech.CaptionCues
 import com.frameflow.studio.core.ai.speech.SpeechLanguages
+import com.frameflow.studio.core.ai.voice.VoiceChoice
 import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
 import com.frameflow.studio.core.data.fonts.UserFont
@@ -426,6 +431,8 @@ data class EditorUiState(
     val retouch: RetouchUi? = null,
     /** The Auto captions sheet; null while it is closed. */
     val autoCaptions: AutoCaptionsUi? = null,
+    /** The Voiceover panel; null while it is closed. */
+    val voiceover: VoiceoverUi? = null,
 ) {
     /**
      * A video project with a photo or video of the person's on its main track, for a template's
@@ -484,6 +491,12 @@ data class AutoCaptionsUi(
     val canStart: Boolean
         get() = selected != null && languages.any { it.tag == selected && it.state != EngineState.UNAVAILABLE }
 }
+
+/**
+ * The Voiceover panel: the phone's offline [voices] (null while they are being found), the voice
+ * to start on, [voiceId], and whether a preview is [speaking].
+ */
+data class VoiceoverUi(val voices: VoiceList?, val voiceId: String?, val speaking: Boolean)
 
 /**
  * The Save as template dialog: [name] to start from, the project's; [tooMany] when the main track
@@ -553,6 +566,12 @@ sealed interface EditorMessage {
 
     /** A recording was longer than the room on the sound lanes, and was put there shortened. */
     data object RecordingShortened : EditorMessage
+
+    /** The phone has no offline voice to speak a voiceover with; Android's voice settings can add one. */
+    data object NoVoice : EditorMessage
+
+    /** A voiceover was longer than the room on the sound lanes, and was put there shortened. */
+    data object VoiceoverShortened : EditorMessage
 
     /** The picked file was not added as a font, for [reason]. */
     data class FontRefused(val reason: FontImport) : EditorMessage
@@ -679,6 +698,7 @@ class EditorViewModel @AssistedInject constructor(
     private val cutter: SubjectCutter,
     private val faceFinder: FaceFinder,
     private val speech: SpeechListener,
+    private val voices: VoiceMaker,
     private val locales: AppLocales,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
@@ -733,6 +753,13 @@ class EditorViewModel @AssistedInject constructor(
      */
     private var seen: ProjectDocument? = null
     private var panel: OpenPanel? = null
+
+    /** Finding the phone's voices for the Voiceover panel, and the preview being spoken. */
+    private var voiceLoad: Job? = null
+    private var voicePreview: Job? = null
+
+    /** The voice last heard or added, offered first the next time the panel opens. */
+    private var lastVoiceId: String? = null
 
     /** The overlay the eyedropper is out for, while its Chroma key panel is open; null when it is put away. */
     private var pickingFor: String? = null
@@ -946,6 +973,129 @@ class EditorViewModel @AssistedInject constructor(
                 pickingKeyColour = picking,
             )
         }
+        // The voices are held while the Voiceover panel is open, and let go as it closes.
+        if (previous?.tool == EditorTool.VOICEOVER && opened?.tool != EditorTool.VOICEOVER) endVoiceover()
+        if (opened?.tool == EditorTool.VOICEOVER && previous?.tool != EditorTool.VOICEOVER) startVoiceover()
+    }
+
+    /** Speaks [text] with [voiceId] at [speed] and [pitch], to hear it before it is added; nothing is saved. */
+    fun previewVoiceover(text: String, voiceId: String, speed: Float, pitch: Float) {
+        // The engine makes one thing at a time: a voiceover being made is not cut short.
+        if (busy) return
+        val request = voiceRequestOf(text, voiceId, speed, pitch) ?: return
+        stopVoiceover()
+        stopSoundPreview()
+        _previewPlayer.value?.pause()
+        lastVoiceId = voiceId
+        _uiState.update { it.copy(voiceover = it.voiceover?.copy(voiceId = voiceId, speaking = true)) }
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                voices.speak(request)
+            } finally {
+                if (voicePreview === coroutineContext.job) {
+                    voicePreview = null
+                    _uiState.update { it.copy(voiceover = it.voiceover?.copy(speaking = false)) }
+                }
+            }
+        }
+        voicePreview = job
+        job.start()
+    }
+
+    /** Stops the preview being spoken. */
+    fun stopVoiceover() {
+        val job = voicePreview ?: return
+        voicePreview = null
+        job.cancel()
+        voices.stop()
+        _uiState.update { it.copy(voiceover = it.voiceover?.copy(speaking = false)) }
+    }
+
+    /**
+     * Speaks [text] with [voiceId] at [speed] and [pitch] into a file of the project's, and puts it at
+     * the playhead on a sound lane with room, the way a recording goes; the panel closes on it. One
+     * undo step.
+     */
+    fun addVoiceover(text: String, voiceId: String, speed: Float, pitch: Float) {
+        if (busy) return
+        val request = voiceRequestOf(text, voiceId, speed, pitch) ?: return
+        val startUs = session?.document?.value?.editorState?.playheadUs ?: return
+        stopVoiceover()
+        lastVoiceId = voiceId
+        _uiState.update { it.copy(voiceover = it.voiceover?.copy(voiceId = voiceId)) }
+        startWork(EditorWork.MakingVoiceover) {
+            when (val made = voices.voiceover(route.projectId, request)) {
+                is VoiceResult.Made -> { { placeVoiceover(made.asset, startUs) } }
+                is VoiceResult.Failed -> { { show(EditorMessage.AiFailed(made.failure)) } }
+            }
+        }
+    }
+
+    /** What the open Voiceover panel can speak: some words, within the limit, in a voice it offers. */
+    private fun voiceRequestOf(text: String, voiceId: String, speed: Float, pitch: Float): VoiceRequest? {
+        val offered = _uiState.value.voiceover?.voices?.voices ?: return null
+        if (panel?.tool != EditorTool.VOICEOVER || offered.none { it.id == voiceId }) return null
+        return VoiceRequest(text, voiceId, speed, pitch).takeIf { it.isValid }
+    }
+
+    /** Finds the phone's voices for the panel; with none, says so and closes it. */
+    private fun startVoiceover() {
+        _uiState.update { it.copy(voiceover = VoiceoverUi(voices = null, voiceId = null, speaking = false)) }
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val found = voices.voices()
+            if (voiceLoad !== coroutineContext.job) return@launch
+            voiceLoad = null
+            if (found.voices.isEmpty()) {
+                openTool(null)
+                show(EditorMessage.NoVoice)
+                return@launch
+            }
+            val voiceId = lastVoiceId?.takeIf { id -> found.voices.any { it.id == id } }
+                ?: VoiceChoice.default(found.voices, locales.appLanguage, locales.phone)?.id
+            _uiState.update { it.copy(voiceover = VoiceoverUi(found, voiceId, speaking = false)) }
+        }
+        voiceLoad = job
+        job.start()
+    }
+
+    /** Lets the voices go: the preview stops, and the engine is shut down until the panel opens again. */
+    private fun endVoiceover() {
+        voiceLoad?.cancel()
+        voiceLoad = null
+        stopVoiceover()
+        voices.release()
+        _uiState.update { it.copy(voiceover = null) }
+    }
+
+    /**
+     * Puts voiceover [asset] at [startUs] on a sound lane with room: whole, or else cut to the room
+     * there; with none, its file goes. Then the panel closes on it.
+     */
+    private fun placeVoiceover(asset: MediaAsset, startUs: Long) {
+        val session = session ?: return
+        val added = asset.copy(importedAtMillis = clock.nowMillis())
+        val clipId = ids.newId()
+        var shortened = false
+        val placed = applyEdit { document ->
+            val now = clock.nowMillis()
+            val whole = document.addAudio(added, startUs, clipId, ids::newId, now, fitToProject = false)
+            if (whole !== document) return@applyEdit whole.selecting(clipId)
+            val roomUs = document.roomAt(TrackKind.AUDIO, startUs).coerceAtMost(added.durationUs)
+            if (roomUs < MIN_CLIP_US) return@applyEdit document
+            val withAsset = document.copy(assets = document.assets + added)
+            val cut = withAsset.placeClip(TrackKind.AUDIO, Clip(clipId, added.id, startUs, 0, roomUs), ids::newId, now)
+            if (cut === withAsset) return@applyEdit document
+            shortened = true
+            cut.selecting(clipId)
+        }
+        if (!placed) {
+            OwnedMedia.projectFileName(added.uri)?.let { File(locator.projectMediaDir(route.projectId), it).delete() }
+            show(EditorMessage.NoRoom(TrackKind.AUDIO))
+            return
+        }
+        if (shortened) show(EditorMessage.VoiceoverShortened)
+        if (panel?.tool == EditorTool.VOICEOVER) openTool(null)
+        if (stopped && !closed) viewModelScope.launch { session.flush() }
     }
 
     /**
@@ -2452,6 +2602,7 @@ class EditorViewModel @AssistedInject constructor(
         // Leaving the app ends a recording, and keeps it.
         take?.let { finish(it, end = null) }
         stopSoundPreview()
+        stopVoiceover()
         _previewPlayer.value?.pause()
         keepPlayhead(session)
         viewModelScope.launch { session.flush() }
@@ -2466,6 +2617,7 @@ class EditorViewModel @AssistedInject constructor(
         take?.let { finish(it, end = null) }
         // A title left blank goes, as closing its panel would take it.
         panel?.takeIf { it.tool == EditorTool.TEXT }?.clipId?.let(::endText)
+        if (panel?.tool == EditorTool.VOICEOVER) endVoiceover()
         val session = session
         if (session != null) keepPlayhead(session)
         _previewPlayer.value?.release()
@@ -2684,6 +2836,7 @@ class EditorViewModel @AssistedInject constructor(
         panel = openPanel
         // A title whose panel closes this way (undone, or another item selected) is let go too.
         if (previousPanel?.tool == EditorTool.TEXT && openPanel == null) previousPanel.clipId?.let(::endText)
+        if (previousPanel?.tool == EditorTool.VOICEOVER && openPanel == null) endVoiceover()
         shelf.show(filtersTargetOf(document, openPanel))
         val clips = document.timeline.mainTrack?.clips.orEmpty().mapNotNull { clip ->
             val asset = document.asset(clip.assetId) ?: return@mapNotNull null
@@ -3474,7 +3627,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER, EditorTool.CUT_OUT,
                 EditorTool.RETOUCH,
                 -> false
-                EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.CAPTIONS,
+                EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.VOICEOVER, EditorTool.CAPTIONS,
                 EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS,
                 -> true
             }

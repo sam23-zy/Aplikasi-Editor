@@ -28,6 +28,7 @@ enum class EditorTool {
     AUDIO,
     SOUNDS,
     RECORD,
+    VOICEOVER,
     TEXT,
     CAPTIONS,
     TRANSITION,
@@ -47,7 +48,7 @@ enum class EditorTool {
 /** A panel for the whole project, not the selected clip: it stays open whatever is selected. */
 internal val EditorTool.isForProject: Boolean
     get() = this == EditorTool.RATIO || this == EditorTool.AUDIO || this == EditorTool.SOUNDS || this == EditorTool.RECORD ||
-        this == EditorTool.CAPTIONS || this in ART_TOOLS
+        this == EditorTool.VOICEOVER || this == EditorTool.CAPTIONS || this in ART_TOOLS
 
 /**
  * The panels that add the app's own pictures, over the picture or as cards on the main track; each

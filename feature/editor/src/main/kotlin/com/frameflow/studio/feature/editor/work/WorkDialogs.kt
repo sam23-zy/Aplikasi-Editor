@@ -46,12 +46,16 @@ internal fun WorkDialog(work: EditorWork, onCancel: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             when (work) {
-                EditorWork.Freezing -> Row(
+                EditorWork.Freezing, EditorWork.MakingVoiceover -> Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.md),
                 ) {
                     FfSpinner()
-                    Text(stringResource(R.string.editor_freezing), style = FrameflowTheme.typography.body, color = colors.textPrimary)
+                    Text(
+                        text = stringResource(if (work == EditorWork.Freezing) R.string.editor_freezing else R.string.editor_making_voiceover),
+                        style = FrameflowTheme.typography.body,
+                        color = colors.textPrimary,
+                    )
                 }
                 is EditorWork.Measured -> {
                     val percent = (work.progress * PERCENT).roundToInt()

@@ -13,6 +13,7 @@ import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
 import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
+import com.frameflow.studio.feature.aistudio.navigation.VoiceoverRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
@@ -39,6 +40,7 @@ class AiFeatureOpeningTest {
                 composable<AiStudioRoute> { Text("ai studio") }
                 composable<GalleryRoute> { Text("gallery") }
                 composable<SpeechToTextRoute> { Text("speech to text") }
+                composable<VoiceoverRoute> { Text("voiceover") }
             }
         }
         compose.waitForIdle()
@@ -132,6 +134,22 @@ class AiFeatureOpeningTest {
 
         compose.runOnIdle {
             assertTrue(nav.currentDestination!!.hasRoute<SpeechToTextRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one screen, so one Back returns to AI Studio")
+        }
+    }
+
+    @Test
+    fun voiceoverOpensItsScreen() {
+        showAiStudio()
+
+        compose.runOnIdle {
+            nav.openAiFeature(AiFeatureId.VOICEOVER)
+            nav.openAiFeature(AiFeatureId.VOICEOVER)
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<VoiceoverRoute>())
             nav.popBackStack()
             assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one screen, so one Back returns to AI Studio")
         }

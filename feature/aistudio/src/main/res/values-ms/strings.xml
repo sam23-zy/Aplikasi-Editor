@@ -92,4 +92,19 @@
     <string name="speech_file_name">Transkrip</string>
     <string name="speech_no_file_app">Tiada aplikasi pada peranti ini yang boleh memilih fail.</string>
     <string name="speech_no_share_app">Tiada aplikasi pada peranti ini yang boleh berkongsi teks.</string>
+    <!-- Voiceover -->
+    <string name="voiceover_title">Alih suara</string>
+    <string name="voiceover_voice">Suara</string>
+    <string name="voiceover_preview">Pratonton</string>
+    <string name="voiceover_stop">Berhenti</string>
+    <string name="voiceover_save_to_music">Simpan ke Muzik</string>
+    <string name="voiceover_saving">Menyimpan…</string>
+    <string name="voiceover_where">Disimpan sebagai fail WAV dalam Music/FRAMEFLOW. Suara ini milik telefon sendiri, jadi tiada apa-apa yang keluar dari telefon.</string>
+    <string name="voiceover_saved">Disimpan ke Muzik</string>
+    <string name="voiceover_save_failed">Tidak dapat menyimpan alih suara</string>
+    <string name="voiceover_storage_needed">Menyimpan ke Muzik memerlukan akses storan</string>
+    <string name="voiceover_no_voice_title">Tiada suara pada telefon ini</string>
+    <string name="voiceover_no_voice_message">Alih suara menggunakan suara luar talian telefon. Tambah satu dalam tetapan suara Android, kemudian kembali.</string>
+    <string name="voiceover_voice_settings">Tetapan suara</string>
+    <string name="voiceover_no_settings_app">Tiada aplikasi tetapan ditemui</string>
 </resources>

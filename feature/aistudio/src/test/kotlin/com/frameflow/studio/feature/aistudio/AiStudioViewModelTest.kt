@@ -35,8 +35,8 @@ class AiStudioViewModelTest {
         }
 
     private val builtCounts = mapOf(
-        AiFeatureStatus.AVAILABLE to 8,
-        AiFeatureStatus.IN_DEVELOPMENT to 8,
+        AiFeatureStatus.AVAILABLE to 9,
+        AiFeatureStatus.IN_DEVELOPMENT to 7,
         AiFeatureStatus.REQUIRES_API to 0,
         AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
     )
@@ -59,6 +59,7 @@ class AiStudioViewModelTest {
                 AiFeatureId.BACKGROUND_REPLACEMENT,
                 AiFeatureId.PORTRAIT_ENHANCEMENT,
                 AiFeatureId.SPEECH_TO_TEXT,
+                AiFeatureId.VOICEOVER,
             ),
             features.filter { it.status == AiFeatureStatus.AVAILABLE }.map { it.id },
         )
@@ -112,6 +113,7 @@ class AiStudioViewModelTest {
                 AiFeatureId.BACKGROUND_REPLACEMENT,
                 AiFeatureId.PORTRAIT_ENHANCEMENT,
                 AiFeatureId.SPEECH_TO_TEXT,
+                AiFeatureId.VOICEOVER,
             ),
             state.groups.flatMap { it.features }.map { it.id },
         )

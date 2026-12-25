@@ -147,6 +147,9 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun setReplaceCaptions(replace: Boolean) { calls += "replaceCaptions:$replace" }
     override fun startAutoCaptions() { calls += "startAutoCaptions" }
     override fun closeAutoCaptions() { calls += "closeAutoCaptions" }
+    override fun previewVoiceover(text: String, voiceId: String, speed: Float, pitch: Float) { calls += "previewVoiceover:$text:$voiceId:$speed:$pitch" }
+    override fun stopVoiceover() { calls += "stopVoiceover" }
+    override fun addVoiceover(text: String, voiceId: String, speed: Float, pitch: Float) { calls += "addVoiceover:$text:$voiceId:$speed:$pitch" }
     override fun toggleKeyframe() { calls += "toggleKeyframe" }
     override fun setKeyframeEasing(easing: Easing) { calls += "easing:$easing" }
     override fun importFont() { calls += "importFont" }

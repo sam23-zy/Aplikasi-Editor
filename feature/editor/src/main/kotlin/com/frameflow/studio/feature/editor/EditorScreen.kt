@@ -105,6 +105,7 @@ import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TrimEdge
 import com.frameflow.studio.core.model.maxTracks
+import com.frameflow.studio.core.ui.voice.openVoiceSettings
 import com.frameflow.studio.feature.editor.captions.AutoCaptionsSheet
 import com.frameflow.studio.feature.editor.captions.CaptionImportDialog
 import com.frameflow.studio.feature.editor.crop.CropEditor
@@ -144,6 +145,7 @@ internal fun EditorScreen(
     val photoPreview by viewModel.photoPreview.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     LifecycleStartEffect(viewModel) {
@@ -169,7 +171,17 @@ internal fun EditorScreen(
                             )
                             if (result == SnackbarResult.ActionPerformed) viewModel.undo()
                         }
-                        is EditorEffect.ShowMessage -> snackbar.showSnackbar(effect.message.text(resources))
+                        // Android's voice settings are where an offline voice is added.
+                        is EditorEffect.ShowMessage -> if (effect.message == EditorMessage.NoVoice) {
+                            val result = snackbar.showSnackbar(
+                                message = effect.message.text(resources),
+                                actionLabel = resources.getString(R.string.editor_voice_settings),
+                                duration = SnackbarDuration.Long,
+                            )
+                            if (result == SnackbarResult.ActionPerformed) openVoiceSettings(context)
+                        } else {
+                            snackbar.showSnackbar(effect.message.text(resources))
+                        }
                         is EditorEffect.AddOverlay -> addOverlay(effect.atUs)
                         is EditorEffect.ReplaceClip -> replaceClip(effect.projectId, effect.clipId)
                         is EditorEffect.PickCutoutPhoto -> pickCutoutPhoto(effect.projectId)
@@ -489,6 +501,15 @@ internal interface EditorActions {
     /** Closes the Auto captions sheet. */
     fun closeAutoCaptions()
 
+    /** Speaks a voiceover's words to hear them; nothing is added. */
+    fun previewVoiceover(text: String, voiceId: String, speed: Float, pitch: Float)
+
+    /** Stops the voiceover being heard. */
+    fun stopVoiceover()
+
+    /** Makes a voiceover of the words and puts it at the playhead. */
+    fun addVoiceover(text: String, voiceId: String, speed: Float, pitch: Float)
+
     /** Stops the work that can be stopped: a reverse, finding scenes or a subject. */
     fun cancelWork()
 
@@ -672,6 +693,9 @@ private class ViewModelActions(
     override fun setReplaceCaptions(replace: Boolean) = viewModel.setReplaceCaptions(replace)
     override fun startAutoCaptions() = viewModel.startAutoCaptions()
     override fun closeAutoCaptions() = viewModel.closeAutoCaptions()
+    override fun previewVoiceover(text: String, voiceId: String, speed: Float, pitch: Float) = viewModel.previewVoiceover(text, voiceId, speed, pitch)
+    override fun stopVoiceover() = viewModel.stopVoiceover()
+    override fun addVoiceover(text: String, voiceId: String, speed: Float, pitch: Float) = viewModel.addVoiceover(text, voiceId, speed, pitch)
 
     override fun cancelWork() = viewModel.cancelWork()
     override fun importFont() = onPickFont()
@@ -1215,6 +1239,8 @@ internal fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.RecordingFailed -> resources.getString(R.string.editor_message_recording_failed)
     EditorMessage.RecordingLimitReached -> resources.getString(R.string.editor_message_recording_limit)
     EditorMessage.RecordingShortened -> resources.getString(R.string.editor_message_recording_shortened)
+    EditorMessage.NoVoice -> resources.getString(R.string.editor_message_no_voice)
+    EditorMessage.VoiceoverShortened -> resources.getString(R.string.editor_message_voiceover_shortened)
     is EditorMessage.CaptionsImported -> listOfNotNull(
         resources.getQuantityString(R.plurals.editor_captions_imported, imported, imported),
         skipped.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.editor_captions_skipped, it, it) },

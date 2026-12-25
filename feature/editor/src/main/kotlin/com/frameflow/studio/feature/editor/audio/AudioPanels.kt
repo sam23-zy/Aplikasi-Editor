@@ -53,6 +53,7 @@ internal fun AudioMenuPanel(
     onMusic: () -> Unit,
     onSounds: () -> Unit,
     onRecord: () -> Unit,
+    onVoiceover: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -61,6 +62,7 @@ internal fun AudioMenuPanel(
             ToolButton(FfIcons.Music, stringResource(R.string.editor_audio_music), onMusic)
             ToolButton(FfIcons.SoundEffects, stringResource(R.string.editor_audio_sounds), onSounds)
             ToolButton(FfIcons.Mic, stringResource(R.string.editor_audio_record), onRecord)
+            ToolButton(FfIcons.Voiceover, stringResource(R.string.editor_audio_voiceover), onVoiceover)
         }
     }
 }

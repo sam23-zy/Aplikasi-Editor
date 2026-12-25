@@ -47,6 +47,7 @@ import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.FakeSubjectCutter
 import com.frameflow.studio.core.testing.FakeTemplateStore
 import com.frameflow.studio.core.testing.FakeVideoReverser
+import com.frameflow.studio.core.testing.FakeVoiceMaker
 import com.frameflow.studio.core.testing.FakeVoiceRecorder
 import com.frameflow.studio.core.testing.FakeWaveformSource
 import com.frameflow.studio.core.testing.MainDispatcherRule
@@ -93,6 +94,7 @@ abstract class EditorTestRig {
     protected val cutter = FakeSubjectCutter()
     protected val faces = FakeFaceFinder()
     protected val speech = FakeSpeechListener()
+    protected val voiceMaker = FakeVoiceMaker()
     protected val locales = FakeAppLocales()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
     protected var nextId = 0
@@ -191,6 +193,7 @@ abstract class EditorTestRig {
         cutter = cutter,
         faceFinder = faces,
         speech = speech,
+        voices = voiceMaker,
         locales = locales,
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },

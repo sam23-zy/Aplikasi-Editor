@@ -35,8 +35,8 @@ class AiStudioViewModelTest {
         }
 
     private val builtCounts = mapOf(
-        AiFeatureStatus.AVAILABLE to 7,
-        AiFeatureStatus.IN_DEVELOPMENT to 9,
+        AiFeatureStatus.AVAILABLE to 8,
+        AiFeatureStatus.IN_DEVELOPMENT to 8,
         AiFeatureStatus.REQUIRES_API to 0,
         AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
     )
@@ -58,6 +58,7 @@ class AiStudioViewModelTest {
                 AiFeatureId.BACKGROUND_REMOVER,
                 AiFeatureId.BACKGROUND_REPLACEMENT,
                 AiFeatureId.PORTRAIT_ENHANCEMENT,
+                AiFeatureId.SPEECH_TO_TEXT,
             ),
             features.filter { it.status == AiFeatureStatus.AVAILABLE }.map { it.id },
         )
@@ -100,7 +101,7 @@ class AiStudioViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(AiFeatureStatus.AVAILABLE, state.filter)
-        assertEquals(listOf(AiCategory.VIDEO, AiCategory.PHOTO), state.groups.map { it.category })
+        assertEquals(listOf(AiCategory.VIDEO, AiCategory.PHOTO, AiCategory.AUDIO_SPEECH), state.groups.map { it.category })
         assertEquals(
             listOf(
                 AiFeatureId.AUTO_EDIT,
@@ -110,6 +111,7 @@ class AiStudioViewModelTest {
                 AiFeatureId.BACKGROUND_REMOVER,
                 AiFeatureId.BACKGROUND_REPLACEMENT,
                 AiFeatureId.PORTRAIT_ENHANCEMENT,
+                AiFeatureId.SPEECH_TO_TEXT,
             ),
             state.groups.flatMap { it.features }.map { it.id },
         )

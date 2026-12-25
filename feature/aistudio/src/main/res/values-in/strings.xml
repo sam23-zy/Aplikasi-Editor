@@ -62,4 +62,34 @@
     <string name="ai_feature_photo_to_video_description">Menghidupkan foto diam dengan gerakan.</string>
     <string name="ai_feature_video_generation">Pembuatan video</string>
     <string name="ai_feature_video_generation_description">Membuat klip pendek dari deskripsi teks.</string>
+
+    <!-- Speech to text -->
+    <string name="speech_choose_title">Pilih file suara atau video</string>
+    <string name="speech_choose_message">Hingga 60 menit. File didengarkan di ponsel ini dan suaranya tidak dikirim ke mana pun.</string>
+    <string name="speech_choose_file">Pilih file</string>
+    <string name="speech_choose_another">Pilih file lain</string>
+    <string name="speech_downloads_first">Model ucapan %1$s diunduh terlebih dahulu.</string>
+    <string name="speech_listening">Mendengarkan… %1$d%%</string>
+    <string name="speech_downloading_model">Mengunduh model ucapan… %1$d%%</string>
+    <string name="speech_cancel">Batal</string>
+    <string name="speech_no_speech_title">Tidak ada ucapan</string>
+    <string name="speech_no_speech_message">Tidak ada yang terdengar sebagai ucapan dalam bahasa yang dipilih di file ini.</string>
+    <string name="speech_too_long_title">File ini terlalu panjang</string>
+    <string name="speech_too_long_message">Ucapan ke teks dapat mendengarkan hingga 60 menit sekaligus.</string>
+    <string name="speech_try_again">Coba lagi</string>
+    <string name="speech_failed_unavailable">Ucapan ke teks tidak dapat berjalan di ponsel ini.</string>
+    <string name="speech_failed_download">Model ucapan tidak dapat diunduh. Periksa koneksi dan coba lagi.</string>
+    <string name="speech_failed_unreadable">File itu tidak dapat dibaca.</string>
+    <string name="speech_failed_no_space">Ruang penyimpanan ponsel ini tidak cukup.</string>
+    <string name="speech_failed_engine">Tidak berhasil kali ini. Coba lagi.</string>
+    <string name="speech_copy">Salin</string>
+    <string name="speech_share">Bagikan</string>
+    <string name="speech_save_text">Simpan sebagai teks</string>
+    <string name="speech_save_subtitles">Simpan sebagai subtitel</string>
+    <string name="speech_copied">Disalin</string>
+    <string name="speech_saved">Disimpan</string>
+    <string name="speech_save_failed">File tidak dapat disimpan</string>
+    <string name="speech_file_name">Transkrip</string>
+    <string name="speech_no_file_app">Tidak ada aplikasi di perangkat ini yang dapat memilih file.</string>
+    <string name="speech_no_share_app">Tidak ada aplikasi di perangkat ini yang dapat membagikan teks.</string>
 </resources>

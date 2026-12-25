@@ -62,4 +62,34 @@
     <string name="ai_feature_photo_to_video_description">Brings a still photo to life with motion.</string>
     <string name="ai_feature_video_generation">Video generation</string>
     <string name="ai_feature_video_generation_description">Creates a short clip from a text description.</string>
+
+    <!-- Speech to text -->
+    <string name="speech_choose_title">Choose a sound or video file</string>
+    <string name="speech_choose_message">Up to 60 minutes. It is heard on this phone and the sound is not sent anywhere.</string>
+    <string name="speech_choose_file">Choose a file</string>
+    <string name="speech_choose_another">Choose another file</string>
+    <string name="speech_downloads_first">The %1$s speech model is downloaded first.</string>
+    <string name="speech_listening">Listening… %1$d%%</string>
+    <string name="speech_downloading_model">Downloading the speech model… %1$d%%</string>
+    <string name="speech_cancel">Cancel</string>
+    <string name="speech_no_speech_title">No speech found</string>
+    <string name="speech_no_speech_message">Nothing in this file could be heard as speech in the language chosen.</string>
+    <string name="speech_too_long_title">This file is too long</string>
+    <string name="speech_too_long_message">Speech to text can listen to up to 60 minutes at a time.</string>
+    <string name="speech_try_again">Try again</string>
+    <string name="speech_failed_unavailable">Speech to text cannot run on this phone.</string>
+    <string name="speech_failed_download">The speech model could not be downloaded. Check the connection and try again.</string>
+    <string name="speech_failed_unreadable">The file could not be read.</string>
+    <string name="speech_failed_no_space">Not enough free space on this phone.</string>
+    <string name="speech_failed_engine">That did not work this time. Try again.</string>
+    <string name="speech_copy">Copy</string>
+    <string name="speech_share">Share</string>
+    <string name="speech_save_text">Save as text</string>
+    <string name="speech_save_subtitles">Save as subtitles</string>
+    <string name="speech_copied">Copied</string>
+    <string name="speech_saved">Saved</string>
+    <string name="speech_save_failed">Couldn\'t save the file</string>
+    <string name="speech_file_name">Transcript</string>
+    <string name="speech_no_file_app">No app on this device can pick files.</string>
+    <string name="speech_no_share_app">No app on this device can share text.</string>
 </resources>

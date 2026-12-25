@@ -29,6 +29,15 @@ class SpeechLanguagesTest {
     }
 
     @Test
+    fun languagesAreNamedInTheScreensLanguage() {
+        assertEquals("Malay", SpeechLanguages.name("ms-MY", Locale.US))
+        assertEquals("Indonesian", SpeechLanguages.name("id-ID", Locale.US))
+        assertEquals("French", SpeechLanguages.name("fr-FR", Locale.US))
+        assertEquals("Inggeris", SpeechLanguages.name("en-US", Locale.forLanguageTag("ms-MY")))
+        assertEquals("Anglais", SpeechLanguages.name("en-US", Locale.FRANCE), "capitalised, where the language writes it small")
+    }
+
+    @Test
     fun theAppsLanguageComesFirstThenThePhonesThenAnyThatCanRun() {
         val languages = listOf(
             SpeechLanguage("en-US", EngineState.READY),

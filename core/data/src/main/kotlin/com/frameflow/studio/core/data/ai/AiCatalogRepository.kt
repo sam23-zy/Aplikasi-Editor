@@ -55,6 +55,7 @@ class AiCatalogRepository internal constructor(
             AiFeatureId.BACKGROUND_REMOVER,
             AiFeatureId.BACKGROUND_REPLACEMENT,
             AiFeatureId.PORTRAIT_ENHANCEMENT,
+            AiFeatureId.SPEECH_TO_TEXT,
         )
     }
 }

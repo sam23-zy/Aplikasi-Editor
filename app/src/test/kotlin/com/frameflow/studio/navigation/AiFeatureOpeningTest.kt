@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
+import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
@@ -37,6 +38,7 @@ class AiFeatureOpeningTest {
             NavHost(nav, startDestination = AiStudioRoute) {
                 composable<AiStudioRoute> { Text("ai studio") }
                 composable<GalleryRoute> { Text("gallery") }
+                composable<SpeechToTextRoute> { Text("speech to text") }
             }
         }
         compose.waitForIdle()
@@ -117,6 +119,22 @@ class AiFeatureOpeningTest {
             assertEquals(setOf(MediaKind.VIDEO), route.mode.kinds)
         }
         assertEquals(EditorStartTool.SMART_CROP, startToolFor(GalleryMode.QUICK_REFRAME))
+    }
+
+    @Test
+    fun speechToTextOpensItsScreen() {
+        showAiStudio()
+
+        compose.runOnIdle {
+            nav.openAiFeature(AiFeatureId.SPEECH_TO_TEXT)
+            nav.openAiFeature(AiFeatureId.SPEECH_TO_TEXT)
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<SpeechToTextRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one screen, so one Back returns to AI Studio")
+        }
     }
 
     @Test

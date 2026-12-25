@@ -37,6 +37,15 @@ object SpeechLanguages {
         return app?.takeIf { it in usable } ?: phones.takeIf { it in usable } ?: usable.firstOrNull()
     }
 
+    /**
+     * A language's name as the screen shows its words, [shownIn]: "Malay" in English, "Melayu" in
+     * Malay; capitalised, as a list shows it, where the language writes it small.
+     */
+    fun name(tag: String, shownIn: Locale): String {
+        val name = Locale.forLanguageTag(tag).getDisplayLanguage(shownIn).ifBlank { tag }
+        return name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(shownIn) else it.toString() }
+    }
+
     /** Indonesian is "in" to older Java and "id" to newer. */
     private val OWN_LANGUAGES = setOf("en", "ms", "in", "id")
 }

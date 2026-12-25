@@ -5,3 +5,7 @@ plugins {
 android {
     namespace = "com.frameflow.studio.feature.aistudio"
 }
+
+dependencies {
+    implementation(libs.androidx.activity.compose)
+}

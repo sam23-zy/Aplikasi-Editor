@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.ai.engine.SpeechLanguage
+import com.frameflow.studio.core.ai.speech.SpeechLanguages
 import com.frameflow.studio.core.designsystem.component.FfBottomSheet
 import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfButtonStyle
@@ -53,7 +54,7 @@ internal fun AutoCaptionsSheet(sheet: AutoCaptionsUi, actions: EditorActions, mo
         sheet.languages.forEach { language ->
             LanguageRow(
                 language = language,
-                name = speechLanguageName(language.tag, shownIn),
+                name = SpeechLanguages.name(language.tag, shownIn),
                 selected = language.tag == sheet.selected,
                 downloading = sheet.downloading[language.tag],
                 failed = language.tag == sheet.downloadFailed,
@@ -146,13 +147,6 @@ private fun LanguageRow(
 @Composable
 private fun StateLabel(text: String) {
     Text(text, style = FrameflowTheme.typography.bodySmall, color = FrameflowTheme.colors.textTertiary)
-}
-
-/** A speech language's name, as the app shows its words: "Malay" in English, "Melayu" in Malay. */
-internal fun speechLanguageName(tag: String, shownIn: Locale): String {
-    val locale = Locale.forLanguageTag(tag)
-    val name = locale.getDisplayLanguage(shownIn).ifBlank { tag }
-    return name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(shownIn) else it.toString() }
 }
 
 private const val PERCENT = 100

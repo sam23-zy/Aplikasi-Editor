@@ -16,6 +16,8 @@ import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
+import com.frameflow.studio.feature.aistudio.navigation.navigateToSpeechToText
+import com.frameflow.studio.feature.aistudio.navigation.speechToTextScreen
 import com.frameflow.studio.feature.autoedit.navigation.AUTO_EDIT_MUSIC_RESULT
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
 import com.frameflow.studio.feature.autoedit.navigation.autoEditScreen
@@ -141,6 +143,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenExport = { projectId -> navController.openGeneratedProject(projectId, export = true) },
             onPickMusic = { navController.pickMusicForAutoEdit() },
         )
+        speechToTextScreen(onBack = { navController.popBackStack() })
         musicScreen(
             onClose = { navController.popBackStack() },
             onPicked = { uri, name, relinkAssetId, handBack ->
@@ -185,13 +188,23 @@ internal fun galleryModeFor(feature: AiFeatureId): GalleryMode? = when (feature)
     else -> null
 }
 
-/** The AI Studio features a tap opens. */
-private val aiFeaturesThatOpen: Set<AiFeatureId> = AiFeatureId.entries.filterTo(mutableSetOf()) { galleryModeFor(it) != null }
+/** The AI Studio features with a screen of their own, rather than a gallery first. */
+private val aiFeaturesWithAScreen: Set<AiFeatureId> = setOf(AiFeatureId.SPEECH_TO_TEXT)
 
-/** Opens [feature]'s gallery from AI Studio; a second tap, before AI Studio has gone, opens nothing more. */
+/** The AI Studio features a tap opens. */
+internal val aiFeaturesThatOpen: Set<AiFeatureId> =
+    AiFeatureId.entries.filterTo(mutableSetOf()) { it in aiFeaturesWithAScreen || galleryModeFor(it) != null }
+
+/**
+ * Opens [feature]'s own screen, or its gallery, from AI Studio; a second tap, before AI Studio has
+ * gone, opens nothing more.
+ */
 internal fun NavController.openAiFeature(feature: AiFeatureId) {
-    val mode = galleryModeFor(feature) ?: return
-    if (currentDestination?.hasRoute<AiStudioRoute>() == true) navigateToGallery(mode)
+    if (currentDestination?.hasRoute<AiStudioRoute>() != true) return
+    when (feature) {
+        AiFeatureId.SPEECH_TO_TEXT -> navigateToSpeechToText()
+        else -> galleryModeFor(feature)?.let { navigateToGallery(it) }
+    }
 }
 
 /**

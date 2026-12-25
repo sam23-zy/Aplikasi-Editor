@@ -9,7 +9,6 @@ import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.home.HomeQuickTool
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
@@ -34,7 +33,8 @@ class QuickToolsTest {
 
         val available = AiCatalogRepository(FakeAiEngines()).features.first().filter { it.status == AiFeatureStatus.AVAILABLE }
         assertTrue(available.isNotEmpty())
-        available.forEach { assertNotNull(galleryModeFor(it.id), "${it.id} is available, so it opens somewhere") }
+        available.forEach { assertTrue(it.id in aiFeaturesThatOpen, "${it.id} is available, so it opens somewhere") }
+        assertTrue(AiFeatureId.SPEECH_TO_TEXT in aiFeaturesThatOpen, "its own screen, not a gallery")
     }
 
     @Test

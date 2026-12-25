@@ -62,4 +62,34 @@
     <string name="ai_feature_photo_to_video_description">Menghidupkan foto pegun dengan gerakan.</string>
     <string name="ai_feature_video_generation">Penjanaan video</string>
     <string name="ai_feature_video_generation_description">Mencipta klip pendek daripada penerangan teks.</string>
+
+    <!-- Speech to text -->
+    <string name="speech_choose_title">Pilih fail bunyi atau video</string>
+    <string name="speech_choose_message">Sehingga 60 minit. Ia didengar pada telefon ini dan bunyinya tidak dihantar ke mana-mana.</string>
+    <string name="speech_choose_file">Pilih fail</string>
+    <string name="speech_choose_another">Pilih fail lain</string>
+    <string name="speech_downloads_first">Model pertuturan %1$s dimuat turun dahulu.</string>
+    <string name="speech_listening">Mendengar… %1$d%%</string>
+    <string name="speech_downloading_model">Memuat turun model pertuturan… %1$d%%</string>
+    <string name="speech_cancel">Batal</string>
+    <string name="speech_no_speech_title">Tiada pertuturan ditemui</string>
+    <string name="speech_no_speech_message">Tiada apa-apa dalam fail ini yang dapat didengar sebagai pertuturan dalam bahasa yang dipilih.</string>
+    <string name="speech_too_long_title">Fail ini terlalu panjang</string>
+    <string name="speech_too_long_message">Pertuturan ke teks boleh mendengar sehingga 60 minit pada satu masa.</string>
+    <string name="speech_try_again">Cuba lagi</string>
+    <string name="speech_failed_unavailable">Pertuturan ke teks tidak dapat dijalankan pada telefon ini.</string>
+    <string name="speech_failed_download">Model pertuturan tidak dapat dimuat turun. Semak sambungan dan cuba lagi.</string>
+    <string name="speech_failed_unreadable">Fail itu tidak dapat dibaca.</string>
+    <string name="speech_failed_no_space">Ruang storan telefon ini tidak mencukupi.</string>
+    <string name="speech_failed_engine">Tidak berjaya kali ini. Cuba lagi.</string>
+    <string name="speech_copy">Salin</string>
+    <string name="speech_share">Kongsi</string>
+    <string name="speech_save_text">Simpan sebagai teks</string>
+    <string name="speech_save_subtitles">Simpan sebagai sari kata</string>
+    <string name="speech_copied">Disalin</string>
+    <string name="speech_saved">Disimpan</string>
+    <string name="speech_save_failed">Fail tidak dapat disimpan</string>
+    <string name="speech_file_name">Transkrip</string>
+    <string name="speech_no_file_app">Tiada aplikasi pada peranti ini yang boleh memilih fail.</string>
+    <string name="speech_no_share_app">Tiada aplikasi pada peranti ini yang boleh berkongsi teks.</string>
 </resources>

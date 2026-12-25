@@ -12,6 +12,8 @@
     <string name="gallery_title_quick_cutout">Potong subjek dari foto</string>
     <string name="gallery_title_quick_retouch">Retus wajah di foto</string>
     <string name="gallery_title_quick_erase">Hilangkan sesuatu dari foto</string>
+    <string name="gallery_title_quick_upscale">Perbesar foto</string>
+    <string name="gallery_title_quick_enhance">Tingkatkan foto</string>
     <string name="gallery_title_quick_reframe">Bingkai ulang video mengikuti wajah</string>
     <string name="gallery_title_quick_captions">Beri subtitel pada ucapan video</string>
     <string name="gallery_title_cutout_background">Pilih foto untuk di belakang subjek</string>

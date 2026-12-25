@@ -110,6 +110,10 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun setBrushSize(radius: Float) { calls += "brushSize:$radius" }
     override fun clearBrush() { calls += "clearBrush" }
     override fun removeBrushed() { calls += "removeBrushed" }
+    override fun setUpscaleFactor(factor: Int) { calls += "upscaleFactor:$factor" }
+    override fun upscalePhoto() { calls += "upscalePhoto" }
+    override fun setEnhanceDescription(text: String) { calls += "enhanceDescription:$text" }
+    override fun enhancePhoto() { calls += "enhancePhoto" }
     override fun cutOutLayer(layerId: String) { calls += "cutOutLayer:$layerId" }
     override fun cutOutOverlay(clipId: String) { calls += "cutOutOverlay:$clipId" }
     override fun addLayers() { calls += "addLayers" }

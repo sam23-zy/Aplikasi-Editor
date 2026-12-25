@@ -128,6 +128,36 @@ class AiFeatureOpeningTest {
     }
 
     @Test
+    fun upscalingOpensOnePhotoThenUpscale() {
+        showAiStudio()
+
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.UPSCALING) }
+
+        compose.runOnIdle {
+            val route = nav.currentBackStackEntry!!.toRoute<GalleryRoute>()
+            assertEquals(GalleryMode.QUICK_UPSCALE, route.mode)
+            assertEquals(1, route.maxSelection)
+            assertEquals(setOf(MediaKind.IMAGE), route.mode.kinds)
+        }
+        assertEquals(EditorStartTool.UPSCALE, startToolFor(GalleryMode.QUICK_UPSCALE))
+    }
+
+    @Test
+    fun enhancementOpensOnePhotoThenEnhance() {
+        showAiStudio()
+
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.IMAGE_ENHANCEMENT) }
+
+        compose.runOnIdle {
+            val route = nav.currentBackStackEntry!!.toRoute<GalleryRoute>()
+            assertEquals(GalleryMode.QUICK_ENHANCE, route.mode)
+            assertEquals(1, route.maxSelection)
+            assertEquals(setOf(MediaKind.IMAGE), route.mode.kinds)
+        }
+        assertEquals(EditorStartTool.ENHANCE, startToolFor(GalleryMode.QUICK_ENHANCE))
+    }
+
+    @Test
     fun smartCropOpensTheGalleryForOneVideo() {
         showAiStudio()
 

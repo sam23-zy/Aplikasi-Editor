@@ -4,7 +4,7 @@ package com.frameflow.studio.feature.editor
  * The panel that replaces the tool row while it is open. Speed, Volume, Opacity, Chroma key, Mask,
  * Transform, Duration, Ratio, the sound panels (Audio, Sounds, Record), Captions, Transition and the
  * art panels (Stickers, Shapes, Frames, which add overlays, and Backgrounds, cards and the canvas
- * colour) are for video projects; Layers, Border, Cut out, Retouch, Erase and Info for photo projects; Crop, Adjust, Filters, Effects and
+ * colour) are for video projects; Layers, Border, Cut out, Retouch, Erase, Upscale, Enhance and Info for photo projects; Crop, Adjust, Filters, Effects and
  * Text for both. In a video, Opacity, Chroma key and Mask are for the selected overlay; Transform
  * for the selected main clip; Effects for either; Text for the selected title; Captions for the
  * whole caption track; Transition for a boundary between main clips, opened from its marker on the
@@ -46,6 +46,12 @@ enum class EditorTool {
 
     /** What is brushed over on the photo removed by Stability AI, the result swapped in for the photo. */
     ERASE,
+
+    /** The photo at two or four times its size, by Stability AI's fast upscaler, swapped in for the photo. */
+    UPSCALE,
+
+    /** The photo's detail restored by Stability AI's conservative upscaler, swapped in for the photo. */
+    ENHANCE,
 }
 
 /** A panel for the whole project, not the selected clip: it stays open whatever is selected. */

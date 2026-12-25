@@ -95,6 +95,18 @@ class AiCatalogRepositoryTest {
     }
 
     @Test
+    fun upscalingAndEnhancementAreBuiltWithStability() = runTest {
+        assertTrue(AiFeatureId.UPSCALING in AiCatalogRepository.BUILT_CLOUD)
+        assertTrue(AiFeatureId.IMAGE_ENHANCEMENT in AiCatalogRepository.BUILT_CLOUD)
+        keys.value = mapOf(STABILITY to KeyState.SAVED)
+
+        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
+
+        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.UPSCALING))
+        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.IMAGE_ENHANCEMENT))
+    }
+
+    @Test
     fun anotherProvidersKeyDoesNotCount() = runTest {
         keys.value = mapOf(AiProviderId.GROQ to KeyState.SAVED, AiProviderId.GEMINI to KeyState.SAVED)
         assertEquals(AiFeatureStatus.REQUIRES_API, catalogue(builtCloud = cloudBuilt).features.first().status(IMAGE_GENERATION))

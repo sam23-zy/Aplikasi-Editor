@@ -32,6 +32,7 @@ import com.frameflow.studio.core.ai.cloud.photo.EraseMemory
 import com.frameflow.studio.core.ai.cloud.photo.EraseTile
 import com.frameflow.studio.core.ai.cloud.photo.PhotoCloud
 import com.frameflow.studio.core.ai.cloud.photo.ResultPictures
+import com.frameflow.studio.core.ai.cloud.photo.UpscaleRules
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.CutoutResult
@@ -456,6 +457,10 @@ data class EditorUiState(
     val retouch: RetouchUi? = null,
     /** The Erase tool's brush while it is open; null otherwise. */
     val erase: EraseUi? = null,
+    /** The Upscale tool while it is open; null otherwise. */
+    val upscale: UpscaleUi? = null,
+    /** The Enhance tool while it is open; null otherwise. */
+    val enhance: EnhanceUi? = null,
     /** The Auto captions sheet; null while it is closed. */
     val autoCaptions: AutoCaptionsUi? = null,
     /** The Voiceover panel; null while it is closed. */
@@ -525,6 +530,23 @@ data class EraseUi(
         const val DEFAULT_RADIUS = 0.04f
     }
 }
+
+/**
+ * The Upscale tool: the photo's upright size ([width] × [height]), the [factor] (2 or 4) it is
+ * made bigger by, whether [UpscaleRules] [allowed] it, and the Stability AI [key]'s state.
+ */
+data class UpscaleUi(val width: Int, val height: Int, val factor: Int = 2, val allowed: Boolean, val key: KeyState) {
+    /** The size the result comes out at. */
+    val resultWidth: Int get() = width * factor
+    val resultHeight: Int get() = height * factor
+}
+
+/**
+ * The Enhance tool: the photo's upright size ([width] × [height]), what the person says the photo
+ * shows ([description], up to 1000 characters; blank sends a neutral one), whether [UpscaleRules]
+ * [allowed] it, and the Stability AI [key]'s state.
+ */
+data class EnhanceUi(val width: Int, val height: Int, val description: String = "", val allowed: Boolean, val key: KeyState)
 
 /**
  * The Auto captions sheet: the [languages] it can listen in, each with its state on this phone,
@@ -733,6 +755,12 @@ sealed interface EditorMessage {
 
     /** What was brushed spans too wide a strip of the photo to send in one piece; nothing was sent. */
     data object EraseAreaTooWide : EditorMessage
+
+    /** The photo was made bigger, to [width] × [height], as one undo step. */
+    data class PhotoUpscaled(val width: Int, val height: Int) : EditorMessage
+
+    /** The photo's detail was restored, as one undo step. */
+    data object PhotoEnhanced : EditorMessage
 }
 
 /**
@@ -831,8 +859,12 @@ class EditorViewModel @AssistedInject constructor(
     /** Whether the strokes last checked left anything brushed, with the strokes and size it was worked out for. */
     private var brushedCheck: Triple<List<BrushStroke>, Long, Boolean>? = null
 
-    /** The Stability AI key's state, which Erase sends with. */
+    /** The Stability AI key's state, which Erase, Upscale and Enhance send with. */
     private var stabilityKey = KeyState.NOT_SET
+
+    /** Upscale's factor and Enhance's description, kept while the editor is open. */
+    private var upscaleFactor = 2
+    private var enhanceDescription = ""
 
     /** The photo layer with a frame on the canvas; not part of the project. */
     private val selectedLayer = MutableStateFlow<String?>(null)
@@ -969,7 +1001,7 @@ class EditorViewModel @AssistedInject constructor(
             // Likewise for Erase's Remove.
             keys.states.map { it[AiProviderId.STABILITY] ?: KeyState.NOT_SET }.distinctUntilChanged().collect { key ->
                 stabilityKey = key
-                showErase()
+                showPhotoCloudTools()
             }
         }
         viewModelScope.launch {
@@ -1104,6 +1136,8 @@ class EditorViewModel @AssistedInject constructor(
                 transitionPanel = null,
                 pickingKeyColour = picking,
                 erase = eraseUiOf(now, opened),
+                upscale = upscaleUiOf(now, opened),
+                enhance = enhanceUiOf(now, opened),
             )
         }
         // The voices are held while the Voiceover panel is open, and let go as it closes.
@@ -1839,8 +1873,14 @@ class EditorViewModel @AssistedInject constructor(
                 return@launch
             }
             letGo(job, keepFile = true)
-            if (panel?.tool == EditorTool.ERASE) openTool(null)
-            show(EditorMessage.PhotoErased)
+            if (panel?.tool == PHOTO_TOOLS[job.kind]) openTool(null)
+            show(
+                when (job.kind) {
+                    CloudJobKind.UPSCALE -> EditorMessage.PhotoUpscaled(picture.width, picture.height)
+                    CloudJobKind.ENHANCE -> EditorMessage.PhotoEnhanced
+                    else -> EditorMessage.PhotoErased
+                },
+            )
         }
     }
 
@@ -2117,14 +2157,14 @@ class EditorViewModel @AssistedInject constructor(
         val kept = points.filter { it.x.isFinite() && it.y.isFinite() }
         if (kept.isEmpty()) return
         brush = brush.copy(strokes = brush.strokes + BrushStroke(kept, brush.radius, brush.eraser))
-        showErase()
+        showPhotoCloudTools()
     }
 
     /** Whether the next strokes take the brush off rather than add to it. */
     fun setEraser(on: Boolean) {
         if (panel?.tool != EditorTool.ERASE) return
         brush = brush.copy(eraser = on)
-        showErase()
+        showPhotoCloudTools()
     }
 
     /** The brush's radius for the next strokes, a fraction of the photo's long side kept within 0.01–0.10. */
@@ -2132,14 +2172,14 @@ class EditorViewModel @AssistedInject constructor(
         if (panel?.tool != EditorTool.ERASE) return
         val kept = if (radius.isNaN()) EraseUi.DEFAULT_RADIUS else radius.coerceIn(EraseUi.MIN_RADIUS, EraseUi.MAX_RADIUS)
         brush = brush.copy(radius = kept)
-        showErase()
+        showPhotoCloudTools()
     }
 
     /** Takes every stroke off the photo. */
     fun clearBrush() {
         if (busy || panel?.tool != EditorTool.ERASE) return
         brush = brush.copy(strokes = emptyList())
-        showErase()
+        showPhotoCloudTools()
     }
 
     /**
@@ -2218,9 +2258,76 @@ class EditorViewModel @AssistedInject constructor(
         return EraseUi(width, height, brush.strokes, brush.eraser, brush.radius, stabilityKey, brushed(brush.strokes, width, height))
     }
 
-    private fun showErase() {
+    private fun showPhotoCloudTools() {
         val document = session?.document?.value ?: return
-        _uiState.update { it.copy(erase = eraseUiOf(document, panel)) }
+        val open = panel
+        _uiState.update { it.copy(erase = eraseUiOf(document, open), upscale = upscaleUiOf(document, open), enhance = enhanceUiOf(document, open)) }
+    }
+
+    /** The factor Upscale makes the photo bigger by: 2 or 4. */
+    fun setUpscaleFactor(factor: Int) {
+        if (factor != 2 && factor != 4) return
+        upscaleFactor = factor
+        showPhotoCloudTools()
+    }
+
+    /**
+     * Sends the photo to Stability AI's fast upscaler, as an app-wide job the editor waits for; the
+     * result is swapped in for the photo. A photo [UpscaleRules] refuses is not sent.
+     */
+    fun upscalePhoto() {
+        if (busy || panel?.tool != EditorTool.UPSCALE) return
+        val document = session?.document?.value ?: return
+        val photo = document.basePhoto ?: return
+        if (!UpscaleRules.canUpscale(photo.displayWidth, photo.displayHeight)) return
+        val cloud = photoCloud
+        val projectId = route.projectId
+        val factor = upscaleFactor
+        startCloud(photoJobKey(projectId), CloudJobKind.UPSCALE, AiProviderId.STABILITY, title = document.name, baseAssetId = photo.id) {
+            cloud.upscale(projectId, photo, factor, this)
+        }
+    }
+
+    /** What the person says the photo shows, for Enhance; past 1000 characters it is cut. */
+    fun setEnhanceDescription(text: String) {
+        enhanceDescription = text.take(UpscaleRules.MAX_DESCRIPTION)
+        showPhotoCloudTools()
+    }
+
+    /**
+     * Sends the photo to Stability AI's conservative upscaler with the description (none when it is
+     * blank), as an app-wide job the editor waits for; the result is swapped in for the photo. A
+     * photo [UpscaleRules] refuses is not sent.
+     */
+    fun enhancePhoto() {
+        if (busy || panel?.tool != EditorTool.ENHANCE) return
+        val document = session?.document?.value ?: return
+        val photo = document.basePhoto ?: return
+        if (!UpscaleRules.canEnhance(photo.displayWidth, photo.displayHeight)) return
+        val cloud = photoCloud
+        val projectId = route.projectId
+        val description = enhanceDescription.trim().ifEmpty { null }
+        startCloud(photoJobKey(projectId), CloudJobKind.ENHANCE, AiProviderId.STABILITY, title = document.name, baseAssetId = photo.id) {
+            cloud.enhance(projectId, photo, description, this)
+        }
+    }
+
+    /** The Upscale tool for [document] while [open] is Upscale; null otherwise. */
+    private fun upscaleUiOf(document: ProjectDocument, open: OpenPanel?): UpscaleUi? {
+        if (open?.tool != EditorTool.UPSCALE || document.type != ProjectType.PHOTO) return null
+        val photo = document.basePhoto ?: return null
+        val width = photo.displayWidth
+        val height = photo.displayHeight
+        return UpscaleUi(width, height, upscaleFactor, UpscaleRules.canUpscale(width, height), stabilityKey)
+    }
+
+    /** The Enhance tool for [document] while [open] is Enhance; null otherwise. */
+    private fun enhanceUiOf(document: ProjectDocument, open: OpenPanel?): EnhanceUi? {
+        if (open?.tool != EditorTool.ENHANCE || document.type != ProjectType.PHOTO) return null
+        val photo = document.basePhoto ?: return null
+        val width = photo.displayWidth
+        val height = photo.displayHeight
+        return EnhanceUi(width, height, enhanceDescription, UpscaleRules.canEnhance(width, height), stabilityKey)
     }
 
     /**
@@ -3262,15 +3369,17 @@ class EditorViewModel @AssistedInject constructor(
         val tool = route.startTool ?: return
         if (savedState.get<Boolean>(KEY_START_TOOL_APPLIED) == true) return
         savedState[KEY_START_TOOL_APPLIED] = true
-        // A photo has no clip to select: Cut out finds its subject, Retouch its faces, and Erase waits for the brush.
-        if (tool == EditorStartTool.CUT_OUT || tool == EditorStartTool.RETOUCH || tool == EditorStartTool.ERASE) {
-            openTool(
-                when (tool) {
-                    EditorStartTool.CUT_OUT -> EditorTool.CUT_OUT
-                    EditorStartTool.RETOUCH -> EditorTool.RETOUCH
-                    else -> EditorTool.ERASE
-                },
-            )
+        // A photo has no clip to select: Cut out finds its subject, Retouch its faces, and the cloud tools open.
+        val photoTool = when (tool) {
+            EditorStartTool.CUT_OUT -> EditorTool.CUT_OUT
+            EditorStartTool.RETOUCH -> EditorTool.RETOUCH
+            EditorStartTool.ERASE -> EditorTool.ERASE
+            EditorStartTool.UPSCALE -> EditorTool.UPSCALE
+            EditorStartTool.ENHANCE -> EditorTool.ENHANCE
+            else -> null
+        }
+        if (photoTool != null) {
+            openTool(photoTool)
             return
         }
         // Smart crop frames the whole project: the frame turns, and the Ratio panel, where the
@@ -3294,7 +3403,9 @@ class EditorViewModel @AssistedInject constructor(
             EditorStartTool.SPEED -> openTool(EditorTool.SPEED)
             EditorStartTool.SCENES -> if (!lookForScenes()) show(EditorMessage.NoScenes)
             // Opened above.
-            EditorStartTool.CUT_OUT, EditorStartTool.RETOUCH, EditorStartTool.ERASE, EditorStartTool.SMART_CROP, EditorStartTool.CAPTIONS -> Unit
+            EditorStartTool.CUT_OUT, EditorStartTool.RETOUCH, EditorStartTool.ERASE, EditorStartTool.UPSCALE, EditorStartTool.ENHANCE,
+            EditorStartTool.SMART_CROP, EditorStartTool.CAPTIONS,
+            -> Unit
         }
     }
 
@@ -3402,6 +3513,8 @@ class EditorViewModel @AssistedInject constructor(
                 cutout = cutoutUiOf(document),
                 retouch = document.photo.retouch?.takeIf { document.type == ProjectType.PHOTO }?.let(::RetouchUi),
                 erase = eraseUiOf(document, openPanel),
+                upscale = upscaleUiOf(document, openPanel),
+                enhance = enhanceUiOf(document, openPanel),
                 keyframes = keyframes,
                 // The same instance while it is the same, so the timeline is not redrawn on every playhead tick.
                 keyframeTimesUs = if (keyframeTimes == state.keyframeTimesUs) state.keyframeTimesUs else keyframeTimes,
@@ -4110,7 +4223,7 @@ class EditorViewModel @AssistedInject constructor(
                     EditorTool.CUT_OUT -> photo.id !in offline && document.photo.cutout != null
                     // For the retouch, while there is one: without it the tool finds faces instead.
                     EditorTool.RETOUCH -> photo.id !in offline && document.photo.retouch != null
-                    EditorTool.ERASE -> photo.id !in offline
+                    EditorTool.ERASE, EditorTool.UPSCALE, EditorTool.ENHANCE -> photo.id !in offline
                     else -> false
                 }
             }
@@ -4138,7 +4251,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.EFFECTS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER, EditorTool.CUT_OUT,
-                EditorTool.RETOUCH, EditorTool.ERASE,
+                EditorTool.RETOUCH, EditorTool.ERASE, EditorTool.UPSCALE, EditorTool.ENHANCE,
                 -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.VOICEOVER, EditorTool.CAPTIONS,
                 EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS,
@@ -4216,7 +4329,10 @@ class EditorViewModel @AssistedInject constructor(
         fun photoJobKey(projectId: String) = "photo:$projectId"
 
         /** The photo jobs whose result is swapped in for the photo, with the name its file is kept under. */
-        val PHOTO_RESULTS = mapOf(CloudJobKind.ERASE to "erase")
+        val PHOTO_RESULTS = mapOf(CloudJobKind.ERASE to "erase", CloudJobKind.UPSCALE to "upscale", CloudJobKind.ENHANCE to "enhance")
+
+        /** The tool each photo job is started from. */
+        val PHOTO_TOOLS = mapOf(CloudJobKind.ERASE to EditorTool.ERASE, CloudJobKind.UPSCALE to EditorTool.UPSCALE, CloudJobKind.ENHANCE to EditorTool.ENHANCE)
 
         /** The long side the Erase stage reads the photo at. */
         const val ERASE_STAGE_SIDE = 2048

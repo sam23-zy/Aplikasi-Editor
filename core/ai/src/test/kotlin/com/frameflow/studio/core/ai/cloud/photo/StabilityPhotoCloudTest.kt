@@ -230,6 +230,105 @@ class StabilityPhotoCloudTest {
         assertEquals(CloudOutcome.Failed(CloudError.NoSpace), cloud.erase(PROJECT, turned, strokes, work))
     }
 
+    /** A 100 × 80 photo, small enough to upscale or enhance. */
+    private fun small(): MediaAsset {
+        val file = File(folder.root, "small.png")
+        val bitmap = Bitmap.createBitmap(100, 80, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.RED)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return MediaAsset(id = "small", uri = Uri.fromFile(file).toString(), kind = MediaKind.IMAGE, displayName = file.name, mimeType = "image/png", width = 100, height = 80)
+    }
+
+    /** The server's next answer: a PNG of [width] × [height]. */
+    private fun answerOfSize(width: Int, height: Int) {
+        val reply = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        reply.eraseColor(Color.GREEN)
+        val png = ByteArrayOutputStream().also { reply.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        bed.server.enqueue(MockResponse.Builder().code(200).addHeader("Content-Type", "image/png").body(Buffer().write(png)).build())
+    }
+
+    private fun resultOf(outcome: CloudOutcome<CloudOutput>): File {
+        val result = assertIs<CloudOutput.FileResult>(assertIs<CloudOutcome.Ok<CloudOutput>>(outcome).value)
+        assertEquals("image/png", result.mimeType)
+        return result.file
+    }
+
+    @Test
+    fun twoTimesIsTheFourTimesAnswerHalved() = runBlocking<Unit> {
+        answerOfSize(400, 320)
+
+        val result = decode(resultOf(cloud.upscale(PROJECT, small(), 2, work)))
+
+        assertEquals(200 to 160, result.width to result.height)
+        assertEquals(1, work.dir.listFiles().orEmpty().count { it.isFile }, "the four-times answer is let go")
+    }
+
+    @Test
+    fun fourTimesIsTheAnswer() = runBlocking<Unit> {
+        answerOfSize(400, 320)
+
+        val result = decode(resultOf(cloud.upscale(PROJECT, small(), 4, work)))
+
+        assertEquals(400 to 320, result.width to result.height)
+        assertEquals(1, work.dir.listFiles().orEmpty().count { it.isFile })
+    }
+
+    @Test
+    fun theUprightPhotoIsSentAsAPng() = runBlocking<Unit> {
+        answerOfSize(1200, 1600)
+
+        resultOf(cloud.upscale(PROJECT, turned, 4, work))
+
+        val request = bed.server.takeRequest()
+        assertEquals("/v2beta/stable-image/upscale/fast", request.url.encodedPath)
+        val image = parts(request).getValue("image")
+        assertTrue(image.first.contains("Content-Type: image/png"))
+        val sent = checkNotNull(BitmapFactory.decodeByteArray(image.second, 0, image.second.size))
+        assertEquals(300 to 400, sent.width to sent.height)
+    }
+
+    @Test
+    fun aBlankDescriptionSendsTheDefault() = runBlocking<Unit> {
+        answerOfSize(400, 320)
+
+        resultOf(cloud.enhance(PROJECT, small(), "  ", work))
+
+        val request = bed.server.takeRequest()
+        assertEquals("/v2beta/stable-image/upscale/conservative", request.url.encodedPath)
+        assertEquals("A high-quality photo", parts(request).getValue("prompt").second.decodeToString())
+    }
+
+    @Test
+    fun aDescriptionIsSentTrimmed() = runBlocking<Unit> {
+        answerOfSize(400, 320)
+
+        resultOf(cloud.enhance(PROJECT, small(), "  a red wall ", work))
+
+        assertEquals("a red wall", parts(bed.server.takeRequest()).getValue("prompt").second.decodeToString())
+    }
+
+    @Test
+    fun aPhotoTheRulesRefuseIsNotSent() = runBlocking<Unit> {
+        // 1600 px is too long a side to upscale, and 3.2 to 1 too long a shape to enhance.
+        val file = File(folder.root, "wide.png")
+        val bitmap = Bitmap.createBitmap(1600, 500, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val wide = small().copy(id = "wide", uri = Uri.fromFile(file).toString(), displayName = file.name, width = 1600, height = 500)
+
+        assertEquals(CloudOutcome.Failed(CloudError.TooLarge), cloud.upscale(PROJECT, wide, 2, work))
+        assertEquals(CloudOutcome.Failed(CloudError.TooLarge), cloud.enhance(PROJECT, wide, null, work))
+        assertEquals(0, bed.server.requestCount)
+    }
+
+    @Test
+    fun anUnreadablePhotoIsNotUpscaled() = runBlocking<Unit> {
+        val missing = turned.copy(uri = Uri.fromFile(File(folder.root, "gone.png")).toString())
+
+        assertEquals(CloudOutcome.Failed(CloudError.Unreadable), cloud.upscale(PROJECT, missing, 2, work))
+        assertEquals(CloudOutcome.Failed(CloudError.Unreadable), cloud.enhance(PROJECT, missing, "x", work))
+        assertEquals(0, bed.server.requestCount)
+    }
+
     private class TestWork(val dir: File) : CloudWork {
         private var next = 0
         override val jobId = "job1"

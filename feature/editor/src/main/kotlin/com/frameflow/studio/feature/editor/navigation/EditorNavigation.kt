@@ -27,10 +27,10 @@ data class EditorRoute(val projectId: String, val importSkipped: Int = 0, val st
  * turns the frame to the other orientation from the clip's and follows its faces, with the Ratio
  * panel open, and [CAPTIONS] opens the Captions panel with the Auto captions sheet over it. A photo
  * project opens with [CUT_OUT]'s tool finding its subject, [RETOUCH]'s finding its faces, or
- * [ERASE]'s ready to brush. Kept by name because navigation looks route enums up by class name.
+ * [ERASE], [UPSCALE] or [ENHANCE] open. Kept by name because navigation looks route enums up by class name.
  */
 @Keep
-enum class EditorStartTool { TRIM, SPEED, SCENES, CUT_OUT, RETOUCH, SMART_CROP, CAPTIONS, ERASE }
+enum class EditorStartTool { TRIM, SPEED, SCENES, CUT_OUT, RETOUCH, SMART_CROP, CAPTIONS, ERASE, UPSCALE, ENHANCE }
 
 /**
  * Saved-state key a screen opened from the editor (the gallery adding or relinking) sets on

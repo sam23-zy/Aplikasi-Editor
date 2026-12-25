@@ -276,6 +276,20 @@ internal fun PhotoEditor(
                         onAddKey = actions::openAiProviders,
                         onDone = close,
                     )
+                    state.tool == EditorTool.UPSCALE && committed != null && state.upscale != null -> UpscalePanel(
+                        upscale = state.upscale,
+                        onFactor = actions::setUpscaleFactor,
+                        onUpscale = actions::upscalePhoto,
+                        onAddKey = actions::openAiProviders,
+                        onDone = close,
+                    )
+                    state.tool == EditorTool.ENHANCE && committed != null && state.enhance != null -> EnhancePanel(
+                        enhance = state.enhance,
+                        onDescription = actions::setEnhanceDescription,
+                        onEnhance = actions::enhancePhoto,
+                        onAddKey = actions::openAiProviders,
+                        onDone = close,
+                    )
                     state.tool == EditorTool.CUT_OUT && committed != null && state.cutout != null -> CutoutPanel(
                         cutout = state.cutout,
                         onBackground = actions::setCutoutBackground,
@@ -349,9 +363,10 @@ private fun TextClip.asPhotoText() = PhotoText(id = id, text = text, style = sty
 
 /**
  * The photo tools, in a row that scrolls sideways: Crop, Adjust, Filters, Cut out, Retouch, Erase,
- * Layers, Text, Effects and Border while the photo can be opened, and Info. Text adds words; words
- * already on the photo are taken up from the canvas or the Layers panel. Cut out finds the subject,
- * and Retouch the faces, the first time each is opened; Erase is brushed and sent to Stability AI.
+ * Upscale, Enhance, Layers, Text, Effects and Border while the photo can be opened, and Info. Text
+ * adds words; words already on the photo are taken up from the canvas or the Layers panel. Cut out
+ * finds the subject, and Retouch the faces, the first time each is opened; Erase, Upscale and
+ * Enhance send the photo to Stability AI.
  */
 @Composable
 private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText: () -> Unit) {
@@ -371,6 +386,8 @@ private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText
                 PhotoTool(FfIcons.BackgroundRemove, R.string.editor_tool_cut_out, "tool_cut_out") { onTool(EditorTool.CUT_OUT) }
                 PhotoTool(FfIcons.Portrait, R.string.editor_tool_retouch, "tool_retouch") { onTool(EditorTool.RETOUCH) }
                 PhotoTool(FfIcons.ObjectRemove, R.string.editor_tool_erase, "tool_erase") { onTool(EditorTool.ERASE) }
+                PhotoTool(FfIcons.Upscale, R.string.editor_tool_upscale, "tool_upscale") { onTool(EditorTool.UPSCALE) }
+                PhotoTool(FfIcons.Enhance, R.string.editor_tool_enhance, "tool_enhance") { onTool(EditorTool.ENHANCE) }
                 PhotoTool(FfIcons.Layers, R.string.editor_tool_layers, "tool_layers") { onTool(EditorTool.LAYERS) }
                 PhotoTool(FfIcons.Text, R.string.editor_tool_text, "tool_text", onAddText)
                 PhotoTool(FfIcons.Effects, R.string.editor_tool_effects, "tool_effects") { onTool(EditorTool.EFFECTS) }

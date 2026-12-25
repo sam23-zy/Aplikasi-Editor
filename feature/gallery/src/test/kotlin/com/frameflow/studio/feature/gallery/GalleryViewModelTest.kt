@@ -303,6 +303,46 @@ class GalleryViewModelTest {
     }
 
     @Test
+    fun quickUpscaleMakesAPhotoProject() = runTest {
+        val photo = deviceMedia(1, MediaKind.IMAGE)
+        library(photo, deviceMedia(2))
+        assertEquals(1, GalleryMode.QUICK_UPSCALE.maxSelection)
+        assertEquals(setOf(MediaKind.IMAGE), GalleryMode.QUICK_UPSCALE.kinds)
+        val viewModel = viewModel(GalleryMode.QUICK_UPSCALE)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(photo)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+            val document = repository.stored(effect.projectId)!!
+            assertEquals(ProjectType.PHOTO, document.type)
+            assertEquals(listOf(photo.uri), document.assets.map { it.uri })
+        }
+    }
+
+    @Test
+    fun quickEnhanceMakesAPhotoProject() = runTest {
+        val photo = deviceMedia(1, MediaKind.IMAGE)
+        library(photo, deviceMedia(2))
+        assertEquals(1, GalleryMode.QUICK_ENHANCE.maxSelection)
+        assertEquals(setOf(MediaKind.IMAGE), GalleryMode.QUICK_ENHANCE.kinds)
+        val viewModel = viewModel(GalleryMode.QUICK_ENHANCE)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        viewModel.toggle(photo)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+            val document = repository.stored(effect.projectId)!!
+            assertEquals(ProjectType.PHOTO, document.type)
+            assertEquals(listOf(photo.uri), document.assets.map { it.uri })
+        }
+    }
+
+    @Test
     fun quickRetouchMakesAPhotoProject() = runTest {
         val photo = deviceMedia(1, MediaKind.IMAGE)
         library(photo, deviceMedia(2))

@@ -26,7 +26,8 @@ import kotlinx.coroutines.withContext
 /**
  * Stability AI's photo services. Erase sends only a tile of the upright photo around the brush (at
  * most 9.4 MP, between 1 : 2.5 and 2.5 : 1) with its mask, and blends the answer into the
- * full-size photo inside the brush alone, so every other pixel keeps its value.
+ * full-size photo inside the brush alone, so every other pixel keeps its value. Upscale and
+ * Enhance send the whole upright photo as a PNG, for photos [UpscaleRules] allows.
  */
 class StabilityPhotoCloud @Inject constructor(
     private val stability: StabilityClient,
@@ -51,11 +52,93 @@ class StabilityPhotoCloud @Inject constructor(
             }
         }
 
+    /**
+     * The fast upscaler's answer, four times the size; for a [factor] of 2 that answer read at half
+     * its size, so 2× is the 4× result scaled down. Any other factor is taken as 4.
+     */
     override suspend fun upscale(projectId: String, photo: MediaAsset, factor: Int, work: CloudWork): CloudOutcome<CloudOutput> =
-        CloudOutcome.Failed(CloudError.UnexpectedAnswer)
+        sendWhole(projectId, photo, UpscaleRules::canUpscale) { png ->
+            val answer = work.newFile(PNG_EXTENSION)
+            when (val sent = stability.upscaleFast(png, PNG_TYPE, answer)) {
+                is CloudOutcome.Failed -> sent
+                is CloudOutcome.Ok -> if (factor == 2) halved(sent.value, work) else CloudOutcome.Ok(CloudOutput.FileResult(sent.value, PNG_TYPE))
+            }
+        }
 
+    /** The conservative upscaler's answer, sent [description] trimmed, or [UpscaleRules.DEFAULT_DESCRIPTION] when it is blank. */
     override suspend fun enhance(projectId: String, photo: MediaAsset, description: String?, work: CloudWork): CloudOutcome<CloudOutput> =
-        CloudOutcome.Failed(CloudError.UnexpectedAnswer)
+        sendWhole(projectId, photo, UpscaleRules::canEnhance) { png ->
+            val prompt = description?.trim()?.take(UpscaleRules.MAX_DESCRIPTION)?.ifEmpty { null } ?: UpscaleRules.DEFAULT_DESCRIPTION
+            when (val sent = stability.upscaleConservative(png, PNG_TYPE, prompt, work.newFile(PNG_EXTENSION))) {
+                is CloudOutcome.Failed -> sent
+                is CloudOutcome.Ok -> CloudOutcome.Ok(CloudOutput.FileResult(sent.value, PNG_TYPE))
+            }
+        }
+
+    /**
+     * Reads [photo] upright and hands it to [send] as a PNG, unless [allows] refuses its size
+     * ([CloudError.TooLarge]) or it cannot be read ([CloudError.Unreadable]); nothing is sent then.
+     */
+    private suspend fun sendWhole(
+        projectId: String,
+        photo: MediaAsset,
+        allows: (Int, Int) -> Boolean,
+        send: suspend (ByteArray) -> CloudOutcome<CloudOutput>,
+    ): CloudOutcome<CloudOutput> = withContext(io) {
+        if (photo.kind != MediaKind.IMAGE) return@withContext CloudOutcome.Failed(CloudError.Unreadable)
+        val png = try {
+            val upright = pictures.decode(locator.uriOf(photo, projectId), photo.rotationDegrees, Int.MAX_VALUE)
+                ?: return@withContext CloudOutcome.Failed(CloudError.Unreadable)
+            try {
+                if (!allows(upright.width, upright.height)) return@withContext CloudOutcome.Failed(CloudError.TooLarge)
+                val out = ByteArrayOutputStream()
+                if (!upright.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)) return@withContext CloudOutcome.Failed(CloudError.Unreadable)
+                out.toByteArray()
+            } finally {
+                upright.recycle()
+            }
+        } catch (e: OutOfMemoryError) {
+            return@withContext CloudOutcome.Failed(CloudError.NotEnoughMemory)
+        }
+        send(png)
+    }
+
+    /** [answer] read at half its size into a new PNG of the job's; [answer] goes either way. */
+    private fun halved(answer: File, work: CloudWork): CloudOutcome<CloudOutput> {
+        try {
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = 2
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+            }
+            val half = try {
+                BitmapFactory.decodeFile(answer.path, options)
+            } catch (e: OutOfMemoryError) {
+                return CloudOutcome.Failed(CloudError.NotEnoughMemory)
+            } ?: return CloudOutcome.Failed(CloudError.UnexpectedAnswer)
+            try {
+                return written(half, work)
+            } finally {
+                half.recycle()
+            }
+        } finally {
+            answer.delete()
+        }
+    }
+
+    /** [picture] as a new PNG of the job's. */
+    private fun written(picture: Bitmap, work: CloudWork): CloudOutcome<CloudOutput> {
+        var file: File? = null
+        try {
+            file = work.newFile(PNG_EXTENSION)
+            val encoded = file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
+            if (!encoded) throw IOException("The picture was not written")
+        } catch (e: IOException) {
+            file?.delete()
+            return CloudOutcome.Failed(CloudError.NoSpace)
+        }
+        return CloudOutcome.Ok(CloudOutput.FileResult(file, PNG_TYPE))
+    }
 
     private suspend fun erase(photo: Bitmap, strokes: List<BrushStroke>, work: CloudWork): CloudOutcome<CloudOutput> {
         val width = photo.width
@@ -147,16 +230,7 @@ class StabilityPhotoCloud @Inject constructor(
         val result = if (photo.isMutable) photo else photo.copy(Bitmap.Config.ARGB_8888, true) ?: return CloudOutcome.Failed(CloudError.NotEnoughMemory)
         try {
             result.setPixels(pixels, 0, rect.width, rect.left, rect.top, rect.width, rect.height)
-            var file: File? = null
-            try {
-                file = work.newFile(PNG_EXTENSION)
-                val encoded = file.outputStream().use { result.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
-                if (!encoded) throw IOException("The picture was not written")
-            } catch (e: IOException) {
-                file?.delete()
-                return CloudOutcome.Failed(CloudError.NoSpace)
-            }
-            return CloudOutcome.Ok(CloudOutput.FileResult(file, PNG_TYPE))
+            return written(result, work)
         } finally {
             if (result !== photo) result.recycle()
         }

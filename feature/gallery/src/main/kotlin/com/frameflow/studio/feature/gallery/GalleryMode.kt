@@ -61,6 +61,12 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
     /** AI Studio's object removal: one photo becomes a new photo project, opened with Erase ready to brush. */
     QUICK_ERASE(setOf(MediaKind.IMAGE), 1),
 
+    /** AI Studio's upscaling: one photo becomes a new photo project, opened in Upscale. */
+    QUICK_UPSCALE(setOf(MediaKind.IMAGE), 1),
+
+    /** AI Studio's image enhancement: one photo becomes a new photo project, opened in Enhance. */
+    QUICK_ENHANCE(setOf(MediaKind.IMAGE), 1),
+
     /** AI Studio's smart crop: one video becomes a new video project, turned to the other orientation and framed on its faces. */
     QUICK_REFRAME(setOf(MediaKind.VIDEO), 1),
 

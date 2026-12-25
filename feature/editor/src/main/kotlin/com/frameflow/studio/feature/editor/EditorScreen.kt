@@ -440,6 +440,18 @@ internal interface EditorActions {
     /** Sends what is brushed to be erased. */
     fun removeBrushed()
 
+    /** Upscale's factor: 2 or 4. */
+    fun setUpscaleFactor(factor: Int)
+
+    /** Sends the photo to be upscaled. */
+    fun upscalePhoto()
+
+    /** What the person says the photo shows, for Enhance. */
+    fun setEnhanceDescription(text: String)
+
+    /** Sends the photo to be enhanced. */
+    fun enhancePhoto()
+
     /** Cuts the background away from photo layer [layerId]'s picture. */
     fun cutOutLayer(layerId: String)
 
@@ -715,6 +727,10 @@ private class ViewModelActions(
     override fun setBrushSize(radius: Float) = viewModel.setBrushSize(radius)
     override fun clearBrush() = viewModel.clearBrush()
     override fun removeBrushed() = viewModel.removeBrushed()
+    override fun setUpscaleFactor(factor: Int) = viewModel.setUpscaleFactor(factor)
+    override fun upscalePhoto() = viewModel.upscalePhoto()
+    override fun setEnhanceDescription(text: String) = viewModel.setEnhanceDescription(text)
+    override fun enhancePhoto() = viewModel.enhancePhoto()
     override fun cutOutLayer(layerId: String) = viewModel.cutOutLayer(layerId)
     override fun cutOutOverlay(clipId: String) = viewModel.cutOutOverlay(clipId)
     override fun addText() = viewModel.addText()
@@ -1343,6 +1359,8 @@ internal fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.PhotoErased -> resources.getString(R.string.editor_message_photo_erased)
     EditorMessage.PhotoChangedMeanwhile -> resources.getString(R.string.editor_message_photo_changed)
     EditorMessage.EraseAreaTooWide -> resources.getString(R.string.editor_message_erase_too_wide)
+    is EditorMessage.PhotoUpscaled -> resources.getString(R.string.editor_message_photo_upscaled, width, height)
+    EditorMessage.PhotoEnhanced -> resources.getString(R.string.editor_message_photo_enhanced)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

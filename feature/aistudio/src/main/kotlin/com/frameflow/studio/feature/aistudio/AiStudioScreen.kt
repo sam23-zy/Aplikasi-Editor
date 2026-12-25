@@ -48,18 +48,30 @@ import com.frameflow.studio.core.model.ai.AiFeatureStatus
 /** Wide enough for the English status tags, so the legend's explanations line up. */
 private val LEGEND_TAG_WIDTH = 140.dp
 
-/** AI Studio, bound to its [AiStudioViewModel]; [opens] and [onOpenFeature] as for [AiStudioContent]. */
+/** AI Studio, bound to its [AiStudioViewModel]; [opens], [onOpenFeature] and [onOpenAiProviders] as for [AiStudioContent]. */
 @Composable
-internal fun AiStudioScreen(viewModel: AiStudioViewModel, opens: Set<AiFeatureId>, onOpenFeature: (AiFeatureId) -> Unit) {
+internal fun AiStudioScreen(
+    viewModel: AiStudioViewModel,
+    opens: Set<AiFeatureId>,
+    onOpenFeature: (AiFeatureId) -> Unit,
+    onOpenAiProviders: () -> Unit,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    AiStudioContent(state = state, opens = opens, onFilterChange = viewModel::setFilter, onOpenFeature = onOpenFeature)
+    AiStudioContent(
+        state = state,
+        opens = opens,
+        onFilterChange = viewModel::setFilter,
+        onOpenFeature = onOpenFeature,
+        onOpenAiProviders = onOpenAiProviders,
+    )
 }
 
 /**
  * Every planned AI feature with its honest status: what works, what is being built (and in
  * which phase), what is built but waits for an AI service, and what is built but cannot run on
- * this phone. An available feature in [opens] is tapped to use it, through [onOpenFeature]; no
- * other row can be tapped.
+ * this phone. An available feature in [opens] is tapped to use it, through [onOpenFeature]; a
+ * feature that waits for a key is tapped to add one, through [onOpenAiProviders]; no other row
+ * can be tapped.
  */
 @Composable
 internal fun AiStudioContent(
@@ -67,6 +79,7 @@ internal fun AiStudioContent(
     opens: Set<AiFeatureId>,
     onFilterChange: (AiFeatureStatus?) -> Unit,
     onOpenFeature: (AiFeatureId) -> Unit,
+    onOpenAiProviders: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FrameflowTheme.spacing
@@ -99,8 +112,12 @@ internal fun AiStudioContent(
                     FfSectionHeader(title = stringResource(group.category.title))
                 }
                 items(group.features, key = { it.id.name }, contentType = { "feature" }) { feature ->
-                    val canOpen = feature.status == AiFeatureStatus.AVAILABLE && feature.id in opens
-                    FeatureRow(feature, onOpen = if (canOpen) ({ onOpenFeature(feature.id) }) else null)
+                    val tap = when {
+                        feature.status == AiFeatureStatus.AVAILABLE && feature.id in opens -> RowTap.Open { onOpenFeature(feature.id) }
+                        feature.status == AiFeatureStatus.REQUIRES_API -> RowTap.AddKey(onOpenAiProviders)
+                        else -> null
+                    }
+                    FeatureRow(feature, tap = tap)
                 }
             }
         }
@@ -159,22 +176,35 @@ private fun Legend(modifier: Modifier = Modifier) {
     }
 }
 
+/** What tapping a feature row does: use the feature, or add the key it waits for. */
+private sealed interface RowTap {
+    val action: () -> Unit
+
+    data class Open(override val action: () -> Unit) : RowTap
+
+    data class AddKey(override val action: () -> Unit) : RowTap
+}
+
 /**
- * Icon, name, what it does, then its status and where it runs; read as one item. With [onOpen],
- * the row is a button to use the feature, marked with a chevron.
+ * Icon, name, what it does, then its status and where it runs; read as one item. With [tap], the
+ * row is a button, marked with a chevron, that uses the feature or opens Settings › AI providers.
  */
 @Composable
-private fun FeatureRow(feature: AiFeatureState, onOpen: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun FeatureRow(feature: AiFeatureState, tap: RowTap?, modifier: Modifier = Modifier) {
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
     val available = feature.status == AiFeatureStatus.AVAILABLE
-    val openLabel = stringResource(R.string.ai_open)
+    val tapLabel = when (tap) {
+        is RowTap.Open -> stringResource(R.string.ai_open)
+        is RowTap.AddKey -> stringResource(R.string.ai_add_key)
+        null -> null
+    }
     Row(
         modifier
             .fillMaxWidth()
             .then(
-                if (onOpen != null) {
-                    Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+                if (tap != null) {
+                    Modifier.clickable(onClickLabel = tapLabel, role = Role.Button, onClick = tap.action)
                 } else {
                     Modifier.semantics(mergeDescendants = true) {}
                 },
@@ -212,7 +242,7 @@ private fun FeatureRow(feature: AiFeatureState, onOpen: (() -> Unit)?, modifier:
                 )
             }
         }
-        if (onOpen != null) {
+        if (tap != null) {
             FfIconImage(
                 icon = FfIcons.ChevronRight,
                 contentDescription = null,

@@ -9,6 +9,7 @@ import com.frameflow.studio.core.model.ai.AiFeatureStatus
 import com.frameflow.studio.core.model.ai.AiPlace
 import com.frameflow.studio.core.testing.FakeAiEngines
 import com.frameflow.studio.core.testing.MainDispatcherRule
+import com.frameflow.studio.core.testing.testKeyVault
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -30,7 +31,7 @@ class AiStudioViewModelTest {
     private val engines = FakeAiEngines()
 
     private fun TestScope.viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-        AiStudioViewModel(savedState, AiCatalogRepository(engines)).also { viewModel ->
+        AiStudioViewModel(savedState, AiCatalogRepository(engines, testKeyVault())).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         }
 

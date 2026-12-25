@@ -17,6 +17,7 @@ import com.frameflow.studio.feature.aistudio.navigation.VoiceoverRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.gallery.navigation.GalleryRoute
+import com.frameflow.studio.feature.settings.navigation.AiProvidersRoute
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -41,6 +42,7 @@ class AiFeatureOpeningTest {
                 composable<GalleryRoute> { Text("gallery") }
                 composable<SpeechToTextRoute> { Text("speech to text") }
                 composable<VoiceoverRoute> { Text("voiceover") }
+                composable<AiProvidersRoute> { Text("ai providers") }
             }
         }
         compose.waitForIdle()
@@ -168,6 +170,22 @@ class AiFeatureOpeningTest {
             assertEquals(setOf(MediaKind.VIDEO), route.mode.kinds)
         }
         assertEquals(EditorStartTool.CAPTIONS, startToolFor(GalleryMode.QUICK_CAPTIONS))
+    }
+
+    @Test
+    fun requiresApiOpensSettingsAiProviders() {
+        showAiStudio()
+
+        compose.runOnIdle {
+            nav.openAiProvidersFromAiStudio()
+            nav.openAiProvidersFromAiStudio()
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one AI providers page, however fast the taps come")
+        }
     }
 
     @Test

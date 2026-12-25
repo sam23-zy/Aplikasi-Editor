@@ -29,6 +29,7 @@
     <string name="ai_empty_all_title">Tiada ciri AI untuk dipaparkan</string>
     <string name="ai_show_all">Tunjukkan semua</string>
     <string name="ai_open">Buka</string>
+    <string name="ai_add_key">Tambah kunci</string>
 
     <string name="ai_feature_auto_edit">Auto Edit</string>
     <string name="ai_feature_auto_edit_description">Memilih detik terbaik dan memotongnya mengikut muzik, pada telefon anda.</string>

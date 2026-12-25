@@ -1,26 +1,93 @@
 package com.frameflow.studio.core.data.ai
 
+import app.cash.turbine.test
 import com.frameflow.studio.core.ai.engine.AiEngines
 import com.frameflow.studio.core.ai.engine.EngineStatus
 import com.frameflow.studio.core.ai.engine.UnavailableReason
 import com.frameflow.studio.core.model.ai.AiEngine
 import com.frameflow.studio.core.model.ai.AiFeatureId
+import com.frameflow.studio.core.model.ai.AiFeatureId.CAPTIONS
+import com.frameflow.studio.core.model.ai.AiFeatureId.IMAGE_GENERATION
+import com.frameflow.studio.core.model.ai.AiFeatureState
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
 import com.frameflow.studio.core.model.ai.AiPlace
+import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.AiProviderId.STABILITY
 import com.frameflow.studio.core.model.ai.EngineState
+import com.frameflow.studio.core.model.ai.KeyState
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class AiCatalogRepositoryTest {
     private val engines = TestAiEngines()
+    private val keys = MutableStateFlow<Map<AiProviderId, KeyState>>(emptyMap())
+
+    private fun catalogue(
+        builtOnDevice: Set<AiFeatureId> = AiCatalogRepository.BUILT_ON_DEVICE,
+        builtCloud: Set<AiFeatureId> = emptySet(),
+    ) = AiCatalogRepository(engines, keys, builtOnDevice, builtCloud)
+
+    private fun List<AiFeatureState>.status(id: AiFeatureId) = single { it.id == id }.status
+
+    private val cloudBuilt = setOf(IMAGE_GENERATION, CAPTIONS)
+
+    @Test
+    fun aCloudFeatureWithASavedKeyIsAvailable() = runTest {
+        keys.value = mapOf(STABILITY to KeyState.SAVED)
+
+        val features = catalogue(builtCloud = cloudBuilt).features.first()
+
+        assertEquals(AiFeatureStatus.AVAILABLE, features.status(IMAGE_GENERATION))
+        assertEquals(AiPlace.CLOUD, features.single { it.id == IMAGE_GENERATION }.place)
+    }
+
+    @Test
+    fun withoutAKeyItRequiresTheApi() = runTest {
+        keys.value = emptyMap()
+        assertEquals(AiFeatureStatus.REQUIRES_API, catalogue(builtCloud = cloudBuilt).features.first().status(IMAGE_GENERATION))
+    }
+
+    @Test
+    fun aKeyToEnterAgainStillRequiresTheApi() = runTest {
+        keys.value = mapOf(STABILITY to KeyState.ENTER_AGAIN)
+        assertEquals(AiFeatureStatus.REQUIRES_API, catalogue(builtCloud = cloudBuilt).features.first().status(IMAGE_GENERATION))
+    }
+
+    @Test
+    fun statusesFollowTheKeys() = runTest {
+        catalogue(builtCloud = cloudBuilt).features.test {
+            assertEquals(AiFeatureStatus.REQUIRES_API, awaitItem().status(IMAGE_GENERATION))
+            keys.value = mapOf(STABILITY to KeyState.SAVED)
+            assertEquals(AiFeatureStatus.AVAILABLE, awaitItem().status(IMAGE_GENERATION))
+            keys.value = emptyMap()
+            assertEquals(AiFeatureStatus.REQUIRES_API, awaitItem().status(IMAGE_GENERATION))
+        }
+    }
+
+    @Test
+    fun captionsOnThePhoneStayAvailableWithoutAKey() = runTest {
+        keys.value = emptyMap()
+
+        val features = catalogue(builtCloud = cloudBuilt).features.first()
+
+        assertEquals(AiFeatureStatus.AVAILABLE, features.status(CAPTIONS))
+        assertEquals(AiPlace.BOTH, features.single { it.id == CAPTIONS }.place)
+    }
+
+    @Test
+    fun anotherProvidersKeyDoesNotCount() = runTest {
+        keys.value = mapOf(AiProviderId.GROQ to KeyState.SAVED, AiProviderId.GEMINI to KeyState.SAVED)
+        assertEquals(AiFeatureStatus.REQUIRES_API, catalogue(builtCloud = cloudBuilt).features.first().status(IMAGE_GENERATION))
+    }
 
     @Test
     fun analysisFeaturesAreAvailable() = runTest {
         engines.states.keys.filter { it != AiEngine.ANALYSIS }.forEach { engines.states[it] = EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED) }
 
-        val features = AiCatalogRepository(engines).features.first()
+        val features = catalogue().features.first()
 
         assertEquals(AiFeatureId.entries.toList(), features.map { it.id })
         val available = features.filter { it.status == AiFeatureStatus.AVAILABLE }.map { it.id }
@@ -34,7 +101,7 @@ class AiCatalogRepositoryTest {
         // Built here as the test needs, so it holds whichever tools are built in the app.
         val built = setOf(AiFeatureId.SMART_CROP, AiFeatureId.BACKGROUND_REMOVER)
 
-        val features = AiCatalogRepository(engines, built).features.first().associateBy { it.id }
+        val features = catalogue(builtOnDevice = built).features.first().associateBy { it.id }
 
         assertEquals(AiFeatureStatus.NOT_ON_THIS_PHONE, features.getValue(AiFeatureId.SMART_CROP).status)
         assertEquals(AiPlace.ON_DEVICE, features.getValue(AiFeatureId.SMART_CROP).place)
@@ -44,24 +111,39 @@ class AiCatalogRepositoryTest {
 
     @Test
     fun unbuiltCloudFeaturesAreInDevelopment() = runTest {
-        val features = AiCatalogRepository(engines).features.first().associateBy { it.id }
+        keys.value = AiProviderId.entries.associateWith { KeyState.SAVED }
+
+        val features = catalogue(builtCloud = emptySet()).features.first().associateBy { it.id }
 
         for (id in listOf(AiFeatureId.IMAGE_GENERATION, AiFeatureId.VIDEO_GENERATION, AiFeatureId.MUSIC_GENERATION, AiFeatureId.UPSCALING)) {
             assertEquals(AiFeatureStatus.IN_DEVELOPMENT, features.getValue(id).status, "$id")
             assertEquals(AiPlace.CLOUD, features.getValue(id).place, "$id")
         }
-        assertEquals(0, features.values.count { it.status == AiFeatureStatus.REQUIRES_API }, "no key is asked for yet")
+        assertEquals(0, features.values.count { it.status == AiFeatureStatus.REQUIRES_API }, "nothing unbuilt asks for a key")
     }
 
     @Test
     fun eachCollectionChecksAgain() = runTest {
-        val catalogue = AiCatalogRepository(engines, AiCatalogRepository.BUILT_ON_DEVICE + AiFeatureId.VOICEOVER)
+        val catalogue = catalogue(builtOnDevice = AiCatalogRepository.BUILT_ON_DEVICE + AiFeatureId.VOICEOVER)
 
         assertEquals(AiFeatureStatus.AVAILABLE, catalogue.features.first().single { it.id == AiFeatureId.VOICEOVER }.status)
         engines.states[AiEngine.VOICES] = EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NO_OFFLINE_VOICE)
         assertEquals(AiFeatureStatus.NOT_ON_THIS_PHONE, catalogue.features.first().single { it.id == AiFeatureId.VOICEOVER }.status)
 
         assertEquals(2, engines.checks)
+    }
+
+    @Test
+    fun aKeyChangeChecksTheEnginesAgain() = runTest {
+        catalogue(builtCloud = cloudBuilt).features.test {
+            awaitItem()
+            engines.states[AiEngine.SPEECH] = EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+            keys.value = mapOf(AiProviderId.GROQ to KeyState.SAVED)
+            val after = awaitItem()
+            // Speech left the phone, but the saved Groq key keeps captions working in the cloud.
+            assertEquals(AiFeatureStatus.AVAILABLE, after.status(CAPTIONS))
+            assertEquals(2, engines.checks)
+        }
     }
 }
 

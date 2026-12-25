@@ -4,6 +4,7 @@ import com.frameflow.studio.core.data.ai.AiCatalogRepository
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
 import com.frameflow.studio.core.testing.FakeAiEngines
+import com.frameflow.studio.core.testing.testKeyVault
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.home.HomeQuickTool
@@ -31,7 +32,7 @@ class QuickToolsTest {
         assertEquals(GalleryMode.QUICK_CAPTIONS, galleryModeFor(AiFeatureId.CAPTIONS))
         assertNull(galleryModeFor(AiFeatureId.IMAGE_GENERATION), "made in the cloud, which Part B adds")
 
-        val available = AiCatalogRepository(FakeAiEngines()).features.first().filter { it.status == AiFeatureStatus.AVAILABLE }
+        val available = AiCatalogRepository(FakeAiEngines(), testKeyVault()).features.first().filter { it.status == AiFeatureStatus.AVAILABLE }
         assertTrue(available.isNotEmpty())
         available.forEach { assertTrue(it.id in aiFeaturesThatOpen, "${it.id} is available, so it opens somewhere") }
         assertTrue(AiFeatureId.SPEECH_TO_TEXT in aiFeaturesThatOpen, "its own screen, not a gallery")

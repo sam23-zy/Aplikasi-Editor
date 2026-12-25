@@ -1,48 +1,52 @@
 package com.frameflow.studio.core.data.ai
 
+import com.frameflow.studio.core.ai.cloud.KeyVault
 import com.frameflow.studio.core.ai.engine.AiEngines
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureState
+import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.model.ai.placeWith
 import com.frameflow.studio.core.model.ai.resolveAiStatus
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * The status and place of every planned AI feature, computed by [resolveAiStatus] from what is
- * built and what the phone's engines can do, checked again each time the list is collected. The
- * features in [builtOnDevice] run on the phone; no cloud side is built yet, so no key is asked for.
+ * built, what the phone's engines can do and which keys are saved. The engines are checked again
+ * each time the list is collected and each time the keys change. The features in [builtOnDevice]
+ * run on the phone, those in [builtCloud] with the person's key; a key to enter again counts as
+ * no key.
  */
 @Singleton
 class AiCatalogRepository internal constructor(
     private val engines: AiEngines,
+    private val keys: Flow<Map<AiProviderId, KeyState>>,
     private val builtOnDevice: Set<AiFeatureId>,
+    private val builtCloud: Set<AiFeatureId>,
 ) {
     @Inject
-    constructor(engines: AiEngines) : this(engines, BUILT_ON_DEVICE)
+    constructor(engines: AiEngines, vault: KeyVault) : this(engines, vault.states, BUILT_ON_DEVICE, BUILT_CLOUD)
 
-    private val builtCloud: Set<AiFeatureId> = emptySet()
-
-    val features: Flow<List<AiFeatureState>> = flow {
+    val features: Flow<List<AiFeatureState>> = keys.distinctUntilChanged().map { saved ->
         val states = engines.states()
-        emit(
-            AiFeatureId.entries.map { id ->
-                val onDevice = id in builtOnDevice
-                val cloud = id in builtCloud
-                AiFeatureState(
-                    id = id,
-                    status = resolveAiStatus(
-                        builtOnDevice = onDevice,
-                        builtCloud = cloud,
-                        engine = id.onDevice?.let { states[it]?.state },
-                        keySaved = false,
-                    ),
-                    place = id.placeWith(builtOnDevice = onDevice, builtCloud = cloud),
-                )
-            },
-        )
+        AiFeatureId.entries.map { id ->
+            val onDevice = id in builtOnDevice
+            val cloud = id in builtCloud
+            AiFeatureState(
+                id = id,
+                status = resolveAiStatus(
+                    builtOnDevice = onDevice,
+                    builtCloud = cloud,
+                    engine = id.onDevice?.let { states[it]?.state },
+                    keySaved = id.cloud?.let { saved[it.provider] == KeyState.SAVED } == true,
+                ),
+                place = id.placeWith(builtOnDevice = onDevice, builtCloud = cloud),
+            )
+        }
     }
 
     companion object {
@@ -58,5 +62,8 @@ class AiCatalogRepository internal constructor(
             AiFeatureId.SPEECH_TO_TEXT,
             AiFeatureId.VOICEOVER,
         )
+
+        /** The features whose cloud side is built: each cloud tool adds its own. */
+        val BUILT_CLOUD: Set<AiFeatureId> = emptySet()
     }
 }

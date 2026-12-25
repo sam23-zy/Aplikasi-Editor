@@ -101,7 +101,11 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenTrash = { navController.navigateToTrash() },
         )
         trashScreen(onBack = { navController.popBackStack() })
-        aiStudioScreen(opens = aiFeaturesThatOpen, onOpenFeature = { feature -> navController.openAiFeature(feature) })
+        aiStudioScreen(
+            opens = aiFeaturesThatOpen,
+            onOpenFeature = { feature -> navController.openAiFeature(feature) },
+            onOpenAiProviders = { navController.openAiProvidersFromAiStudio() },
+        )
         templatesScreen(onOpenTemplate = { templateId -> navController.openTemplate(templateId) })
         templateScreen(
             onBack = { navController.popBackStack() },
@@ -217,6 +221,11 @@ internal fun NavController.openAiFeature(feature: AiFeatureId) {
         AiFeatureId.VOICEOVER -> navigateToVoiceover()
         else -> galleryModeFor(feature)?.let { navigateToGallery(it) }
     }
+}
+
+/** Opens Settings › AI providers for a feature that waits for a key, once however fast the taps come. */
+internal fun NavController.openAiProvidersFromAiStudio() {
+    if (currentDestination?.hasRoute<AiStudioRoute>() == true) navigateToAiProviders()
 }
 
 /**

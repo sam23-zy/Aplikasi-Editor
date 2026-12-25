@@ -29,6 +29,7 @@
     <string name="ai_empty_all_title">No AI features to show</string>
     <string name="ai_show_all">Show all</string>
     <string name="ai_open">Open</string>
+    <string name="ai_add_key">Add a key</string>
 
     <string name="ai_feature_auto_edit">Auto Edit</string>
     <string name="ai_feature_auto_edit_description">Picks the best moments and cuts them to music, on your phone.</string>

@@ -1,5 +1,7 @@
 package com.frameflow.studio.feature.aistudio
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -45,6 +47,7 @@ class AiStudioContentTest {
                     opens = opens,
                     onFilterChange = { calls += "filter:$it" },
                     onOpenFeature = { calls += "open:$it" },
+                    onOpenAiProviders = { calls += "providers" },
                 )
             }
         }
@@ -54,6 +57,9 @@ class AiStudioContentTest {
         AiFeatureState(id, status, place)
 
     private val phaseOne = AiFeatureId.entries.map { feature(it, AiFeatureStatus.IN_DEVELOPMENT) }
+
+    private fun hasClickLabel(label: String) =
+        SemanticsMatcher("click label is $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     private fun chip(label: String) = compose.onNode(hasText(label) and isSelectable())
 
@@ -230,6 +236,24 @@ class AiStudioContentTest {
         compose.onNode(hasText("Smart crop") and hasText("Not on this phone")).assertIsDisplayed().assertHasNoClickAction()
         compose.onNode(hasText("Smart crop") and hasText("Not on this phone")).performClick()
         assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun aFeatureThatRequiresAnApiOpensAiProviders() {
+        show(
+            aiStudioState(
+                listOf(
+                    feature(AiFeatureId.AUTO_EDIT, AiFeatureStatus.AVAILABLE),
+                    feature(AiFeatureId.IMAGE_GENERATION, AiFeatureStatus.REQUIRES_API, AiPlace.CLOUD),
+                ),
+                filter = null,
+            ),
+        )
+
+        val waitingForAKey = hasText("Image generation") and hasText("Requires API")
+        row(waitingForAKey and hasClickLabel("Add a key")).performClick()
+
+        assertEquals(listOf("providers"), calls)
     }
 
     @Test

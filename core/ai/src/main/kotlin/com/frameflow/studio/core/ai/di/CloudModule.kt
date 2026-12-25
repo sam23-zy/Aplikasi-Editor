@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.frameflow.studio.core.ai.cloud.AiCloudPreferences
 import com.frameflow.studio.core.ai.cloud.AiKeysPreferences
+import com.frameflow.studio.core.ai.cloud.CloudAccounts
+import com.frameflow.studio.core.ai.cloud.CloudGate
 import com.frameflow.studio.core.ai.cloud.KeyCipher
 import com.frameflow.studio.core.ai.cloud.KeystoreKeyCipher
 import dagger.Binds
@@ -47,4 +49,7 @@ internal object CloudStoresModule {
 abstract class CloudBindingsModule {
     @Binds
     abstract fun keyCipher(cipher: KeystoreKeyCipher): KeyCipher
+
+    @Binds
+    abstract fun cloudGate(accounts: CloudAccounts): CloudGate
 }

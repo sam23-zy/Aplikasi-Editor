@@ -31,6 +31,9 @@ sealed interface CloudError {
 
     /** The photo is too large to work on with the memory free now. */
     data object NotEnoughMemory : CloudError
+
+    /** The phone has no room left to keep the result. */
+    data object NoSpace : CloudError
 }
 
 /** Whether a provider has a key saved, and whether it can still be read. */

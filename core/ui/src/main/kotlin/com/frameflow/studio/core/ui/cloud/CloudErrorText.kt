@@ -33,5 +33,6 @@ fun cloudErrorText(resources: Resources, error: CloudError, provider: AiProvider
         is CloudError.LimitReached -> resources.getQuantityString(R.plurals.cloud_error_limit_reached, error.limit, name, error.limit)
         CloudError.Unreadable -> resources.getString(R.string.cloud_error_unreadable)
         CloudError.NotEnoughMemory -> resources.getString(R.string.cloud_error_not_enough_memory)
+        CloudError.NoSpace -> resources.getString(R.string.cloud_error_no_space)
     }
 }

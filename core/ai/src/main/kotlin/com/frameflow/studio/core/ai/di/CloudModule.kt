@@ -20,6 +20,8 @@ import com.frameflow.studio.core.ai.cloud.KeystoreKeyCipher
 import com.frameflow.studio.core.ai.cloud.NetworkCheck
 import com.frameflow.studio.core.ai.cloud.HttpProviderTester
 import com.frameflow.studio.core.ai.cloud.ProviderTester
+import com.frameflow.studio.core.ai.cloud.photo.PhotoCloud
+import com.frameflow.studio.core.ai.cloud.photo.StabilityPhotoCloud
 import com.frameflow.studio.core.media.files.MediaDirectories
 import dagger.Binds
 import dagger.Module
@@ -78,4 +80,7 @@ abstract class CloudBindingsModule {
 
     @Binds
     abstract fun providerTester(tester: HttpProviderTester): ProviderTester
+
+    @Binds
+    abstract fun photoCloud(cloud: StabilityPhotoCloud): PhotoCloud
 }

@@ -28,6 +28,7 @@
     </plurals>
     <string name="cloud_error_unreadable">FRAMEFLOW couldn\'t read this file.</string>
     <string name="cloud_error_not_enough_memory">There isn\'t enough free memory for this photo right now. Close other apps and try again.</string>
+    <string name="cloud_error_no_space">There isn\'t enough free space on this phone to keep the result.</string>
     <string name="cloud_consent_title">Send to %1$s?</string>
     <string name="cloud_consent_groq">The sound of your clips or file goes to api.groq.com, in pieces of up to 10 minutes, to be turned into words.</string>
     <string name="cloud_consent_stability">Your photo, or your words, go to api.stability.ai, and the picture or music it makes comes back.</string>

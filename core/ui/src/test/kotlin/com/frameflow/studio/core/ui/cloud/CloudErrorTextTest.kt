@@ -40,6 +40,7 @@ class CloudErrorTextTest {
         CloudError.LimitReached(25),
         CloudError.Unreadable,
         CloudError.NotEnoughMemory,
+        CloudError.NoSpace,
     )
 
     @Test

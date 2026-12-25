@@ -27,6 +27,7 @@
     </plurals>
     <string name="cloud_error_unreadable">FRAMEFLOW tidak dapat membaca fail ini.</string>
     <string name="cloud_error_not_enough_memory">Memori kosong tidak mencukupi untuk foto ini sekarang. Tutup aplikasi lain dan cuba lagi.</string>
+    <string name="cloud_error_no_space">Ruang kosong pada telefon ini tidak mencukupi untuk menyimpan hasilnya.</string>
     <string name="cloud_consent_title">Hantar kepada %1$s?</string>
     <string name="cloud_consent_groq">Bunyi klip atau fail anda dihantar ke api.groq.com, dalam bahagian sehingga 10 minit, untuk ditukar menjadi perkataan.</string>
     <string name="cloud_consent_stability">Foto anda, atau perkataan anda, dihantar ke api.stability.ai, dan gambar atau muzik yang dihasilkannya dihantar kembali.</string>

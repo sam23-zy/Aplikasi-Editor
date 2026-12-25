@@ -410,7 +410,7 @@ private val CloudError.remedy: Remedy
         -> Remedy.SETTINGS
         CloudError.TooLarge, CloudError.Unreadable, CloudError.ContentFiltered -> Remedy.ANOTHER_FILE
         CloudError.NoInternet, CloudError.TimedOut, is CloudError.TooManyRequests, is CloudError.ProviderMessage,
-        CloudError.ProviderTrouble, CloudError.UnexpectedAnswer, CloudError.NotEnoughMemory,
+        CloudError.ProviderTrouble, CloudError.UnexpectedAnswer, CloudError.NotEnoughMemory, CloudError.NoSpace,
         -> Remedy.TRY_AGAIN
     }
 

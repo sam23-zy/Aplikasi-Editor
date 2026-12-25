@@ -1,5 +1,10 @@
 package com.frameflow.studio.core.ai.di
 
+import com.frameflow.studio.core.ai.cutout.MlKitSubjectCutter
+import com.frameflow.studio.core.ai.engine.EngineInstaller
+import com.frameflow.studio.core.ai.engine.SubjectCutter
+import com.frameflow.studio.core.ai.mlkit.PlayModules
+import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -7,4 +12,10 @@ import dagger.hilt.components.SingletonComponent
 /** Binds the on-phone AI engines. */
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class AiBindingsModule
+abstract class AiBindingsModule {
+    @Binds
+    abstract fun subjectCutter(cutter: MlKitSubjectCutter): SubjectCutter
+
+    @Binds
+    abstract fun engineInstaller(modules: PlayModules): EngineInstaller
+}

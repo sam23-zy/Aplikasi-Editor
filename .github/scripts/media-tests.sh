@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Runs the media device tests on the running emulator one class at a time, so that a class which
-# takes the emulator down is named in the log, and so that nothing waits forever on a device that
-# has gone. Every class's results are kept in build/device-results for the next step.
+# Runs the device tests of core:media and core:ai on the running emulator one class at a time, so
+# that a class which takes the emulator down is named in the log, and so that nothing waits forever
+# on a device that has gone. Every class's results are kept in build/device-results for the next step.
 set -u
 
 results=build/device-results
 mkdir -p "$results"
 
-classes=$(grep -rl --include='*Test.kt' '@Test' core/media/src/androidTest/kotlin | sed 's#.*/kotlin/##; s#\.kt$##; s#/#.#g' | sort)
 status=0
+for module in media ai; do
+classes=$(grep -rl --include='*Test.kt' '@Test' "core/$module/src/androidTest/kotlin" | sed 's#.*/kotlin/##; s#\.kt$##; s#/#.#g' | sort)
 for class in $classes; do
   name=${class##*.}
   echo "::group::$name"
@@ -17,7 +18,7 @@ for class in $classes; do
   # The device log is streamed to a file while the class runs, so it survives an emulator crash.
   timeout 1300 adb logcat -v time '*:W' > "$results/$name.log" 2>&1 &
   logcat=$!
-  if timeout 1200 ./gradlew :core:media:connectedDebugAndroidTest --stacktrace \
+  if timeout 1200 ./gradlew ":core:$module:connectedDebugAndroidTest" --stacktrace \
       "-Pandroid.testInstrumentationRunnerArguments.class=$class"; then
     echo "$name passed"
   else
@@ -28,11 +29,12 @@ for class in $classes; do
   kill "$logcat" 2>/dev/null || true
   # Lines a test logged to explain itself or to report a measurement, shown whether it passed or not.
   grep -h "FfDiag" "$results/$name.log" | cut -c1-3500 || true
-  cp -r core/media/build/outputs/androidTest-results/connected "$results/$name" 2>/dev/null || true
+  cp -r "core/$module/build/outputs/androidTest-results/connected" "$results/$name" 2>/dev/null || true
   echo "::endgroup::"
   if ! timeout 30 adb shell true > /dev/null 2>&1; then
     echo "::error title=Emulator::The emulator stopped answering during $name"
     exit 1
   fi
+done
 done
 exit $status

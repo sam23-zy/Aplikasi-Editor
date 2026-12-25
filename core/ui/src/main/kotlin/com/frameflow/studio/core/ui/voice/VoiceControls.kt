@@ -210,7 +210,7 @@ fun VoiceRates(draft: VoiceDraft, modifier: Modifier = Modifier) {
 @Composable
 private fun Rate(@StringRes label: Int, value: Float, onValue: (Float) -> Unit) {
     val name = stringResource(label)
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val shown = stringResource(R.string.voice_rate, tenths(locale).format(value))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(

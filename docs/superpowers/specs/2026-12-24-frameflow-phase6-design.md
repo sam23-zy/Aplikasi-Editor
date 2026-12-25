@@ -652,3 +652,106 @@ Each part follows the usual close-out before release:
     sending.
 11. **Cloud results expire after 7 days unless saved or used.** They are not backed up.
 12. **Retouch has no reshaping** (non-goal): only smoothing, tone, eyes and teeth.
+
+## 19. As built (Part A, 0.6.0)
+
+Where Part A as built differs from or settles what the sections above leave open. Each line was a
+decision taken while building; the plan's record of decisions
+(`docs/superpowers/plans/2026-12-24-frameflow-phase6a-decisions.md`) has the reasons and what each
+costs if wrong.
+
+**AI Studio (section 3).**
+- The legend's fourth line reads "Built, but this phone can't run it." Each row has a place line:
+  "On this phone", "Cloud · your key" or "On this phone or cloud", with the provider's name, which
+  is never translated.
+- Rows open what they are built for. Speech to text and Voiceover have their own screens. The
+  others open the gallery and start their tool in the new project: Background remover and
+  Background replacement start Cut out on a photo, Portrait retouch starts Retouch, and Smart crop
+  and Auto captions start on a video.
+
+**Cut-out (section 6).**
+- Opening Cut out looks for the subject first; the panel opens on what was found. No subject, a
+  failure or Cancel open no panel, and Remove, or an undo back to no cut-out, closes it.
+- Find again keeps the background, feather and edge and changes only the mask, written to a new
+  file so undo keeps the old one.
+- Colour starts at white and Blur at half. The Photo chip always opens the gallery for one photo;
+  with a photo behind, its name shows with Change.
+- A see-through cut-out always starts its export as PNG, whatever the saved default; the JPEG note
+  shows only for such a photo. A cut-out photo is saved at most 4096 px a side.
+- The before view (compare) shows the photo as taken, without the cut-out or the retouch.
+- A background photo that cannot be read is drawn black, and a mask that cannot be read draws the
+  photo whole: a missing file never stops a draw or an export.
+- A layer's Cut out is offered only for a photo of the person's (not the app's own pictures) and not
+  again for a picture already cut. An overlay's Cut out starts at once, with no panel, as Extract
+  audio does.
+
+**Retouch (section 7).**
+- Retouch works as Cut out does: it looks for faces first, and the panel opens on what was found.
+- The faces kept are the first ten, largest first. Find faces again that finds no face, or fails,
+  says so and keeps the retouch as it was.
+
+**Smart crop (section 8).**
+- A face that stays still gives one placement and no keyframes. The window never leaves the
+  picture, within the limits a placement allows.
+- While the face model downloads, the dialog shows "Downloading the face model… N%". With no face
+  in any clip, the summary says the clips are centred.
+- Smart crop says there is nothing to frame, without starting, when no picture of at least 0.5 s on
+  the main track can be read. A framing the clips already have adds no undo step, but still shows
+  its summary.
+- AI Studio's Smart crop turns the frame (a wide or square first clip upright at 9:16, an upright
+  one wide at 16:9), opens the Ratio panel and then runs Smart crop: two undo steps.
+
+**Captions and Speech to text (section 9).**
+- Captions also listen to a video's sound on a sound lane, which is what Extract audio leaves. They
+  skip muted tracks, hidden lanes and anything after the project's end, as playback does.
+- The language first offered is the app's, then the phone's, then the first that can run; a
+  language whose model can be downloaded counts as usable, and listening downloads it first with
+  its percent. Downloads go on with the sheet closed, and the language chosen last is offered again
+  while the editor is open.
+- Replace has an effect only when captions are there. Words heard that are only blanks say "No
+  speech found" and change nothing. The Auto captions button leads the caption buttons.
+- Speech to text offers only the languages this phone can run. Choosing another language after a
+  result listens to the same file again. A failure offers Try again, except a file that cannot be
+  read, which offers Choose another file.
+- Saves finish even if the screen closes. Their suggested names are "Transcript.txt" and
+  "Transcript.srt" in the app's language. Copy says "Copied" only below Android 13, where Android
+  shows no confirmation of its own.
+- Sound is heard in windows of up to ten minutes, one on disk at a time. A last window under 0.1 s
+  joins the one before it.
+
+**Voiceover (section 10).**
+- The editor panel and the AI Studio screen share one set of controls: the words with a counter, a
+  voice picker and Speed and Pitch. Speed and Pitch move in tenths from 0.5× to 2.0×.
+- The picker is one scrolling row: each language's name, then its "Voice n" chips, each read out by
+  the voice's full name. It starts at the chosen voice's language.
+- After Add, the panel closes on the new clip, selected as a recording is. The voice last heard or
+  added is offered first next time.
+- A voiceover longer than the room on the sound lanes is shortened, with its own message; with no
+  room at all, its file is deleted and No room shows.
+- With no offline voice, the editor closes the panel and shows a message with "Voice settings".
+  AI Studio shows an empty state with the same button, and looks for voices again on return.
+  "Voice settings" opens Android's text-to-speech page, or Android's Settings where there is none.
+- Save to Music names the file from the first words, "Voiceover.wav" when none are left. The save
+  finishes if the screen closes. Android 8 and 9 ask for storage permission first.
+- Preview is refused while a voiceover is being made or saved, and leaving the app stops it. Making
+  a voiceover is an unmeasured wait, as Android reports no progress for it.
+
+**AI on this phone (section 11).**
+- The Settings row is the first of "Storage & privacy". The page has three sections: "Photos and
+  video" (Subject cut-out, Face finding), "Speech recognition" (one row per language) and
+  "Voices".
+- "Download now" and "Download" appear only on a row still to download. A model already downloading
+  from another tool reads "Downloading…" without a percent. Languages download one at a time, and
+  a queued one reads "Waiting to download".
+- A download that ends still to download says "The download didn't finish. Check the connection and
+  try again." Leaving the page stops following it; Play services carries on with a module it was
+  asked for. The page asks every engine again whenever the person comes back to it.
+- When speech recognition cannot run at all, one row, "Auto captions and speech to text", says why.
+  The voices row shows the engine's own name and always offers "Voice settings".
+
+**Engines, limits and size (sections 14 and 16).**
+- Speech recognition below Android 12 is "Not on this phone", and the reason reads "Needs Android 12
+  or later".
+- Any write error while saving a mask, a cut-out or sound windows is reported as not enough space.
+- ML Kit added 299,969 bytes to the APK, and its speech library brings INTERNET and
+  ACCESS_NETWORK_STATE through the manifest merge. FRAMEFLOW's own code makes no network call.

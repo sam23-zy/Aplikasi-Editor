@@ -3,6 +3,7 @@ package com.frameflow.studio.core.media.photo
 import android.opengl.GLES20
 import androidx.annotation.OptIn
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.set
 import androidx.media3.common.util.GlUtil
 import androidx.media3.common.util.UnstableApi
 import com.frameflow.studio.core.media.gl.PixelSize
@@ -20,10 +21,10 @@ internal class Checkerboard(private val squarePx: Float) {
     fun texture(): Int {
         if (texture != 0) return texture
         val tile = createBitmap(2, 2).apply {
-            setPixel(0, 0, DARK)
-            setPixel(1, 0, LIGHT)
-            setPixel(0, 1, LIGHT)
-            setPixel(1, 1, DARK)
+            this[0, 0] = DARK
+            this[1, 0] = LIGHT
+            this[0, 1] = LIGHT
+            this[1, 1] = DARK
         }
         try {
             val id = GlUtil.createTexture(tile)

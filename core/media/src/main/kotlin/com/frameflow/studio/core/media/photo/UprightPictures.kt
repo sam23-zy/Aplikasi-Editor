@@ -3,6 +3,7 @@ package com.frameflow.studio.core.media.photo
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import androidx.core.graphics.scale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.math.max
@@ -38,7 +39,7 @@ class UprightPictures @Inject constructor(@param:ApplicationContext private val 
         } else {
             val width = (bitmap.width.toLong() * maxLongSide / longSide).toInt().coerceAtLeast(1)
             val height = (bitmap.height.toLong() * maxLongSide / longSide).toInt().coerceAtLeast(1)
-            Bitmap.createScaledBitmap(bitmap, width, height, true).also { if (it !== bitmap) bitmap.recycle() }
+            bitmap.scale(width, height).also { if (it !== bitmap) bitmap.recycle() }
         }
         val turns = Math.floorMod((rotationDegrees / 90f).roundToInt(), 4)
         if (turns == 0) return sized

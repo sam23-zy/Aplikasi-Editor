@@ -28,7 +28,6 @@ import com.frameflow.studio.feature.editor.AutoCaptionsUi
 import com.frameflow.studio.feature.editor.EditorActions
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.SwitchRow
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -50,7 +49,7 @@ internal fun AutoCaptionsSheet(sheet: AutoCaptionsUi, actions: EditorActions, mo
             style = FrameflowTheme.typography.sectionLabel,
             color = FrameflowTheme.colors.textTertiary,
         )
-        val shownIn = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+        val shownIn = LocalConfiguration.current.locales[0]
         sheet.languages.forEach { language ->
             LanguageRow(
                 language = language,

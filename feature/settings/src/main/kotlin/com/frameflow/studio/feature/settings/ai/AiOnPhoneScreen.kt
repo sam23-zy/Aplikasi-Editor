@@ -49,7 +49,6 @@ import com.frameflow.studio.core.model.ai.AiEngine
 import com.frameflow.studio.core.model.ai.EngineState
 import com.frameflow.studio.core.ui.voice.openVoiceSettings
 import com.frameflow.studio.feature.settings.R
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** What the AI on this phone page can ask for. */
@@ -112,7 +111,7 @@ internal fun AiOnPhoneContent(
     modifier: Modifier = Modifier,
 ) {
     val spacing = FrameflowTheme.spacing
-    val shownIn = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val shownIn = LocalConfiguration.current.locales[0]
     Column(
         modifier
             .fillMaxSize()

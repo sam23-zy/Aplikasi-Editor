@@ -1,6 +1,7 @@
 package com.frameflow.studio.core.ai.framing
 
 import android.graphics.Bitmap
+import androidx.core.graphics.scale
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.EngineInstaller
@@ -99,7 +100,7 @@ class MlKitFaceFinder internal constructor(
         val crop = Bitmap.createBitmap(photo, left, top, right - left, bottom - top)
         val scale = max(1f, FaceShapes.MIN_CONTOUR_FACE_PX / box.width)
         val searched = if (scale > 1f) {
-            Bitmap.createScaledBitmap(crop, (crop.width * scale).roundToInt(), (crop.height * scale).roundToInt(), true)
+            crop.scale((crop.width * scale).roundToInt(), (crop.height * scale).roundToInt())
         } else {
             crop
         }

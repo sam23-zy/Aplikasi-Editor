@@ -1,6 +1,7 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 to 5**: the
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 5 and Part A
+of Phase 6**: the
 foundation every later phase builds on — projects you can create, keep
 and resume, a custom gallery, and an honest view of what is still to come — the core video editor:
 a zoomable timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip,
@@ -11,7 +12,9 @@ overlays, keyframes, a transform for main clips, chroma key, masks, effects, fre
 reverse, with text, a border, effects and perspective for photos — and Auto Edit, which turns
 picked videos and photos into a finished, editable edit cut to music made on the phone, with scene
 detection in the editor — and templates to browse, preview and fill with your own media, with the
-app's own stickers, shapes, frames, backgrounds, display fonts and sounds for any project.
+app's own stickers, shapes, frames, backgrounds, display fonts and sounds for any project — and AI
+that runs on the phone: cut-outs, retouching, smart crop, auto captions, speech to text and
+voiceovers, with Google's ML Kit and the phone's own voices.
 
 ## Install the preview APK
 
@@ -22,7 +25,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (named like `FRAMEFLOW-Studio-0.5.1-build<number>.apk`).
+   download its `.apk` (named like `FRAMEFLOW-Studio-0.6.0-build<number>.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -38,6 +41,51 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 6 (Part A) contains
+
+AI that runs on the phone, with Google's ML Kit (its models come through Google Play services) and
+the phone's own text-to-speech. Photos, videos and sound stay on the phone; nothing is uploaded.
+
+- **Cut out** — the photo editor's **Cut out** finds the subject of a photo and lifts it off its
+  background. Behind it goes nothing (see-through, saved as PNG; a JPEG is white there and says so),
+  a colour, a blurred copy of the photo, or another photo from the gallery. **Feather** and **Edge**
+  soften or tighten the outline, and **Find again** looks again with a new mask, so undo keeps the
+  old one. A photo layer in the photo editor and a photo overlay in a video can be cut out too.
+- **Retouch** — finds up to ten faces in a photo and, each with its own slider, smooths skin, evens
+  the tone, brightens the eyes and whitens the teeth, only inside each face.
+- **Smart crop** — in the video editor's **Ratio** panel, keeps faces in the frame when the aspect
+  ratio changes: a clip with a face follows it with keyframes (at most 30 per clip), one without is
+  centred, and a summary says which. AI Studio's **Smart crop** opens a video turned the other way
+  (a wide or square one upright at 9:16, an upright one wide at 16:9) and reframed around its faces.
+- **Auto captions** — in a video project's **Captions**, listens to the speech in the clips, the
+  voice recordings and the voiceovers (not music or sounds; up to 60 minutes) in English, Malay,
+  Indonesian or the phone's language, and writes captions timed to the words; **Replace** swaps the
+  captions already there.
+- **Speech to text** — in AI Studio, a sound or video file becomes text, shown in paragraphs, or
+  subtitles: copy the text, or save it as TXT or SRT.
+- **Voiceover** — type up to 2,000 characters, pick one of the phone's offline voices and set its
+  speed and pitch. **Preview** speaks it; in the editor **Add** puts it on a sound lane at the
+  playhead, and AI Studio's **Voiceover** saves it to Music/FRAMEFLOW as a WAV.
+- **AI Studio** — four statuses: **Available** (works now), **Not on this phone** (built, but this
+  phone can't run it), **In development** (with the phase that brings it) and **Requires API**
+  (needs an AI service that isn't connected). Each row says where it runs: on this phone, or in the
+  cloud with your own key. Nine features run on the phone; the cloud features come in Part B.
+- **AI on this phone** — Settings › AI on this phone shows each model as Ready, Downloads when first
+  used, Downloading n%, or Not available with the reason (Google Play services missing or out of
+  date, Android 12 needed for speech, no offline voice). The models and the speech languages can be
+  downloaded ahead of use, and the voices row opens Android's voice settings.
+- **Privacy** — Settings › Privacy now says what runs where: AI runs on the phone, Google Play
+  services downloads the models when they are first needed, and ML Kit may send Google anonymous
+  usage and performance data, never photos, videos or sound.
+- **Checked on real media** — on the emulator in CI: cut-outs drawn with each background, through a
+  turn and a crop, and saved as PNG and JPEG; retouching that changes only the faces; and, where the
+  emulator has the engine, the subject cutter and the face finder run on drawn pictures, a voice
+  written to a WAV and that WAV listened to. A test whose engine the emulator lacks says so in the
+  log and is skipped, not passed.
+
+Not yet: the cloud AI features with your own key (Phase 6 Part B); the performance and
+compatibility pass and the Play Store release (Phase 7).
 
 ## What Phase 5 (Part B) contains
 
@@ -296,6 +344,7 @@ You need JDK 21 (what CI uses) and the Android SDK with `platforms;android-37.2`
 ./gradlew :core:model:test :core:common:test :core:autoedit:test testDebugUnitTest   # unit tests, as CI runs them
 ./gradlew :app:assemblePreview    # optimised preview APK in app/build/outputs/apk/preview/
 ./gradlew :core:media:connectedDebugAndroidTest   # real media tests; needs a device or emulator
+./gradlew :core:ai:connectedDebugAndroidTest      # on-phone AI tests; engines the device lacks are skipped
 ./gradlew :app:assembleDebug      # debug APK
 ./gradlew lintDebug               # Android lint
 ```
@@ -312,13 +361,28 @@ number and commit, which Settings › About shows.
 | `core:common` | Shared utilities (pure Kotlin) |
 | `core:autoedit` | Auto Edit's maths (pure Kotlin): frame measurements, shot changes and scene cuts, the beat tracker, the music composer and synthesizer, the styles and the planner; the thirty templates, the template builder and the turning of a project into a template |
 | `core:designsystem` | Theme, type, icons and components |
-| `core:ui` | Shared media and project thumbnails |
+| `core:ui` | Shared media and project thumbnails, and the voice controls the editor and AI Studio share |
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
 | `core:data` | Project storage, autosave, recovery, storage usage, the font library, saved templates and the template catalogue, and AI Studio's catalogue |
-| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, media analysis and its cache, the scene finder, the built-in music library and music beats, the app's own pictures (stickers, shapes, backgrounds, frames and template placeholders) and the canvas colour, the bundled fonts, video and photo export, saving to the gallery, encoder capabilities |
+| `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, media analysis and its cache, the scene finder, the built-in music library and music beats, the app's own pictures (stickers, shapes, backgrounds, frames and template placeholders) and the canvas colour, the bundled fonts, cut-outs and retouching in the photo renderer, video and photo export, saving to the gallery and to Music, encoder capabilities |
+| `core:ai` | The AI that runs on the phone: ML Kit's subject segmentation, face detection and speech recognition (through Google Play services), the phone's text-to-speech, the engines' states, and their pure logic: caption cues and transcripts, 16 kHz sound windows, the smart-crop path, cut-out masks and face shapes |
 | `core:testing` | Fakes and rules for tests |
-| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse, Replace, Save as template, stickers, shapes, frames and backgrounds), `export` (export choices, progress, Compress, the background export), `autoedit` (the Auto Edit screen and its option sheets; the template and template result screens), `aistudio`, `templates` (the Templates tab: categories, posters and My templates), `settings` |
+| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse, Replace, Save as template, stickers, shapes, frames and backgrounds, Cut out, Retouch, Smart crop, Auto captions and Voiceover), `export` (export choices, progress, Compress, the background export), `autoedit` (the Auto Edit screen and its option sheets; the template and template result screens), `aistudio` (the four statuses, Speech to text and Voiceover), `templates` (the Templates tab: categories, posters and My templates), `settings` (with AI on this phone) |
+
+Packages added in Phase 6 Part A:
+
+| Package | Holds |
+| --- | --- |
+| `core.ai.engine` | The engines as the features see them (`SubjectCutter`, `FaceFinder`, `SpeechListener`, `VoiceMaker`, `EngineInstaller`, `AiEngines`) and their value types |
+| `core.ai.cutout` | The subject cutter, its masks, coverage and grey PNGs |
+| `core.ai.framing` | The face finder, the faces to follow and the smart-crop path |
+| `core.ai.speech` | The speech listener, the sound it hears in 16 kHz windows, caption cues and transcripts, and the languages offered |
+| `core.ai.voice` | The phone's offline voices, voiceover files and the voice chosen first |
+| `core.ai.mlkit` | Play services modules and the ML Kit clients behind thin seams |
+| `core.ui.voice` | The words field, voice picker and Speed and Pitch sliders |
+| `feature.aistudio.speech`, `feature.aistudio.voice` | The Speech to text and Voiceover screens |
+| `feature.settings.ai` | The AI on this phone page |
 
 Packages added in Phase 5 Part B:
 

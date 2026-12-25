@@ -58,7 +58,6 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.model.ai.EngineState
 import com.frameflow.studio.feature.aistudio.R
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** What the Speech to text screen can be asked to do. */
@@ -253,7 +252,7 @@ internal fun SpeechToTextContent(
 @Composable
 private fun Languages(state: SpeechToTextUiState, actions: SpeechToTextActions) {
     val spacing = FrameflowTheme.spacing
-    val shownIn = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val shownIn = LocalConfiguration.current.locales[0]
     Column(Modifier.fillMaxWidth().padding(bottom = spacing.sm)) {
         Row(
             modifier = Modifier

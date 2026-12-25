@@ -1,5 +1,6 @@
 package com.frameflow.studio.core.ai.speech
 
+import com.frameflow.studio.core.ai.engine.HeardWord
 import kotlin.test.assertEquals
 import org.junit.Test
 
@@ -13,6 +14,21 @@ class WordTimingTest {
         assertEquals(listOf(0L, 400_000L), heard.map { it.startUs })
         assertEquals(400_000L, heard[0].endUs)
         assertEquals(listOf("hello", "there"), heard.map { it.text })
+    }
+
+    @Test
+    fun aGivenEndIsKept() = assertEquals(
+        listOf(HeardWord("hi", 100_000, 400_000)),
+        WordTiming.timeline(listOf(TimedText("hi", 100, endMs = 400), TimedText("there", 600)), windowStartUs = 0, item = item).take(1),
+    )
+
+    @Test
+    fun aGivenEndStaysWithinTheItemAndNotBeforeTheStart() {
+        val short = item.copy(sourceEndUs = 1_000_000)
+
+        val heard = WordTiming.timeline(listOf(TimedText("long", 500, endMs = 3_000), TimedText("odd", 800, endMs = 700)), windowStartUs = 0, item = short)
+
+        assertEquals(listOf(HeardWord("long", 500_000, 1_000_000), HeardWord("odd", 800_000, 800_000)), heard)
     }
 
     @Test

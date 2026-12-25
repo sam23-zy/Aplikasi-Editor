@@ -3,8 +3,11 @@ package com.frameflow.studio.core.ai.speech
 import com.frameflow.studio.core.ai.engine.HeardWord
 import kotlin.math.roundToLong
 
-/** A word as the recogniser gives it: [startMs] after the start of the sound it was given. */
-data class TimedText(val text: String, val startMs: Long)
+/**
+ * A word as the recogniser gives it: [startMs] after the start of the sound it was given, and
+ * [endMs] when the recogniser says where it ends.
+ */
+data class TimedText(val text: String, val startMs: Long, val endMs: Long? = null)
 
 /** Gives recognised words an end, and puts them on the project's timeline. */
 object WordTiming {
@@ -18,9 +21,10 @@ object WordTiming {
 
     /**
      * [words] heard in a window starting [windowStartUs] into [item] (from its source start), on
-     * the timeline: a word ends at the next one's start when that is within [JOIN_MS], else after a
-     * time by its length; item time t lands at `timelineStartUs + t / speed`. Words from the item's
-     * end on are dropped, and one crossing it stops there.
+     * the timeline: a word ends where the recogniser said (never before it starts), else at the next
+     * one's start when that is within [JOIN_MS], else after a time by its length; item time t lands
+     * at `timelineStartUs + t / speed`. Words from the item's end on are dropped, and one crossing
+     * it stops there.
      */
     fun timeline(words: List<TimedText>, windowStartUs: Long, item: SpeechItem): List<HeardWord> {
         val sorted = words.map { it.copy(text = it.text.trim(), startMs = it.startMs.coerceAtLeast(0)) }
@@ -28,7 +32,9 @@ object WordTiming {
             .sortedBy { it.startMs }
         return sorted.mapIndexedNotNull { index, word ->
             val nextStartMs = sorted.getOrNull(index + 1)?.startMs
-            val endMs = if (nextStartMs != null && nextStartMs > word.startMs && nextStartMs - word.startMs <= JOIN_MS) {
+            val endMs = if (word.endMs != null) {
+                word.endMs.coerceAtLeast(word.startMs)
+            } else if (nextStartMs != null && nextStartMs > word.startMs && nextStartMs - word.startMs <= JOIN_MS) {
                 nextStartMs
             } else {
                 word.startMs + (MS_PER_LETTER * word.text.count(Char::isLetterOrDigit)).coerceIn(MIN_WORD_MS, MAX_WORD_MS)

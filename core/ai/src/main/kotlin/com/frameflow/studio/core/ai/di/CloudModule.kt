@@ -10,6 +10,8 @@ import com.frameflow.studio.core.ai.cloud.AiKeysPreferences
 import com.frameflow.studio.core.ai.cloud.AndroidNetworkCheck
 import com.frameflow.studio.core.ai.cloud.CloudAccounts
 import com.frameflow.studio.core.ai.cloud.CloudGate
+import com.frameflow.studio.core.ai.cloud.CloudListener
+import com.frameflow.studio.core.ai.cloud.GroqTranscriber
 import com.frameflow.studio.core.ai.cloud.KeyCipher
 import com.frameflow.studio.core.ai.cloud.KeystoreKeyCipher
 import com.frameflow.studio.core.ai.cloud.NetworkCheck
@@ -57,4 +59,7 @@ abstract class CloudBindingsModule {
 
     @Binds
     abstract fun networkCheck(check: AndroidNetworkCheck): NetworkCheck
+
+    @Binds
+    abstract fun cloudListener(transcriber: GroqTranscriber): CloudListener
 }

@@ -17,9 +17,12 @@ import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -164,6 +167,18 @@ class SpeechListenerTest {
     }
 
     @Test
+    fun aCancelledRunLeavesNoFolder() = runTest {
+        probe.asset = MediaAsset(id = "f", uri = "content://talk", kind = MediaKind.AUDIO, displayName = "talk.m4a", mimeType = "audio/mp4", durationUs = 2_500_000, hasAudio = true)
+        model.hold = CompletableDeferred()
+
+        val job = launch { listener.transcribe("content://talk", "en-US") {} }
+        model.firstHeard.await()
+        job.cancelAndJoin()
+
+        assertTrue(cache.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
     fun theLanguagesOfferedCarryTheirState() = runTest {
         model.states["ms-MY"] = EngineState.DOWNLOADABLE
 
@@ -192,6 +207,10 @@ internal class TestSpeechModel : SpeechModel {
     val downloads = mutableListOf<String>()
     val checked = mutableListOf<String>()
 
+    /** While set, hearing waits for it; [firstHeard] completes when the first window is being heard. */
+    var hold: CompletableDeferred<Unit>? = null
+    val firstHeard = CompletableDeferred<Unit>()
+
     override suspend fun state(tag: String): EngineState {
         checked += tag
         return states[tag] ?: EngineState.READY
@@ -208,6 +227,8 @@ internal class TestSpeechModel : SpeechModel {
     override suspend fun hear(wav: File, tag: String): List<TimedText> {
         assertTrue(wav.exists())
         heard += wav
+        firstHeard.complete(Unit)
+        hold?.await()
         return words(wav)
     }
 }

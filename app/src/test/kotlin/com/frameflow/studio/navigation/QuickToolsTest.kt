@@ -3,6 +3,7 @@ package com.frameflow.studio.navigation
 import com.frameflow.studio.core.data.ai.AiCatalogRepository
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
+import com.frameflow.studio.core.testing.FakeAiEngines
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
 import com.frameflow.studio.feature.home.HomeQuickTool
@@ -30,7 +31,7 @@ class QuickToolsTest {
         assertEquals(GalleryMode.QUICK_SCENES, galleryModeFor(AiFeatureId.SCENE_DETECTION))
         assertNull(galleryModeFor(AiFeatureId.CAPTIONS))
 
-        val available = AiCatalogRepository().features.first().filter { it.status == AiFeatureStatus.AVAILABLE }
+        val available = AiCatalogRepository(FakeAiEngines()).features.first().filter { it.status == AiFeatureStatus.AVAILABLE }
         assertTrue(available.isNotEmpty())
         available.forEach { assertNotNull(galleryModeFor(it.id), "${it.id} is available, so it opens somewhere") }
     }

@@ -7,10 +7,13 @@ import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureState
 import com.frameflow.studio.core.model.ai.AiFeatureStatus
 import com.frameflow.studio.core.model.ai.AiPlace
+import com.frameflow.studio.core.testing.FakeAiEngines
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -24,8 +27,10 @@ class AiStudioViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
+    private val engines = FakeAiEngines()
+
     private fun TestScope.viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-        AiStudioViewModel(savedState, AiCatalogRepository()).also { viewModel ->
+        AiStudioViewModel(savedState, AiCatalogRepository(engines)).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         }
 
@@ -49,6 +54,20 @@ class AiStudioViewModelTest {
             features.filter { it.status == AiFeatureStatus.AVAILABLE }.map { it.id },
         )
         assertEquals(phaseFiveCounts, state.counts)
+    }
+
+    @Test
+    fun nothingIsClaimedUntilTheEnginesAreChecked() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        engines.gate = gate
+
+        val viewModel = viewModel()
+
+        assertFalse(viewModel.uiState.value.loaded)
+        assertTrue(viewModel.uiState.value.groups.isEmpty())
+        gate.complete(Unit)
+        assertTrue(viewModel.uiState.value.loaded)
+        assertEquals(1, engines.checks)
     }
 
     @Test

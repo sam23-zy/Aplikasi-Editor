@@ -1,6 +1,8 @@
 package com.frameflow.studio.core.ai.di
 
 import com.frameflow.studio.core.ai.cutout.MlKitSubjectCutter
+import com.frameflow.studio.core.ai.engine.AiEngines
+import com.frameflow.studio.core.ai.engine.DefaultAiEngines
 import com.frameflow.studio.core.ai.framing.MlKitFaceFinder
 import com.frameflow.studio.core.ai.engine.EngineInstaller
 import com.frameflow.studio.core.ai.engine.FaceFinder
@@ -33,4 +35,7 @@ abstract class AiBindingsModule {
 
     @Binds
     abstract fun voiceMaker(maker: AndroidVoiceMaker): VoiceMaker
+
+    @Binds
+    abstract fun aiEngines(engines: DefaultAiEngines): AiEngines
 }

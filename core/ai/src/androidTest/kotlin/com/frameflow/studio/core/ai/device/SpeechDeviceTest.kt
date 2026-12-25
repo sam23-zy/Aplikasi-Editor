@@ -57,10 +57,14 @@ class SpeechDeviceTest {
         var next = 0
         val maker = AndroidVoiceMaker(context, locator, probe, Dispatchers.IO, IdGenerator { "voice${++next}" })
         try {
-            val voice = VoiceChoice.default(maker.voices().voices, appLanguage = "en", phone = Locale.US)
-                ?.takeIf { it.languageTag.startsWith("en") } ?: return null
+            val list = maker.voices()
+            val voice = VoiceChoice.default(list.voices, appLanguage = "en", phone = Locale.US)
+            Log.w("FfDiag", "speech voice: engine ${list.engineName}, ${list.voices.size} offline, chose ${voice?.languageTag}")
+            if (voice == null || !voice.languageTag.startsWith("en")) return null
             val file = File(root.apply { mkdirs() }, "spoken.wav")
-            return file.takeIf { maker.toFile(VoiceRequest("hello world this is a test", voice.id), it) }
+            val written = maker.toFile(VoiceRequest("hello world this is a test", voice.id), file)
+            Log.w("FfDiag", "speech voice wrote ${file.length()} bytes: $written")
+            return file.takeIf { written }
         } finally {
             maker.release()
         }

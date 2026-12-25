@@ -154,6 +154,14 @@ class PhotoAiEditsTest {
     }
 
     @Test
+    fun aRetouchIsActiveWhenAnyStrengthIsAboveZero() {
+        assertFalse(PhotoRetouch(listOf(face()), smooth = 0f, even = 0f, eyes = 0f, teeth = 0f).isActive)
+        assertTrue(PhotoRetouch(listOf(face()), smooth = 0f, even = 0f, eyes = 0f, teeth = 0.01f).isActive)
+        assertTrue(PhotoRetouch(listOf(face()), smooth = 0.2f, even = 0f, eyes = 0f, teeth = 0f).isActive)
+        assertTrue(PhotoRetouch(listOf(face())).isActive)
+    }
+
+    @Test
     fun swapLayerPictureKeepsThePlacement() {
         val placed = project().let { doc ->
             doc.updateImageLayer(doc.photo.layers.single().copy(centerX = 0.3f, width = 0.6f, rotationDegrees = 30f, opacity = 0.5f), now)

@@ -34,13 +34,13 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Draws a photo: its framing (EXIF turn, turns, flips and crop) and colour, its cut-out, its
- * perspective and effects, then its layers, its texts and its border, in that order. Make, use and
+ * Draws a photo: its framing (EXIF turn, turns, flips and crop) and colour, its retouching, its
+ * cut-out, its perspective and effects, then its layers, its texts and its border, in that order. Make, use and
  * release it on one GL thread, with the target framebuffer focused and its viewport set. A base
  * photo that cannot be read throws [PhotoExportException] ([PhotoExportException.Reason.MEDIA_MISSING]);
  * a layer whose picture cannot be read is left out, and so is a cut-out whose mask cannot be read.
  *
- * A cut-out, perspective and effects work on the whole frame: the picture is drawn upright (as GL
+ * Retouching, a cut-out, perspective and effects work on the whole frame: the picture is drawn upright (as GL
  * textures hold it) into a frame-sized texture, each pass draws it into the other of two such
  * textures, and the last is drawn into the target, blended as premultiplied colour. A cut-out with
  * something behind it is drawn over it before the perspective; one with nothing behind it makes
@@ -58,6 +58,7 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource, private 
     private val effectPrograms = EnumMap<EffectKind, EffectProgram>(EffectKind::class.java)
     private var passes: Passes? = null
     private val cutoutPass = CutoutPass(context)
+    private val retouchPass = RetouchPass(context)
     private val checkerboard = Checkerboard(CHECKER_SQUARE_DP * context.resources.displayMetrics.density)
 
     /** Drawn texts on the GPU, by the drawing they hold; those not drawn by the last screen draw are deleted. */
@@ -132,6 +133,7 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource, private 
         textTextures.clear()
         dropPasses()
         cutoutPass.release()
+        retouchPass.release()
         checkerboard.release()
         effectPrograms.values.forEach { it.release() }
         effectPrograms.clear()
@@ -173,7 +175,8 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource, private 
 
     /**
      * Draws the picture through frame-sized passes: [drawBase] draws it upright into a [frame]-pixel
-     * texture, the cut-out puts what is behind the subject in (when something is), the perspective
+     * texture, the retouch works on its faces (when a strength shows), the cut-out puts what is
+     * behind the subject in (when something is), the perspective
      * warps it, and each effect that shows is drawn over it in turn, at time 0; the result is drawn
      * into the target, at [view], as the base alone would have been, and see-through outside the
      * subject when nothing is behind it. [forFile] reads the cut-out's pictures at the detail
@@ -203,6 +206,13 @@ class PhotoRenderer(context: Context, private val lutSource: LutSource, private 
                 GLES20.glClearColor(0f, 0f, 0f, if (spec.isTransparent) 0f else 1f)
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
                 drawBase()
+                val retouch = spec.retouch?.takeIf { it.isActive }
+                if (retouch != null) {
+                    val retouchInputs = retouchPass.prepare(passes.textures[current], frame, retouch, spec.transform)
+                    passes.focus(1 - current)
+                    retouchPass.draw(passes.textures[current], retouchInputs, retouch)
+                    current = 1 - current
+                }
                 if (inputs != null && cutout != null && !transparent) {
                     val behind = behindOf(cutout, inputs, passes.textures[current], frame)
                     passes.focus(1 - current)

@@ -60,7 +60,7 @@ data class PhotoSpec(
      * perspective or an effect that shows.
      */
     val needsPasses: Boolean
-        get() = retouch != null || cutout != null || !perspective.isNone || effects.any { it.intensity > 0f }
+        get() = retouch?.isActive == true || cutout != null || !perspective.isNone || effects.any { it.intensity > 0f }
 
     companion object {
         /**

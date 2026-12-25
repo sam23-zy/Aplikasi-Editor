@@ -52,6 +52,9 @@ data class PhotoRetouch(
         get() = faces.size in 1..MAX_FACES && faces.all { it.isValid } &&
             listOf(smooth, even, eyes, teeth).all { it.isFinite() && it in 0f..1f }
 
+    /** Whether it changes the picture at all: some strength is above 0. At 0 every pixel stays as it was. */
+    val isActive: Boolean get() = smooth > 0f || even > 0f || eyes > 0f || teeth > 0f
+
     companion object {
         const val MAX_FACES = 10
     }

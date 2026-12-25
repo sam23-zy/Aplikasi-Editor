@@ -156,6 +156,19 @@ class PhotoSpecTest {
         assertTrue(spec.needsPasses)
     }
 
+    @Test
+    fun aRetouchAtZeroNeedsNoPasses() {
+        val face = com.frameflow.studio.core.model.FaceShape(
+            oval = square(), leftEye = square(), rightEye = square(), leftBrow = square(), rightBrow = square(), outerLips = square(), innerMouth = square(),
+        )
+        val retouch = PhotoRetouch(faces = listOf(face), smooth = 0f, even = 0f, eyes = 0f, teeth = 0f)
+
+        val spec = PhotoSpec.of(document(listOf(image("base")), PhotoEdit(retouch = retouch)))!!
+
+        assertEquals(retouch, spec.retouch)
+        assertFalse(spec.needsPasses)
+    }
+
     private fun square() = listOf(
         com.frameflow.studio.core.model.FacePoint(0.4f, 0.4f),
         com.frameflow.studio.core.model.FacePoint(0.6f, 0.4f),

@@ -10,9 +10,7 @@ import com.frameflow.studio.core.media.gl.GradeGlProgram
 import com.frameflow.studio.core.media.gl.PixelSize
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.CropRect
-import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * The GPU passes of a cut-out photo: the subject over a colour, another photo or the photo
@@ -24,9 +22,8 @@ import kotlin.math.roundToInt
 @OptIn(UnstableApi::class)
 internal class CutoutPass(private val context: Context) {
     private var cutoutProgram: GlProgram? = null
-    private var blurProgram: GlProgram? = null
     private var alphaProgram: GlProgram? = null
-    private var blurTargets: BlurTargets? = null
+    private val backgroundBlur = PassBlur(context)
 
     /** Where a frame point (fractions, y down) reads a picture: `origin + x·xAxis + y·yAxis`. */
     class Affine(val origin: FloatArray, val xAxis: FloatArray, val yAxis: FloatArray)
@@ -41,24 +38,9 @@ internal class CutoutPass(private val context: Context) {
 
     /**
      * The framed photo in [photoTexture] (a pass texture of [frame]) blurred by [radius] frame
-     * pixels, at a reduced size where the radius is at most [MAX_BLUR_TEXELS], read like a pass
-     * texture. Leaves its own framebuffer bound.
+     * pixels, read like a pass texture. Leaves its own framebuffer bound.
      */
-    fun blur(photoTexture: Int, frame: PixelSize, radius: Float): Int {
-        val shrink = max(1f, max(radius / MAX_BLUR_TEXELS, max(frame.width, frame.height).toFloat() / BLUR_MAX_SIDE))
-        val small = PixelSize(max(1, (frame.width / shrink).roundToInt()), max(1, (frame.height / shrink).roundToInt()))
-        val texels = radius / shrink
-        val targets = blurTargets?.takeIf { it.small == small && it.tallHeight == frame.height } ?: run {
-            blurTargets?.delete()
-            BlurTargets(small, frame.height).also { blurTargets = it }
-        }
-        // Across, from the whole photo into a picture as narrow as the result; then down.
-        targets.focusTall()
-        blurPass(photoTexture, floatArrayOf(1f / small.width, 0f), texels)
-        targets.focusSmall()
-        blurPass(targets.tall, floatArrayOf(0f, 1f / small.height), texels)
-        return targets.small2
-    }
+    fun blur(photoTexture: Int, frame: PixelSize, radius: Float): Int = backgroundBlur.blur(photoTexture, frame, radius)
 
     /**
      * Draws into the focused frame-sized pass the photo in [photoTexture] over [behind], each
@@ -121,28 +103,11 @@ internal class CutoutPass(private val context: Context) {
     }
 
     fun release() {
-        blurTargets?.delete()
-        blurTargets = null
+        backgroundBlur.release()
         cutoutProgram?.delete()
         cutoutProgram = null
-        blurProgram?.delete()
-        blurProgram = null
         alphaProgram?.delete()
         alphaProgram = null
-    }
-
-    /** One direction of the blur, from [source] over the whole focused viewport, keeping its way up. */
-    private fun blurPass(source: Int, step: FloatArray, texels: Float) {
-        val program = blurProgram ?: GlProgram(context, VERTEX_SHADER, BLUR_SHADER).also { blurProgram = it }
-        program.use()
-        program.setSamplerTexIdUniform("uSource", source, 0)
-        program.setFloatsUniform("uStep", step)
-        program.setFloatsUniform("uRadius", floatArrayOf(texels))
-        program.setBufferAttribute("aFramePosition", GradeGlProgram.FULL_QUAD, 2)
-        program.setBufferAttribute("aSourceCoord", GradeGlProgram.MEDIA3_CORNERS, 2)
-        program.bindAttributesAndUniforms()
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        GlUtil.checkGlError()
     }
 
     private fun GlProgram.setAffine(prefix: String, affine: Affine) {
@@ -151,48 +116,7 @@ internal class CutoutPass(private val context: Context) {
         setFloatsUniform("${prefix}Y", affine.yAxis)
     }
 
-    /** The blur's two pictures: as narrow as the result and the frame's height, then the result. */
-    private class BlurTargets(val small: PixelSize, val tallHeight: Int) {
-        var tall = 0
-        var small2 = 0
-        private var tallBuffer = 0
-        private var smallBuffer = 0
-
-        init {
-            try {
-                tall = GlUtil.createTexture(small.width, tallHeight, false)
-                tallBuffer = GlUtil.createFboForTexture(tall)
-                small2 = GlUtil.createTexture(small.width, small.height, false)
-                smallBuffer = GlUtil.createFboForTexture(small2)
-            } catch (e: GlUtil.GlException) {
-                delete()
-                throw e
-            }
-        }
-
-        fun focusTall() = GlUtil.focusFramebufferUsingCurrentContext(tallBuffer, small.width, tallHeight)
-
-        fun focusSmall() = GlUtil.focusFramebufferUsingCurrentContext(smallBuffer, small.width, small.height)
-
-        fun delete() {
-            if (tallBuffer != 0) runCatching { GlUtil.deleteFbo(tallBuffer) }
-            if (smallBuffer != 0) runCatching { GlUtil.deleteFbo(smallBuffer) }
-            if (tall != 0) runCatching { GlUtil.deleteTexture(tall) }
-            if (small2 != 0) runCatching { GlUtil.deleteTexture(small2) }
-            tallBuffer = 0
-            smallBuffer = 0
-            tall = 0
-            small2 = 0
-        }
-    }
-
     companion object {
-        /** The most texels the blur reaches out at the size it is made. */
-        const val MAX_BLUR_TEXELS = 16f
-
-        /** The longest side the blur is made at: a blurred background needs no more detail. */
-        const val BLUR_MAX_SIDE = 1024f
-
         /** Reads a pass texture, which holds the frame upright (top row at v = 1). */
         val PASS_AFFINE = Affine(floatArrayOf(0f, 1f), floatArrayOf(1f, 0f), floatArrayOf(0f, -1f))
 
@@ -235,7 +159,6 @@ internal class CutoutPass(private val context: Context) {
 
         private const val VERTEX_SHADER = "shaders/frameflow_layer.vert"
         private const val CUTOUT_SHADER = "shaders/frameflow_cutout.frag"
-        private const val BLUR_SHADER = "shaders/frameflow_blur.frag"
         private const val ALPHA_SHADER = "shaders/frameflow_alpha.frag"
     }
 }

@@ -57,6 +57,9 @@ enum class GalleryMode(val kinds: Set<MediaKind>, val maxSelection: Int) {
 
     /** AI Studio's portrait tool: one photo becomes a new photo project, opened with its faces being found. */
     QUICK_RETOUCH(setOf(MediaKind.IMAGE), 1),
+
+    /** AI Studio's smart crop: one video becomes a new video project, turned to the other orientation and framed on its faces. */
+    QUICK_REFRAME(setOf(MediaKind.VIDEO), 1),
     ;
 
     /** Tabs shown for this mode: a tab for each kind it can pick, then albums. */

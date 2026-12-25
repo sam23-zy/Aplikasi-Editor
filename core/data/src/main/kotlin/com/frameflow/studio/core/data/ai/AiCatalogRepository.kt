@@ -50,6 +50,7 @@ class AiCatalogRepository internal constructor(
         val BUILT_ON_DEVICE: Set<AiFeatureId> = setOf(
             AiFeatureId.AUTO_EDIT,
             AiFeatureId.SCENE_DETECTION,
+            AiFeatureId.SMART_CROP,
             AiFeatureId.BACKGROUND_REMOVER,
             AiFeatureId.BACKGROUND_REPLACEMENT,
             AiFeatureId.PORTRAIT_ENHANCEMENT,

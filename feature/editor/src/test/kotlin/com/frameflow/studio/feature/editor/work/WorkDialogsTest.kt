@@ -60,6 +60,26 @@ class WorkDialogsTest {
     }
 
     @Test
+    fun smartCropNamesTheClipItIsOn() {
+        show(EditorWork.SmartCropping(0.375f, part = 2, of = 4))
+
+        compose.onNodeWithText("Following faces… clip 2 of 4").assertIsDisplayed()
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0.375f, 0f..1f)),
+        ).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun smartCropShowsTheFaceModelDownloading() {
+        show(EditorWork.SmartCropping(0.4f, part = 1, of = 3, downloading = true))
+
+        compose.onNodeWithText("Downloading the face model… 40%").assertIsDisplayed()
+    }
+
+    @Test
     fun freezingWaitsWithoutCancel() {
         show(EditorWork.Freezing)
 

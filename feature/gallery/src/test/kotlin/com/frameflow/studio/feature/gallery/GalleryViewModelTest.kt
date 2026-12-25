@@ -242,6 +242,27 @@ class GalleryViewModelTest {
     }
 
     @Test
+    fun quickReframeMakesAVideoProjectFromOneVideo() = runTest {
+        val video = deviceMedia(1)
+        library(video, deviceMedia(2, MediaKind.IMAGE))
+        assertEquals(1, GalleryMode.QUICK_REFRAME.maxSelection)
+        assertEquals(setOf(MediaKind.VIDEO), GalleryMode.QUICK_REFRAME.kinds)
+        val viewModel = viewModel(GalleryMode.QUICK_REFRAME)
+        viewModel.onAccessChanged(MediaAccessLevel.FULL)
+        assertEquals(listOf(GalleryTab.VIDEO, GalleryTab.ALBUM), viewModel.uiState.value.tabs)
+        viewModel.toggle(video)
+
+        viewModel.effects.test {
+            viewModel.confirm()
+
+            val effect = assertIs<GalleryEffect.OpenEditor>(awaitItem())
+            val document = repository.stored(effect.projectId)!!
+            assertEquals(ProjectType.VIDEO, document.type)
+            assertEquals(listOf(video.uri), document.assets.map { it.uri })
+        }
+    }
+
+    @Test
     fun quickRetouchMakesAPhotoProject() = runTest {
         val photo = deviceMedia(1, MediaKind.IMAGE)
         library(photo, deviceMedia(2))

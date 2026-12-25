@@ -339,6 +339,18 @@
     <string name="editor_message_art_failed">Gambar itu tidak dapat dibuat. Kosongkan sebagian penyimpanan lalu coba lagi.</string>
     <string name="editor_message_no_subject">Subjek tidak ditemukan</string>
     <string name="editor_message_no_face">Wajah tidak ditemukan</string>
+    <string name="editor_smart_crop">Pangkas pintar</string>
+    <string name="editor_following_faces">Mengikuti wajah… klip %1$d dari %2$d</string>
+    <string name="editor_message_nothing_to_frame">Tidak ada video atau foto untuk dipangkas</string>
+    <plurals name="editor_smart_crop_followed">
+        <item quantity="other">Pangkas pintar mengikuti wajah di %1$d klip.</item>
+    </plurals>
+    <plurals name="editor_smart_crop_centred">
+        <item quantity="other">%1$d klip tidak berisi wajah, jadi klip itu diletakkan di tengah.</item>
+    </plurals>
+    <plurals name="editor_smart_crop_no_faces">
+        <item quantity="other">Wajah tidak ditemukan, jadi %1$d klip diletakkan di tengah.</item>
+    </plurals>
     <string name="editor_ai_engine_unavailable">Ponsel ini tidak dapat menjalankan alat itu.</string>
     <string name="editor_ai_download_failed">Model tidak dapat diunduh. Periksa koneksi lalu coba lagi.</string>
     <string name="editor_ai_unreadable">Gambar itu tidak dapat dibaca.</string>

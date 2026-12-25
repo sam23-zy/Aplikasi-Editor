@@ -12,8 +12,8 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Gives [facesResult] for a picture and [framingResult] for a project; [requests] lists
- * "faces:<asset id>" and "follow:<project id>". While [gate] is set, it reports [gateProgress]
- * and waits.
+ * "faces:<asset id>" and "follow:<project id>", and [followed] the documents whose faces were
+ * followed. While [gate] is set, it reports [gateProgress] and waits.
  */
 class FakeFaceFinder : FaceFinder {
     var facesResult: FacesResult = FacesResult.Found(listOf(testFace()))
@@ -21,6 +21,7 @@ class FakeFaceFinder : FaceFinder {
     var gate: CompletableDeferred<Unit>? = null
     var gateProgress: AiProgress = AiProgress.Working(0.5f)
     val requests = mutableListOf<String>()
+    val followed = mutableListOf<ProjectDocument>()
 
     override suspend fun findFaces(projectId: String, picture: MediaAsset, onProgress: (AiProgress) -> Unit): FacesResult {
         requests += "faces:${picture.id}"
@@ -30,6 +31,7 @@ class FakeFaceFinder : FaceFinder {
 
     override suspend fun followFaces(projectId: String, document: ProjectDocument, onProgress: (AiProgress) -> Unit): FramingResult {
         requests += "follow:$projectId"
+        followed += document
         pause(onProgress)
         return framingResult
     }

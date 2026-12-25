@@ -18,6 +18,7 @@ import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.CutoutResult
 import com.frameflow.studio.core.ai.engine.FaceFinder
 import com.frameflow.studio.core.ai.engine.FacesResult
+import com.frameflow.studio.core.ai.engine.FramingResult
 import com.frameflow.studio.core.ai.engine.SubjectCutter
 import com.frameflow.studio.core.ai.engine.overall
 import com.frameflow.studio.core.data.fonts.FontImport
@@ -132,6 +133,7 @@ import com.frameflow.studio.core.model.addFrameOverlay
 import com.frameflow.studio.core.model.addOverlay
 import com.frameflow.studio.core.model.addPhotoText
 import com.frameflow.studio.core.model.addText
+import com.frameflow.studio.core.model.applyFramings
 import com.frameflow.studio.core.model.basePhoto
 import com.frameflow.studio.core.model.canAddCaption
 import com.frameflow.studio.core.model.canFreeze
@@ -190,6 +192,7 @@ import com.frameflow.studio.core.model.setTrackOff
 import com.frameflow.studio.core.model.setTransition
 import com.frameflow.studio.core.model.setTransitionForAll
 import com.frameflow.studio.core.model.shiftCaptions
+import com.frameflow.studio.core.model.shownAspect
 import com.frameflow.studio.core.model.splitClipAtAll
 import com.frameflow.studio.core.model.splitItem
 import com.frameflow.studio.core.model.swapLayerPicture
@@ -582,6 +585,15 @@ sealed interface EditorMessage {
 
     /** The face engine found no face in the photo; nothing changed. */
     data object NoFace : EditorMessage
+
+    /**
+     * Smart crop framed the main clips: [followed] of them follow the faces in them, and [centred]
+     * had none, so they fill the frame from the middle.
+     */
+    data class SmartCropDone(val followed: Int, val centred: Int) : EditorMessage
+
+    /** Smart crop found no video or photo on the main track to frame; nothing changed. */
+    data object NothingToFrame : EditorMessage
 
     /** An on-device AI job did not finish, for [failure]'s reason; nothing changed. */
     data class AiFailed(val failure: AiFailure) : EditorMessage
@@ -1166,6 +1178,46 @@ class EditorViewModel @AssistedInject constructor(
         lookForScenes()
     }
 
+    /**
+     * Smart crop: every video and photo on the main track fills the frame, in whichever ratio it
+     * is, following the faces in it, as one undo step, while the editor waits with the clip it is
+     * on and how far it has come shown, and Cancel offered. A summary then says how many clips
+     * follow faces and how many had none and are centred. With no video or photo of half a second
+     * or more that can be read, it says there is nothing to frame; a failure says why; either way
+     * nothing changes.
+     */
+    fun smartCrop() {
+        if (busy) return
+        val document = session?.document?.value ?: return
+        if (document.type != ProjectType.VIDEO) return
+        val offline = offlineIds(document, readable.value)
+        val framed = framedAssets(document)
+        if (framed.all { it.id in offline }) {
+            show(EditorMessage.NothingToFrame)
+            return
+        }
+        startWork(EditorWork.SmartCropping(0f, part = 1, of = framed.size)) {
+            when (val result = faceFinder.followFaces(route.projectId, document, ::showAiProgress)) {
+                is FramingResult.Framed -> {
+                    val framings = result.framings
+                    // Every clip was there to be read, so none read means none could be.
+                    if (framings.isEmpty()) {
+                        show(EditorMessage.AiFailed(AiFailure.UNREADABLE))
+                        return@startWork null
+                    }
+                    val followed = framings.count { it.followedFaces }
+                    return@startWork {
+                        // Framed as they already were changes nothing, and is still the summary's.
+                        applyEdit { it.applyFramings(framings, clock.nowMillis()) }
+                        show(EditorMessage.SmartCropDone(followed = followed, centred = framings.size - followed))
+                    }
+                }
+                is FramingResult.Failed -> show(EditorMessage.AiFailed(result.failure))
+            }
+            null
+        }
+    }
+
     /** Starts [findScenes]; false when the selection is no clip Scenes can look through, or the editor is busy. */
     private fun lookForScenes(): Boolean {
         if (busy) return false
@@ -1391,9 +1443,15 @@ class EditorViewModel @AssistedInject constructor(
         val shownFraction = (fraction.coerceIn(0f, 1f) * PERCENT).toInt() / PERCENT.toFloat()
         val downloading = progress is AiProgress.Downloading
         _uiState.update { state ->
-            val next = when (state.work) {
+            val next = when (val work = state.work) {
                 is EditorWork.FindingSubject -> EditorWork.FindingSubject(shownFraction, downloading)
                 is EditorWork.FindingFaces -> EditorWork.FindingFaces(shownFraction, downloading)
+                // The clip it is on comes with the work; a download keeps the clip it was on.
+                is EditorWork.SmartCropping -> if (progress is AiProgress.Working) {
+                    EditorWork.SmartCropping(shownFraction, progress.part, progress.of)
+                } else {
+                    work.copy(progress = shownFraction, downloading = true)
+                }
                 else -> return@update state
             }
             if (next == state.work) state else state.copy(work = next)
@@ -2391,13 +2449,22 @@ class EditorViewModel @AssistedInject constructor(
             openTool(if (tool == EditorStartTool.CUT_OUT) EditorTool.CUT_OUT else EditorTool.RETOUCH)
             return
         }
+        // Smart crop frames the whole project: the frame turns, and the Ratio panel, where the
+        // ratio can be changed and Smart crop run again, stays open while it follows the faces.
+        if (tool == EditorStartTool.SMART_CROP) {
+            session?.document?.value?.let(::otherOrientation)?.let(::setAspect)
+            openTool(EditorTool.RATIO)
+            smartCrop()
+            return
+        }
         val first = session?.document?.value?.timeline?.clips?.firstOrNull() ?: return
         selectClip(first.id)
         when (tool) {
             EditorStartTool.TRIM -> Unit
             EditorStartTool.SPEED -> openTool(EditorTool.SPEED)
             EditorStartTool.SCENES -> if (!lookForScenes()) show(EditorMessage.NoScenes)
-            EditorStartTool.CUT_OUT -> Unit
+            // Opened above.
+            EditorStartTool.CUT_OUT, EditorStartTool.RETOUCH, EditorStartTool.SMART_CROP -> Unit
         }
     }
 
@@ -3324,6 +3391,27 @@ private fun ProjectDocument.selecting(itemId: String): ProjectDocument =
 
 private fun offlineIds(document: ProjectDocument, readable: Map<String, Boolean>): Set<String> =
     document.assets.filter { readable[it.uri] == false }.mapTo(mutableSetOf()) { it.id }
+
+/** The media of the main clips smart crop frames, one for each clip: videos and photos long enough to follow. */
+private fun framedAssets(document: ProjectDocument): List<MediaAsset> =
+    document.timeline.mainTrack?.clips.orEmpty().mapNotNull { clip ->
+        document.asset(clip.assetId)?.takeIf { it.isVisual && clip.durationUs >= FaceFinder.MIN_FOLLOWED_CLIP_US }
+    }
+
+/**
+ * The frame quick smart crop turns to: upright for a first clip that shows wide or square, wide for
+ * one that shows upright; null while its size is not known.
+ */
+private fun otherOrientation(document: ProjectDocument): AspectRatio? {
+    val (clip, asset) = document.timeline.mainTrack?.clips.orEmpty().firstNotNullOfOrNull { clip ->
+        document.asset(clip.assetId)?.takeIf { it.isVisual && it.displayWidth > 0 && it.displayHeight > 0 }?.let { clip to it }
+    } ?: return null
+    val shown = clip.transform.shownAspect(asset.displayWidth, asset.displayHeight)
+    return if (shown < 1f - SQUARE_TOLERANCE) AspectRatio.Landscape16x9 else AspectRatio.Portrait9x16
+}
+
+/** How far from 1:1 a picture can be and still count as square. */
+private const val SQUARE_TOLERANCE = 0.02f
 
 /**
  * The item Split cuts: the selected one, else the main clip playing alone at the playhead (not two

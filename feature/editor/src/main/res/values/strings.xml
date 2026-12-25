@@ -347,6 +347,21 @@
     <string name="editor_message_art_failed">That picture could not be made. Free some storage and try again.</string>
     <string name="editor_message_no_subject">No subject found</string>
     <string name="editor_message_no_face">No face found</string>
+    <string name="editor_smart_crop">Smart crop</string>
+    <string name="editor_following_faces">Following faces… clip %1$d of %2$d</string>
+    <string name="editor_message_nothing_to_frame">No video or photo to frame</string>
+    <plurals name="editor_smart_crop_followed">
+        <item quantity="one">Smart crop followed faces in %1$d clip.</item>
+        <item quantity="other">Smart crop followed faces in %1$d clips.</item>
+    </plurals>
+    <plurals name="editor_smart_crop_centred">
+        <item quantity="one">%1$d clip had no faces, so it is centred.</item>
+        <item quantity="other">%1$d clips had no faces, so they are centred.</item>
+    </plurals>
+    <plurals name="editor_smart_crop_no_faces">
+        <item quantity="one">No faces were found, so the clip is centred.</item>
+        <item quantity="other">No faces were found, so the %1$d clips are centred.</item>
+    </plurals>
     <string name="editor_ai_engine_unavailable">This phone cannot run that tool.</string>
     <string name="editor_ai_download_failed">The model could not be downloaded. Check the connection and try again.</string>
     <string name="editor_ai_unreadable">The picture could not be read.</string>

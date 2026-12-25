@@ -339,6 +339,18 @@
     <string name="editor_message_art_failed">Gambar itu tidak dapat dibuat. Kosongkan sedikit storan dan cuba lagi.</string>
     <string name="editor_message_no_subject">Tiada subjek ditemui</string>
     <string name="editor_message_no_face">Tiada wajah ditemui</string>
+    <string name="editor_smart_crop">Pangkas pintar</string>
+    <string name="editor_following_faces">Mengikut wajah… klip %1$d daripada %2$d</string>
+    <string name="editor_message_nothing_to_frame">Tiada video atau foto untuk dipangkas</string>
+    <plurals name="editor_smart_crop_followed">
+        <item quantity="other">Pangkas pintar mengikut wajah dalam %1$d klip.</item>
+    </plurals>
+    <plurals name="editor_smart_crop_centred">
+        <item quantity="other">%1$d klip tiada wajah, jadi klip itu diletakkan di tengah.</item>
+    </plurals>
+    <plurals name="editor_smart_crop_no_faces">
+        <item quantity="other">Tiada wajah ditemui, jadi %1$d klip diletakkan di tengah.</item>
+    </plurals>
     <string name="editor_ai_engine_unavailable">Telefon ini tidak dapat menjalankan alat itu.</string>
     <string name="editor_ai_download_failed">Model tidak dapat dimuat turun. Semak sambungan dan cuba lagi.</string>
     <string name="editor_ai_unreadable">Gambar itu tidak dapat dibaca.</string>

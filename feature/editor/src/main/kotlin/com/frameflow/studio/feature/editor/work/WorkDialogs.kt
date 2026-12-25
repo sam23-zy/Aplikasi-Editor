@@ -54,16 +54,27 @@ internal fun WorkDialog(work: EditorWork, onCancel: () -> Unit) {
                     Text(stringResource(R.string.editor_freezing), style = FrameflowTheme.typography.body, color = colors.textPrimary)
                 }
                 is EditorWork.Measured -> {
+                    val percent = (work.progress * PERCENT).roundToInt()
                     val title = when (work) {
-                        is EditorWork.Reversing -> R.string.editor_reversing
-                        is EditorWork.FindingScenes -> R.string.editor_finding_scenes
-                        is EditorWork.FindingSubject ->
-                            if (work.downloading) R.string.editor_downloading_cutout_model else R.string.editor_finding_subject
-                        is EditorWork.FindingFaces ->
-                            if (work.downloading) R.string.editor_downloading_face_model else R.string.editor_finding_faces
+                        is EditorWork.Reversing -> stringResource(R.string.editor_reversing, percent)
+                        is EditorWork.FindingScenes -> stringResource(R.string.editor_finding_scenes, percent)
+                        is EditorWork.FindingSubject -> stringResource(
+                            if (work.downloading) R.string.editor_downloading_cutout_model else R.string.editor_finding_subject,
+                            percent,
+                        )
+                        is EditorWork.FindingFaces -> stringResource(
+                            if (work.downloading) R.string.editor_downloading_face_model else R.string.editor_finding_faces,
+                            percent,
+                        )
+                        // The bar shows how far it has come; the words, which clip it is on.
+                        is EditorWork.SmartCropping -> if (work.downloading) {
+                            stringResource(R.string.editor_downloading_face_model, percent)
+                        } else {
+                            stringResource(R.string.editor_following_faces, work.part, work.of)
+                        }
                     }
                     Text(
-                        text = stringResource(title, (work.progress * PERCENT).roundToInt()),
+                        text = title,
                         style = FrameflowTheme.typography.heading,
                         color = colors.textPrimary,
                     )

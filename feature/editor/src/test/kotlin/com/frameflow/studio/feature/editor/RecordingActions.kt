@@ -140,6 +140,7 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun cancelWork() { calls += "cancelWork" }
 
     override fun findScenes() { calls += "findScenes" }
+    override fun smartCrop() { calls += "smartCrop" }
     override fun toggleKeyframe() { calls += "toggleKeyframe" }
     override fun setKeyframeEasing(easing: Easing) { calls += "easing:$easing" }
     override fun importFont() { calls += "importFont" }

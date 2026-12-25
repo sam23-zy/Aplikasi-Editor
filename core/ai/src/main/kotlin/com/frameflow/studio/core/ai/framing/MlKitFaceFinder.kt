@@ -218,7 +218,7 @@ class MlKitFaceFinder internal constructor(
         const val CLIP_MIN_FACE = 0.1f
 
         /** Clips shorter than this are left alone. */
-        const val MIN_CLIP_US = 500_000L
+        const val MIN_CLIP_US = FaceFinder.MIN_FOLLOWED_CLIP_US
 
         /** Twice a second across the source range, at most [MAX_SAMPLES], each at the centre of its share. */
         fun sampleTimes(sourceStartUs: Long, sourceEndUs: Long): List<Long> {

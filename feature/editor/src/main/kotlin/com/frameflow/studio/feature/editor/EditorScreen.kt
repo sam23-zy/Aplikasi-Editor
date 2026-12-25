@@ -467,6 +467,9 @@ internal interface EditorActions {
     /** Splits the selected video at its scene changes. */
     fun findScenes()
 
+    /** Makes every main clip fill the frame, following the faces in it. */
+    fun smartCrop()
+
     /** Stops the work that can be stopped: a reverse, finding scenes or a subject. */
     fun cancelWork()
 
@@ -643,6 +646,7 @@ private class ViewModelActions(
     override fun freeze() = viewModel.freeze()
     override fun reverse() = viewModel.reverse()
     override fun findScenes() = viewModel.findScenes()
+    override fun smartCrop() = viewModel.smartCrop()
 
     override fun cancelWork() = viewModel.cancelWork()
     override fun importFont() = onPickFont()
@@ -1213,6 +1217,13 @@ internal fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.ArtFailed -> resources.getString(R.string.editor_message_art_failed)
     EditorMessage.NoSubject -> resources.getString(R.string.editor_message_no_subject)
     EditorMessage.NoFace -> resources.getString(R.string.editor_message_no_face)
+    is EditorMessage.SmartCropDone -> when {
+        followed == 0 -> resources.getQuantityString(R.plurals.editor_smart_crop_no_faces, centred, centred)
+        centred == 0 -> resources.getQuantityString(R.plurals.editor_smart_crop_followed, followed, followed)
+        else -> resources.getQuantityString(R.plurals.editor_smart_crop_followed, followed, followed) + " " +
+            resources.getQuantityString(R.plurals.editor_smart_crop_centred, centred, centred)
+    }
+    EditorMessage.NothingToFrame -> resources.getString(R.string.editor_message_nothing_to_frame)
     is EditorMessage.AiFailed -> resources.getString(failure.sentence)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))

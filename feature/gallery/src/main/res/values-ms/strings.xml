@@ -11,6 +11,7 @@
     <string name="gallery_title_add_layers">Tambah imej sebagai lapisan</string>
     <string name="gallery_title_quick_cutout">Potong keluar subjek foto</string>
     <string name="gallery_title_quick_retouch">Rapikan wajah dalam foto</string>
+    <string name="gallery_title_quick_reframe">Bingkai semula video mengikut wajah</string>
     <string name="gallery_title_cutout_background">Pilih foto untuk di belakang subjek</string>
     <string name="gallery_title_add_overlay">Tambah tindanan</string>
     <string name="gallery_title_compress">Mampatkan video</string>

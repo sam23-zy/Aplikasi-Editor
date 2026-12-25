@@ -288,7 +288,7 @@ class GalleryViewModel @AssistedInject constructor(
         }
         return when (mode) {
             GalleryMode.NEW_VIDEO_PROJECT, GalleryMode.NEW_PHOTO_PROJECT, GalleryMode.QUICK_TRIM, GalleryMode.QUICK_SPEED,
-            GalleryMode.QUICK_SCENES, GalleryMode.QUICK_CUTOUT, GalleryMode.QUICK_RETOUCH,
+            GalleryMode.QUICK_SCENES, GalleryMode.QUICK_CUTOUT, GalleryMode.QUICK_RETOUCH, GalleryMode.QUICK_REFRAME,
             -> {
                 val photo = mode == GalleryMode.NEW_PHOTO_PROJECT || mode == GalleryMode.QUICK_CUTOUT || mode == GalleryMode.QUICK_RETOUCH
                 val type = if (photo) ProjectType.PHOTO else ProjectType.VIDEO

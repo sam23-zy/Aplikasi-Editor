@@ -266,6 +266,8 @@ internal fun RatioPanel(
     current: AspectRatio,
     original: AspectRatio?,
     onRatio: (AspectRatio) -> Unit,
+    /** Makes every main clip fill the chosen frame, following the faces in it. */
+    onSmartCrop: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -282,6 +284,14 @@ internal fun RatioPanel(
                 FfChip(text = ratio.toString(), selected = current == ratio, onClick = { onRatio(ratio) })
             }
         }
+        FfButton(
+            text = stringResource(R.string.editor_smart_crop),
+            onClick = onSmartCrop,
+            modifier = Modifier.padding(top = FrameflowTheme.spacing.sm),
+            style = FfButtonStyle.Secondary,
+            icon = FfIcons.SmartCrop,
+            compact = true,
+        )
     }
 }
 

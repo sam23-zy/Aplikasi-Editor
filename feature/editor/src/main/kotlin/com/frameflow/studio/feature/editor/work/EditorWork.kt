@@ -35,4 +35,12 @@ sealed interface EditorWork {
     data class FindingFaces(override val progress: Float, val downloading: Boolean) : Measured {
         override fun at(progress: Float) = copy(progress = progress)
     }
+
+    /**
+     * Smart crop is following the faces in clip [part] of [of]; [progress] is of all of them, or,
+     * while [downloading], of the face model being downloaded first.
+     */
+    data class SmartCropping(override val progress: Float, val part: Int, val of: Int, val downloading: Boolean = false) : Measured {
+        override fun at(progress: Float) = copy(progress = progress)
+    }
 }

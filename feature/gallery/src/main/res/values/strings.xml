@@ -11,6 +11,7 @@
     <string name="gallery_title_add_layers">Add images as layers</string>
     <string name="gallery_title_quick_cutout">Cut a photo\'s subject out</string>
     <string name="gallery_title_quick_retouch">Retouch the faces in a photo</string>
+    <string name="gallery_title_quick_reframe">Reframe a video around its faces</string>
     <string name="gallery_title_cutout_background">Choose a photo for behind the subject</string>
     <string name="gallery_title_add_overlay">Add overlay</string>
     <string name="gallery_title_compress">Compress a video</string>

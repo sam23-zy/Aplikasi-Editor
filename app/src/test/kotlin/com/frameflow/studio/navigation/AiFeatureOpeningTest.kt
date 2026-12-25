@@ -105,6 +105,21 @@ class AiFeatureOpeningTest {
     }
 
     @Test
+    fun smartCropOpensTheGalleryForOneVideo() {
+        showAiStudio()
+
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.SMART_CROP) }
+
+        compose.runOnIdle {
+            val route = nav.currentBackStackEntry!!.toRoute<GalleryRoute>()
+            assertEquals(GalleryMode.QUICK_REFRAME, route.mode)
+            assertEquals(1, route.maxSelection)
+            assertEquals(setOf(MediaKind.VIDEO), route.mode.kinds)
+        }
+        assertEquals(EditorStartTool.SMART_CROP, startToolFor(GalleryMode.QUICK_REFRAME))
+    }
+
+    @Test
     fun aFeatureWithNowhereToGoStaysInAiStudio() {
         showAiStudio()
 

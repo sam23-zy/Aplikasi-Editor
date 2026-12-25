@@ -242,7 +242,14 @@ internal fun EditorTools(state: EditorUiState, actions: EditorActions, modifier:
     val clip = state.toolClip
     val close = { actions.openTool(null) }
     when (state.tool) {
-        EditorTool.RATIO -> return RatioPanel(state.aspect, originalAspect(state.clips), onRatio = actions::setAspect, onDone = close, modifier = modifier)
+        EditorTool.RATIO -> return RatioPanel(
+            current = state.aspect,
+            original = originalAspect(state.clips),
+            onRatio = actions::setAspect,
+            onSmartCrop = actions::smartCrop,
+            onDone = close,
+            modifier = modifier,
+        )
         EditorTool.AUDIO -> return AudioMenuPanel(
             onMusic = actions::addMusic,
             onSounds = { actions.openTool(EditorTool.SOUNDS) },

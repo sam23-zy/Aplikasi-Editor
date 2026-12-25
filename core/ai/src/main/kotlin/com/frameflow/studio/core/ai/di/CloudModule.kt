@@ -10,11 +10,15 @@ import com.frameflow.studio.core.ai.cloud.AiKeysPreferences
 import com.frameflow.studio.core.ai.cloud.AndroidNetworkCheck
 import com.frameflow.studio.core.ai.cloud.CloudAccounts
 import com.frameflow.studio.core.ai.cloud.CloudGate
+import com.frameflow.studio.core.ai.cloud.CloudJobStore
+import com.frameflow.studio.core.ai.cloud.CloudResults
+import com.frameflow.studio.core.ai.cloud.DataStoreCloudJobStore
 import com.frameflow.studio.core.ai.cloud.CloudListener
 import com.frameflow.studio.core.ai.cloud.GroqTranscriber
 import com.frameflow.studio.core.ai.cloud.KeyCipher
 import com.frameflow.studio.core.ai.cloud.KeystoreKeyCipher
 import com.frameflow.studio.core.ai.cloud.NetworkCheck
+import com.frameflow.studio.core.media.files.MediaDirectories
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -45,6 +49,10 @@ internal object CloudStoresModule {
         PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + SupervisorJob())) {
             context.preferencesDataStoreFile("ai_cloud")
         }
+
+    @Provides
+    @Singleton
+    fun cloudResults(media: MediaDirectories): CloudResults = CloudResults(media.aiResults)
 }
 
 /** Binds the cloud pieces that have a fake in tests. */
@@ -62,4 +70,7 @@ abstract class CloudBindingsModule {
 
     @Binds
     abstract fun cloudListener(transcriber: GroqTranscriber): CloudListener
+
+    @Binds
+    abstract fun cloudJobStore(store: DataStoreCloudJobStore): CloudJobStore
 }

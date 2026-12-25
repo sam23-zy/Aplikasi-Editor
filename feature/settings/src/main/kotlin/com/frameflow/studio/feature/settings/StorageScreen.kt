@@ -149,6 +149,15 @@ internal fun StorageContent(
                 )
                 FfDivider(startInset = spacing.screen)
                 StorageRow(
+                    title = stringResource(R.string.storage_ai_results),
+                    summary = stringResource(R.string.storage_ai_results_summary),
+                    size = size(usage?.aiResultsBytes),
+                    canClear = canClear(usage?.aiResultsBytes),
+                    clearing = state.clearing == StorageBucket.AI_RESULTS,
+                    onClear = { onClear(StorageBucket.AI_RESULTS) },
+                )
+                FfDivider(startInset = spacing.screen)
+                StorageRow(
                     title = stringResource(R.string.storage_temporary),
                     summary = stringResource(R.string.storage_temporary_summary),
                     size = size(usage?.tempBytes),
@@ -227,6 +236,7 @@ internal fun storageMessage(effect: StorageEffect, resources: Resources, size: (
             StorageBucket.THUMBNAILS -> R.string.storage_clear_thumbnails_failed
             StorageBucket.TEMPORARY -> R.string.storage_clear_temporary_failed
             StorageBucket.ANALYSIS -> R.string.storage_clear_analysis_failed
+            StorageBucket.AI_RESULTS -> R.string.storage_clear_ai_results_failed
         },
     )
 }

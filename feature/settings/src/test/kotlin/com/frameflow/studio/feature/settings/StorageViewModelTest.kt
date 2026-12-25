@@ -7,6 +7,7 @@ import com.frameflow.studio.core.media.analysis.AnalysisCache
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.testing.FakeMusicLibrary
 import com.frameflow.studio.core.testing.MainDispatcherRule
+import com.frameflow.studio.core.testing.testCloudJobs
 import java.io.File
 import java.io.IOException
 import kotlin.test.assertEquals
@@ -71,13 +72,32 @@ class StorageViewModelTest {
         val media = MediaDirectories(others, others, others, others, analysisDir, others, others, others, others)
         val analysis = AnalysisCache(media)
         analysisFiles.forEach { (name, size) -> file(analysisDir, name, size) }
-        val vm = StorageViewModel(StorageRepository(projects, temp, cache, analysis, music, media, io))
+        aiResultsDir = folder.newFolder("ai-results")
+        aiResultFiles.forEach { (name, size) -> file(aiResultsDir, name, size) }
+        val vm = StorageViewModel(StorageRepository(projects, temp, cache, analysis, music, media, testCloudJobs(backgroundScope, aiResultsDir), io))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
 
     /** Analyses and beat grids to put in the analysis folder before the view model measures. */
     private var analysisFiles = emptyMap<String, Int>()
+
+    /** Cloud results to put in the AI results folder before the view model measures. */
+    private var aiResultFiles = emptyMap<String, Int>()
+    private lateinit var aiResultsDir: File
+
+    @Test
+    fun aiResultsCanBeCleared() = runTest {
+        aiResultFiles = mapOf("job1-1.png" to 1_200, "job2-1.mp3" to 800)
+        val vm = viewModel()
+        assertEquals(2_000L, vm.uiState.value.usage?.aiResultsBytes)
+
+        vm.clear(StorageBucket.AI_RESULTS)
+
+        assertEquals(StorageEffect.Cleared(StorageBucket.AI_RESULTS, freedBytes = 2_000), vm.effects.first())
+        assertEquals(0L, vm.uiState.value.usage?.aiResultsBytes)
+        assertEquals(4_000L, vm.uiState.value.usage?.thumbnailCacheBytes, "nothing else is cleared")
+    }
 
     @Test
     fun analysisCacheCanBeCleared() = runTest {

@@ -128,6 +128,7 @@ fun testMediaLocator(root: File): MediaLocator = MediaLocator(
         art = File(root, "assets"),
         templates = File(root, "templates"),
         placeholders = File(root, "placeholders"),
+        aiResults = File(root, "ai-results"),
     ),
 )
 

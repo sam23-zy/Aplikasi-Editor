@@ -101,6 +101,9 @@
     <string name="storage_clear_thumbnails_failed">Couldn\'t clear the thumbnail cache. Try again.</string>
     <string name="storage_clear_temporary_failed">Couldn\'t clear temporary files. Try again.</string>
     <string name="storage_clear_analysis_failed">Couldn\'t clear the media analysis. Try again.</string>
+    <string name="storage_ai_results">AI results</string>
+    <string name="storage_ai_results_summary">Cloud results you have not saved yet. Removed after 7 days.</string>
+    <string name="storage_clear_ai_results_failed">Couldn\'t clear the AI results. Try again.</string>
 
     <string name="privacy_title">Privacy</string>
     <string name="privacy_device_title">On this device</string>

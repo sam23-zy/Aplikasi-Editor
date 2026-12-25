@@ -1,5 +1,6 @@
 package com.frameflow.studio.core.data.storage
 
+import com.frameflow.studio.core.ai.cloud.CloudJobs
 import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.media.analysis.AnalysisCache
 import com.frameflow.studio.core.media.audio.MusicLibrary
@@ -22,8 +23,10 @@ data class StorageUsage(
     val artBytes: Long = 0,
     /** The templates saved from projects. They are managed in Templates. */
     val templateBytes: Long = 0,
+    /** Cloud results not saved or used yet; removed after 7 days. */
+    val aiResultsBytes: Long = 0,
 ) {
-    val totalBytes: Long get() = projectBytes + thumbnailCacheBytes + tempBytes + analysisBytes + musicBytes + artBytes + templateBytes
+    val totalBytes: Long get() = projectBytes + thumbnailCacheBytes + tempBytes + analysisBytes + musicBytes + artBytes + templateBytes + aiResultsBytes
 }
 
 /** The image cache used for media and project thumbnails. */
@@ -43,7 +46,7 @@ annotation class TempDir
 
 /**
  * Space used by the app. Clearing never touches projects, the built-in music and pictures they
- * use, saved templates, or the user's media.
+ * use, saved templates, a cloud result still being written, or the user's media.
  */
 class StorageRepository @Inject constructor(
     @param:ProjectsDir private val projectsDir: File,
@@ -52,6 +55,7 @@ class StorageRepository @Inject constructor(
     private val analysis: AnalysisCache,
     private val music: MusicLibrary,
     private val media: MediaDirectories,
+    private val jobs: CloudJobs,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) {
     suspend fun usage(): StorageUsage = withContext(io) {
@@ -63,6 +67,7 @@ class StorageRepository @Inject constructor(
             musicBytes = music.sizeBytes(),
             artBytes = media.art.treeSize(),
             templateBytes = media.templates.treeSize(),
+            aiResultsBytes = jobs.resultsBytes(),
         )
     }
 
@@ -70,6 +75,9 @@ class StorageRepository @Inject constructor(
 
     /** Removes every media analysis and beat grid; each is measured again when next needed. */
     suspend fun clearAnalysis() = withContext(io) { analysis.clear() }
+
+    /** Removes the cloud results no running job is writing, and forgets the finished jobs. */
+    suspend fun clearAiResults() = withContext(io) { jobs.clearResults() }
 
     suspend fun clearTemporaryFiles() = withContext(io) {
         tempDir.listFiles()?.forEach { it.deleteRecursively() }

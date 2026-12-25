@@ -1,6 +1,9 @@
 package com.frameflow.studio
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.ai.cloud.CloudJobKind
+import com.frameflow.studio.core.ai.cloud.CloudJobRecord
+import com.frameflow.studio.core.ai.cloud.CloudJobState
 import com.frameflow.studio.core.data.storage.StorageRepository
 import com.frameflow.studio.core.data.storage.ThumbnailCache
 import com.frameflow.studio.core.media.analysis.AnalysisCache
@@ -10,8 +13,11 @@ import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.ResolutionPreset
+import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.testing.FakeCloudJobStore
 import com.frameflow.studio.core.testing.FakeMusicLibrary
 import com.frameflow.studio.core.testing.FakeProjectRepository
+import com.frameflow.studio.core.testing.testCloudJobs
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +25,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -57,21 +65,50 @@ class StartupTasksTest {
         assertEquals(0, temp.listFiles()!!.size)
     }
 
-    private val media: MediaDirectories by lazy { tmp.newFolder("media").let { MediaDirectories(it, it, it, it, File(it, "analysis"), it, it, it, it) } }
+    @Test
+    fun startupSweepsOldCloudResultsAndBringsBackSavedOnes() = runTest {
+        val now = 1_800_000_000_000L
+        val aiResults = tmp.newFolder("ai-results")
+        val old = File(aiResults, "job0-1.png").apply { writeText("o"); setLastModified(now - 8 * day) }
+        File(aiResults, "job1-1.png").apply { writeText("n"); setLastModified(now - day) }
+        jobStore.records = listOf(
+            CloudJobRecord("job0", "image0", CloudJobKind.IMAGE, AiProviderId.STABILITY, startedAtMillis = now - 8 * day, fileName = "job0-1.png", mimeType = "image/png"),
+            CloudJobRecord("job1", "image1", CloudJobKind.IMAGE, AiProviderId.STABILITY, title = "a lighthouse", startedAtMillis = now - day, fileName = "job1-1.png", mimeType = "image/png"),
+        )
 
-    private fun TestScope.startup(temp: File) = StartupTasks(
-        projects = repository,
-        storage = StorageRepository(
-            tmp.newFolder("projects"),
-            temp,
-            NoCache,
-            AnalysisCache(media),
-            FakeMusicLibrary(),
-            media,
-            UnconfinedTestDispatcher(testScheduler),
-        ),
-        scope = backgroundScope,
-    )
+        val startup = startup(tmpFolder(), aiResults)
+        startup.run().join()
+
+        assertFalse(old.exists())
+        val kept = jobs.jobs.value.single()
+        assertEquals("a lighthouse", kept.title)
+        assertTrue(kept.state is CloudJobState.Done)
+    }
+
+    private val media: MediaDirectories by lazy { tmp.newFolder("media").let { MediaDirectories(it, it, it, it, File(it, "analysis"), it, it, it, it) } }
+    private val jobStore = FakeCloudJobStore()
+    private lateinit var jobs: com.frameflow.studio.core.ai.cloud.CloudJobs
+
+    private fun tmpFolder(): File = tmp.newFolder("tmp")
+
+    private fun TestScope.startup(temp: File, aiResults: File = tmp.newFolder("ai")): StartupTasks {
+        jobs = testCloudJobs(backgroundScope, aiResults, store = jobStore, clock = { 1_800_000_000_000L })
+        return StartupTasks(
+            projects = repository,
+            storage = StorageRepository(
+                tmp.newFolder("projects"),
+                temp,
+                NoCache,
+                AnalysisCache(media),
+                FakeMusicLibrary(),
+                media,
+                jobs,
+                UnconfinedTestDispatcher(testScheduler),
+            ),
+            jobs = jobs,
+            scope = backgroundScope,
+        )
+    }
 
     private fun tempFolderWithLeftovers(): File = tmp.newFolder("tmp").apply {
         resolve("export.part").writeText("unfinished")

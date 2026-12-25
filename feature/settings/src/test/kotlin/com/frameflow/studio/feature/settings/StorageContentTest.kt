@@ -106,8 +106,8 @@ class StorageContentTest {
     fun sizesSayTheyAreBeingMeasuredUntilTheyAreKnown() {
         show(StorageUiState())
 
-        // Projects, music, pictures, templates, thumbnails, analysis and temporary files.
-        compose.onAllNodes(hasText("Measuring…")).fetchSemanticsNodes().let { assertEquals(7, it.size) }
+        // Projects, music, pictures, templates, thumbnails, analysis, AI results and temporary files.
+        compose.onAllNodes(hasText("Measuring…")).fetchSemanticsNodes().let { assertEquals(8, it.size) }
         clearButton("Thumbnail cache").assertIsNotEnabled()
     }
 
@@ -116,7 +116,7 @@ class StorageContentTest {
         show(StorageUiState(unmeasurable = true))
 
         compose.onNodeWithText("Storage couldn't be measured").assertIsDisplayed()
-        compose.onAllNodes(hasText("Unknown")).fetchSemanticsNodes().let { assertEquals(7, it.size) }
+        compose.onAllNodes(hasText("Unknown")).fetchSemanticsNodes().let { assertEquals(8, it.size) }
         clearButton("Thumbnail cache").assertIsEnabled()
         clearButton("Temporary files").assertIsEnabled()
         clearButton("Media analysis").assertIsEnabled()

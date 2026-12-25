@@ -127,6 +127,7 @@ object MediaProvidersModule {
         art = File(context.filesDir, "assets"),
         templates = File(context.filesDir, "templates"),
         placeholders = File(context.cacheDir, "placeholders"),
+        aiResults = File(context.filesDir, MediaDirectories.AI_RESULTS),
     )
 
     @Provides

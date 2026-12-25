@@ -94,6 +94,9 @@
     <string name="storage_clear_thumbnails_failed">Cache thumbnail tidak dapat dibersihkan. Coba lagi.</string>
     <string name="storage_clear_temporary_failed">File sementara tidak dapat dibersihkan. Coba lagi.</string>
     <string name="storage_clear_analysis_failed">Analisis media tidak dapat dibersihkan. Coba lagi.</string>
+    <string name="storage_ai_results">Hasil AI</string>
+    <string name="storage_ai_results_summary">Hasil cloud yang belum Anda simpan. Dihapus setelah 7 hari.</string>
+    <string name="storage_clear_ai_results_failed">Hasil AI tidak dapat dibersihkan. Coba lagi.</string>
 
     <string name="privacy_title">Privasi</string>
     <string name="privacy_device_title">Di perangkat ini</string>

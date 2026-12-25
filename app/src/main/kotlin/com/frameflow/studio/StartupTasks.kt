@@ -1,6 +1,7 @@
 package com.frameflow.studio
 
 import android.util.Log
+import com.frameflow.studio.core.ai.cloud.CloudJobs
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.storage.StorageRepository
@@ -10,15 +11,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Housekeeping when the app starts: empty expired trash and leftover temporary files. */
+/**
+ * Housekeeping when the app starts: empty expired trash and leftover temporary files, remove cloud
+ * results older than 7 days, and bring back the cloud jobs that were waiting when the app closed.
+ */
 class StartupTasks @Inject constructor(
     private val projects: ProjectRepository,
     private val storage: StorageRepository,
+    private val jobs: CloudJobs,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     fun run(): Job = scope.launch {
         attempt("purge trash") { projects.purgeTrash() }
         attempt("clear temporary files") { storage.clearTemporaryFiles() }
+        attempt("sweep AI results") { jobs.sweep() }
+        attempt("restore cloud jobs") { jobs.restore(emptyMap()) }
     }
 
     private suspend fun attempt(what: String, block: suspend () -> Unit) {

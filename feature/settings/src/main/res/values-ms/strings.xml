@@ -94,6 +94,9 @@
     <string name="storage_clear_thumbnails_failed">Cache thumbnail tidak dapat dikosongkan. Cuba lagi.</string>
     <string name="storage_clear_temporary_failed">Fail sementara tidak dapat dikosongkan. Cuba lagi.</string>
     <string name="storage_clear_analysis_failed">Analisis media tidak dapat dikosongkan. Cuba lagi.</string>
+    <string name="storage_ai_results">Hasil AI</string>
+    <string name="storage_ai_results_summary">Hasil awan yang belum anda simpan. Dibuang selepas 7 hari.</string>
+    <string name="storage_clear_ai_results_failed">Hasil AI tidak dapat dikosongkan. Cuba lagi.</string>
 
     <string name="privacy_title">Privasi</string>
     <string name="privacy_device_title">Pada peranti ini</string>

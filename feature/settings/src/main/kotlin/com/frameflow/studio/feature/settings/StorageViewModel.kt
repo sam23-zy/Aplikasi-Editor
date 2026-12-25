@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What can be cleared; projects and the built-in music they use never are, here. */
-enum class StorageBucket { THUMBNAILS, TEMPORARY, ANALYSIS }
+enum class StorageBucket { THUMBNAILS, TEMPORARY, ANALYSIS, AI_RESULTS }
 
 data class StorageUiState(
     /** Null until measured, or when measuring failed. */
@@ -58,6 +58,7 @@ class StorageViewModel @Inject constructor(private val storage: StorageRepositor
                     StorageBucket.THUMBNAILS -> storage.clearThumbnailCache()
                     StorageBucket.TEMPORARY -> storage.clearTemporaryFiles()
                     StorageBucket.ANALYSIS -> storage.clearAnalysis()
+                    StorageBucket.AI_RESULTS -> storage.clearAiResults()
                 }
                 true
             } catch (cancelled: CancellationException) {
@@ -95,5 +96,6 @@ class StorageViewModel @Inject constructor(private val storage: StorageRepositor
         StorageBucket.THUMBNAILS -> thumbnailCacheBytes
         StorageBucket.TEMPORARY -> tempBytes
         StorageBucket.ANALYSIS -> analysisBytes
+        StorageBucket.AI_RESULTS -> aiResultsBytes
     }
 }

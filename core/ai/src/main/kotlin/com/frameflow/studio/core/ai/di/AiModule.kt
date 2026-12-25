@@ -6,8 +6,10 @@ import com.frameflow.studio.core.ai.engine.EngineInstaller
 import com.frameflow.studio.core.ai.engine.FaceFinder
 import com.frameflow.studio.core.ai.engine.SpeechListener
 import com.frameflow.studio.core.ai.engine.SubjectCutter
+import com.frameflow.studio.core.ai.engine.VoiceMaker
 import com.frameflow.studio.core.ai.mlkit.PlayModules
 import com.frameflow.studio.core.ai.speech.MlKitSpeechListener
+import com.frameflow.studio.core.ai.voice.AndroidVoiceMaker
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -28,4 +30,7 @@ abstract class AiBindingsModule {
 
     @Binds
     abstract fun speechListener(listener: MlKitSpeechListener): SpeechListener
+
+    @Binds
+    abstract fun voiceMaker(maker: AndroidVoiceMaker): VoiceMaker
 }

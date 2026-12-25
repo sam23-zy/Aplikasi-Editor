@@ -27,11 +27,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 enum class SavedKind(internal val directory: String) {
     VIDEO(Environment.DIRECTORY_MOVIES),
     PHOTO(Environment.DIRECTORY_PICTURES),
+    AUDIO(Environment.DIRECTORY_MUSIC),
 }
 
 /**
- * Puts finished exports into the device's gallery, as copies in a FRAMEFLOW folder of Movies or
- * Pictures. The render in app storage stays the caller's to delete.
+ * Puts finished files into the device's gallery, as copies in a FRAMEFLOW folder of Movies,
+ * Pictures or Music. The file in app storage stays the caller's to delete.
  */
 class GallerySaver @Inject constructor(@param:ApplicationContext private val context: Context) {
 
@@ -56,17 +57,31 @@ class GallerySaver @Inject constructor(@param:ApplicationContext private val con
         }
     }
 
-    /** The folder as the gallery shows it: Movies/FRAMEFLOW or Pictures/FRAMEFLOW. */
+    /** The folder as the gallery shows it: Movies/FRAMEFLOW, Pictures/FRAMEFLOW or Music/FRAMEFLOW. */
     fun folderName(kind: SavedKind): String = "${kind.directory}/$FOLDER"
+
+    /** The MediaStore collection that [kind] is saved into. */
+    internal fun collectionOf(kind: SavedKind): Uri =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+            when (kind) {
+                SavedKind.VIDEO -> MediaStore.Video.Media.getContentUri(volume)
+                SavedKind.PHOTO -> MediaStore.Images.Media.getContentUri(volume)
+                SavedKind.AUDIO -> MediaStore.Audio.Media.getContentUri(volume)
+            }
+        } else {
+            when (kind) {
+                SavedKind.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                SavedKind.PHOTO -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                SavedKind.AUDIO -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            }
+        }
 
     /** Android 10 and higher: a MediaStore item in the folder, hidden from other apps until it is whole. */
     @RequiresApi(Build.VERSION_CODES.Q)
     private suspend fun saveToMediaStore(file: File, displayName: String, mimeType: String, kind: SavedKind): Uri {
         val resolver = context.contentResolver
-        val collection = when (kind) {
-            SavedKind.VIDEO -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            SavedKind.PHOTO -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        }
+        val collection = collectionOf(kind)
         file.inputStream().use { input ->
             val pending = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
@@ -126,10 +141,7 @@ class GallerySaver @Inject constructor(@param:ApplicationContext private val con
     /** Adds [target] to the gallery by its path, as Android 9 and lower allow. */
     @Suppress("DEPRECATION")
     private fun inserted(target: File, mimeType: String, kind: SavedKind): Uri {
-        val collection = when (kind) {
-            SavedKind.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-            SavedKind.PHOTO -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        }
+        val collection = collectionOf(kind)
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DATA, target.path)
             put(MediaStore.MediaColumns.DISPLAY_NAME, target.name)

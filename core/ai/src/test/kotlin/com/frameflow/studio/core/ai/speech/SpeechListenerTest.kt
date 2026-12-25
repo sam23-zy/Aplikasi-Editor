@@ -212,9 +212,13 @@ internal class TestSpeechModel : SpeechModel {
     }
 }
 
+/** Gives [asset] for any URI, recording each; fails when there is none. */
 internal class TestProbe : MediaProbe {
     var asset: MediaAsset? = null
+    val probed = mutableListOf<String>()
 
-    override suspend fun probe(uri: String, hint: DeviceMedia?): Result<MediaAsset> =
-        asset?.let { Result.success(it) } ?: Result.failure(IOException("Cannot open $uri"))
+    override suspend fun probe(uri: String, hint: DeviceMedia?): Result<MediaAsset> {
+        probed += uri
+        return asset?.let { Result.success(it) } ?: Result.failure(IOException("Cannot open $uri"))
+    }
 }

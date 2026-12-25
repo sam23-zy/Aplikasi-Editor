@@ -101,5 +101,6 @@ internal class FakeEngine(private val dir: File) : ExportEngine {
     override fun folderName(kind: SavedKind): String = when (kind) {
         SavedKind.VIDEO -> "Movies/FRAMEFLOW"
         SavedKind.PHOTO -> "Pictures/FRAMEFLOW"
+        SavedKind.AUDIO -> "Music/FRAMEFLOW"
     }
 }

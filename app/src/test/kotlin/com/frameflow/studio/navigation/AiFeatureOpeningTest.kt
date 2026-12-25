@@ -113,6 +113,21 @@ class AiFeatureOpeningTest {
     }
 
     @Test
+    fun objectRemovalOpensOnePhotoThenErase() {
+        showAiStudio()
+
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.OBJECT_REMOVAL) }
+
+        compose.runOnIdle {
+            val route = nav.currentBackStackEntry!!.toRoute<GalleryRoute>()
+            assertEquals(GalleryMode.QUICK_ERASE, route.mode)
+            assertEquals(1, route.maxSelection)
+            assertEquals(setOf(MediaKind.IMAGE), route.mode.kinds)
+        }
+        assertEquals(EditorStartTool.ERASE, startToolFor(GalleryMode.QUICK_ERASE))
+    }
+
+    @Test
     fun smartCropOpensTheGalleryForOneVideo() {
         showAiStudio()
 

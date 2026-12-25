@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor
 
+import com.frameflow.studio.core.ai.cloud.photo.BrushPoint
 import com.frameflow.studio.core.media.art.Backdrop
 import com.frameflow.studio.core.media.art.FrameArt
 import com.frameflow.studio.core.media.art.StickerArt
@@ -104,6 +105,11 @@ internal class RecordingActions(private val calls: MutableList<String>, private 
     override fun previewRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) { calls += "previewRetouch:$smooth,$even,$eyes,$teeth" }
     override fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) { calls += "commitRetouch:$smooth,$even,$eyes,$teeth" }
     override fun removeRetouch() { calls += "removeRetouch" }
+    override fun addBrushStroke(points: List<BrushPoint>) { calls += "brush:${points.size}" }
+    override fun setEraser(on: Boolean) { calls += "eraser:$on" }
+    override fun setBrushSize(radius: Float) { calls += "brushSize:$radius" }
+    override fun clearBrush() { calls += "clearBrush" }
+    override fun removeBrushed() { calls += "removeBrushed" }
     override fun cutOutLayer(layerId: String) { calls += "cutOutLayer:$layerId" }
     override fun cutOutOverlay(clipId: String) { calls += "cutOutOverlay:$clipId" }
     override fun addLayers() { calls += "addLayers" }

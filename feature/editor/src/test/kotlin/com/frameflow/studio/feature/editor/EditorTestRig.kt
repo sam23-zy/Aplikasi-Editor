@@ -1,9 +1,11 @@
 package com.frameflow.studio.feature.editor
 
+import android.graphics.Bitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.transformer.Composition
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.ai.cloud.CloudJobs
+import com.frameflow.studio.core.ai.cloud.photo.ResultPictures
 import com.frameflow.studio.core.media.art.ArtLibrary
 import com.frameflow.studio.core.media.art.Backdrop
 import com.frameflow.studio.core.media.art.FrameArt
@@ -41,6 +43,7 @@ import com.frameflow.studio.core.testing.FakeLookPictures
 import com.frameflow.studio.core.testing.FakeMediaAccess
 import com.frameflow.studio.core.testing.FakeMediaProbe
 import com.frameflow.studio.core.testing.FakeMusicLibrary
+import com.frameflow.studio.core.testing.FakePhotoCloud
 import com.frameflow.studio.core.testing.FakePhotoPreview
 import com.frameflow.studio.core.testing.FakePreviewPlayer
 import com.frameflow.studio.core.testing.FakeProjectRepository
@@ -58,6 +61,7 @@ import com.frameflow.studio.core.testing.TestSessionTracker
 import com.frameflow.studio.core.testing.testCloudJobs
 import com.frameflow.studio.feature.editor.captions.CaptionFiles
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
+import com.frameflow.studio.feature.editor.photo.UprightPhotoSource
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -100,6 +104,13 @@ abstract class EditorTestRig {
     protected val speech = FakeSpeechListener()
     protected val cloudListener = FakeCloudListener()
     protected val voiceMaker = FakeVoiceMaker()
+    protected val photoCloud = FakePhotoCloud()
+
+    /** The photos the Erase stage read upright, as "project/asset/long side". */
+    protected val uprightRequests = mutableListOf<String>()
+
+    /** What reading a photo upright for the Erase stage gives; null, as for a photo that cannot be read, to start. */
+    protected var uprightPicture: Bitmap? = null
     protected val locales = FakeAppLocales()
     protected val audioPreviews = mutableListOf<FakeAudioPreview>()
     protected var nextId = 0
@@ -213,6 +224,12 @@ abstract class EditorTestRig {
         keys = cloud().vault,
         cloudGate = cloud().accounts,
         voices = voiceMaker,
+        photoCloud = photoCloud,
+        resultPictures = ResultPictures(locator, { repository.now }, IdGenerator { "n${++nextId}" }, main.dispatcher),
+        uprightPhotos = UprightPhotoSource { projectId, photo, maxLongSide ->
+            uprightRequests += "$projectId/${photo.id}/$maxLongSide"
+            uprightPicture
+        },
         locales = locales,
         ids = IdGenerator { "n${++nextId}" },
         clock = { repository.now },

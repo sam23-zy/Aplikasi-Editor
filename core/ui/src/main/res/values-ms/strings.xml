@@ -40,6 +40,7 @@
     <string name="cloud_key_note">Kunci disulitkan pada telefon ini dan tidak pernah disandarkan.</string>
     <string name="cloud_key_refused">Itu tidak kelihatan seperti kunci: 8–256 aksara, tanpa ruang.</string>
     <string name="cloud_key_save">Simpan</string>
+    <string name="cloud_uses">Menggunakan %1$s</string>
     <string name="cloud_add_key">Tambah kunci</string>
     <string name="cloud_on_this_phone">Pada telefon ini</string>
     <string name="cloud_listen_with">Dengar dengan</string>

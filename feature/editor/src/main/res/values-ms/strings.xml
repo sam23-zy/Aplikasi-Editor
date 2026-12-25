@@ -166,6 +166,17 @@
     <string name="editor_tool_layers">Lapisan</string>
     <string name="editor_tool_cut_out">Potong keluar</string>
     <string name="editor_tool_retouch">Rapi wajah</string>
+    <string name="editor_tool_erase">Padam</string>
+    <string name="photo_erase_hint">Sapu di atas apa yang hendak dibuang.</string>
+    <string name="photo_erase_brush">Berus</string>
+    <string name="photo_erase_eraser">Pemadam</string>
+    <string name="photo_erase_size">Saiz</string>
+    <string name="photo_erase_clear">Kosongkan</string>
+    <string name="photo_erase_remove">Buang</string>
+    <string name="editor_erase_stage">Sapu pada foto</string>
+    <string name="editor_message_photo_erased">Dipadam. Buat asal untuk mengembalikannya.</string>
+    <string name="editor_message_photo_changed">Foto berubah semasa hasilnya sedang dibuat, jadi ia tidak digunakan.</string>
+    <string name="editor_message_erase_too_wide">Kawasan itu terlalu lebar untuk dipadam sekali gus. Sapu kawasan yang lebih kecil.</string>
     <string name="editor_layers_empty">Letakkan foto, pelekat atau logo di atas foto anda.</string>
     <string name="editor_layers_add">Tambah imej</string>
     <string name="editor_layer_forward">Bawa ke depan</string>

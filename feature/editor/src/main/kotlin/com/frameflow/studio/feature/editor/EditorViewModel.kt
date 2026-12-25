@@ -25,6 +25,13 @@ import com.frameflow.studio.core.ai.cloud.CloudOutput
 import com.frameflow.studio.core.ai.cloud.CloudStart
 import com.frameflow.studio.core.ai.cloud.CloudWork
 import com.frameflow.studio.core.ai.cloud.KeyVault
+import com.frameflow.studio.core.ai.cloud.photo.BrushMask
+import com.frameflow.studio.core.ai.cloud.photo.BrushPoint
+import com.frameflow.studio.core.ai.cloud.photo.BrushStroke
+import com.frameflow.studio.core.ai.cloud.photo.EraseMemory
+import com.frameflow.studio.core.ai.cloud.photo.EraseTile
+import com.frameflow.studio.core.ai.cloud.photo.PhotoCloud
+import com.frameflow.studio.core.ai.cloud.photo.ResultPictures
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.CutoutResult
@@ -222,6 +229,7 @@ import com.frameflow.studio.core.model.shiftCaptions
 import com.frameflow.studio.core.model.shownAspect
 import com.frameflow.studio.core.model.splitClipAtAll
 import com.frameflow.studio.core.model.splitItem
+import com.frameflow.studio.core.model.swapBasePhoto
 import com.frameflow.studio.core.model.swapLayerPicture
 import com.frameflow.studio.core.model.swapOverlayPicture
 import com.frameflow.studio.core.model.takesKeyframes
@@ -247,6 +255,7 @@ import com.frameflow.studio.feature.editor.keyframes.KeyframesUi
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.editor.photo.PhotoCoverRenderer
+import com.frameflow.studio.feature.editor.photo.UprightPhotoSource
 import com.frameflow.studio.feature.editor.stage.LiveItems
 import com.frameflow.studio.feature.editor.stage.StageStill
 import com.frameflow.studio.feature.editor.stage.keyedAndMasked
@@ -267,6 +276,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineDispatcher
@@ -444,6 +454,8 @@ data class EditorUiState(
     val cutout: CutoutUi? = null,
     /** The photo's retouch as saved, for the Retouch panel; null when the photo has none. */
     val retouch: RetouchUi? = null,
+    /** The Erase tool's brush while it is open; null otherwise. */
+    val erase: EraseUi? = null,
     /** The Auto captions sheet; null while it is closed. */
     val autoCaptions: AutoCaptionsUi? = null,
     /** The Voiceover panel; null while it is closed. */
@@ -488,6 +500,31 @@ data class CutoutUi(val cutout: PhotoCutout, val backgroundName: String?)
 
 /** A photo's retouch as saved: the faces found and the four strengths. */
 data class RetouchUi(val retouch: PhotoRetouch)
+
+/**
+ * The Erase tool as it is open: the photo's upright size ([photoWidth] × [photoHeight]), which the
+ * brush's places are fractions of; the [strokes] brushed so far, in order; whether the next takes
+ * the brush off ([eraser]); the brush's [radius], a fraction of the long side; the Stability AI
+ * [key]'s state; and whether the strokes leave anything [brushed].
+ */
+data class EraseUi(
+    val photoWidth: Int,
+    val photoHeight: Int,
+    val strokes: List<BrushStroke> = emptyList(),
+    val eraser: Boolean = false,
+    val radius: Float = DEFAULT_RADIUS,
+    val key: KeyState,
+    val brushed: Boolean = false,
+) {
+    /** Remove can be offered: something is brushed, and there is a key to send it with. */
+    val canRemove: Boolean get() = brushed && key == KeyState.SAVED
+
+    companion object {
+        const val MIN_RADIUS = 0.01f
+        const val MAX_RADIUS = 0.10f
+        const val DEFAULT_RADIUS = 0.04f
+    }
+}
 
 /**
  * The Auto captions sheet: the [languages] it can listen in, each with its state on this phone,
@@ -687,6 +724,15 @@ sealed interface EditorMessage {
 
     /** The editor stopped waiting for [provider], which may still count the request; nothing changed. */
     data class CloudStopped(val provider: AiProviderId) : EditorMessage
+
+    /** What was brushed was erased, the result swapped in for the photo as one undo step. */
+    data object PhotoErased : EditorMessage
+
+    /** A cloud result was made from a photo the project no longer shows, so it was not used. */
+    data object PhotoChangedMeanwhile : EditorMessage
+
+    /** What was brushed spans too wide a strip of the photo to send in one piece; nothing was sent. */
+    data object EraseAreaTooWide : EditorMessage
 }
 
 /**
@@ -736,6 +782,9 @@ class EditorViewModel @AssistedInject constructor(
     private val keys: KeyVault,
     private val cloudGate: CloudGate,
     private val voices: VoiceMaker,
+    private val photoCloud: PhotoCloud,
+    private val resultPictures: ResultPictures,
+    private val uprightPhotos: UprightPhotoSource,
     private val locales: AppLocales,
     private val settings: SettingsRepository,
     private val ids: IdGenerator,
@@ -763,6 +812,27 @@ class EditorViewModel @AssistedInject constructor(
 
     /** The picture of a photo project; null for video projects and once the editor has closed. */
     val photoPreview: StateFlow<PhotoPreview?> = _photoPreview.asStateFlow()
+
+    private val _erasePicture = MutableStateFlow<Bitmap?>(null)
+
+    /**
+     * The whole photo upright, as it is sent to be erased, for the Erase tool to be brushed on; null
+     * while it is read, when it cannot be, and while the tool is closed.
+     */
+    val erasePicture: StateFlow<Bitmap?> = _erasePicture.asStateFlow()
+
+    /** The Erase tool's brush: its strokes while the tool is open, whether it takes off, and its size, kept for next time. */
+    private var brush = Brush()
+
+    /** The photo [erasePicture] is being read for or shows, as its id and uri. */
+    private var erasePictureOf: String? = null
+    private var erasePictureJob: Job? = null
+
+    /** Whether the strokes last checked left anything brushed, with the strokes and size it was worked out for. */
+    private var brushedCheck: Triple<List<BrushStroke>, Long, Boolean>? = null
+
+    /** The Stability AI key's state, which Erase sends with. */
+    private var stabilityKey = KeyState.NOT_SET
 
     /** The photo layer with a frame on the canvas; not part of the project. */
     private val selectedLayer = MutableStateFlow<String?>(null)
@@ -896,6 +966,13 @@ class EditorViewModel @AssistedInject constructor(
             }
         }
         viewModelScope.launch {
+            // Likewise for Erase's Remove.
+            keys.states.map { it[AiProviderId.STABILITY] ?: KeyState.NOT_SET }.distinctUntilChanged().collect { key ->
+                stabilityKey = key
+                showErase()
+            }
+        }
+        viewModelScope.launch {
             settings.settings.map { it.photoDurationUs }.distinctUntilChanged().collect { durationUs ->
                 _uiState.update { it.copy(defaultPhotoDurationUs = durationUs) }
             }
@@ -1014,6 +1091,9 @@ class EditorViewModel @AssistedInject constructor(
         if (opened?.tool != EditorTool.SOUNDS) stopSoundPreview()
         if (opened?.tool == EditorTool.TEXT && previous?.clipId != opened.clipId) startText(document, opened.clipId)
         if (opened?.tool == EditorTool.CAPTIONS && previous?.tool != EditorTool.CAPTIONS) startCaptions(document)
+        // Erase opens on a clean brush over the whole upright photo; both go as it closes.
+        if (previous?.tool == EditorTool.ERASE && opened?.tool != EditorTool.ERASE) endErase()
+        if (opened?.tool == EditorTool.ERASE && previous?.tool != EditorTool.ERASE) startErase(document)
         val now = session?.document?.value ?: document
         val picking = keepPicking(now, opened)
         _uiState.update {
@@ -1023,6 +1103,7 @@ class EditorViewModel @AssistedInject constructor(
                 captions = captionsOf(now, opened),
                 transitionPanel = null,
                 pickingKeyColour = picking,
+                erase = eraseUiOf(now, opened),
             )
         }
         // The voices are held while the Voiceover panel is open, and let go as it closes.
@@ -1707,17 +1788,71 @@ class EditorViewModel @AssistedInject constructor(
     /** Uses cloud job [job], which has ended, then lets it go. */
     private fun useCloudJob(job: CloudJob) {
         when (val state = job.state) {
-            is CloudJobState.Done -> if (job.kind == CloudJobKind.CAPTIONS) {
-                when (val output = state.output) {
+            is CloudJobState.Done -> when (job.kind) {
+                CloudJobKind.CAPTIONS -> when (val output = state.output) {
                     is CloudOutput.Heard -> useHeardCaptions(output.result, replace = job.note != NOTE_ADD)
                     is CloudOutput.FileResult -> show(EditorMessage.CloudFailed(CloudError.UnexpectedAnswer, job.provider))
                 }
+                in PHOTO_RESULTS -> {
+                    usePhotoResult(job, state.output)
+                    return
+                }
+                else -> Unit
             }
             is CloudJobState.Failed -> show(EditorMessage.CloudFailed(state.error, job.provider))
             CloudJobState.Cancelled -> show(EditorMessage.CloudStopped(job.provider))
             is CloudJobState.Running -> return
         }
         appScope.launch { cloudJobs.dismiss(job.id) }
+    }
+
+    /**
+     * Swaps the picture photo job [job] made in for the photo, as one undo step, closes its tool and
+     * says so. A result made from a photo the project no longer shows is not used, and its file goes.
+     * Either way the job is let go.
+     */
+    private fun usePhotoResult(job: CloudJob, output: CloudOutput) {
+        val file = (output as? CloudOutput.FileResult)?.file
+        if (file == null) {
+            show(EditorMessage.CloudFailed(CloudError.UnexpectedAnswer, job.provider))
+            letGo(job)
+            return
+        }
+        if (!showsPhoto(job.baseAssetId)) {
+            show(EditorMessage.PhotoChangedMeanwhile)
+            letGo(job)
+            return
+        }
+        viewModelScope.launch {
+            val picture = resultPictures.adopt(route.projectId, file, PHOTO_RESULTS.getValue(job.kind))
+            if (picture == null) {
+                show(EditorMessage.CloudFailed(CloudError.UnexpectedAnswer, job.provider))
+                letGo(job)
+                return@launch
+            }
+            // The photo can change while the file is moved in; then the picture is not used.
+            if (!showsPhoto(job.baseAssetId) || !applyEdit { it.swapBasePhoto(picture, clock.nowMillis()) }) {
+                val kept = File(locator.projectMediaDir(route.projectId), picture.displayName)
+                appScope.launch(compute) { kept.delete() }
+                show(EditorMessage.PhotoChangedMeanwhile)
+                letGo(job, keepFile = true)
+                return@launch
+            }
+            letGo(job, keepFile = true)
+            if (panel?.tool == EditorTool.ERASE) openTool(null)
+            show(EditorMessage.PhotoErased)
+        }
+    }
+
+    /** Whether the project shows [assetId] as its photo. */
+    private fun showsPhoto(assetId: String?): Boolean {
+        val document = session?.document?.value ?: return false
+        return assetId != null && document.type == ProjectType.PHOTO && document.basePhoto?.id == assetId
+    }
+
+    /** Forgets cloud job [job], which has been used; its file goes too unless [keepFile]. */
+    private fun letGo(job: CloudJob, keepFile: Boolean = false) {
+        appScope.launch { cloudJobs.dismiss(job.id, keepFile) }
     }
 
     /** Puts what a cloud job heard on the caption track as one step, or says why there is nothing to put. */
@@ -1970,6 +2105,134 @@ class EditorViewModel @AssistedInject constructor(
     fun removeRetouch() {
         applyEdit { it.setPhotoRetouch(null, clock.nowMillis()) }
         photoDraft.value = null
+    }
+
+    /**
+     * Adds a stroke through [points] (fractions of the upright photo) to the Erase tool's brush, at
+     * its size, brushing or taking off as [EraseUi.eraser] says. Not part of the project, so no
+     * undo step; a stroke with no points paints nothing.
+     */
+    fun addBrushStroke(points: List<BrushPoint>) {
+        if (busy || panel?.tool != EditorTool.ERASE) return
+        val kept = points.filter { it.x.isFinite() && it.y.isFinite() }
+        if (kept.isEmpty()) return
+        brush = brush.copy(strokes = brush.strokes + BrushStroke(kept, brush.radius, brush.eraser))
+        showErase()
+    }
+
+    /** Whether the next strokes take the brush off rather than add to it. */
+    fun setEraser(on: Boolean) {
+        if (panel?.tool != EditorTool.ERASE) return
+        brush = brush.copy(eraser = on)
+        showErase()
+    }
+
+    /** The brush's radius for the next strokes, a fraction of the photo's long side kept within 0.01–0.10. */
+    fun setBrushSize(radius: Float) {
+        if (panel?.tool != EditorTool.ERASE) return
+        val kept = if (radius.isNaN()) EraseUi.DEFAULT_RADIUS else radius.coerceIn(EraseUi.MIN_RADIUS, EraseUi.MAX_RADIUS)
+        brush = brush.copy(radius = kept)
+        showErase()
+    }
+
+    /** Takes every stroke off the photo. */
+    fun clearBrush() {
+        if (busy || panel?.tool != EditorTool.ERASE) return
+        brush = brush.copy(strokes = emptyList())
+        showErase()
+    }
+
+    /**
+     * Sends the photo and what is brushed on it to Stability AI to be erased, as an app-wide job
+     * the editor waits for; the result comes back as a new picture swapped in for the photo. A
+     * brush that spans too wide a strip to send in one piece, or a photo too large for the memory
+     * free now, is refused before anything is sent.
+     */
+    fun removeBrushed() {
+        if (busy || panel?.tool != EditorTool.ERASE) return
+        val document = session?.document?.value ?: return
+        val photo = document.basePhoto ?: return
+        val width = photo.displayWidth
+        val height = photo.displayHeight
+        val strokes = brush.strokes
+        if (!brushed(strokes, width, height)) return
+        val area = BrushMask.boundsOf(strokes, width, height) ?: return
+        val tile = EraseTile.plan(width, height, area)
+        if (tile == null) {
+            show(EditorMessage.EraseAreaTooWide)
+            return
+        }
+        val runtime = Runtime.getRuntime()
+        val available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
+        if (!EraseMemory.fits(width, height, tile.sentWidth, tile.sentHeight, available)) {
+            show(EditorMessage.CloudFailed(CloudError.NotEnoughMemory, AiProviderId.STABILITY))
+            return
+        }
+        // The job outlives the editor: it holds the service and the photo, not the editor.
+        val cloud = photoCloud
+        val projectId = route.projectId
+        startCloud(
+            key = photoJobKey(projectId),
+            kind = CloudJobKind.ERASE,
+            provider = AiProviderId.STABILITY,
+            title = document.name,
+            baseAssetId = photo.id,
+        ) { cloud.erase(projectId, photo, strokes, this) }
+    }
+
+    /** Erase opens on a clean brush, and the whole upright photo is read for it. */
+    private fun startErase(document: ProjectDocument) {
+        brush = brush.copy(strokes = emptyList(), eraser = false)
+        loadErasePicture(document)
+    }
+
+    /** Erase has closed: its strokes and its picture go. */
+    private fun endErase() {
+        brush = brush.copy(strokes = emptyList(), eraser = false)
+        erasePictureJob?.cancel()
+        erasePictureJob = null
+        erasePictureOf = null
+        _erasePicture.value = null
+    }
+
+    /** Reads [document]'s photo upright for the Erase stage, unless it is the one there already. */
+    private fun loadErasePicture(document: ProjectDocument) {
+        val photo = document.basePhoto ?: return
+        val shown = "${photo.id}:${photo.uri}"
+        if (erasePictureOf == shown) return
+        erasePictureOf = shown
+        erasePictureJob?.cancel()
+        _erasePicture.value = null
+        erasePictureJob = viewModelScope.launch {
+            val picture = uprightPhotos.upright(route.projectId, photo, ERASE_STAGE_SIDE)
+            if (erasePictureOf == shown) _erasePicture.value = picture
+        }
+    }
+
+    /** The Erase tool's brush for [document] while [open] is Erase; null otherwise. */
+    private fun eraseUiOf(document: ProjectDocument, open: OpenPanel?): EraseUi? {
+        if (open?.tool != EditorTool.ERASE || document.type != ProjectType.PHOTO) return null
+        val photo = document.basePhoto ?: return null
+        val width = photo.displayWidth
+        val height = photo.displayHeight
+        return EraseUi(width, height, brush.strokes, brush.eraser, brush.radius, stabilityKey, brushed(brush.strokes, width, height))
+    }
+
+    private fun showErase() {
+        val document = session?.document?.value ?: return
+        _uiState.update { it.copy(erase = eraseUiOf(document, panel)) }
+    }
+
+    /**
+     * Whether [strokes] leave any of a [width] × [height] photo brushed: their mask, drawn at most
+     * [BRUSH_CHECK_SIDE] across, is not empty. Worked out again only when the strokes or size change.
+     */
+    private fun brushed(strokes: List<BrushStroke>, width: Int, height: Int): Boolean {
+        val size = (width.toLong() shl Int.SIZE_BITS) or (height.toLong() and 0xFFFFFFFFL)
+        brushedCheck?.let { (checked, checkedSize, answer) -> if (checked === strokes && checkedSize == size) return answer }
+        val answer = isBrushed(strokes, width, height)
+        brushedCheck = Triple(strokes, size, answer)
+        return answer
     }
 
     /** How far finding a subject or faces has come, in whole percent, and whether its model is still being downloaded. */
@@ -2860,6 +3123,7 @@ class EditorViewModel @AssistedInject constructor(
         _previewPlayer.value = null
         _photoPreview.value?.release()
         _photoPreview.value = null
+        endErase()
         soundPreview?.release()
         soundPreview = null
         if (session == null) return
@@ -2998,9 +3262,15 @@ class EditorViewModel @AssistedInject constructor(
         val tool = route.startTool ?: return
         if (savedState.get<Boolean>(KEY_START_TOOL_APPLIED) == true) return
         savedState[KEY_START_TOOL_APPLIED] = true
-        // A photo has no clip to select: Cut out finds its subject, and Retouch its faces.
-        if (tool == EditorStartTool.CUT_OUT || tool == EditorStartTool.RETOUCH) {
-            openTool(if (tool == EditorStartTool.CUT_OUT) EditorTool.CUT_OUT else EditorTool.RETOUCH)
+        // A photo has no clip to select: Cut out finds its subject, Retouch its faces, and Erase waits for the brush.
+        if (tool == EditorStartTool.CUT_OUT || tool == EditorStartTool.RETOUCH || tool == EditorStartTool.ERASE) {
+            openTool(
+                when (tool) {
+                    EditorStartTool.CUT_OUT -> EditorTool.CUT_OUT
+                    EditorStartTool.RETOUCH -> EditorTool.RETOUCH
+                    else -> EditorTool.ERASE
+                },
+            )
             return
         }
         // Smart crop frames the whole project: the frame turns, and the Ratio panel, where the
@@ -3024,7 +3294,7 @@ class EditorViewModel @AssistedInject constructor(
             EditorStartTool.SPEED -> openTool(EditorTool.SPEED)
             EditorStartTool.SCENES -> if (!lookForScenes()) show(EditorMessage.NoScenes)
             // Opened above.
-            EditorStartTool.CUT_OUT, EditorStartTool.RETOUCH, EditorStartTool.SMART_CROP, EditorStartTool.CAPTIONS -> Unit
+            EditorStartTool.CUT_OUT, EditorStartTool.RETOUCH, EditorStartTool.ERASE, EditorStartTool.SMART_CROP, EditorStartTool.CAPTIONS -> Unit
         }
     }
 
@@ -3075,6 +3345,9 @@ class EditorViewModel @AssistedInject constructor(
         // A title whose panel closes this way (undone, or another item selected) is let go too.
         if (previousPanel?.tool == EditorTool.TEXT && openPanel == null) previousPanel.clipId?.let(::endText)
         if (previousPanel?.tool == EditorTool.VOICEOVER && openPanel == null) endVoiceover()
+        if (previousPanel?.tool == EditorTool.ERASE && openPanel == null) endErase()
+        // A photo swapped back by an undo while Erase is open is read for its stage in turn.
+        if (openPanel?.tool == EditorTool.ERASE) loadErasePicture(document)
         shelf.show(filtersTargetOf(document, openPanel))
         val clips = document.timeline.mainTrack?.clips.orEmpty().mapNotNull { clip ->
             val asset = document.asset(clip.assetId) ?: return@mapNotNull null
@@ -3128,6 +3401,7 @@ class EditorViewModel @AssistedInject constructor(
                 transitionPanel = transitionPanelOf(document, openPanel),
                 cutout = cutoutUiOf(document),
                 retouch = document.photo.retouch?.takeIf { document.type == ProjectType.PHOTO }?.let(::RetouchUi),
+                erase = eraseUiOf(document, openPanel),
                 keyframes = keyframes,
                 // The same instance while it is the same, so the timeline is not redrawn on every playhead tick.
                 keyframeTimesUs = if (keyframeTimes == state.keyframeTimesUs) state.keyframeTimesUs else keyframeTimes,
@@ -3836,6 +4110,7 @@ class EditorViewModel @AssistedInject constructor(
                     EditorTool.CUT_OUT -> photo.id !in offline && document.photo.cutout != null
                     // For the retouch, while there is one: without it the tool finds faces instead.
                     EditorTool.RETOUCH -> photo.id !in offline && document.photo.retouch != null
+                    EditorTool.ERASE -> photo.id !in offline
                     else -> false
                 }
             }
@@ -3863,7 +4138,7 @@ class EditorViewModel @AssistedInject constructor(
                 EditorTool.CROP, EditorTool.ADJUST, EditorTool.FILTERS, EditorTool.EFFECTS -> asset.isVisual
                 EditorTool.DURATION -> asset.kind == MediaKind.IMAGE
                 EditorTool.LAYERS, EditorTool.INFO, EditorTool.TEXT, EditorTool.TRANSITION, EditorTool.BORDER, EditorTool.CUT_OUT,
-                EditorTool.RETOUCH,
+                EditorTool.RETOUCH, EditorTool.ERASE,
                 -> false
                 EditorTool.RATIO, EditorTool.AUDIO, EditorTool.SOUNDS, EditorTool.RECORD, EditorTool.VOICEOVER, EditorTool.CAPTIONS,
                 EditorTool.STICKERS, EditorTool.SHAPES, EditorTool.FRAMES, EditorTool.BACKGROUNDS,
@@ -3936,8 +4211,35 @@ class EditorViewModel @AssistedInject constructor(
 
         /** The cloud jobs the editor waits for and uses; the others are AI Studio's. */
         val EDITOR_CLOUD_JOBS = setOf(CloudJobKind.CAPTIONS, CloudJobKind.ERASE, CloudJobKind.UPSCALE, CloudJobKind.ENHANCE)
+
+        /** The key of project [projectId]'s cloud photo job (erase, upscale or enhance): one runs at a time. */
+        fun photoJobKey(projectId: String) = "photo:$projectId"
+
+        /** The photo jobs whose result is swapped in for the photo, with the name its file is kept under. */
+        val PHOTO_RESULTS = mapOf(CloudJobKind.ERASE to "erase")
+
+        /** The long side the Erase stage reads the photo at. */
+        const val ERASE_STAGE_SIDE = 2048
     }
 }
+
+/** The long side whether anything is brushed is judged at. */
+private const val BRUSH_CHECK_SIDE = 1024
+
+/**
+ * Whether [strokes] leave any of a [width] × [height] photo brushed, judged on their mask drawn
+ * at most [BRUSH_CHECK_SIDE] on its long side.
+ */
+internal fun isBrushed(strokes: List<BrushStroke>, width: Int, height: Int): Boolean {
+    if (width <= 0 || height <= 0 || strokes.none { !it.erase }) return false
+    val scale = min(1f, BRUSH_CHECK_SIDE.toFloat() / max(width, height))
+    val checkedWidth = max(1, (width * scale).roundToInt())
+    val checkedHeight = max(1, (height * scale).roundToInt())
+    return BrushMask.render(strokes, checkedWidth, checkedHeight).any { it.toInt() != 0 }
+}
+
+/** The Erase tool's brush: what is brushed so far, whether the next stroke takes off, and the size. */
+private data class Brush(val strokes: List<BrushStroke> = emptyList(), val eraser: Boolean = false, val radius: Float = EraseUi.DEFAULT_RADIUS)
 
 /** What undo and redo restore, and what counts as an edit: not the name, playhead or selection. */
 private data class Content(val timeline: Timeline, val assets: List<MediaAsset>, val canvas: Canvas, val photo: PhotoEdit)

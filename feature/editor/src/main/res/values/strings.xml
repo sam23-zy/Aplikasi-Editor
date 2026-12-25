@@ -168,6 +168,17 @@
     <string name="editor_tool_layers">Layers</string>
     <string name="editor_tool_cut_out">Cut out</string>
     <string name="editor_tool_retouch">Retouch</string>
+    <string name="editor_tool_erase">Erase</string>
+    <string name="photo_erase_hint">Brush over what to remove.</string>
+    <string name="photo_erase_brush">Brush</string>
+    <string name="photo_erase_eraser">Eraser</string>
+    <string name="photo_erase_size">Size</string>
+    <string name="photo_erase_clear">Clear</string>
+    <string name="photo_erase_remove">Remove</string>
+    <string name="editor_erase_stage">Brush on the photo</string>
+    <string name="editor_message_photo_erased">Erased. Undo brings it back.</string>
+    <string name="editor_message_photo_changed">The photo changed while the result was being made, so it wasn\'t used.</string>
+    <string name="editor_message_erase_too_wide">That\'s too wide to erase in one go. Brush a smaller area.</string>
     <string name="editor_layers_empty">Put photos, stickers or a logo over your photo.</string>
     <string name="editor_layers_add">Add image</string>
     <string name="editor_layer_forward">Bring forward</string>

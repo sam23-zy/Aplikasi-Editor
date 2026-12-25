@@ -84,6 +84,17 @@ class AiCatalogRepositoryTest {
     }
 
     @Test
+    fun objectRemovalIsBuiltWithStability() = runTest {
+        assertTrue(AiFeatureId.OBJECT_REMOVAL in AiCatalogRepository.BUILT_CLOUD)
+        keys.value = mapOf(STABILITY to KeyState.SAVED)
+
+        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
+
+        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.OBJECT_REMOVAL))
+        assertEquals(AiPlace.CLOUD, features.single { it.id == AiFeatureId.OBJECT_REMOVAL }.place)
+    }
+
+    @Test
     fun anotherProvidersKeyDoesNotCount() = runTest {
         keys.value = mapOf(AiProviderId.GROQ to KeyState.SAVED, AiProviderId.GEMINI to KeyState.SAVED)
         assertEquals(AiFeatureStatus.REQUIRES_API, catalogue(builtCloud = cloudBuilt).features.first().status(IMAGE_GENERATION))

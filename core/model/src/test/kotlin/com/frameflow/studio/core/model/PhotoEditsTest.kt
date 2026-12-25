@@ -155,4 +155,59 @@ class PhotoEditsTest {
         assertEquals(listOf("base", "logo"), doc.assets.map { it.id })
         assertEquals(listOf("base", "logo", "logo"), doc.photo.layers.map { it.assetId })
     }
+
+    /** The picture an erase made of [id], kept in the project's folder. */
+    private fun erased(id: String) = image(id).copy(uri = OwnedMedia.projectUri("$id.png"), mimeType = "image/png")
+
+    @Test
+    fun swapBasePhotoPutsTheNewPictureFirstAndKeepsTheEdit() {
+        val edit = PhotoEdit(
+            transform = ClipTransform(rotationDegrees = 90, crop = CropRect(0.1f, 0.1f, 0.9f, 0.9f)),
+            grade = ColorGrade(adjustments = Adjustments(exposure = 0.2f)),
+        )
+        val doc = photoProject().copy(assets = listOf(audio("s", 1_000_000), image("base")), photo = edit)
+
+        val swapped = doc.swapBasePhoto(erased("erase-1"), now)
+
+        assertEquals("erase-1", swapped.basePhoto?.id)
+        assertEquals(listOf("s", "erase-1"), swapped.assets.map { it.id }, "in the old photo's place; it leaves, unused")
+        assertEquals(edit, swapped.photo, "crops and places are fractions: they hold for the new picture")
+        assertEquals(now, swapped.updatedAtMillis)
+        assertSame(swapped, swapped.swapBasePhoto(erased("erase-1"), now + 1), "the same picture again")
+    }
+
+    @Test
+    fun theOldPhotoStaysWhenALayerUsesIt() {
+        val layered = photoProject().addImageLayers(listOf(image("base"), image("a")), SequentialIds("L")::newId, now)
+        assertEquals(listOf("base", "a"), layered.photo.layers.map { it.assetId })
+
+        assertEquals(listOf("erase-1", "base", "a"), layered.swapBasePhoto(erased("erase-1"), now).assets.map { it.id })
+
+        val behind = photoProject().copy(
+            photo = PhotoEdit(cutout = PhotoCutout(OwnedMedia.projectUri("cutout-m.png"), CutoutBackground.Photo("base"))),
+        )
+        assertEquals(listOf("erase-1", "base"), behind.swapBasePhoto(erased("erase-1"), now).assets.map { it.id }, "behind the cut-out")
+    }
+
+    @Test
+    fun aPictureAlreadyInTheProjectIsUsedInsteadOfACopy() {
+        val layered = photoProject().addImageLayers(listOf(image("a")), SequentialIds("L")::newId, now)
+
+        val swapped = layered.swapBasePhoto(image("copy").copy(uri = image("a").uri), now)
+
+        assertEquals("a", swapped.basePhoto?.id)
+        assertEquals(listOf("a"), swapped.assets.map { it.id })
+        assertEquals(listOf("a"), swapped.photo.layers.map { it.assetId })
+    }
+
+    @Test
+    fun aVideoProjectOrAVideoIsRefused() {
+        val video = emptyDocument(ProjectType.VIDEO).copy(assets = listOf(image("base")))
+        assertSame(video, video.swapBasePhoto(erased("x"), now))
+        val doc = photoProject()
+        assertSame(doc, doc.swapBasePhoto(video("v", 1_000_000), now), "not a picture")
+        assertSame(doc, doc.swapBasePhoto(image("base").copy(uri = "content://media/external/images/media/other"), now), "its id is taken")
+        val empty = emptyDocument(ProjectType.PHOTO)
+        assertSame(empty, empty.swapBasePhoto(erased("x"), now), "no photo to swap")
+    }
 }

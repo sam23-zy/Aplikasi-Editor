@@ -166,6 +166,17 @@
     <string name="editor_tool_layers">Lapisan</string>
     <string name="editor_tool_cut_out">Potong subjek</string>
     <string name="editor_tool_retouch">Retus wajah</string>
+    <string name="editor_tool_erase">Hapus</string>
+    <string name="photo_erase_hint">Sapukan kuas pada yang ingin dihilangkan.</string>
+    <string name="photo_erase_brush">Kuas</string>
+    <string name="photo_erase_eraser">Penghapus</string>
+    <string name="photo_erase_size">Ukuran</string>
+    <string name="photo_erase_clear">Bersihkan</string>
+    <string name="photo_erase_remove">Hilangkan</string>
+    <string name="editor_erase_stage">Kuas di foto</string>
+    <string name="editor_message_photo_erased">Dihapus. Urungkan untuk mengembalikannya.</string>
+    <string name="editor_message_photo_changed">Foto berubah saat hasilnya dibuat, jadi tidak digunakan.</string>
+    <string name="editor_message_erase_too_wide">Area itu terlalu lebar untuk dihapus sekaligus. Kuaskan area yang lebih kecil.</string>
     <string name="editor_layers_empty">Letakkan foto, stiker, atau logo di atas foto Anda.</string>
     <string name="editor_layers_add">Tambahkan gambar</string>
     <string name="editor_layer_forward">Bawa ke depan</string>

@@ -3,6 +3,7 @@ package com.frameflow.studio.feature.editor
 import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
@@ -55,6 +56,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
+import com.frameflow.studio.core.ai.cloud.photo.BrushPoint
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.data.fonts.FontImport
 import com.frameflow.studio.core.data.fonts.FontLibrary
@@ -148,6 +150,7 @@ internal fun EditorScreen(
     // The preview makes a new player when the picture layers change; the surface follows it.
     val player by (preview?.player ?: NoPlayer).collectAsStateWithLifecycle()
     val photoPreview by viewModel.photoPreview.collectAsStateWithLifecycle()
+    val erasePicture by viewModel.erasePicture.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -270,7 +273,14 @@ internal fun EditorScreen(
             onOpenAiProviders = { openAiProviders() },
         )
     }
-    EditorContent(state = state, player = player, snackbar = snackbar, actions = actions, photoPreview = photoPreview)
+    EditorContent(
+        state = state,
+        player = player,
+        snackbar = snackbar,
+        actions = actions,
+        photoPreview = photoPreview,
+        erasePicture = erasePicture,
+    )
 }
 
 /** What the surface shows before there is a preview: nothing. */
@@ -414,6 +424,21 @@ internal interface EditorActions {
     fun previewRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float)
     fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float)
     fun removeRetouch()
+
+    /** Adds a stroke through these points (fractions of the upright photo) to the Erase brush. */
+    fun addBrushStroke(points: List<BrushPoint>)
+
+    /** Whether the next Erase strokes take the brush off. */
+    fun setEraser(on: Boolean)
+
+    /** The Erase brush's radius, a fraction of the photo's long side. */
+    fun setBrushSize(radius: Float)
+
+    /** Takes every Erase stroke off. */
+    fun clearBrush()
+
+    /** Sends what is brushed to be erased. */
+    fun removeBrushed()
 
     /** Cuts the background away from photo layer [layerId]'s picture. */
     fun cutOutLayer(layerId: String)
@@ -685,6 +710,11 @@ private class ViewModelActions(
     override fun previewRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) = viewModel.previewRetouch(smooth, even, eyes, teeth)
     override fun commitRetouch(smooth: Float, even: Float, eyes: Float, teeth: Float) = viewModel.commitRetouch(smooth, even, eyes, teeth)
     override fun removeRetouch() = viewModel.removeRetouch()
+    override fun addBrushStroke(points: List<BrushPoint>) = viewModel.addBrushStroke(points)
+    override fun setEraser(on: Boolean) = viewModel.setEraser(on)
+    override fun setBrushSize(radius: Float) = viewModel.setBrushSize(radius)
+    override fun clearBrush() = viewModel.clearBrush()
+    override fun removeBrushed() = viewModel.removeBrushed()
     override fun cutOutLayer(layerId: String) = viewModel.cutOutLayer(layerId)
     override fun cutOutOverlay(clipId: String) = viewModel.cutOutOverlay(clipId)
     override fun addText() = viewModel.addText()
@@ -760,8 +790,8 @@ private const val FILE_NAME_FORBIDDEN = "/\\:*?\"<>|"
 private const val MAX_FILE_BASE_NAME = 100
 
 /**
- * The workspace for [state]; [player] is a video project's preview player and [photoPreview] a
- * photo project's picture, null where there is none.
+ * The workspace for [state]; [player] is a video project's preview player, [photoPreview] a
+ * photo project's picture and [erasePicture] its whole photo upright for Erase, null where there is none.
  */
 @Composable
 internal fun EditorContent(
@@ -771,6 +801,7 @@ internal fun EditorContent(
     actions: EditorActions,
     modifier: Modifier = Modifier,
     photoPreview: PhotoPreview? = null,
+    erasePicture: Bitmap? = null,
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
@@ -781,10 +812,10 @@ internal fun EditorContent(
     // Leaving the picture behind (the project emptied, a version restored) leaves full screen too.
     LaunchedEffect(hasPicture) { if (!hasPicture) fullScreenAsked = false }
     val fullScreen = fullScreenAsked && hasPicture
-    // The original shows only while Compare is held, over a photo that can be drawn.
+    // The original shows only while Compare is held, over a photo that can be drawn; Erase shows the original already.
     var comparingAsked by remember { mutableStateOf(false) }
     val canCompare = ready && state.type == ProjectType.PHOTO && state.photo?.offline == false &&
-        state.photoEditor?.spec != null && state.tool != EditorTool.CROP
+        state.photoEditor?.spec != null && state.tool != EditorTool.CROP && state.tool != EditorTool.ERASE
     val comparing = comparingAsked && canCompare
     BackHandler(enabled = ready && !fullScreen && state.tool != null) { actions.openTool(null) }
     // Back during a voice-over stops it, and keeps it; the editor stays open.
@@ -831,6 +862,7 @@ internal fun EditorContent(
                         PhotoEditor(
                             state = state,
                             preview = photoPreview,
+                            erasePicture = erasePicture,
                             comparing = comparing,
                             actions = actions,
                             modifier = Modifier
@@ -1308,6 +1340,9 @@ internal fun EditorMessage.text(resources: Resources): String = when (this) {
     is EditorMessage.AiFailed -> resources.getString(failure.sentence)
     is EditorMessage.CloudFailed -> cloudErrorText(resources, error, provider)
     is EditorMessage.CloudStopped -> resources.getString(CoreUiR.string.cloud_stopped, provider.displayName)
+    EditorMessage.PhotoErased -> resources.getString(R.string.editor_message_photo_erased)
+    EditorMessage.PhotoChangedMeanwhile -> resources.getString(R.string.editor_message_photo_changed)
+    EditorMessage.EraseAreaTooWide -> resources.getString(R.string.editor_message_erase_too_wide)
     is EditorMessage.FontRefused -> when (reason) {
         FontImport.TooLarge -> resources.getString(R.string.editor_font_too_large, FontLibrary.MAX_BYTES / (1024 * 1024))
         FontImport.NotAFont -> resources.getString(R.string.editor_font_not_a_font)

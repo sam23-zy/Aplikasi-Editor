@@ -40,6 +40,7 @@
     <string name="cloud_key_note">Kunci dienkripsi di ponsel ini dan tidak pernah dicadangkan.</string>
     <string name="cloud_key_refused">Itu tidak terlihat seperti kunci: 8–256 karakter, tanpa spasi.</string>
     <string name="cloud_key_save">Simpan</string>
+    <string name="cloud_uses">Menggunakan %1$s</string>
     <string name="cloud_add_key">Tambah kunci</string>
     <string name="cloud_on_this_phone">Di ponsel ini</string>
     <string name="cloud_listen_with">Dengarkan dengan</string>

@@ -41,6 +41,7 @@
     <string name="cloud_key_note">Keys are encrypted on this phone and never backed up.</string>
     <string name="cloud_key_refused">That doesn\'t look like a key: 8–256 characters, no spaces.</string>
     <string name="cloud_key_save">Save</string>
+    <string name="cloud_uses">Uses %1$s</string>
     <string name="cloud_add_key">Add key</string>
     <string name="cloud_on_this_phone">On this phone</string>
     <string name="cloud_listen_with">Listen with</string>

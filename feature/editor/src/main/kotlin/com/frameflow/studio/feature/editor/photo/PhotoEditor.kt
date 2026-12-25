@@ -1,5 +1,6 @@
 package com.frameflow.studio.feature.editor.photo
 
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -83,6 +84,7 @@ internal fun PhotoEditor(
     comparing: Boolean,
     actions: EditorActions,
     modifier: Modifier = Modifier,
+    erasePicture: Bitmap? = null,
 ) {
     val photo = state.photo
     val editor = state.photoEditor
@@ -100,6 +102,8 @@ internal fun PhotoEditor(
     val cropping = state.tool == EditorTool.CROP && spec != null && photo != null
     val layering = state.tool == EditorTool.LAYERS && spec != null && editor != null && !comparing
     val texting = state.tool == EditorTool.TEXT && spec != null && editor != null && !comparing
+    // Erase is brushed on the whole photo upright, as it is sent, in place of the edited photo.
+    val erase = state.erase?.takeIf { state.tool == EditorTool.ERASE && spec != null }
     val close = { actions.openTool(null) }
     Box(modifier) {
         Column(
@@ -120,6 +124,18 @@ internal fun PhotoEditor(
                         message = stringResource(R.string.editor_photo_unavailable_message),
                         actionLabel = photo?.let { stringResource(R.string.editor_relink) },
                         onAction = photo?.let { { actions.relink(it.assetId, MediaKind.IMAGE) } },
+                    )
+                } else if (erase != null) {
+                    BrushCanvas(
+                        picture = erasePicture,
+                        photoWidth = erase.photoWidth,
+                        photoHeight = erase.photoHeight,
+                        strokes = erase.strokes,
+                        radius = erase.radius,
+                        eraser = erase.eraser,
+                        enabled = state.work == null,
+                        onStroke = actions::addBrushStroke,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 } else {
                     val layerUis = editor?.layers.orEmpty()
@@ -251,6 +267,15 @@ internal fun PhotoEditor(
                         onRemove = actions::removeRetouch,
                         onDone = close,
                     )
+                    erase != null && committed != null -> ErasePanel(
+                        erase = erase,
+                        onEraser = actions::setEraser,
+                        onSize = actions::setBrushSize,
+                        onClear = actions::clearBrush,
+                        onRemove = actions::removeBrushed,
+                        onAddKey = actions::openAiProviders,
+                        onDone = close,
+                    )
                     state.tool == EditorTool.CUT_OUT && committed != null && state.cutout != null -> CutoutPanel(
                         cutout = state.cutout,
                         onBackground = actions::setCutoutBackground,
@@ -323,10 +348,10 @@ private fun PhotoSpec.withDrafts(
 private fun TextClip.asPhotoText() = PhotoText(id = id, text = text, style = style, placement = placement)
 
 /**
- * The photo tools, in a row that scrolls sideways: Crop, Adjust, Filters, Cut out, Retouch, Layers,
- * Text, Effects and Border while the photo can be opened, and Info. Text adds words; words already
- * on the photo are taken up from the canvas or the Layers panel. Cut out finds the subject, and
- * Retouch the faces, the first time each is opened.
+ * The photo tools, in a row that scrolls sideways: Crop, Adjust, Filters, Cut out, Retouch, Erase,
+ * Layers, Text, Effects and Border while the photo can be opened, and Info. Text adds words; words
+ * already on the photo are taken up from the canvas or the Layers panel. Cut out finds the subject,
+ * and Retouch the faces, the first time each is opened; Erase is brushed and sent to Stability AI.
  */
 @Composable
 private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText: () -> Unit) {
@@ -345,6 +370,7 @@ private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText
                 PhotoTool(FfIcons.Filters, R.string.editor_tool_filters, "tool_filters") { onTool(EditorTool.FILTERS) }
                 PhotoTool(FfIcons.BackgroundRemove, R.string.editor_tool_cut_out, "tool_cut_out") { onTool(EditorTool.CUT_OUT) }
                 PhotoTool(FfIcons.Portrait, R.string.editor_tool_retouch, "tool_retouch") { onTool(EditorTool.RETOUCH) }
+                PhotoTool(FfIcons.ObjectRemove, R.string.editor_tool_erase, "tool_erase") { onTool(EditorTool.ERASE) }
                 PhotoTool(FfIcons.Layers, R.string.editor_tool_layers, "tool_layers") { onTool(EditorTool.LAYERS) }
                 PhotoTool(FfIcons.Text, R.string.editor_tool_text, "tool_text", onAddText)
                 PhotoTool(FfIcons.Effects, R.string.editor_tool_effects, "tool_effects") { onTool(EditorTool.EFFECTS) }

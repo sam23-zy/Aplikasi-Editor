@@ -174,3 +174,21 @@ fun ProjectDocument.swapLayerPicture(layerId: String, asset: MediaAsset, nowMill
     val edited = withAsset(used).copy(photo = photo.copy(layers = swapped), updatedAtMillis = nowMillis)
     return edited.withoutUnused(listOf(layer.assetId))
 }
+
+/**
+ * Puts the image [asset] in place of a photo project's photo, as when an erase gives a new picture
+ * of it: it becomes the project's first image, an asset of the project with the same uri being used
+ * instead of a copy. The photo edit is kept, its crops and places being fractions that hold for any
+ * size. The old photo leaves the project unless a layer or the cut-out shows it; then it stays, right
+ * after the new one. Refused for a video project, a photo project with no photo, anything but an
+ * image, or other media whose id is already in use.
+ */
+fun ProjectDocument.swapBasePhoto(asset: MediaAsset, nowMillis: Long): ProjectDocument {
+    if (type != ProjectType.PHOTO || asset.kind != MediaKind.IMAGE) return this
+    val old = basePhoto ?: return this
+    val used = assetFor(asset) ?: return this
+    if (used.id == old.id) return this
+    val others = assets.filterNot { it.id == used.id }
+    val placed = others.toMutableList().apply { add(others.indexOfFirst { it.id == old.id }, used) }
+    return copy(assets = placed, updatedAtMillis = nowMillis).withoutUnused(listOf(old.id))
+}

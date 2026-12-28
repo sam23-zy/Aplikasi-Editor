@@ -24,10 +24,22 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Which gallery folder a saved file goes into. */
-enum class SavedKind(internal val directory: String) {
-    VIDEO(Environment.DIRECTORY_MOVIES),
-    PHOTO(Environment.DIRECTORY_PICTURES),
-    AUDIO(Environment.DIRECTORY_MUSIC),
+enum class SavedKind {
+    VIDEO,
+    PHOTO,
+    AUDIO,
+    ;
+
+    /**
+     * The shared folder: Movies, Pictures or Music. Read when a file is saved, not when the kinds
+     * are made, so code that only names a kind runs without Android.
+     */
+    internal val directory: String
+        get() = when (this) {
+            VIDEO -> Environment.DIRECTORY_MOVIES
+            PHOTO -> Environment.DIRECTORY_PICTURES
+            AUDIO -> Environment.DIRECTORY_MUSIC
+        }
 }
 
 /**

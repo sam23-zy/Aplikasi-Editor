@@ -107,6 +107,16 @@ class AiCatalogRepositoryTest {
     }
 
     @Test
+    fun imageGenerationIsBuiltWithStability() = runTest {
+        assertTrue(AiFeatureId.IMAGE_GENERATION in AiCatalogRepository.BUILT_CLOUD)
+        keys.value = mapOf(STABILITY to KeyState.SAVED)
+
+        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
+
+        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.IMAGE_GENERATION))
+    }
+
+    @Test
     fun anotherProvidersKeyDoesNotCount() = runTest {
         keys.value = mapOf(AiProviderId.GROQ to KeyState.SAVED, AiProviderId.GEMINI to KeyState.SAVED)
         assertEquals(AiFeatureStatus.REQUIRES_API, catalogue(builtCloud = cloudBuilt).features.first().status(IMAGE_GENERATION))

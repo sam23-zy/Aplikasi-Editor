@@ -70,6 +70,7 @@ class AiCatalogRepository internal constructor(
             AiFeatureId.OBJECT_REMOVAL,
             AiFeatureId.UPSCALING,
             AiFeatureId.IMAGE_ENHANCEMENT,
+            AiFeatureId.IMAGE_GENERATION,
         )
     }
 }

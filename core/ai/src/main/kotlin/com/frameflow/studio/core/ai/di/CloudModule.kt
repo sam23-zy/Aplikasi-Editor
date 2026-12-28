@@ -20,6 +20,8 @@ import com.frameflow.studio.core.ai.cloud.KeystoreKeyCipher
 import com.frameflow.studio.core.ai.cloud.NetworkCheck
 import com.frameflow.studio.core.ai.cloud.HttpProviderTester
 import com.frameflow.studio.core.ai.cloud.ProviderTester
+import com.frameflow.studio.core.ai.cloud.generate.ImageMaker
+import com.frameflow.studio.core.ai.cloud.generate.StabilityImageMaker
 import com.frameflow.studio.core.ai.cloud.photo.PhotoCloud
 import com.frameflow.studio.core.ai.cloud.photo.StabilityPhotoCloud
 import com.frameflow.studio.core.media.files.MediaDirectories
@@ -83,4 +85,7 @@ abstract class CloudBindingsModule {
 
     @Binds
     abstract fun photoCloud(cloud: StabilityPhotoCloud): PhotoCloud
+
+    @Binds
+    abstract fun imageMaker(maker: StabilityImageMaker): ImageMaker
 }

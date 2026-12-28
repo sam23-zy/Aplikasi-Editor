@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
+import com.frameflow.studio.feature.aistudio.navigation.ImageRoute
 import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
 import com.frameflow.studio.feature.aistudio.navigation.VoiceoverRoute
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
@@ -43,6 +44,7 @@ class AiFeatureOpeningTest {
                 composable<GalleryRoute> { Text("gallery") }
                 composable<SpeechToTextRoute> { Text("speech to text") }
                 composable<VoiceoverRoute> { Text("voiceover") }
+                composable<ImageRoute> { Text("image") }
                 composable<AiProvidersRoute> { Text("ai providers") }
                 composable<EditorRoute> { Text("editor") }
             }
@@ -270,11 +272,45 @@ class AiFeatureOpeningTest {
     }
 
     @Test
+    fun imageGenerationOpensItsScreen() {
+        showAiStudio()
+        assertTrue(AiFeatureId.IMAGE_GENERATION in aiFeaturesThatOpen)
+
+        compose.runOnIdle {
+            nav.openAiFeature(AiFeatureId.IMAGE_GENERATION)
+            nav.openAiFeature(AiFeatureId.IMAGE_GENERATION)
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<ImageRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one screen, so one Back returns to AI Studio")
+        }
+    }
+
+    @Test
+    fun addKeyInImageGenerationOpensOneAiProvidersPage() {
+        showAiStudio()
+        compose.runOnIdle { nav.navigate(ImageRoute) }
+
+        compose.runOnIdle {
+            nav.openAiProvidersFromImage()
+            nav.openAiProvidersFromImage()
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<ImageRoute>())
+        }
+    }
+
+    @Test
     fun aFeatureWithNowhereToGoStaysInAiStudio() {
         showAiStudio()
 
-        // Made with a cloud provider, which Part B adds.
-        compose.runOnIdle { nav.openAiFeature(AiFeatureId.IMAGE_GENERATION) }
+        // Made with a cloud provider: its screen comes with music generation.
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.MUSIC_GENERATION) }
 
         compose.runOnIdle { assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>()) }
     }

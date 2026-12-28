@@ -23,6 +23,6 @@ class KeystoreDeviceTest {
         assertArrayEquals(plain, KeystoreKeyCipher().open(sealed))
         val tampered = sealed.data.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
         assertNull(cipher.open(SealedKey(sealed.iv, tampered)))
-        Log.i("FfDiag", "keystore round trip ok")
+        Log.w("FfDiag", "keystore round trip ok")
     }
 }

@@ -122,7 +122,7 @@ class ImageViewModel @Inject constructor(
         // The job outlives the screen: it holds the maker, not the view model.
         val maker = maker
         viewModelScope.launch {
-            val started = jobs.start(IMAGE_JOB, CloudJobKind.IMAGE, AiProviderId.STABILITY, title = prompt.take(TITLE_LENGTH)) {
+            val started = jobs.start(IMAGE_JOB, CloudJobKind.IMAGE, AiProviderId.STABILITY, title = GeneratedNames.title(prompt)) {
                 maker.make(prompt, aspect, negative, style, this)
             }
             if (started is CloudStart.Blocked) {
@@ -204,7 +204,7 @@ class ImageViewModel @Inject constructor(
         val state = _uiState.value
         if (state.saving) return null
         val job = state.job ?: return null
-        val result = (job.state as? CloudJobState.Done)?.output as? CloudOutput.FileResult ?: return null
+        val result = job.result ?: return null
         return job to result
     }
 
@@ -256,8 +256,6 @@ class ImageViewModel @Inject constructor(
         /** The key of Image generation's job: one picture is made at a time. */
         const val IMAGE_JOB = "image"
 
-        /** A job's title is the prompt's first 40 characters. */
-        private const val TITLE_LENGTH = 40
         private const val SAVED_AS = "image"
         private const val PNG = "png"
     }

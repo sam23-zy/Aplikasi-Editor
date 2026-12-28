@@ -47,6 +47,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.ai.cloud.CloudJob
+import com.frameflow.studio.core.ai.cloud.CloudJobState
+import com.frameflow.studio.core.ai.cloud.CloudOutput
 import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfButtonStyle
 import com.frameflow.studio.core.designsystem.component.FfSpinner
@@ -58,6 +60,10 @@ import com.frameflow.studio.feature.aistudio.R
 import java.util.Locale
 import kotlinx.coroutines.delay
 import com.frameflow.studio.core.ui.R as CoreUiR
+
+/** The file a finished job made; null while it runs, or when it ended without one. */
+internal val CloudJob.result: CloudOutput.FileResult?
+    get() = (state as? CloudJobState.Done)?.output as? CloudOutput.FileResult
 
 /**
  * A running job: a spinner, how long it has run (m:ss), Cancel, and that its provider may still

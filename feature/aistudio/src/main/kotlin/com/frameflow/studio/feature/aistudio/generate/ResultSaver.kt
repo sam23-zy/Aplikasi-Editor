@@ -42,6 +42,11 @@ internal object GeneratedNames {
     /** `FRAMEFLOW-<what>-<yyyyMMdd-HHmmss>.<extension>`, for the moment [millis] in [zone]. */
     fun of(what: String, extension: String, millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         "FRAMEFLOW-$what-${STAMP.format(Instant.ofEpochMilli(millis).atZone(zone))}.$extension"
+
+    /** A job's title: the first 40 characters of its [prompt], with no space left at the end. */
+    fun title(prompt: String): String = prompt.take(TITLE_LENGTH).trimEnd()
+
+    private const val TITLE_LENGTH = 40
 }
 
 @Module

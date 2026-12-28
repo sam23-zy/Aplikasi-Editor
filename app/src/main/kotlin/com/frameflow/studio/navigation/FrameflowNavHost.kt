@@ -15,11 +15,14 @@ import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
-import com.frameflow.studio.feature.aistudio.navigation.ImageRoute
+import com.frameflow.studio.feature.aistudio.navigation.ImageGenerationRoute
+import com.frameflow.studio.feature.aistudio.navigation.MusicGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
-import com.frameflow.studio.feature.aistudio.navigation.imageScreen
-import com.frameflow.studio.feature.aistudio.navigation.navigateToImage
+import com.frameflow.studio.feature.aistudio.navigation.imageGenerationScreen
+import com.frameflow.studio.feature.aistudio.navigation.musicGenerationScreen
+import com.frameflow.studio.feature.aistudio.navigation.navigateToImageGeneration
+import com.frameflow.studio.feature.aistudio.navigation.navigateToMusicGeneration
 import com.frameflow.studio.feature.aistudio.navigation.navigateToSpeechToText
 import com.frameflow.studio.feature.aistudio.navigation.navigateToVoiceover
 import com.frameflow.studio.feature.aistudio.navigation.speechToTextScreen
@@ -166,10 +169,14 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenAiProviders = { navController.openAiProvidersFromSpeechToText() },
         )
         voiceoverScreen(onBack = { navController.popBackStack() })
-        imageScreen(
+        imageGenerationScreen(
             onBack = { navController.popBackStack() },
             onOpenProject = { projectId -> navController.navigateToEditor(projectId) },
-            onOpenAiProviders = { navController.openAiProvidersFromImage() },
+            onOpenAiProviders = { navController.openAiProvidersFromImageGeneration() },
+        )
+        musicGenerationScreen(
+            onBack = { navController.popBackStack() },
+            onOpenAiProviders = { navController.openAiProvidersFromMusicGeneration() },
         )
         musicScreen(
             onClose = { navController.popBackStack() },
@@ -220,7 +227,12 @@ internal fun galleryModeFor(feature: AiFeatureId): GalleryMode? = when (feature)
 }
 
 /** The AI Studio features with a screen of their own, rather than a gallery first. */
-private val aiFeaturesWithAScreen: Set<AiFeatureId> = setOf(AiFeatureId.SPEECH_TO_TEXT, AiFeatureId.VOICEOVER, AiFeatureId.IMAGE_GENERATION)
+private val aiFeaturesWithAScreen: Set<AiFeatureId> = setOf(
+    AiFeatureId.SPEECH_TO_TEXT,
+    AiFeatureId.VOICEOVER,
+    AiFeatureId.IMAGE_GENERATION,
+    AiFeatureId.MUSIC_GENERATION,
+)
 
 /** The AI Studio features a tap opens. */
 internal val aiFeaturesThatOpen: Set<AiFeatureId> =
@@ -235,7 +247,8 @@ internal fun NavController.openAiFeature(feature: AiFeatureId) {
     when (feature) {
         AiFeatureId.SPEECH_TO_TEXT -> navigateToSpeechToText()
         AiFeatureId.VOICEOVER -> navigateToVoiceover()
-        AiFeatureId.IMAGE_GENERATION -> navigateToImage()
+        AiFeatureId.IMAGE_GENERATION -> navigateToImageGeneration()
+        AiFeatureId.MUSIC_GENERATION -> navigateToMusicGeneration()
         else -> galleryModeFor(feature)?.let { navigateToGallery(it) }
     }
 }
@@ -256,8 +269,13 @@ internal fun NavController.openAiProvidersFromSpeechToText() {
 }
 
 /** Opens Settings › AI providers for a Stability AI key, from Image generation only, so taps in a row open one page. */
-internal fun NavController.openAiProvidersFromImage() {
-    if (currentDestination?.hasRoute<ImageRoute>() == true) navigateToAiProviders()
+internal fun NavController.openAiProvidersFromImageGeneration() {
+    if (currentDestination?.hasRoute<ImageGenerationRoute>() == true) navigateToAiProviders()
+}
+
+/** Opens Settings › AI providers for a Stability AI key, from Music generation only, so taps in a row open one page. */
+internal fun NavController.openAiProvidersFromMusicGeneration() {
+    if (currentDestination?.hasRoute<MusicGenerationRoute>() == true) navigateToAiProviders()
 }
 
 /**

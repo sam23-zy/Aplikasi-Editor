@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.frameflow.studio.core.ai.cloud.CloudJobState
-import com.frameflow.studio.core.ai.cloud.CloudOutput
 import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfButtonStyle
 import com.frameflow.studio.core.designsystem.component.FfChip
@@ -221,7 +220,7 @@ internal fun ImageContent(
                     AddKeyLine(AiProviderId.STABILITY, onOpenAiProviders = actions::openAiProviders, state = state.key, inset = false)
                 }
                 val job = state.job
-                val result = (job?.state as? CloudJobState.Done)?.output as? CloudOutput.FileResult
+                val result = job?.result
                 when {
                     job != null && job.state is CloudJobState.Running -> RunningRow(job, onCancel = actions::cancel)
                     job != null && result != null -> ImageResult(job.title, result.file, state.saving, actions)

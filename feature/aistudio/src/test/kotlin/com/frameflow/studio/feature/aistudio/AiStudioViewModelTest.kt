@@ -37,8 +37,8 @@ class AiStudioViewModelTest {
 
     private val builtCounts = mapOf(
         AiFeatureStatus.AVAILABLE to 9,
-        AiFeatureStatus.IN_DEVELOPMENT to 3,
-        AiFeatureStatus.REQUIRES_API to 4,
+        AiFeatureStatus.IN_DEVELOPMENT to 2,
+        AiFeatureStatus.REQUIRES_API to 5,
         AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
     )
 

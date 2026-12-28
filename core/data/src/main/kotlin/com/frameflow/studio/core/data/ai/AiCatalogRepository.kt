@@ -71,6 +71,7 @@ class AiCatalogRepository internal constructor(
             AiFeatureId.UPSCALING,
             AiFeatureId.IMAGE_ENHANCEMENT,
             AiFeatureId.IMAGE_GENERATION,
+            AiFeatureId.MUSIC_GENERATION,
         )
     }
 }

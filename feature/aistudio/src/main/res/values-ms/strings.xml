@@ -137,4 +137,14 @@
     <string name="image_storage_needed">Menyimpan ke Gambar memerlukan akses storan</string>
     <string name="image_result">Imej yang dibuat</string>
     <string name="image_where">Disimpan sebagai PNG dalam Pictures/FRAMEFLOW. Imej yang tidak disimpan dibuang selepas 7 hari.</string>
+    <string name="music_prompt">Huraikan muzik itu</string>
+    <string name="music_length">Panjang</string>
+    <string name="music_make">Buat muzik</string>
+    <string name="music_play">Main</string>
+    <string name="music_stop">Henti</string>
+    <string name="music_save">Simpan ke Muzik</string>
+    <string name="music_saved">Disimpan ke Music/FRAMEFLOW. Ia ada dalam pemilih muzik di bawah Muzik anda.</string>
+    <string name="music_save_failed">Tidak dapat menyimpan muzik</string>
+    <string name="music_storage_needed">Menyimpan ke Muzik memerlukan akses storan</string>
+    <string name="music_where">Disimpan sebagai MP3 dalam Music/FRAMEFLOW. Muzik yang tidak disimpan dibuang selepas 7 hari.</string>
 </resources>

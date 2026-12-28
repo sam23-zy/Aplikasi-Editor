@@ -326,6 +326,13 @@ class ImageViewModelTest {
         assertEquals("FRAMEFLOW-music-20261225-180000.mp3", GeneratedNames.of("music", "mp3", NOW, ZoneOffset.ofHours(8)))
     }
 
+    @Test
+    fun aTitleIsTheFirst40CharactersWithNoSpaceLeftAtTheEnd() {
+        assertEquals("a lighthouse", GeneratedNames.title("a lighthouse"))
+        assertEquals("slow lo-fi beat with warm vinyl crackle", GeneratedNames.title("slow lo-fi beat with warm vinyl crackle and soft keys"))
+        assertEquals("a".repeat(40), GeneratedNames.title("a".repeat(50)))
+    }
+
     private companion object {
         /** 2026-12-25 10:00:00 UTC. */
         const val NOW = 1_798_192_800_000L

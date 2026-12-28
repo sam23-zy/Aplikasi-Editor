@@ -137,4 +137,14 @@
     <string name="image_storage_needed">Saving to Pictures needs storage access</string>
     <string name="image_result">The picture made</string>
     <string name="image_where">Saved as a PNG in Pictures/FRAMEFLOW. A picture you don\'t save is removed after 7 days.</string>
+    <string name="music_prompt">Describe the music</string>
+    <string name="music_length">Length</string>
+    <string name="music_make">Make music</string>
+    <string name="music_play">Play</string>
+    <string name="music_stop">Stop</string>
+    <string name="music_save">Save to Music</string>
+    <string name="music_saved">Saved to Music/FRAMEFLOW. It\'s in the music picker under Your music.</string>
+    <string name="music_save_failed">Couldn\'t save the music</string>
+    <string name="music_storage_needed">Saving to Music needs storage access</string>
+    <string name="music_where">Saved as an MP3 in Music/FRAMEFLOW. Music you don\'t save is removed after 7 days.</string>
 </resources>

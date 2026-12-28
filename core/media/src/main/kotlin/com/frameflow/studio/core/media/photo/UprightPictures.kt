@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.core.graphics.scale
+import androidx.core.net.toUri
+import com.frameflow.studio.core.media.thumbnail.MediaBitmaps
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.math.max
@@ -30,6 +32,14 @@ class UprightPictures @Inject constructor(@param:ApplicationContext private val 
             decoded.recycle()
             null
         }
+    }
+
+    /** The turn the picture at [uri] is stored with (its EXIF orientation), or 0 when it has none or cannot be read. */
+    fun rotationOf(uri: String): Int = try {
+        MediaBitmaps.photoRotation(context, uri.toUri())
+    } catch (_: RuntimeException) {
+        // A uri that can no longer be opened, such as one whose access was taken back.
+        0
     }
 
     private fun upright(bitmap: Bitmap, rotationDegrees: Int, maxLongSide: Int): Bitmap {

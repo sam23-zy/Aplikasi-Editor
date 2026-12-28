@@ -108,6 +108,8 @@ internal fun ImageScreen(viewModel: ImageViewModel, onBack: () -> Unit, onOpenPr
                     openProject(message.projectId)
                     null
                 }
+                // Pictures are not made by a model chosen from a list.
+                GenerateMessage.NoModel -> null
             }
             if (text != null) snackbar.showSnackbar(text)
         }

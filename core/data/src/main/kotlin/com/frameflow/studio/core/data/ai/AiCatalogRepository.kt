@@ -72,6 +72,8 @@ class AiCatalogRepository internal constructor(
             AiFeatureId.IMAGE_ENHANCEMENT,
             AiFeatureId.IMAGE_GENERATION,
             AiFeatureId.MUSIC_GENERATION,
+            AiFeatureId.PHOTO_TO_VIDEO,
+            AiFeatureId.VIDEO_GENERATION,
         )
     }
 }

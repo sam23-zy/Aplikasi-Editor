@@ -24,6 +24,8 @@ import com.frameflow.studio.core.ai.cloud.generate.ImageMaker
 import com.frameflow.studio.core.ai.cloud.generate.MusicMaker
 import com.frameflow.studio.core.ai.cloud.generate.StabilityImageMaker
 import com.frameflow.studio.core.ai.cloud.generate.StabilityMusicMaker
+import com.frameflow.studio.core.ai.cloud.generate.GeminiVideoMaker
+import com.frameflow.studio.core.ai.cloud.generate.VideoMaker
 import com.frameflow.studio.core.ai.cloud.photo.PhotoCloud
 import com.frameflow.studio.core.ai.cloud.photo.StabilityPhotoCloud
 import com.frameflow.studio.core.media.files.MediaDirectories
@@ -93,4 +95,7 @@ abstract class CloudBindingsModule {
 
     @Binds
     abstract fun musicMaker(maker: StabilityMusicMaker): MusicMaker
+
+    @Binds
+    abstract fun videoMaker(maker: GeminiVideoMaker): VideoMaker
 }

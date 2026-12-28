@@ -127,6 +127,18 @@ class AiCatalogRepositoryTest {
     }
 
     @Test
+    fun photoToVideoAndVideoGenerationAreBuiltWithGemini() = runTest {
+        assertTrue(AiFeatureId.PHOTO_TO_VIDEO in AiCatalogRepository.BUILT_CLOUD)
+        assertTrue(AiFeatureId.VIDEO_GENERATION in AiCatalogRepository.BUILT_CLOUD)
+        keys.value = mapOf(AiProviderId.GEMINI to KeyState.SAVED)
+
+        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
+
+        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.PHOTO_TO_VIDEO))
+        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.VIDEO_GENERATION))
+    }
+
+    @Test
     fun anotherProvidersKeyDoesNotCount() = runTest {
         keys.value = mapOf(AiProviderId.GROQ to KeyState.SAVED, AiProviderId.GEMINI to KeyState.SAVED)
         assertEquals(AiFeatureStatus.REQUIRES_API, catalogue(builtCloud = cloudBuilt).features.first().status(IMAGE_GENERATION))

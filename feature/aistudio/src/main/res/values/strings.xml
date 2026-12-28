@@ -147,4 +147,27 @@
     <string name="music_save_failed">Couldn\'t save the music</string>
     <string name="music_storage_needed">Saving to Music needs storage access</string>
     <string name="music_where">Saved as an MP3 in Music/FRAMEFLOW. Music you don\'t save is removed after 7 days.</string>
+    <string name="video_prompt">Describe the video</string>
+    <string name="video_prompt_photo">Describe the motion</string>
+    <string name="video_photo">Photo</string>
+    <string name="video_photo_choose">Choose photo</string>
+    <string name="video_photo_change">Change photo</string>
+    <string name="video_photo_chosen">The photo to start from</string>
+    <string name="video_shape">Shape</string>
+    <string name="video_length">Length</string>
+    <string name="video_seconds">%1$d s</string>
+    <string name="video_model">Model</string>
+    <string name="video_newest">Newest</string>
+    <string name="video_newest_named">Newest (%1$s)</string>
+    <string name="video_models_loading">Reading the list…</string>
+    <string name="video_make">Make video</string>
+    <string name="video_starting">Starting…</string>
+    <string name="video_result">The video made</string>
+    <string name="video_save">Save to Movies</string>
+    <string name="video_saved">Saved to Movies</string>
+    <string name="video_save_failed">Couldn\'t save the video</string>
+    <string name="video_storage_needed">Saving to Movies needs storage access</string>
+    <string name="video_no_model">This Gemini API key can\'t use a Veo model</string>
+    <string name="video_time">A video can take up to 6 minutes. You can leave this screen while it\'s made.</string>
+    <string name="video_where">Saved as an MP4 in Movies/FRAMEFLOW. A video you don\'t save is removed after 7 days.</string>
 </resources>

@@ -147,4 +147,27 @@
     <string name="music_save_failed">Tidak dapat menyimpan muzik</string>
     <string name="music_storage_needed">Menyimpan ke Muzik memerlukan akses storan</string>
     <string name="music_where">Disimpan sebagai MP3 dalam Music/FRAMEFLOW. Muzik yang tidak disimpan dibuang selepas 7 hari.</string>
+    <string name="video_prompt">Huraikan video itu</string>
+    <string name="video_prompt_photo">Huraikan gerakannya</string>
+    <string name="video_photo">Foto</string>
+    <string name="video_photo_choose">Pilih foto</string>
+    <string name="video_photo_change">Tukar foto</string>
+    <string name="video_photo_chosen">Foto permulaan</string>
+    <string name="video_shape">Bentuk</string>
+    <string name="video_length">Panjang</string>
+    <string name="video_seconds">%1$d s</string>
+    <string name="video_model">Model</string>
+    <string name="video_newest">Terbaharu</string>
+    <string name="video_newest_named">Terbaharu (%1$s)</string>
+    <string name="video_models_loading">Membaca senarai…</string>
+    <string name="video_make">Buat video</string>
+    <string name="video_starting">Memulakan…</string>
+    <string name="video_result">Video yang dibuat</string>
+    <string name="video_save">Simpan ke Movies</string>
+    <string name="video_saved">Disimpan ke Movies</string>
+    <string name="video_save_failed">Tidak dapat menyimpan video</string>
+    <string name="video_storage_needed">Menyimpan ke Movies memerlukan akses storan</string>
+    <string name="video_no_model">Kunci Gemini API ini tidak dapat menggunakan model Veo</string>
+    <string name="video_time">Video boleh mengambil masa sehingga 6 minit. Anda boleh meninggalkan skrin ini semasa ia dibuat.</string>
+    <string name="video_where">Disimpan sebagai MP4 dalam Movies/FRAMEFLOW. Video yang tidak disimpan dibuang selepas 7 hari.</string>
 </resources>

@@ -19,4 +19,7 @@ sealed interface GenerateMessage {
 
     /** The saved result became project [projectId], to open in the editor. */
     data class OpenProject(val projectId: String) : GenerateMessage
+
+    /** The key can reach no model that makes video. */
+    data object NoModel : GenerateMessage
 }

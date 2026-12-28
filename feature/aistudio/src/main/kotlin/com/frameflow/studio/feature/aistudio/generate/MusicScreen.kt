@@ -94,6 +94,8 @@ internal fun MusicScreen(viewModel: MusicViewModel, onBack: () -> Unit, onOpenAi
                 is GenerateMessage.Failed -> cloudErrorText(resources, message.error, message.provider)
                 // Music is not opened as a project.
                 is GenerateMessage.OpenProject -> null
+                // Music is not made by a model chosen from a list.
+                GenerateMessage.NoModel -> null
             }
             if (text != null) snackbar.showSnackbar(text)
         }

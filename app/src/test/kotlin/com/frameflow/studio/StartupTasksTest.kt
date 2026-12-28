@@ -17,6 +17,7 @@ import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.testing.FakeCloudJobStore
 import com.frameflow.studio.core.testing.FakeMusicLibrary
 import com.frameflow.studio.core.testing.FakeProjectRepository
+import com.frameflow.studio.core.testing.FakeVideoMaker
 import com.frameflow.studio.core.testing.testCloudJobs
 import java.io.File
 import java.io.IOException
@@ -85,8 +86,30 @@ class StartupTasksTest {
         assertTrue(kept.state is CloudJobState.Done)
     }
 
+    @Test
+    fun aSavedVideoJobIsCheckedAgainAtStart() = runTest {
+        val now = 1_800_000_000_000L
+        val aiResults = tmp.newFolder("ai-results")
+        jobStore.records = listOf(
+            CloudJobRecord(
+                "job7", "video", CloudJobKind.VIDEO, AiProviderId.GEMINI, title = "waves at dusk",
+                startedAtMillis = now - 60_000, operation = "models/veo-x/operations/7", model = "models/veo-x",
+            ),
+        )
+
+        startup(tmpFolder(), aiResults).run().join()
+
+        assertEquals(listOf("models/veo-x/operations/7"), videoMaker.resumed)
+        val job = jobs.jobs.value.single()
+        assertEquals("waves at dusk", job.title)
+        assertTrue(job.state is CloudJobState.Done)
+        val file = aiResults.list()!!.single()
+        assertTrue(file, file.startsWith("job7-") && file.endsWith(".mp4"))
+    }
+
     private val media: MediaDirectories by lazy { tmp.newFolder("media").let { MediaDirectories(it, it, it, it, File(it, "analysis"), it, it, it, it) } }
     private val jobStore = FakeCloudJobStore()
+    private val videoMaker = FakeVideoMaker()
     private lateinit var jobs: com.frameflow.studio.core.ai.cloud.CloudJobs
 
     private fun tmpFolder(): File = tmp.newFolder("tmp")
@@ -106,6 +129,7 @@ class StartupTasksTest {
                 UnconfinedTestDispatcher(testScheduler),
             ),
             jobs = jobs,
+            videoMaker = videoMaker,
             scope = backgroundScope,
         )
     }

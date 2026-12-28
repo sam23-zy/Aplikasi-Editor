@@ -15,6 +15,7 @@ import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
 import com.frameflow.studio.feature.aistudio.navigation.ImageGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.MusicGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
+import com.frameflow.studio.feature.aistudio.navigation.VideoGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.VoiceoverRoute
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
@@ -47,6 +48,7 @@ class AiFeatureOpeningTest {
                 composable<VoiceoverRoute> { Text("voiceover") }
                 composable<ImageGenerationRoute> { Text("image") }
                 composable<MusicGenerationRoute> { Text("music") }
+                composable<VideoGenerationRoute> { Text("video") }
                 composable<AiProvidersRoute> { Text("ai providers") }
                 composable<EditorRoute> { Text("editor") }
             }
@@ -342,12 +344,45 @@ class AiFeatureOpeningTest {
     }
 
     @Test
-    fun aFeatureWithNowhereToGoStaysInAiStudio() {
+    fun photoToVideoAndVideoGenerationOpenTheVideoScreen() {
         showAiStudio()
 
-        // Made with a cloud provider: its screen comes with video generation.
-        compose.runOnIdle { nav.openAiFeature(AiFeatureId.VIDEO_GENERATION) }
+        compose.runOnIdle {
+            nav.openAiFeature(AiFeatureId.PHOTO_TO_VIDEO)
+            nav.openAiFeature(AiFeatureId.PHOTO_TO_VIDEO)
+        }
 
-        compose.runOnIdle { assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>()) }
+        compose.runOnIdle {
+            assertTrue(nav.currentBackStackEntry!!.toRoute<VideoGenerationRoute>().fromPhoto)
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one screen, so one Back returns to AI Studio")
+            nav.openAiFeature(AiFeatureId.VIDEO_GENERATION)
+        }
+
+        compose.runOnIdle {
+            assertEquals(false, nav.currentBackStackEntry!!.toRoute<VideoGenerationRoute>().fromPhoto)
+        }
+    }
+
+    @Test
+    fun addKeyInVideoGenerationOpensOneAiProvidersPage() {
+        showAiStudio()
+        compose.runOnIdle { nav.navigate(VideoGenerationRoute(fromPhoto = true)) }
+
+        compose.runOnIdle {
+            nav.openAiProvidersFromVideoGeneration()
+            nav.openAiProvidersFromVideoGeneration()
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<VideoGenerationRoute>())
+        }
+    }
+
+    @Test
+    fun everyFeatureOpens() {
+        assertEquals(AiFeatureId.entries.toSet(), aiFeaturesThatOpen)
     }
 }

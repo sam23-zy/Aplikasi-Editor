@@ -1,7 +1,10 @@
 package com.frameflow.studio
 
 import android.util.Log
+import com.frameflow.studio.core.ai.cloud.CloudJobKind
 import com.frameflow.studio.core.ai.cloud.CloudJobs
+import com.frameflow.studio.core.ai.cloud.CloudResumer
+import com.frameflow.studio.core.ai.cloud.generate.VideoMaker
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.storage.StorageRepository
@@ -19,13 +22,17 @@ class StartupTasks @Inject constructor(
     private val projects: ProjectRepository,
     private val storage: StorageRepository,
     private val jobs: CloudJobs,
+    private val videoMaker: VideoMaker,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     fun run(): Job = scope.launch {
         attempt("purge trash") { projects.purgeTrash() }
         attempt("clear temporary files") { storage.clearTemporaryFiles() }
         attempt("sweep AI results") { jobs.sweep() }
-        attempt("restore cloud jobs") { jobs.restore(emptyMap()) }
+        attempt("restore cloud jobs") {
+            // A video's operation goes on at Google while the app is closed: it is checked again.
+            jobs.restore(mapOf(CloudJobKind.VIDEO to CloudResumer { work, record -> videoMaker.resume(work, record) }))
+        }
     }
 
     private suspend fun attempt(what: String, block: suspend () -> Unit) {

@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.frameflow.studio.core.ai.cloud.KeyCipher
 import com.frameflow.studio.core.ai.cloud.KeyVault
+import com.frameflow.studio.core.ai.cloud.VeoModelStore
+import com.frameflow.studio.core.common.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,3 +27,6 @@ class MemoryPreferences(initial: Preferences = emptyPreferences()) : DataStore<P
 
 /** A key vault in memory, sealed with [cipher]; it starts with no keys. */
 fun testKeyVault(cipher: KeyCipher = FakeKeyCipher()): KeyVault = KeyVault(MemoryPreferences(), cipher, Dispatchers.Unconfined)
+
+/** The Veo models list and pick, in memory, timed by [clock]; it starts with neither. */
+fun testVeoModelStore(clock: Clock = Clock { 1_800_000_000_000L }): VeoModelStore = VeoModelStore(MemoryPreferences(), clock)

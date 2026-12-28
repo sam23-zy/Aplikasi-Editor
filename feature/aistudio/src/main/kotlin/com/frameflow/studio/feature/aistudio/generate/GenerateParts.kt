@@ -173,22 +173,22 @@ internal fun PromptField(
     }
 }
 
-/** A setting chosen from a list: its [title], the [value] chosen, and a tap to choose again. */
+/** A setting chosen from a list: its [title], the [value] chosen, and a tap to choose again unless not [enabled]. */
 @Composable
-internal fun ChoiceRow(title: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ChoiceRow(title: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = FrameflowTheme.colors
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(FrameflowTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrameflowTheme.spacing.md),
     ) {
-        Text(title, modifier = Modifier.weight(1f), style = FrameflowTheme.typography.body, color = colors.textPrimary)
-        Text(value, style = FrameflowTheme.typography.body, color = colors.textSecondary)
-        FfIconImage(FfIcons.ExpandMore, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.textSecondary)
+        Text(title, modifier = Modifier.weight(1f), style = FrameflowTheme.typography.body, color = if (enabled) colors.textPrimary else colors.textTertiary)
+        Text(value, style = FrameflowTheme.typography.body, color = if (enabled) colors.textSecondary else colors.textTertiary)
+        FfIconImage(FfIcons.ExpandMore, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (enabled) colors.textSecondary else colors.textTertiary)
     }
 }
 

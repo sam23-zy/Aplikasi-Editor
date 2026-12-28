@@ -18,14 +18,17 @@ import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
 import com.frameflow.studio.feature.aistudio.navigation.ImageGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.MusicGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
+import com.frameflow.studio.feature.aistudio.navigation.VideoGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.aiStudioScreen
 import com.frameflow.studio.feature.aistudio.navigation.imageGenerationScreen
 import com.frameflow.studio.feature.aistudio.navigation.musicGenerationScreen
 import com.frameflow.studio.feature.aistudio.navigation.navigateToImageGeneration
 import com.frameflow.studio.feature.aistudio.navigation.navigateToMusicGeneration
 import com.frameflow.studio.feature.aistudio.navigation.navigateToSpeechToText
+import com.frameflow.studio.feature.aistudio.navigation.navigateToVideoGeneration
 import com.frameflow.studio.feature.aistudio.navigation.navigateToVoiceover
 import com.frameflow.studio.feature.aistudio.navigation.speechToTextScreen
+import com.frameflow.studio.feature.aistudio.navigation.videoGenerationScreen
 import com.frameflow.studio.feature.aistudio.navigation.voiceoverScreen
 import com.frameflow.studio.feature.autoedit.navigation.AUTO_EDIT_MUSIC_RESULT
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
@@ -178,6 +181,11 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onBack = { navController.popBackStack() },
             onOpenAiProviders = { navController.openAiProvidersFromMusicGeneration() },
         )
+        videoGenerationScreen(
+            onBack = { navController.popBackStack() },
+            onOpenProject = { projectId -> navController.navigateToEditor(projectId) },
+            onOpenAiProviders = { navController.openAiProvidersFromVideoGeneration() },
+        )
         musicScreen(
             onClose = { navController.popBackStack() },
             onPicked = { uri, name, relinkAssetId, handBack ->
@@ -232,6 +240,8 @@ private val aiFeaturesWithAScreen: Set<AiFeatureId> = setOf(
     AiFeatureId.VOICEOVER,
     AiFeatureId.IMAGE_GENERATION,
     AiFeatureId.MUSIC_GENERATION,
+    AiFeatureId.PHOTO_TO_VIDEO,
+    AiFeatureId.VIDEO_GENERATION,
 )
 
 /** The AI Studio features a tap opens. */
@@ -249,6 +259,8 @@ internal fun NavController.openAiFeature(feature: AiFeatureId) {
         AiFeatureId.VOICEOVER -> navigateToVoiceover()
         AiFeatureId.IMAGE_GENERATION -> navigateToImageGeneration()
         AiFeatureId.MUSIC_GENERATION -> navigateToMusicGeneration()
+        AiFeatureId.PHOTO_TO_VIDEO -> navigateToVideoGeneration(fromPhoto = true)
+        AiFeatureId.VIDEO_GENERATION -> navigateToVideoGeneration(fromPhoto = false)
         else -> galleryModeFor(feature)?.let { navigateToGallery(it) }
     }
 }
@@ -276,6 +288,11 @@ internal fun NavController.openAiProvidersFromImageGeneration() {
 /** Opens Settings › AI providers for a Stability AI key, from Music generation only, so taps in a row open one page. */
 internal fun NavController.openAiProvidersFromMusicGeneration() {
     if (currentDestination?.hasRoute<MusicGenerationRoute>() == true) navigateToAiProviders()
+}
+
+/** Opens Settings › AI providers for a Gemini API key, from Photo to video or Video generation only, so taps in a row open one page. */
+internal fun NavController.openAiProvidersFromVideoGeneration() {
+    if (currentDestination?.hasRoute<VideoGenerationRoute>() == true) navigateToAiProviders()
 }
 
 /**

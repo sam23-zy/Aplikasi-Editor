@@ -370,7 +370,8 @@ Auto Edit and Scenes are measured, not tuned (section 12).
 
 ## 8. Fixes from earlier phases
 
-1. **Storage sweep** (Phase 6A and 6B minor; Phase 4A's recording cut short by a kill).
+1. **Storage sweep** (Phase 6's project files no longer referenced, which stayed until the project was
+   deleted; Phase 4A's recording cut short by a kill).
    - **When and which files.** At start-up, for every project not open in an editor, the sweep
      deletes the files in the project's `media` folder that none of these name: `project.json`, its
      `.bak`, or any snapshot.
@@ -409,6 +410,12 @@ Auto Edit and Scenes are measured, not tuned (section 12).
     "That file isn't a FRAMEFLOW project file."
 12. **Whatever the new device runs find** (sections 5 and 6), fixed in the device fixes task. Each fix
     starts from a failing test and is recorded as a ruling.
+13. **Home's AI tools** (found while planning). AI video and AI photo on Home still show "Soon" and
+    say "coming in Phase 6", though Phase 6 is built. They open the AI Studio tab instead, and the
+    phase wording goes.
+14. **AI Studio's empty statuses** (found while planning). Every feature is now built, so "In
+    development" has none, yet its filter chip ("In development (0)") and its legend line still show.
+    A status with no features is neither a filter nor a legend line.
 
 ## 9. Settings: hardware encoding and notifications (brief section 10)
 
@@ -683,6 +690,10 @@ Each is my call on the owner's behalf; the cost is what it costs if it is wrong.
     signal. Cost: no stack traces from users outside Play's reports.
 40. **R40** — Measurements are reported as emulator numbers, with Auto Edit and Scenes measured but
     not tuned. Cost: no phone numbers until the owner tries a build.
+41. **R41** — Home's AI video and AI photo open the AI Studio tab, not a category inside it. Cost: one
+    more tap to reach a category.
+42. **R42** — AI Studio offers only the statuses that have features. Cost: none; a status comes back
+    when a feature has it.
 
 ## 17. As built
 

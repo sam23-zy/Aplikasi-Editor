@@ -44,7 +44,7 @@
     <string name="ai_feature_background_replacement">Background replacement</string>
     <string name="ai_feature_background_replacement_description">Puts the subject on a new background.</string>
     <string name="ai_feature_image_enhancement">Photo enhance</string>
-    <string name="ai_feature_image_enhancement_description">Fixes light, colour and noise in one step.</string>
+    <string name="ai_feature_image_enhancement_description">Restores detail in a small or low-quality photo.</string>
     <string name="ai_feature_upscaling">Upscale</string>
     <string name="ai_feature_upscaling_description">Makes small photos larger while keeping them sharp.</string>
     <string name="ai_feature_object_removal">Object removal</string>

@@ -1,7 +1,6 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 to 5 and Part A
-of Phase 6**: the
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 6**: the
 foundation every later phase builds on — projects you can create, keep
 and resume, a custom gallery, and an honest view of what is still to come — the core video editor:
 a zoomable timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip,
@@ -14,7 +13,9 @@ picked videos and photos into a finished, editable edit cut to music made on the
 detection in the editor — and templates to browse, preview and fill with your own media, with the
 app's own stickers, shapes, frames, backgrounds, display fonts and sounds for any project — and AI
 that runs on the phone: cut-outs, retouching, smart crop, auto captions, speech to text and
-voiceovers, with Google's ML Kit and the phone's own voices.
+voiceovers, with Google's ML Kit and the phone's own voices — and cloud AI with your own keys: Groq
+for captions and speech to text, Stability AI to erase, upscale and enhance photos and to make
+pictures and music, and Google's Veo for video.
 
 ## Install the preview APK
 
@@ -25,7 +26,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (named like `FRAMEFLOW-Studio-0.6.0-build<number>.apk`).
+   download its `.apk` (named like `FRAMEFLOW-Studio-0.6.1-build<number>.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -41,6 +42,63 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 6 (Part B) contains: Cloud AI
+
+AI services in the cloud, each used with a key of your own. Nothing is sent until you allow it, and
+the app talks only to these three hosts:
+
+| Provider | Host | Powers |
+|---|---|---|
+| Groq | `api.groq.com` | Auto captions and speech to text (Whisper large v3 turbo, or large v3) |
+| Stability AI | `api.stability.ai` | Erase, Upscale and Enhance in the photo editor; image generation; music generation |
+| Google Gemini API | `generativelanguage.googleapis.com` | Photo to video and video generation (Veo) |
+
+- **Your keys** — enter each key in **Settings › AI providers**. It is encrypted with a key that
+  lives in the Android Keystore and cannot leave it, kept in a file that is never backed up, and
+  opened only to sign that provider's requests: it never shows in the app, its logs, its errors or
+  your projects. **Test** asks the provider whether it accepts the key (Stability AI also says how
+  many credits are left), **Get a key** opens the provider's key page, and **Remove key** forgets
+  it. A key that cannot be opened again, as after moving to a new phone, reads "Enter your key
+  again".
+- **Consent per provider** — before the first request to a provider, the app says what will be sent,
+  to which host, that the provider's terms apply and that it uses your credits, and asks you to
+  **Allow and continue**. The choice is kept per provider, and **Allowed to send** in AI providers
+  takes it back.
+- **Monthly limits** — each provider counts the requests it accepted this month. Set a limit (Off,
+  10, 25, 50, 100 or 250 a month): at the limit a request is refused before anything is sent, with
+  a message that says where to change it.
+- **Captions and speech to text with Groq** — the editor's **Auto captions** and AI Studio's
+  **Speech to text** can **Listen with** Groq instead of the phone, in the same languages or with
+  **Detect language**.
+- **Erase** — in the photo editor, brush over what to remove (with a size and an eraser) and tap
+  **Remove**: Stability AI erases it, and only the brushed part changes; every other pixel stays
+  exactly as it was. Undo brings the photo back, and the original file is never changed.
+- **Upscale and Enhance** — **Upscale** makes a photo of up to 1 megapixel 2× or 4× larger, and
+  **Enhance** restores detail in a small or low-quality photo with as little change as it can, from
+  an optional description. A photo outside their limits is refused with the reason.
+- **Image generation** — AI Studio turns a description of up to 1,000 characters into a picture, in
+  one of six shapes and an optional style, with words to leave out; save it to Pictures/FRAMEFLOW
+  or open it as a photo project.
+- **Music generation** — AI Studio makes 5 seconds to 3 minutes of music from a description: play
+  it, save it to Music/FRAMEFLOW and find it in the music picker under Your music.
+- **Photo to video and video generation** — AI Studio makes a 4, 6 or 8 second clip at 16:9 or 9:16
+  with Veo, from words or from a photo and words. The newest Veo model your key can use is chosen,
+  or pick another. A video can take minutes: leave the screen, or close the app, and the job is
+  picked up again when you come back. Save it to Movies/FRAMEFLOW or open it as a project.
+- **Jobs and results** — cloud requests run app-wide, so leaving a screen never cancels a paid
+  request, and coming back shows its progress. **Cancel** stops waiting and says the provider may
+  still count the request. Results wait in the app's `files/ai-results` folder, which is not backed
+  up, until they are saved or used; anything left there is removed after 7 days, and Settings ›
+  Storage shows the folder's size with **Clear**.
+- **AI Studio** — every feature is now built: nine run on the phone (Auto captions and Speech to
+  text can also use Groq) and seven in the cloud. A cloud feature reads **Requires API** until its
+  provider's key is saved, then **Available**.
+- **Checked on real media** — on the emulator in CI, through the real Android Keystore: an erase of
+  a 4000 × 3000 photo leaves every pixel outside the brush unchanged, and 2× is the 4× answer read
+  at half its size.
+
+Not yet: the performance and compatibility pass and the Play Store release (Phase 7).
 
 ## What Phase 6 (Part A) contains
 

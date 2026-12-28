@@ -44,7 +44,7 @@
     <string name="ai_feature_background_replacement">Ganti latar</string>
     <string name="ai_feature_background_replacement_description">Menempatkan subjek di latar baru.</string>
     <string name="ai_feature_image_enhancement">Penyempurnaan foto</string>
-    <string name="ai_feature_image_enhancement_description">Memperbaiki cahaya, warna, dan noise dalam satu langkah.</string>
+    <string name="ai_feature_image_enhancement_description">Memulihkan detail foto yang kecil atau berkualitas rendah.</string>
     <string name="ai_feature_upscaling">Perbesar resolusi</string>
     <string name="ai_feature_upscaling_description">Memperbesar foto kecil sambil tetap tajam.</string>
     <string name="ai_feature_object_removal">Penghapus objek</string>

@@ -755,3 +755,77 @@ costs if wrong.
 - Any write error while saving a mask, a cut-out or sound windows is reported as not enough space.
 - ML Kit added 299,969 bytes to the APK, and its speech library brings INTERNET and
   ACCESS_NETWORK_STATE through the manifest merge. FRAMEFLOW's own code makes no network call.
+
+## 20. As built, Part B (0.6.1)
+
+Where Part B as built differs from or settles what sections 12 to 14 leave open, as the person
+sees it. The plan's record of decisions
+(`docs/superpowers/plans/2026-12-25-frameflow-phase6b-decisions.md`) has every ruling, its reason
+and what each costs if wrong.
+
+**AI providers (section 12).**
+- The page opens with "Cloud features use your own key with each provider. Nothing is sent until
+  you allow it." Each row shows what it powers, the key state, the month's requests with the limit,
+  "Allowed to send" (consent, which can be taken back), and for Groq the Whisper model.
+- The key field is hidden, refuses copy and cut, and is never kept in saved screen state. Remove key
+  shows for a saved key and for one to enter again, and asks first; Test shows only for a saved key.
+- A key the phone cannot seal says "Couldn't save that change. Try again." rather than calling the
+  key malformed.
+- The month's usage and the limit-reached message are written as plurals of the limit. Two jobs for
+  the same provider started at the same moment just under the limit can both be sent: at most one
+  request over the limit for each job running at once.
+- Settings › Privacy now says what cloud AI sends and where; the lines that said nothing is ever
+  uploaded were reworded.
+- A result streamed to a file is capped at 512 MiB, past which it counts as an unexpected answer.
+
+**Captions and speech to text with Groq (section 13).**
+- Both screens show "Listen with": On this phone or Groq. Groq offers the same languages as the
+  phone and "Detect language", which it starts on until a language is chosen; the language sent is
+  the tag's own (Indonesian goes as "id").
+- Back while the editor waits for Groq leaves the editor and the job goes on; Cancel alone stops
+  waiting. A transcript shown on return keeps the default language chip.
+- Changing the language or the service hears the file again only once there is a result, and only
+  when the choice can run: switching to Groq without a key keeps the transcript and shows Add key.
+
+**Erase (section 13).**
+- While Erase is open, the stage shows the whole upright photo, without the person's crop or turn,
+  and Compare is hidden: what is brushed is exactly what is sent.
+- Remove shows only once something is brushed and a key is saved. Strokes are not part of the
+  project (no undo step for each), and opening Erase again clears them but keeps the size.
+- A brush whose area is too wide for one piece says "That's too wide to erase in one go. Brush a
+  smaller area." The piece is sent as a JPEG at quality 90, lower in steps down to 20 while it is
+  over 9 MiB; past that nothing is sent.
+- A brush that reaches the photo's edge is not faded there. If the photo changes while Stability
+  works, the result is not used and the editor says so. A result that cannot be written says
+  "There isn't enough free space on this phone to keep the result."
+
+**Upscale and Enhance (section 13).**
+- 2× is the 4× answer read at half its size. A photo with a side under 32 px is "too small to
+  upscale"; one over 1 MP or 1536 px a side is "already large".
+- Enhance has the line "Restores detail with as little change as it can." Its limits are 1 MP, at
+  least 64 px a side and at most 2.5 to 1. A blank description sends "A high-quality photo".
+- A result closes only the tool that started it and says "Erased. Undo brings it back.",
+  "Upscaled to W × H." or "Enhanced. Undo brings the original back."
+- AI Studio's Photo enhance now reads "Restores detail in a small or low-quality photo."
+
+**Image, music and video generation (section 13).**
+- Each screen says where its result goes and that one not saved is removed after 7 days. Make is
+  refused while a result waits to be saved or discarded, so a second tap never throws one away. A
+  failure or a stop is told once, even when the screen is opened again.
+- A job's title is the first 40 characters of its words.
+- Image: six shapes, shown as ratios, a style list and "Leave out (optional)". Open as project that
+  saves the picture but cannot make a project of it says Saved.
+- Music: the length slider moves in whole seconds from 5 to 180 and reads as minutes and seconds to
+  TalkBack. After saving, the screen says "Saved to Music/FRAMEFLOW. It's in the music picker under
+  Your music." Play is off while saving, and Save and Discard stop the preview. There is no Open as
+  project.
+- Video: the Model row reads "Newest (name)", or the model picked, and opens the list, which is read
+  when it is first needed. It is off without a key and while the list is read. A pick that a newer
+  list no longer has goes back to Newest. A key with no Veo model says "This Gemini API key can't
+  use a Veo model". Make video shows "Starting…" while the list is read, and a note says "A video
+  can take up to 6 minutes. You can leave this screen while it's made."
+- Video: the result shows its first frame, with Save to Movies, Open as project and Discard; it
+  plays in the editor once opened. A photo's turn is read from its own tags.
+- Video: a moment without internet, a time-out, trouble at Google or too many requests, while
+  checking or downloading, keeps the job waiting until 15 minutes from its start. A job picked up
+  again after that is checked once, so a video finished while the app was closed is still fetched.

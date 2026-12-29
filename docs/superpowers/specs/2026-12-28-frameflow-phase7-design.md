@@ -697,7 +697,154 @@ Each is my call on the owner's behalf; the cost is what it costs if it is wrong.
 
 ## 17. As built
 
-(Filled in when Phase 7 is complete.)
+Where Phase 7 as built differs from or settles what sections 4 to 14 leave open, as the person
+sees it. The plan's record of decisions
+(`docs/superpowers/plans/2026-12-28-frameflow-phase7-decisions.md`) has every ruling, its reason
+and what each costs if wrong. Every number here is an emulator's, never a phone's.
+
+**The release build (section 4).**
+- The app is 1.0.0. The preview APK reads 1.0.0-preview with its CI build number. The release
+  bundle builds, unsigned, on every push, and is signed only on a manual run with the owner's
+  upload key.
+- The APK holds the default language (English), Malay and Indonesian. The other languages that
+  libraries ship are gone, so a phone set to French shows the app and its dialogs in English.
+- A build given only some of the four upload values fails and names the missing ones; given none,
+  Gradle says that release builds are unsigned. A manual signed run refuses when the release
+  already holds another run's build.
+
+**CI (section 5).**
+- One kept run and one release, as before. `build` adds the 16 KB check and the unsigned bundle.
+- Device tests run on Android 8 (API 26), 14 (API 34) and 16 with 16 KB pages (API 36), each
+  emulator with 4 GB of memory. A download that fails is tried again, up to three times, before a
+  job fails.
+- A device test still running after two minutes logs every thread; after four minutes its process
+  is ended and the test fails, so a hung test can no longer hold a run. Each test's start and end
+  are printed as they happen.
+- `release-checks` makes the Baseline Profile, runs the start-up benchmark, the minified journey
+  and the monkey, and fails a step whose test reports anything but passed, a skipped test included.
+- The profile and the screenshots come back through the log, as base64 of gzip; nothing is
+  uploaded.
+- On the Play Store images, the Play Store updates Google Play services while the jobs run, and
+  Play services then ends the app's process: its update stops every app that uses it, and its
+  module loader kills a process whose module set-up changed under it. This is Play services' own
+  doing, not the app's; on a phone it can happen after a Play services update, and the app reopens
+  where autosave left it. A test, media test class or release-checks step whose process the log
+  shows Play services ended runs once more, with a warning, and has to pass then. `release-checks`
+  turns the Play Store off first; the device-test jobs keep it, so the ML Kit modules can download.
+
+**Device tests of the app (section 6).**
+- Eighteen app tests run on each level:
+  - navigation: every tab, every Settings page and Back, theme, language, and Help and
+    Notifications by the intent they send;
+  - the video project: order numbers, playing, recreation, a real rotation, and export;
+  - the photo project, Auto Edit, a template, AI Studio, and the editor's memory over five opens.
+
+  The store screenshots run on their own on Android 14.
+- While a test waits on the app, time passes for the screen too, as on a phone. A test that only
+  slept froze the screen's clock and read a stale screen.
+- A test skips only where the phone lacks what it needs, and logs why:
+  - Android 8 has no decoder for the 4K clip of the 2× Blur measurement;
+  - the emulators have no offline speech recogniser;
+  - Android 8's image has no Play Store, and its Play services (20.24) offers no subject
+    segmentation module, so the cut-out check runs on Android 14 and 16, where the module
+    downloads and cuts the subject out. On Android 16 it also skips, saying why, if the module
+    fails on 16 KB pages, as Play services' older module did in runs 82 and 83.
+- StrictMode no longer reports FRAMEFLOW disk reads at start-up or when the editor opens: the app's
+  folders are named without asking the disk, and whether a music track is made is looked up off
+  the main thread. Two reads outside those moments stay, listed in the decisions record: AppCompat's
+  own read when a language is picked, and the delete of an old file when an export starts.
+
+**Performance (section 7).**
+- The Baseline Profile and the start-up profile are committed (45,134 rules each), and
+  profileinstaller compiles them on a sideloaded APK's first runs, the preview's included.
+- A picture larger than the frame is shrunk to the size it is drawn at, allowing for its largest
+  zoom, right after its crop; one no larger is left as it is. An effect at 0 no longer runs a
+  GPU pass.
+- The filmstrip keeps one reader per clip, for up to three clips, each let go after 10 s unused.
+- An export reads its LUTs before it starts; an export with no sound writes a 32 kbps silent
+  track.
+
+Measured on the emulator: API 34, x86_64, swiftshader (CI run 95).
+
+| What | Measured |
+|---|---|
+| Cold start to Home, without the profile | median 1,154 ms (min 1,117, max 1,501) |
+| Cold start to Home, with the profile | median 929 ms (min 724, max 1,029) |
+| Memory after the editor opens (PSS) | 222,335 KB |
+| Growth over five opens of the editor | 984 KB (197,345 → 198,329 KB) |
+| Export of a 10 s 1080p project (1440 × 1080) | 9,518 ms |
+| 2× Blur, before the pre-fit | 115,341 ms, rendered as the 720p preview (run 79) |
+| 2× Blur, after the pre-fit | 19,236 ms as the same 720p preview (run 81); 33,725 ms as a 1080p export |
+| 2× Blur as a 1080p export, before the pre-fit | not measured: the test rendered the 720p preview until after the change was made |
+| 20 filmstrip frames | 486 ms with one reader, 558 ms with a reader per frame |
+| A silent export's audio | 31,999 bit/s |
+| Auto Edit analysis | 11.7 s per minute of footage |
+| Scenes | 11.4 s per minute of footage |
+| Preview APK | 6,356 KB |
+| Release bundle (unsigned) | 13,676 KB |
+
+**Fixes from earlier phases (section 8).**
+- At start-up the project index is rebuilt first, then the bin is emptied of expired projects,
+  then each closed project's `media` folder loses the files that its project, its backup and its
+  snapshots no longer name. A file written in the last hour always stays.
+- A rebuilt project whose file names another id is listed under its folder's id, as opening it
+  already did.
+- Cancel after the gallery copy ends as Saved. A failed `.ffproj` export deletes its half-written
+  file; a project that vanished while exporting keeps its own message.
+- A sound the phone cannot decode is refused by name: "This phone can't play this sound's format
+  (AC-3)."
+- Removing a title, caption, sound or overlay says what was removed; "Clip removed" is only for
+  clips.
+- A damaged project file says it is damaged. A file over 8 MB is called "not a project", since it
+  is never read.
+- Projects hides its count line while a search matches nothing, and keeps the sort control at the
+  end.
+- Home's AI video and AI photo open AI Studio; the "Soon" wording is gone. AI Studio shows no
+  filter or legend line for a status without features.
+- The editor's and Auto Edit's previews show the first frame as soon as it is drawn, paused or
+  playing, instead of a black stage.
+- A preview made while its screen is out of sight (a template's sample, a template's edit, an Auto
+  Edit plan) is neither prepared nor played behind another screen or app: it is prepared and starts
+  when the person comes back. A preview paused by leaving its screen stays paused.
+- The release monkey's crash (a back gesture's progress arriving after the window let go of its
+  input on Android 14) is gone with androidx.navigationevent 1.2.0.
+
+**Settings (section 9).**
+- Hardware encoding sits in Settings › Export after Photo quality, only on phones with both kinds
+  of H.264 encoder. Off keeps exports and compressions to the software encoders. A saved Off is
+  ignored on a phone without both kinds, so Export can never be left with no encoder; a format
+  that has no software encoder still exports on hardware.
+- With hardware encoding off, Settings' video format follows the software encoders, while new
+  projects' sizes and frame rates still list every encoder's; Export fits a project to the
+  encoders and shows that before exporting.
+- Notifications opens the system's notification settings for the app, or the app's details page
+  on a phone that has none.
+
+**Reporting AI results (section 10).**
+- Report sits on AI Studio's image, music and video results, and in the photo editor's Erase,
+  Upscale and Enhance panels while the photo is that tool's result: the editor closes the tool
+  when a result arrives, so the person opens it again to report. It also shows on Upscale's "too
+  large" and Enhance's refusal. A report needs no saved key.
+- The page opens in a Custom Tab; without a browser the sheet says so. "Include my prompt" sends
+  the words sent at Make; a screen opened after the job started sends the job's 40-character
+  title. An Enhance report leaves the description out.
+- Reports go to this repository's issue form, which asks for words rather than attachments and no
+  keys or contact details. Its `content-report` label is created by the owner (the Play guide says
+  so); until then reports arrive unlabelled. The date sent is the UTC day.
+
+**Store listing and the Play Console package (section 11).**
+- The listing, in English, Malay and Indonesian, puts Erase, Upscale, Enhance, image, music and
+  video generation and Groq captions under "Cloud AI with your own key", and every line naming 4K,
+  2160p or 60 fps carries "where your phone supports it".
+- The feature graphic keeps 96 px clear on every edge. The screenshots are Home, Templates, the
+  editor with a template project played for 1.5 s and paused, and AI Studio, in English and the dark
+  theme.
+- The privacy policy also covers AI on the phone (ML Kit's anonymous usage data), says the app is
+  meant for people aged 18 and over, and says that a Gemini key on the unpaid tier lets Google use
+  what is sent to improve its products. Its public address exists once it is merged into `main`.
+- The Play guide also covers creating the report label, a local `keystore.properties`, restarting
+  the version code with an offset, where Report appears for the Generative AI declaration, and
+  ML Kit's diagnostics in Data safety.
 
 ## Sources
 

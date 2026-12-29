@@ -56,6 +56,17 @@ class StoreListingTest {
         assertEquals("feature graphic: 1024 × 500, RGB", Png(1024, 500, COLOUR_RGB), png("featureGraphic.png"))
     }
 
+    @Test
+    fun screenshotsAreFourPortraitPngs() {
+        for (number in 1..4) {
+            val shot = png("phoneScreenshots/$number.png")
+            assertEquals("screenshot $number: 1080 × 1920", 1080 to 1920, shot.width to shot.height)
+            assertTrue("screenshot $number: RGB or RGBA, was ${shot.colourType}", shot.colourType == COLOUR_RGB || shot.colourType == COLOUR_RGBA)
+        }
+        val extra = File(metadata, "en-US/images/phoneScreenshots").list().orEmpty().filter { it.endsWith(".png") } - (1..4).map { "$it.png" }.toSet()
+        assertEquals("screenshots besides 1 to 4", emptyList<String>(), extra)
+    }
+
     private data class Png(val width: Int, val height: Int, val colourType: Int)
 
     /** The width, height and colour type in [name]'s IHDR, the chunk every PNG starts with. */

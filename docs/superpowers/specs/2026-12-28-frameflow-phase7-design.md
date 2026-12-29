@@ -771,7 +771,7 @@ Measured on the emulator: API 34, x86_64, swiftshader (CI run 95; the two start-
 | What | Measured |
 |---|---|
 | Cold start to Home, without the profile | median 1,048 ms in run 99 (min 995, max 1,121); 904 ms in run 98; 928 ms in run 97; 1,071 ms in run 96; 1,154 ms in run 95 |
-| Cold start to Home, with the profile | median 942 ms in run 99 (min 842, max 1,048) and 843 ms in run 98, with the profile committed from run 97; 911 ms in run 97, with the profile it made; 1,015 ms in run 96; 929 ms in run 95 |
+| Cold start to Home, with the profile | median 942 ms in run 99 (min 842, max 1,048); 843 ms in run 98; 911 ms in run 97; 1,015 ms in run 96; 929 ms in run 95 (each run measured the profile it had just made, except run 96, whose profile journey failed and which measured the committed one; the app ships run 97's) |
 | Memory after the editor opens (PSS) | 222,335 KB |
 | Growth over five opens of the editor | 984 KB (197,345 → 198,329 KB) |
 | Export of a 10 s 1080p project (1440 × 1080) | 9,518 ms |

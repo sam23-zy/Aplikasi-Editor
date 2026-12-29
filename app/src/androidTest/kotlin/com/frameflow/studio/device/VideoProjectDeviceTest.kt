@@ -2,6 +2,7 @@ package com.frameflow.studio.device
 
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -16,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 import kotlin.math.abs
 import com.frameflow.studio.feature.editor.R as EditorR
 
@@ -111,8 +113,15 @@ class VideoProjectDeviceTest {
     /** Plays for [ms], then pauses. */
     private fun playFor(ms: Long) {
         compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
-        SystemClock.sleep(ms)
+        val start = SystemClock.elapsedRealtime()
+        // Where the playhead is every quarter second, so a run that falls behind shows how.
+        val seen = mutableListOf<String>()
+        while (SystemClock.elapsedRealtime() - start < ms) {
+            SystemClock.sleep(minOf(PLAYHEAD_STEP_MS, ms - (SystemClock.elapsedRealtime() - start)).coerceAtLeast(0))
+            seen += "%.2f".format(Locale.ROOT, compose.playheadSecondsWhilePlaying())
+        }
         compose.tapWhilePlaying(hasTestTag(TestTags.EDITOR_PLAY))
+        Log.w("FfDiag", "playhead every $PLAYHEAD_STEP_MS ms while playing: $seen")
         compose.waitForIdle()
         // The player says where it stopped a moment after pausing.
         SystemClock.sleep(SETTLE_MS)
@@ -143,6 +152,7 @@ class VideoProjectDeviceTest {
     private companion object {
         const val PLAY_MS = 2_000L
         const val SETTLE_MS = 300L
+        const val PLAYHEAD_STEP_MS = 250L
         const val EXPORT_MS = 180_000L
         const val SCAN_MS = 15_000L
     }

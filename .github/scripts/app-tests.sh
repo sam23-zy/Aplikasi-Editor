@@ -115,10 +115,17 @@ done
 if [ "${SCREENSHOTS:-false}" = "true" ]; then
   shots=build/device-results/screenshots
   rm -rf app/build/outputs/connected_android_test_additional_output "$shots"
+  timeout 30 adb logcat -c || true
+  timeout 1500 adb logcat -v time '*:W' > "$results/screenshots.log" 2>&1 &
+  shot_logcat=$!
   timeout 1200 ./gradlew :app:connectedDebugAndroidTest --stacktrace \
     "-Pandroid.testInstrumentationRunnerArguments.class=com.frameflow.studio.device.StoreScreenshotsDeviceTest" \
     "-Pandroid.testInstrumentationRunnerArguments.screenshots=true"
   shot_status=$?
+  kill "$shot_logcat" 2>/dev/null || true
+  # The run's own result, so a failure is printed with the others, and its measurement lines.
+  cp -r app/build/outputs/androidTest-results/connected "$results/screenshot-results" 2>/dev/null || true
+  grep -h "FfDiag" "$results/screenshots.log" | cut -c1-3500 | sed 's/^/Screenshots: /' || true
   mkdir -p "$shots"
   find app/build/outputs/connected_android_test_additional_output -name 'store-*.png' -exec cp {} "$shots/" \; 2>/dev/null
   # Where the test storage keeps them on the phone, in case Gradle did not copy them back.

@@ -31,6 +31,7 @@ import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
 import java.io.File
 import java.nio.ByteOrder
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -339,3 +340,6 @@ internal object DeviceMedia {
         }
     }
 }
+
+/** [tookMs] of work on [footageUs] of footage, as seconds of work per minute of footage, to one decimal. */
+fun secondsPerMinute(tookMs: Long, footageUs: Long): String = "%.1f".format(Locale.ROOT, tookMs / 1_000.0 * 60_000_000.0 / footageUs)

@@ -3,6 +3,8 @@ package com.frameflow.studio.core.media.device
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.autoedit.analysis.MediaAnalysis
@@ -60,6 +62,20 @@ class AnalysisDeviceTest {
         val turning = texture.samples.map { it.motion }.average()
         val still = solid.samples.map { it.motion }.average()
         assertTrue("texture $turning, solid $still", turning > 5 * still + 0.001)
+    }
+
+    /** Ten seconds analysed as Auto Edit analyses footage, timed: an emulator's time, not a phone's. */
+    @Test
+    fun tenSecondsAreAnalysed() {
+        val long = TestMedia.longTextureVideo(context)
+        val started = SystemClock.elapsedRealtime()
+
+        val analysis = analysisOf(long)
+
+        val tookMs = SystemClock.elapsedRealtime() - started
+        Log.w("FfDiag", "auto edit analysis: ${long.durationUs / 1_000} ms of footage in $tookMs ms, ${secondsPerMinute(tookMs, long.durationUs)} s per minute")
+        assertTrue("samples ${analysis.samples.map { it.atUs }}", analysis.samples.isNotEmpty())
+        assertTrue("samples ${analysis.samples.map { it.atUs }}", analysis.samples.all { it.atUs in 0 until long.durationUs })
     }
 
     @Test

@@ -11,7 +11,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.services.storage.TestStorage
 import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.navigation.TopLevelDestination
-import org.junit.Assert.assertNotNull
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -85,8 +84,7 @@ class StoreScreenshotsDeviceTest {
         compose.waitForIdle()
         // Posters, thumbnails and video frames are drawn a moment after the screen is idle.
         SystemClock.sleep(SETTLE_MS)
-        val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        assertNotNull("No screenshot for $name", shot)
+        val shot = checkNotNull(screenshot()) { "No screenshot for $name" }
         TestStorage().openOutputFile("$name.png").use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         shot.recycle()
     }

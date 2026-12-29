@@ -79,7 +79,10 @@ internal fun EditPreview(
 @Composable
 private fun PlayerFrame(player: Player) {
     // A SurfaceView: the composition player renders to SurfaceView or SurfaceHolder outputs only.
-    ContentFrame(player = player, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    // No shutter: media3's is lifted only by a first-frame event it hears, and over a composition
+    // it stayed down, leaving the stage black. The surface is black by itself until the first frame
+    // is drawn, and then keeps showing it, paused or playing, until the next one.
+    ContentFrame(player = player, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit, shutter = {})
 }
 
 /** Where the preview is, and a bar to move it: "0:12 ───●─── 0:28". */

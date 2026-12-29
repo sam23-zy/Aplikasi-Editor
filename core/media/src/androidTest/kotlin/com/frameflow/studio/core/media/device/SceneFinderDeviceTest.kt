@@ -3,6 +3,8 @@ package com.frameflow.studio.core.media.device
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.media.analysis.FrameSampler
@@ -48,6 +50,19 @@ class SceneFinderDeviceTest {
 
         assertEquals(cuts.toString(), 1, cuts.size)
         assertTrue("$cuts", abs(cuts.single() - 1_000_000) <= ONE_FRAME_US)
+    }
+
+    /** Ten seconds searched for cuts as the Scenes tool does, timed: an emulator's time, not a phone's. */
+    @Test
+    fun tenSecondsAreSearched() {
+        val long = TestMedia.longTextureVideo(context)
+        val started = SystemClock.elapsedRealtime()
+
+        val cuts = runBlocking { finder.find(long, PROJECT, 0, long.durationUs) {} }
+
+        val tookMs = SystemClock.elapsedRealtime() - started
+        Log.w("FfDiag", "scenes: ${long.durationUs / 1_000} ms of footage in $tookMs ms, ${secondsPerMinute(tookMs, long.durationUs)} s per minute, ${cuts.size} cuts")
+        assertTrue("$cuts", cuts.all { it in 0..long.durationUs })
     }
 
     @Test

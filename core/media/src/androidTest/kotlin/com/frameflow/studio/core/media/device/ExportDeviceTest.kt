@@ -6,7 +6,9 @@ import android.graphics.Color
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -30,6 +32,7 @@ import com.frameflow.studio.core.model.VideoCodec
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -177,6 +180,23 @@ class ExportDeviceTest {
             val channels = listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
             assertTrue("($x, $y) is $channels", channels.max() - channels.min() <= 12)
         }
+    }
+
+    /** Ten seconds of busy footage exported at 1080p, timed: an emulator's time, not a phone's. */
+    @Test
+    fun tenSecondsExportAt1080p() {
+        val long = TestMedia.longTextureVideo(context)
+        val started = SystemClock.elapsedRealtime()
+
+        val file = export(DeviceMedia.project(long, listOf(DeviceMedia.wholeClip(long))), settings(resolution = ResolutionPreset.P1080))
+
+        val tookMs = SystemClock.elapsedRealtime() - started
+        val video = DeviceMedia.trackFormat(file, "video/")
+        val width = video.getInteger(MediaFormat.KEY_WIDTH)
+        val height = video.getInteger(MediaFormat.KEY_HEIGHT)
+        Log.w("FfDiag", "export 10 s at 1080p: $tookMs ms, $width × $height")
+        assertEquals("the short side", 1080, minOf(width, height))
+        assertTrue("The file is ${DeviceMedia.durationUs(file)} µs long", abs(DeviceMedia.durationUs(file) - long.durationUs) <= 200_000)
     }
 
     @Test

@@ -26,6 +26,8 @@ import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.CloudRules
 import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.model.ai.VideoAspect
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -67,6 +69,8 @@ data class VideoUiState(
     val starting: Boolean = false,
     val job: CloudJob? = null,
     val saving: Boolean = false,
+    /** What was sent for the video being made or made, for its report; null on a screen opened after it was asked for. */
+    val sent: ReportSubject? = null,
 ) {
     /**
      * Words to send, the photo when the video starts from one, a saved key, and no job: neither one
@@ -78,6 +82,23 @@ data class VideoUiState(
 
     /** The newest of the models listed, which is used unless another is picked; null until they are read. */
     val newest: VeoModel? get() = VeoModels.newest(models)
+
+    /**
+     * What a report of the video made names: what was sent for it, or, on a screen opened after it
+     * was asked for, "Veo" and the job's title as its words; null with no video made.
+     */
+    val report: ReportSubject?
+        get() = job?.takeIf { it.result != null }?.let { sent ?: ReportSubject(feature, AiProviderId.GEMINI.displayName, "Veo", it.title) }
+
+    /** Photo to video or video generation, as a report names it. */
+    val feature: ReportFeature get() = if (fromPhoto) ReportFeature.PHOTO_TO_VIDEO else ReportFeature.VIDEO
+
+    /** The name a person sees for model [name]: as listed, or without its "models/" prefix when it is not. */
+    fun modelName(name: String): String = models.firstOrNull { it.name == name }?.displayName ?: name.removePrefix(MODELS_PREFIX)
+
+    private companion object {
+        const val MODELS_PREFIX = "models/"
+    }
 }
 
 /**
@@ -176,6 +197,7 @@ class VideoViewModel @AssistedInject constructor(
         viewModelScope.launch {
             try {
                 val model = state.choice ?: newestModel() ?: return@launch
+                _uiState.update { it.copy(sent = ReportSubject(state.feature, AiProviderId.GEMINI.displayName, it.modelName(model), prompt)) }
                 val started = jobs.start(VIDEO_JOB, CloudJobKind.VIDEO, AiProviderId.GEMINI, title = GeneratedNames.title(prompt)) {
                     maker.make(model, prompt, photo, aspect, seconds, this)
                 }

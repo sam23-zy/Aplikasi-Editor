@@ -49,4 +49,19 @@
     <string name="cloud_cancel_note">Cancel stops waiting. %1$s may still count this request.</string>
     <string name="cloud_stopped">Stopped waiting. %1$s may still count this request.</string>
     <string name="cloud_open_ai_providers">Open AI providers</string>
+    <!-- Reporting an AI result -->
+    <string name="report_action">Report</string>
+    <string name="report_title">Report this result</string>
+    <string name="report_reason_sexual">Sexual content</string>
+    <string name="report_reason_violence">Violence or gore</string>
+    <string name="report_reason_hate">Hate or harassment</string>
+    <string name="report_reason_dangerous">Dangerous or illegal</string>
+    <string name="report_reason_other">Something else</string>
+    <string name="report_details">Details (optional)</string>
+    <string name="report_include_prompt">Include my prompt</string>
+    <string name="report_sent">Sent: the feature, the provider and model, the app version, the date, your reason and details. Never the result itself, a key or a file name.</string>
+    <string name="report_sent_prompt">Sent: the feature, the provider and model, the app version, the date, your reason and details, and your prompt. Never the result itself, a key or a file name.</string>
+    <string name="report_public">Reports on GitHub are public.</string>
+    <string name="report_open">Open report</string>
+    <string name="report_no_browser">No browser on this phone can open the report.</string>
 </resources>

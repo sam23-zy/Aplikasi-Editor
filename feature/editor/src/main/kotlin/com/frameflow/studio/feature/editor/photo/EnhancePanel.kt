@@ -24,6 +24,9 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.ui.cloud.AddKeyLine
+import com.frameflow.studio.core.ui.report.ReportButton
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import com.frameflow.studio.feature.editor.EnhanceUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolPanel
@@ -51,6 +54,7 @@ internal fun EnhancePanel(
                 style = FrameflowTheme.typography.bodySmall,
                 color = colors.textSecondary,
             )
+            if (enhance.isResult) ReportButton(ENHANCE_REPORT)
             return@ToolPanel
         }
         Text(
@@ -98,5 +102,12 @@ internal fun EnhancePanel(
         } else {
             AddKeyLine(AiProviderId.STABILITY, onOpenAiProviders = onAddKey, state = enhance.key, inset = false)
         }
+        if (enhance.isResult) ReportButton(ENHANCE_REPORT)
     }
 }
+
+/**
+ * What a report of an enhanced photo names. The description is left out: it says what the photo
+ * shows, which the report form asks for in the person's own words.
+ */
+private val ENHANCE_REPORT = ReportSubject(ReportFeature.ENHANCE, AiProviderId.STABILITY.displayName, "Conservative Upscaler", prompt = null)

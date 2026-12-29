@@ -32,6 +32,7 @@ uiautomator = "2.4.1"
 baselineprofile = "1.5.0"
 benchmarkMacro = "1.5.0"
 profileinstaller = "1.4.1"
+androidxBrowser = "1.10.0"
 mlkitSubjects = "16.0.0-beta1"
 mlkitFaces = "17.1.0"
 mlkitSpeech = "1.0.0-beta1"
@@ -47,6 +48,7 @@ okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3"
 play-services-base = { group = "com.google.android.gms", name = "play-services-base", version.ref = "playServicesBase" }
 androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "androidxAnnotation" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core" }
+androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "androidxBrowser" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }

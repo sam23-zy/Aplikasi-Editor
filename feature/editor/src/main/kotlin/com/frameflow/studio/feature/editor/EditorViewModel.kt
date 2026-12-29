@@ -511,7 +511,8 @@ data class RetouchUi(val retouch: PhotoRetouch)
  * The Erase tool as it is open: the photo's upright size ([photoWidth] × [photoHeight]), which the
  * brush's places are fractions of; the [strokes] brushed so far, in order; whether the next takes
  * the brush off ([eraser]); the brush's [radius], a fraction of the long side; the Stability AI
- * [key]'s state; and whether the strokes leave anything [brushed].
+ * [key]'s state; whether the strokes leave anything [brushed]; and whether the photo [isResult] of an
+ * earlier Erase, which can then be reported.
  */
 data class EraseUi(
     val photoWidth: Int,
@@ -521,6 +522,7 @@ data class EraseUi(
     val radius: Float = DEFAULT_RADIUS,
     val key: KeyState,
     val brushed: Boolean = false,
+    val isResult: Boolean = false,
 ) {
     /** Remove can be offered: something is brushed, and there is a key to send it with. */
     val canRemove: Boolean get() = brushed && key == KeyState.SAVED
@@ -534,9 +536,10 @@ data class EraseUi(
 
 /**
  * The Upscale tool: the photo's upright size ([width] × [height]), the [factor] (2 or 4) it is
- * made bigger by, whether [UpscaleRules] [allowed] it, and the Stability AI [key]'s state.
+ * made bigger by, whether [UpscaleRules] [allowed] it, the Stability AI [key]'s state, and whether
+ * the photo [isResult] of an earlier Upscale, which can then be reported.
  */
-data class UpscaleUi(val width: Int, val height: Int, val factor: Int = 2, val allowed: Boolean, val key: KeyState) {
+data class UpscaleUi(val width: Int, val height: Int, val factor: Int = 2, val allowed: Boolean, val key: KeyState, val isResult: Boolean = false) {
     /** The size the result comes out at. */
     val resultWidth: Int get() = width * factor
     val resultHeight: Int get() = height * factor
@@ -545,9 +548,17 @@ data class UpscaleUi(val width: Int, val height: Int, val factor: Int = 2, val a
 /**
  * The Enhance tool: the photo's upright size ([width] × [height]), what the person says the photo
  * shows ([description], up to 1000 characters; blank sends a neutral one), whether [UpscaleRules]
- * [allowed] it, and the Stability AI [key]'s state.
+ * [allowed] it, the Stability AI [key]'s state, and whether the photo [isResult] of an earlier
+ * Enhance, which can then be reported.
  */
-data class EnhanceUi(val width: Int, val height: Int, val description: String = "", val allowed: Boolean, val key: KeyState)
+data class EnhanceUi(
+    val width: Int,
+    val height: Int,
+    val description: String = "",
+    val allowed: Boolean,
+    val key: KeyState,
+    val isResult: Boolean = false,
+)
 
 /**
  * The Auto captions sheet: the [languages] it can listen in, each with its state on this phone,
@@ -2259,8 +2270,21 @@ class EditorViewModel @AssistedInject constructor(
         val photo = document.basePhoto ?: return null
         val width = photo.displayWidth
         val height = photo.displayHeight
-        return EraseUi(width, height, brush.strokes, brush.eraser, brush.radius, stabilityKey, brushed(brush.strokes, width, height))
+        return EraseUi(
+            width,
+            height,
+            brush.strokes,
+            brush.eraser,
+            brush.radius,
+            stabilityKey,
+            brushed(brush.strokes, width, height),
+            isResult = madeBy(photo, CloudJobKind.ERASE),
+        )
     }
+
+    /** Whether [photo] is the picture a [kind] job made, adopted as "<prefix>-<id>.png", so that tool can report it. */
+    private fun madeBy(photo: MediaAsset, kind: CloudJobKind): Boolean =
+        OwnedMedia.projectFileName(photo.uri)?.startsWith(PHOTO_RESULTS.getValue(kind) + "-") == true
 
     private fun showPhotoCloudTools() {
         val document = session?.document?.value ?: return
@@ -2322,7 +2346,7 @@ class EditorViewModel @AssistedInject constructor(
         val photo = document.basePhoto ?: return null
         val width = photo.displayWidth
         val height = photo.displayHeight
-        return UpscaleUi(width, height, upscaleFactor, UpscaleRules.canUpscale(width, height), stabilityKey)
+        return UpscaleUi(width, height, upscaleFactor, UpscaleRules.canUpscale(width, height), stabilityKey, madeBy(photo, CloudJobKind.UPSCALE))
     }
 
     /** The Enhance tool for [document] while [open] is Enhance; null otherwise. */
@@ -2331,7 +2355,7 @@ class EditorViewModel @AssistedInject constructor(
         val photo = document.basePhoto ?: return null
         val width = photo.displayWidth
         val height = photo.displayHeight
-        return EnhanceUi(width, height, enhanceDescription, UpscaleRules.canEnhance(width, height), stabilityKey)
+        return EnhanceUi(width, height, enhanceDescription, UpscaleRules.canEnhance(width, height), stabilityKey, madeBy(photo, CloudJobKind.ENHANCE))
     }
 
     /**

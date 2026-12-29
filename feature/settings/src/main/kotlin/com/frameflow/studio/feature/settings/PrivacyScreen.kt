@@ -59,6 +59,7 @@ internal fun PrivacyContent(onBack: () -> Unit, modifier: Modifier = Modifier) {
         R.string.privacy_backup_title to R.string.privacy_backup_body,
         R.string.privacy_ai_title to R.string.privacy_ai_body,
         R.string.privacy_cloud_title to R.string.privacy_cloud_body,
+        R.string.privacy_reports_title to R.string.privacy_reports_body,
     )
     InfoPage(stringResource(R.string.privacy_title), onBack, modifier) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = FrameflowTheme.spacing.xxl)) {

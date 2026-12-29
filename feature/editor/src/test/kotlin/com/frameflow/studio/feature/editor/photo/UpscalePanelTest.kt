@@ -134,4 +134,51 @@ class UpscalePanelTest {
         compose.onNodeWithText("Enter your Stability AI key again in Settings › AI providers.").assertExists()
         compose.onNode(button("Enhance")).assertDoesNotExist()
     }
+
+    @Test
+    fun anUpscaledPhotoCanBeReported() {
+        upscale = upscale.copy(isResult = true)
+        showUpscale()
+
+        compose.onNode(button("Report")).performClick()
+
+        compose.onNodeWithText("Report this result").assertExists()
+    }
+
+    @Test
+    fun anEnhancedPhotoCanBeReported() {
+        enhance = enhance.copy(isResult = true)
+        showEnhance()
+
+        compose.onNode(button("Report")).performClick()
+
+        compose.onNodeWithText("Report this result").assertExists()
+    }
+
+    @Test
+    fun anUpscaledPhotoTooLargeToUpscaleAgainCanStillBeReported() {
+        upscale = UpscaleUi(4000, 3000, allowed = false, key = KeyState.SAVED, isResult = true)
+        showUpscale()
+
+        compose.onNode(button("Report")).performClick()
+
+        compose.onNodeWithText("Report this result").assertExists()
+    }
+
+    @Test
+    fun anEnhancedPhotoTooLargeToEnhanceAgainCanStillBeReported() {
+        enhance = EnhanceUi(1000, 300, allowed = false, key = KeyState.SAVED, isResult = true)
+        showEnhance()
+
+        compose.onNode(button("Report")).performClick()
+
+        compose.onNodeWithText("Report this result").assertExists()
+    }
+
+    @Test
+    fun aPhotoMadeElsewhereHasNothingToReport() {
+        showUpscale()
+
+        compose.onNodeWithText("Report").assertDoesNotExist()
+    }
 }

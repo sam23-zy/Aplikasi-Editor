@@ -29,6 +29,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # Where reports of AI results open; empty keeps this repository's issue form.
+      FRAMEFLOW_REPORT_URL: ${{ vars.FRAMEFLOW_REPORT_URL }}
     steps:
       - name: Check out
         uses: actions/checkout@v5
@@ -54,7 +57,7 @@ jobs:
         run: ./gradlew :core:model:test :core:common:test :core:autoedit:test testDebugUnitTest --stacktrace
 
       - name: Build preview APK
-        run: ./gradlew :app:assemblePreview -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} --stacktrace
+        run: ./gradlew :app:assemblePreview -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} -Pframeflow.reportUrl="$FRAMEFLOW_REPORT_URL" --stacktrace
 
       # Google Play needs native libraries that load on phones with 16 KB memory pages.
       - name: Check 16 KB pages
@@ -65,7 +68,7 @@ jobs:
 
       # The Play build type must keep building; without the upload key it is unsigned.
       - name: Build the release bundle (unsigned check)
-        run: ./gradlew :app:bundleRelease -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} --stacktrace
+        run: ./gradlew :app:bundleRelease -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} -Pframeflow.reportUrl="$FRAMEFLOW_REPORT_URL" --stacktrace
 
       - name: Name the APK
         id: apk
@@ -149,7 +152,7 @@ jobs:
           export FRAMEFLOW_UPLOAD_STORE_PASSWORD="$STORE_PASSWORD"
           export FRAMEFLOW_UPLOAD_KEY_ALIAS="$KEY_ALIAS"
           export FRAMEFLOW_UPLOAD_KEY_PASSWORD="$KEY_PASSWORD"
-          ./gradlew :app:bundleRelease -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} --stacktrace
+          ./gradlew :app:bundleRelease -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} -Pframeflow.reportUrl="$FRAMEFLOW_REPORT_URL" --stacktrace
           jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified"
           aab="FRAMEFLOW-Studio-${VERSION_NAME}-build${RUN_NUMBER}.aab"
           cp app/build/outputs/bundle/release/app-release.aab "$aab"

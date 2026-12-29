@@ -291,4 +291,29 @@ class EditorEraseTest : EditorTestRig() {
     private companion object {
         const val ORIGINAL_URI = "content://media/external/images/media/7"
     }
+
+    @Test
+    fun theErasedPhotoCanBeReportedFromTheTool() = runTest {
+        repository.put(photoProject())
+        connectStability()
+        val vm = viewModel()
+        vm.openTool(EditorTool.ERASE)
+        assertFalse(vm.uiState.value.erase!!.isResult, "the photo as imported is no AI result")
+        vm.addBrushStroke(dot(0.5f, 0.5f))
+        vm.effects.test {
+            vm.removeBrushed()
+            advanceUntilIdle()
+            awaitItem()
+        }
+
+        vm.openTool(EditorTool.ERASE)
+        assertTrue(vm.uiState.value.erase!!.isResult)
+        vm.openTool(EditorTool.UPSCALE)
+        assertFalse(vm.uiState.value.upscale!!.isResult, "Erase made it, not Upscale")
+
+        vm.openTool(null)
+        vm.undo()
+        vm.openTool(EditorTool.ERASE)
+        assertFalse(vm.uiState.value.erase!!.isResult, "undone, the photo is the original again")
+    }
 }

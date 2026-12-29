@@ -177,4 +177,15 @@ class ImageScreenTest {
 
         assertEquals(listOf("allow"), calls)
     }
+
+    @Test
+    fun resultHasAReportAction() {
+        val file = File(tmp.root, "job1-1.png").also { TestPng.write(it, 64, 64) }
+        state = state.copy(job = job(CloudJobState.Done(CloudOutput.FileResult(file, "image/png"))))
+        show()
+
+        compose.onNode(button("Report")).performScrollTo().performClick()
+
+        compose.onNodeWithText("Report this result").assertExists()
+    }
 }

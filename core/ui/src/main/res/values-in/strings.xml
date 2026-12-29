@@ -48,4 +48,19 @@
     <string name="cloud_cancel_note">Batal berhenti menunggu. %1$s mungkin tetap menghitung permintaan ini.</string>
     <string name="cloud_stopped">Berhenti menunggu. %1$s mungkin tetap menghitung permintaan ini.</string>
     <string name="cloud_open_ai_providers">Buka Penyedia AI</string>
+    <!-- Reporting an AI result -->
+    <string name="report_action">Laporkan</string>
+    <string name="report_title">Laporkan hasil ini</string>
+    <string name="report_reason_sexual">Konten seksual</string>
+    <string name="report_reason_violence">Kekerasan atau adegan sadis</string>
+    <string name="report_reason_hate">Kebencian atau pelecehan</string>
+    <string name="report_reason_dangerous">Berbahaya atau ilegal</string>
+    <string name="report_reason_other">Hal lain</string>
+    <string name="report_details">Detail (opsional)</string>
+    <string name="report_include_prompt">Sertakan kata-kata saya</string>
+    <string name="report_sent">Dikirim: fitur, penyedia dan model, versi aplikasi, tanggal, alasan dan detail Anda. Tidak pernah hasilnya sendiri, kunci, atau nama file.</string>
+    <string name="report_sent_prompt">Dikirim: fitur, penyedia dan model, versi aplikasi, tanggal, alasan dan detail Anda, serta kata-kata Anda. Tidak pernah hasilnya sendiri, kunci, atau nama file.</string>
+    <string name="report_public">Laporan di GitHub bersifat publik.</string>
+    <string name="report_open">Buka laporan</string>
+    <string name="report_no_browser">Tidak ada browser di ponsel ini yang dapat membuka laporan.</string>
 </resources>

@@ -26,6 +26,8 @@ import com.frameflow.studio.core.testing.TestCloudAccounts
 import com.frameflow.studio.core.testing.VideoCall
 import com.frameflow.studio.core.testing.testCloudJobs
 import com.frameflow.studio.core.testing.testVeoModelStore
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -353,6 +355,51 @@ class VideoViewModelTest {
         vm.setPrompt("a".repeat(1200))
 
         assertEquals(1000, vm.uiState.value.prompt.length)
+    }
+
+    @Test
+    fun aReportNamesTheModelAndTheWordsTheVideoWasMadeFrom() = runTest {
+        val vm = connected()
+        assertNull(vm.uiState.value.report, "nothing to report before a video is made")
+
+        vm.make()
+        advanceUntilIdle()
+        vm.setPrompt("a city at night")
+
+        assertEquals(
+            ReportSubject(ReportFeature.VIDEO, "Google Gemini API", FakeVideoMaker.NEWEST.displayName, "waves at dusk"),
+            vm.uiState.value.report,
+        )
+    }
+
+    @Test
+    fun aVideoFromAPhotoIsReportedAsPhotoToVideo() = runTest {
+        val vm = connected(fromPhoto = true)
+        vm.choosePhoto("content://media/picker/0/photo/7")
+        vm.openModels()
+        advanceUntilIdle()
+        vm.chooseModel(FakeVideoMaker.FAST)
+        advanceUntilIdle()
+
+        vm.make()
+        advanceUntilIdle()
+
+        assertEquals(
+            ReportSubject(ReportFeature.PHOTO_TO_VIDEO, "Google Gemini API", FakeVideoMaker.FAST.displayName, "waves at dusk"),
+            vm.uiState.value.report,
+        )
+    }
+
+    @Test
+    fun aVideoMadeBeforeTheScreenOpenedIsReportedByItsTitle() = runTest {
+        val vm = connected()
+        vm.make()
+        advanceUntilIdle()
+
+        val reopened = newViewModel()
+        advanceUntilIdle()
+
+        assertEquals(ReportSubject(ReportFeature.VIDEO, "Google Gemini API", "Veo", "waves at dusk"), reopened.uiState.value.report)
     }
 
     private companion object {

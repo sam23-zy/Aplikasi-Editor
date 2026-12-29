@@ -15,6 +15,9 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.ui.cloud.AddKeyLine
+import com.frameflow.studio.core.ui.report.ReportButton
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolPanel
 import com.frameflow.studio.feature.editor.UpscaleUi
@@ -48,6 +51,8 @@ internal fun UpscalePanel(
                 style = FrameflowTheme.typography.bodySmall,
                 color = FrameflowTheme.colors.textSecondary,
             )
+            // Bigger already, the photo is often too large to make bigger again; it can still be reported.
+            if (upscale.isResult) ReportButton(UPSCALE_REPORT)
             return@ToolPanel
         }
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -79,7 +84,11 @@ internal fun UpscalePanel(
         } else {
             AddKeyLine(AiProviderId.STABILITY, onOpenAiProviders = onAddKey, state = upscale.key, inset = false)
         }
+        if (upscale.isResult) ReportButton(UPSCALE_REPORT)
     }
 }
+
+/** What a report of a photo made bigger names. */
+private val UPSCALE_REPORT = ReportSubject(ReportFeature.UPSCALE, AiProviderId.STABILITY.displayName, "Fast Upscaler", prompt = null)
 
 private val FACTORS = listOf(2, 4)

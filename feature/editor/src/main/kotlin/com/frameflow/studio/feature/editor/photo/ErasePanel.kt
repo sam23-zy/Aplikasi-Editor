@@ -16,6 +16,9 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.ui.cloud.AddKeyLine
+import com.frameflow.studio.core.ui.report.ReportButton
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import com.frameflow.studio.feature.editor.EraseUi
 import com.frameflow.studio.feature.editor.R
 import com.frameflow.studio.feature.editor.ToolPanel
@@ -87,8 +90,12 @@ internal fun ErasePanel(
         } else {
             AddKeyLine(AiProviderId.STABILITY, onOpenAiProviders = onAddKey, state = erase.key, inset = false)
         }
+        if (erase.isResult) ReportButton(ERASE_REPORT)
     }
 }
+
+/** What a report of an erased photo names; nothing the person typed is sent with it. */
+private val ERASE_REPORT = ReportSubject(ReportFeature.ERASE, AiProviderId.STABILITY.displayName, "Erase", prompt = null)
 
 /** The size shown is the radius in hundredths of the photo's long side: 1 to 10. */
 private const val SIZE_STEPS = 100f

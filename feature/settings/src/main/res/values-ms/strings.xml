@@ -119,6 +119,8 @@
     <string name="privacy_ai_body">AI pada peranti berjalan pada telefon ini, dengan ML Kit Google dan teks ke pertuturan telefon itu sendiri. ML Kit mungkin menghantar data penggunaan dan prestasi tanpa nama kepada Google di bawah terma Google, tetapi tidak sekali-kali foto, video atau bunyi anda.</string>
     <string name="privacy_cloud_title">AI awan</string>
     <string name="privacy_cloud_body">Ciri AI awan menggunakan kunci anda sendiri untuk Groq, Stability AI atau Google Gemini API. Sebelum permintaan pertama kepada setiap satu, FRAMEFLOW bertanya dahulu; kemudian ia hanya menghantar apa yang diperlukan oleh ciri itu — bunyi klip anda, foto, atau perkataan anda — ke alamat penyedia itu sendiri. Kunci anda disulitkan pada telefon ini dengan Android Keystore dan tidak pernah disandarkan. Hasil menunggu dalam storan FRAMEFLOW selama 7 hari melainkan anda menyimpan atau menggunakannya.</string>
+    <string name="privacy_reports_title">Laporan</string>
+    <string name="privacy_reports_body">Butang Laporkan pada hasil AI membuka halaman laporan dalam pelayar anda, diisi dengan ciri, penyedia dan model, versi aplikasi, tarikh, serta sebab dan butiran anda, dengan perkataan anda hanya jika anda menandakannya. Halaman itu tidak sekali-kali mengandungi hasil itu sendiri, kunci atau nama fail, dan tiada apa-apa dihantar sehingga anda menghantar halaman itu. Laporan di GitHub boleh dilihat oleh umum.</string>
 
     <string name="about_title">Perihal</string>
     <string name="about_tagline">Penyunting video dan foto</string>

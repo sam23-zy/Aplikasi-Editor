@@ -21,6 +21,8 @@ import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.MusicCall
 import com.frameflow.studio.core.testing.TestCloudAccounts
 import com.frameflow.studio.core.testing.testCloudJobs
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -309,6 +311,40 @@ class MusicViewModelTest {
         store.clear()
 
         assertTrue(preview.released)
+    }
+
+    @Test
+    fun aReportNamesTheWordsTheMusicWasMadeFrom() = runTest {
+        val vm = connected()
+        vm.setPrompt("  slow lo-fi beat with warm vinyl crackle and soft keys  ")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.report, "nothing to report before music is made")
+
+        vm.make()
+        advanceUntilIdle()
+        vm.setPrompt("loud drums")
+
+        assertEquals(
+            ReportSubject(ReportFeature.MUSIC, "Stability AI", "Stable Audio 2.5", "slow lo-fi beat with warm vinyl crackle and soft keys"),
+            vm.uiState.value.report,
+        )
+    }
+
+    @Test
+    fun musicMadeBeforeTheScreenOpenedIsReportedByItsTitle() = runTest {
+        val vm = connected()
+        vm.setPrompt("slow lo-fi beat with warm vinyl crackle and soft keys")
+        advanceUntilIdle()
+        vm.make()
+        advanceUntilIdle()
+
+        val reopened = newViewModel()
+        advanceUntilIdle()
+
+        assertEquals(
+            ReportSubject(ReportFeature.MUSIC, "Stability AI", "Stable Audio 2.5", "slow lo-fi beat with warm vinyl crackle"),
+            reopened.uiState.value.report,
+        )
     }
 
     private companion object {

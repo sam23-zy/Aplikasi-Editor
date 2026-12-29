@@ -94,4 +94,22 @@ class ErasePanelTest {
 
         assertEquals(listOf("eraser:true", "eraser:false"), calls)
     }
+
+    @Test
+    fun aPhotoErasedHereCanBeReported() {
+        shown = EraseUi(400, 300, key = KeyState.SAVED, isResult = true)
+        show()
+
+        compose.onNodeWithText("Report").performClick()
+
+        compose.onNodeWithText("Report this result").assertExists()
+        compose.onNodeWithText("Include my prompt").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPhotoNotErasedHereHasNothingToReport() {
+        show()
+
+        compose.onNodeWithText("Report").assertDoesNotExist()
+    }
 }

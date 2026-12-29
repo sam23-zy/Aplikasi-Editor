@@ -119,6 +119,8 @@
     <string name="privacy_ai_body">AI di perangkat berjalan di ponsel ini, dengan ML Kit dari Google dan text-to-speech ponsel itu sendiri. ML Kit dapat mengirim data penggunaan dan performa anonim ke Google sesuai ketentuan Google, tetapi tidak pernah foto, video, atau suara Anda.</string>
     <string name="privacy_cloud_title">AI cloud</string>
     <string name="privacy_cloud_body">Fitur AI cloud memakai kunci Anda sendiri untuk Groq, Stability AI, atau Google Gemini API. Sebelum permintaan pertama ke masing-masing, FRAMEFLOW bertanya dulu; lalu hanya mengirim yang dibutuhkan fitur itu — suara klip Anda, foto, atau kata-kata Anda — ke alamat penyedia itu sendiri. Kunci Anda dienkripsi di ponsel ini dengan Android Keystore dan tidak pernah dicadangkan. Hasil menunggu di penyimpanan FRAMEFLOW selama 7 hari kecuali Anda menyimpan atau memakainya.</string>
+    <string name="privacy_reports_title">Laporan</string>
+    <string name="privacy_reports_body">Tombol Laporkan pada hasil AI membuka halaman laporan di browser Anda, terisi dengan fitur, penyedia dan model, versi aplikasi, tanggal, serta alasan dan detail Anda, dengan kata-kata Anda hanya jika Anda mencentangnya. Halaman itu tidak pernah memuat hasilnya sendiri, kunci, atau nama file, dan tidak ada yang dikirim sampai Anda mengirim halaman itu. Laporan di GitHub bersifat publik.</string>
 
     <string name="about_title">Tentang</string>
     <string name="about_tagline">Editor video dan foto</string>

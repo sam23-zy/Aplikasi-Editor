@@ -226,4 +226,44 @@ class EditorUpscaleTest : EditorTestRig() {
     private companion object {
         const val ORIGINAL_URI = "content://media/external/images/media/8"
     }
+
+    @Test
+    fun theUpscaledPhotoCanBeReportedFromTheTool() = runTest {
+        repository.put(photoProject())
+        connectStability()
+        photoCloud.resultWidth = 1600
+        photoCloud.resultHeight = 1200
+        val vm = viewModel()
+        vm.openTool(EditorTool.UPSCALE)
+        assertFalse(vm.uiState.value.upscale!!.isResult, "the photo as imported is no AI result")
+        vm.effects.test {
+            vm.upscalePhoto()
+            advanceUntilIdle()
+            awaitItem()
+        }
+
+        vm.openTool(EditorTool.UPSCALE)
+        assertTrue(vm.uiState.value.upscale!!.isResult)
+        vm.openTool(EditorTool.ENHANCE)
+        assertFalse(vm.uiState.value.enhance!!.isResult, "Upscale made it, not Enhance")
+    }
+
+    @Test
+    fun theEnhancedPhotoCanBeReportedFromTheTool() = runTest {
+        repository.put(photoProject())
+        connectStability()
+        val vm = viewModel()
+        vm.openTool(EditorTool.ENHANCE)
+        assertFalse(vm.uiState.value.enhance!!.isResult)
+        vm.effects.test {
+            vm.enhancePhoto()
+            advanceUntilIdle()
+            awaitItem()
+        }
+
+        vm.openTool(EditorTool.ENHANCE)
+        assertTrue(vm.uiState.value.enhance!!.isResult)
+        vm.openTool(EditorTool.UPSCALE)
+        assertFalse(vm.uiState.value.upscale!!.isResult, "Enhance made it, not Upscale")
+    }
 }

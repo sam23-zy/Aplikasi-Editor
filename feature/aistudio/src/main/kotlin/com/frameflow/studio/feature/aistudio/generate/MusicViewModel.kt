@@ -19,6 +19,8 @@ import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.CloudRules
 import com.frameflow.studio.core.model.ai.KeyState
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -50,6 +52,8 @@ data class MusicUiState(
     val playing: Boolean = false,
     val saving: Boolean = false,
     val saved: Boolean = false,
+    /** What was sent for the music being made or made, for its report; null on a screen opened after it was asked for. */
+    val sent: ReportSubject? = null,
 ) {
     /**
      * Words to send, a saved key, and no job: neither one running nor music not yet saved or
@@ -57,10 +61,20 @@ data class MusicUiState(
      */
     val canMake: Boolean get() = prompt.isNotBlank() && key == KeyState.SAVED && job == null && !saving
 
+    /**
+     * What a report of the music made names: what was sent for it, or, on a screen opened after it
+     * was asked for, the job's title as its words; null with no music made.
+     */
+    val report: ReportSubject?
+        get() = job?.takeIf { it.result != null }?.let { sent ?: subject(it.title) }
+
     private companion object {
         const val DEFAULT_SECONDS = 30
     }
 }
+
+/** A report's subject for music made by Stable Audio 2.5 from [words]. */
+private fun subject(words: String) = ReportSubject(ReportFeature.MUSIC, AiProviderId.STABILITY.displayName, "Stable Audio 2.5", words)
 
 /**
  * Music generation: music from words, made by Stable Audio 2.5 with the person's own key, as the
@@ -118,7 +132,7 @@ class MusicViewModel @Inject constructor(
         val seconds = state.seconds
         // The job outlives the screen: it holds the maker, not the view model.
         val maker = maker
-        _uiState.update { it.copy(saved = false) }
+        _uiState.update { it.copy(saved = false, sent = subject(prompt)) }
         viewModelScope.launch {
             val started = jobs.start(MUSIC_JOB, CloudJobKind.MUSIC, AiProviderId.STABILITY, title = GeneratedNames.title(prompt)) {
                 maker.make(prompt, seconds, this)

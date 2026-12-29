@@ -27,6 +27,8 @@ import com.frameflow.studio.core.testing.ImageCall
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.TestCloudAccounts
 import com.frameflow.studio.core.testing.testCloudJobs
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import java.io.File
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
@@ -331,6 +333,20 @@ class ImageViewModelTest {
         assertEquals("a lighthouse", GeneratedNames.title("a lighthouse"))
         assertEquals("slow lo-fi beat with warm vinyl crackle", GeneratedNames.title("slow lo-fi beat with warm vinyl crackle and soft keys"))
         assertEquals("a".repeat(40), GeneratedNames.title("a".repeat(50)))
+    }
+
+    @Test
+    fun aReportNamesTheWordsThePictureWasMadeFrom() = runTest {
+        val vm = connected()
+        vm.setPrompt("a lighthouse at dawn")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.report, "nothing to report before a picture is made")
+
+        vm.make()
+        advanceUntilIdle()
+        vm.setPrompt("a forest")
+
+        assertEquals(ReportSubject(ReportFeature.IMAGE, "Stability AI", "Stable Image Core", "a lighthouse at dawn"), vm.uiState.value.report)
     }
 
     private companion object {

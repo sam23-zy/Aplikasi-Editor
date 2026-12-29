@@ -149,6 +149,17 @@ class MusicScreenTest {
     }
 
     @Test
+    fun resultHasAReportAction() {
+        state = state.copy(job = done())
+        show()
+
+        compose.onNode(button("Report")).performScrollTo().performClick()
+
+        compose.onNodeWithText("Report this result").assertExists()
+        compose.onNodeWithText("Include my prompt").assertExists()
+    }
+
+    @Test
     fun consentIsAskedFirst() {
         state = state.copy(consent = true)
         show()

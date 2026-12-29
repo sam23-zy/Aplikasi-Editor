@@ -23,6 +23,8 @@ import com.frameflow.studio.core.model.ai.CloudRules
 import com.frameflow.studio.core.model.ai.ImageAspect
 import com.frameflow.studio.core.model.ai.ImageStyle
 import com.frameflow.studio.core.model.ai.KeyState
+import com.frameflow.studio.core.ui.report.ReportFeature
+import com.frameflow.studio.core.ui.report.ReportSubject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -54,13 +56,25 @@ data class ImageUiState(
     val consent: Boolean = false,
     val job: CloudJob? = null,
     val saving: Boolean = false,
+    /** What was sent for the picture being made or made, for its report; null on a screen opened after it was asked for. */
+    val sent: ReportSubject? = null,
 ) {
     /**
      * Words to send, a saved key, and no job: neither one running nor a picture not yet saved or
      * discarded, which a new one would put in its place.
      */
     val canMake: Boolean get() = prompt.isNotBlank() && key == KeyState.SAVED && job == null && !saving
+
+    /**
+     * What a report of the picture made names: what was sent for it, or, on a screen opened after
+     * it was asked for, the job's title as its words; null with no picture made.
+     */
+    val report: ReportSubject?
+        get() = job?.takeIf { it.result != null }?.let { sent ?: imageSubject(it.title) }
 }
+
+/** A report's subject for a picture made by Stable Image Core from [words]. */
+private fun imageSubject(words: String) = ReportSubject(ReportFeature.IMAGE, AiProviderId.STABILITY.displayName, "Stable Image Core", words)
 
 /**
  * Image generation: a picture from words, made by Stable Image Core with the person's own key, as
@@ -121,6 +135,7 @@ class ImageViewModel @Inject constructor(
         val style = state.style
         // The job outlives the screen: it holds the maker, not the view model.
         val maker = maker
+        _uiState.update { it.copy(sent = imageSubject(prompt)) }
         viewModelScope.launch {
             val started = jobs.start(IMAGE_JOB, CloudJobKind.IMAGE, AiProviderId.STABILITY, title = GeneratedNames.title(prompt)) {
                 maker.make(prompt, aspect, negative, style, this)

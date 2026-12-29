@@ -203,4 +203,14 @@ class VideoScreenTest {
 
         assertEquals(listOf("allow"), calls)
     }
+
+    @Test
+    fun resultHasAReportAction() {
+        state = state.copy(job = job(CloudJobState.Done(CloudOutput.FileResult(File("job1-1.mp4"), "video/mp4"))))
+        show()
+
+        compose.onNode(button("Report")).performScrollTo().performClick()
+
+        compose.onNodeWithText("Report this result").assertExists()
+    }
 }

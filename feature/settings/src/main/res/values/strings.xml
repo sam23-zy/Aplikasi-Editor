@@ -126,6 +126,8 @@
     <string name="privacy_ai_body">On-device AI runs on this phone, with Google\'s ML Kit and the phone\'s own text-to-speech. ML Kit may send Google anonymous usage and performance data under Google\'s terms, never your photos, videos or sound.</string>
     <string name="privacy_cloud_title">Cloud AI</string>
     <string name="privacy_cloud_body">Cloud AI features use your own key for Groq, Stability AI or the Google Gemini API. Before the first request to each, FRAMEFLOW asks; then it sends only what the feature needs — the sound of your clips, a photo, or your words — to that provider\'s own address. Your keys are encrypted on this phone with the Android Keystore and are never backed up. Results wait in FRAMEFLOW\'s storage for 7 days unless you save or use them.</string>
+    <string name="privacy_reports_title">Reports</string>
+    <string name="privacy_reports_body">The Report button on an AI result opens a report page in your browser, filled in with the feature, the provider and model, the app version, the date, and your reason and details, with your prompt only if you tick it. It never holds the result itself, a key or a file name, and nothing is sent until you send that page. A report on GitHub is public.</string>
 
     <string name="about_title">About</string>
     <string name="about_app_name" translatable="false">FRAMEFLOW Studio</string>

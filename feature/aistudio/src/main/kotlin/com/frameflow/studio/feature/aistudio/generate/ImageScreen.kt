@@ -51,6 +51,8 @@ import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.ui.cloud.AddKeyLine
 import com.frameflow.studio.core.ui.cloud.ConsentDialog
 import com.frameflow.studio.core.ui.cloud.cloudErrorText
+import com.frameflow.studio.core.ui.report.ReportButton
+import com.frameflow.studio.core.ui.report.ReportSubject
 import com.frameflow.studio.feature.aistudio.R
 import java.io.File
 import kotlinx.coroutines.launch
@@ -225,7 +227,7 @@ internal fun ImageContent(
                 val result = job?.result
                 when {
                     job != null && job.state is CloudJobState.Running -> RunningRow(job, onCancel = actions::cancel)
-                    job != null && result != null -> ImageResult(job.title, result.file, state.saving, actions)
+                    job != null && result != null -> ImageResult(job.title, result.file, state.saving, actions, state.report)
                     else -> FfButton(
                         text = stringResource(R.string.image_make),
                         onClick = actions::make,
@@ -264,9 +266,9 @@ internal fun ImageContent(
     }
 }
 
-/** The picture made, the words it was made from, and what can be done with it; all wait while a save runs. */
+/** The picture made, the words it was made from, what can be done with it, which waits while a save runs, and Report. */
 @Composable
-private fun ImageResult(title: String, file: File, saving: Boolean, actions: ImageActions) {
+private fun ImageResult(title: String, file: File, saving: Boolean, actions: ImageActions, report: ReportSubject?) {
     val spacing = FrameflowTheme.spacing
     val colors = FrameflowTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -306,6 +308,7 @@ private fun ImageResult(title: String, file: File, saving: Boolean, actions: Ima
                 enabled = !saving,
             )
         }
+        if (report != null) ReportButton(report)
     }
 }
 

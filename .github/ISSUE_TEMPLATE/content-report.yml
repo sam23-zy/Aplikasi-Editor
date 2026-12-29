@@ -1,0 +1,46 @@
+name: Report AI content
+description: Report a result one of FRAMEFLOW Studio's AI features made that is harmful or should not have been made.
+title: "Content report: "
+labels: ["content-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Reports here are public:** anyone can read this issue. Describe the result in words rather than attaching it, and leave out keys, contact details and anything else private.
+
+        FRAMEFLOW Studio fills in this form when you tap **Report** on an AI result. It never adds the result itself, a key or a file name.
+  - type: input
+    id: feature
+    attributes:
+      label: Feature
+      description: The AI feature that made the result.
+      placeholder: Image generation
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and model
+      placeholder: Stability AI · Stable Image Core
+  - type: input
+    id: reason
+    attributes:
+      label: Reason
+      placeholder: Violence or gore
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: What is wrong with the result, in your own words.
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Prompt
+      description: The words the result was made from, only if you chose to include them.
+  - type: input
+    id: app
+    attributes:
+      label: App version and date
+      placeholder: FRAMEFLOW Studio 1.0.0, 2026-12-28

@@ -66,6 +66,18 @@ class InfoPagesTest {
     }
 
     @Test
+    fun privacySaysWhatAReportHolds() {
+        compose.setContent { FrameflowTheme { PrivacyContent(onBack = {}) } }
+
+        compose.onNodeWithText("Reports").performScrollTo()
+        compose.onNodeWithText("opens a report page in your browser", substring = true).assertExists()
+        compose.onNodeWithText("with your prompt only if you tick it", substring = true).assertExists()
+        compose.onNodeWithText("never holds the result itself, a key or a file name", substring = true).assertExists()
+        compose.onNodeWithText("nothing is sent until you send that page", substring = true).assertExists()
+        compose.onNodeWithText("A report on GitHub is public.", substring = true).assertExists()
+    }
+
+    @Test
     fun privacyMentionsPlayServicesAndMlKit() {
         compose.setContent { FrameflowTheme { PrivacyContent(onBack = {}) } }
 

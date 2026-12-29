@@ -54,6 +54,8 @@ import com.frameflow.studio.core.ui.MediaThumbnail
 import com.frameflow.studio.core.ui.cloud.AddKeyLine
 import com.frameflow.studio.core.ui.cloud.ConsentDialog
 import com.frameflow.studio.core.ui.cloud.cloudErrorText
+import com.frameflow.studio.core.ui.report.ReportButton
+import com.frameflow.studio.core.ui.report.ReportSubject
 import com.frameflow.studio.feature.aistudio.R
 import java.io.File
 import kotlinx.coroutines.launch
@@ -237,7 +239,7 @@ internal fun VideoContent(
                 val result = job?.result
                 when {
                     job != null && job.state is CloudJobState.Running -> RunningRow(job, onCancel = actions::cancel)
-                    job != null && result != null -> VideoResult(job.title, result.file, state.saving, actions)
+                    job != null && result != null -> VideoResult(job.title, result.file, state.saving, actions, state.report)
                     else -> FfButton(
                         text = stringResource(if (state.starting) R.string.video_starting else R.string.video_make),
                         onClick = actions::make,
@@ -333,14 +335,17 @@ private fun Choices(title: String, chips: @Composable () -> Unit) {
 private fun modelText(state: VideoUiState): String {
     if (state.loadingModels) return stringResource(R.string.video_models_loading)
     val choice = state.choice
-    if (choice != null) return state.models.firstOrNull { it.name == choice }?.displayName ?: choice.removePrefix(MODELS_PREFIX)
+    if (choice != null) return state.modelName(choice)
     val newest = state.newest ?: return stringResource(R.string.video_newest)
     return stringResource(R.string.video_newest_named, newest.displayName)
 }
 
-/** The video made, by its first frame, the words it was made from, and what can be done with it; all wait while a save runs. */
+/**
+ * The video made, by its first frame, the words it was made from, what can be done with it, which
+ * waits while a save runs, and Report.
+ */
 @Composable
-private fun VideoResult(title: String, file: File, saving: Boolean, actions: VideoActions) {
+private fun VideoResult(title: String, file: File, saving: Boolean, actions: VideoActions, report: ReportSubject?) {
     val spacing = FrameflowTheme.spacing
     val colors = FrameflowTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -382,10 +387,10 @@ private fun VideoResult(title: String, file: File, saving: Boolean, actions: Vid
                 enabled = !saving,
             )
         }
+        if (report != null) ReportButton(report)
     }
 }
 
-private const val MODELS_PREFIX = "models/"
 private const val PREVIEW_SIZE_PX = 720
 private val PHOTO_HEIGHT = 200.dp
 private val RESULT_HEIGHT = 240.dp

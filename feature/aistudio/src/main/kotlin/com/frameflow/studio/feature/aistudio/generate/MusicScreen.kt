@@ -43,6 +43,8 @@ import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.ui.cloud.AddKeyLine
 import com.frameflow.studio.core.ui.cloud.ConsentDialog
 import com.frameflow.studio.core.ui.cloud.cloudErrorText
+import com.frameflow.studio.core.ui.report.ReportButton
+import com.frameflow.studio.core.ui.report.ReportSubject
 import com.frameflow.studio.feature.aistudio.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -180,7 +182,7 @@ internal fun MusicContent(
                 val job = state.job
                 when {
                     job != null && job.state is CloudJobState.Running -> RunningRow(job, onCancel = actions::cancel)
-                    job?.result != null -> MusicResult(job.title, state.playing, state.saving, actions)
+                    job?.result != null -> MusicResult(job.title, state.playing, state.saving, actions, state.report)
                     else -> FfButton(
                         text = stringResource(R.string.music_make),
                         onClick = actions::make,
@@ -235,9 +237,12 @@ private fun LengthSlider(seconds: Int, onSeconds: (Int) -> Unit) {
     }
 }
 
-/** The music made, the words it was made from, Play or Stop, Save to Music and Discard; all wait while a save runs. */
+/**
+ * The music made, the words it was made from, Play or Stop, Save to Music and Discard, which wait
+ * while a save runs, and Report.
+ */
 @Composable
-private fun MusicResult(title: String, playing: Boolean, saving: Boolean, actions: MusicActions) {
+private fun MusicResult(title: String, playing: Boolean, saving: Boolean, actions: MusicActions, report: ReportSubject?) {
     val spacing = FrameflowTheme.spacing
     val colors = FrameflowTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
@@ -277,6 +282,7 @@ private fun MusicResult(title: String, playing: Boolean, saving: Boolean, action
             style = FfButtonStyle.Ghost,
             enabled = !saving,
         )
+        if (report != null) ReportButton(report)
     }
 }
 

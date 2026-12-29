@@ -11,6 +11,7 @@ import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.VideoCodec
 import java.io.File
 import kotlin.math.min
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -52,6 +53,9 @@ internal class FakeEngine(private val dir: File) : ExportEngine {
     var videoFailure: Exception? = null
     var photoFailure: Exception? = null
     var saveFailure: Exception? = null
+
+    /** While set, [save] waits for it before copying, as a copy into the gallery takes a while. */
+    var saveGate: CompletableDeferred<Unit>? = null
     val videos = mutableListOf<VideoRender>()
     val photos = mutableListOf<PhotoRender>()
     val outputs = mutableListOf<File>()
@@ -93,6 +97,7 @@ internal class FakeEngine(private val dir: File) : ExportEngine {
     }
 
     override suspend fun save(file: File, displayName: String, mimeType: String, kind: SavedKind): String {
+        saveGate?.await()
         saveFailure?.let { throw it }
         saved += Saved(file.readText(), displayName, mimeType, kind)
         return "content://saved/${saved.size}"

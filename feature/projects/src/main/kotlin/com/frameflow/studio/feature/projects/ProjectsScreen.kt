@@ -415,6 +415,7 @@ private fun ProjectsMessage.text(resources: Resources): String = when (this) {
     ProjectsMessage.Duplicated -> resources.getString(R.string.projects_message_duplicated)
     ProjectsMessage.Exported -> resources.getString(R.string.projects_message_exported)
     ProjectsMessage.ExportFailed -> resources.getString(R.string.projects_message_export_failed)
+    ProjectsMessage.ExportFailedPartial -> resources.getString(R.string.projects_message_export_partial)
     ProjectsMessage.NotAProjectFile -> resources.getString(R.string.projects_message_not_a_project)
     ProjectsMessage.ImportFailed -> resources.getString(R.string.projects_message_import_failed)
     ProjectsMessage.ProjectUnavailable -> resources.getString(R.string.projects_message_unavailable)

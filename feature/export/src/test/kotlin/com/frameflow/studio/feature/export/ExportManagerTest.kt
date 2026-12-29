@@ -29,6 +29,7 @@ import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -127,6 +128,36 @@ class ExportManagerTest {
         assertTrue(engine.saved.isEmpty())
         manager.dismiss()
         assertEquals(ExportState.Idle, manager.state.value)
+    }
+
+    @Test
+    fun cancelWhileSavingEndsAsSaved() = runTest {
+        val copying = CompletableDeferred<Unit>().also { engine.saveGate = it }
+        val job = ExportJob.Video(videoProject(), "Trip", SETTINGS)
+        manager.start(job)
+        engine.progress.close()
+
+        manager.cancel()
+        copying.complete(Unit)
+
+        assertEquals(ExportState.Done(job, "content://saved/1", "Movies/FRAMEFLOW", "video/mp4"), manager.state.value)
+        assertEquals(1, engine.saved.size)
+        assertFalse(engine.outputs.single().exists())
+    }
+
+    @Test
+    fun saveFailureAfterCancelStillFails() = runTest {
+        val copying = CompletableDeferred<Unit>().also { engine.saveGate = it }
+        engine.saveFailure = ExportFailure(ExportFailure.Reason.NO_SPACE)
+        val job = ExportJob.Video(videoProject(), "Trip", SETTINGS)
+        manager.start(job)
+        engine.progress.close()
+
+        manager.cancel()
+        copying.complete(Unit)
+
+        assertEquals(ExportState.Failed(job, ExportFailure.Reason.NO_SPACE), manager.state.value)
+        assertFalse(engine.outputs.single().exists())
     }
 
     @Test

@@ -60,7 +60,8 @@ interface ExportController {
 /**
  * The app's exports. A job checks the free space, starts [ExportService] so it carries on when the
  * person leaves the app, renders into app storage, copies the file into the gallery and deletes the
- * render. A failure or a cancel deletes whatever was written.
+ * render. A failure or a cancel deletes whatever was written; a cancel once the copy into the
+ * gallery has begun lets the copy finish.
  */
 @Singleton
 class ExportManager @Inject constructor(
@@ -78,6 +79,9 @@ class ExportManager @Inject constructor(
     private val current = MutableStateFlow<ExportState>(ExportState.Idle)
     private var running: Job? = null
 
+    /** Set while the render is copied into the gallery: that copy is never stopped half-way. */
+    private var saving = false
+
     override val state: StateFlow<ExportState> = current.asStateFlow()
 
     override fun start(job: ExportJob): Boolean {
@@ -93,7 +97,9 @@ class ExportManager @Inject constructor(
     }
 
     override fun cancel() {
-        if (current.value !is ExportState.Running) return
+        // Cancel once the copy has begun would leave half a file in the gallery: it finishes, and
+        // the export ends as saved.
+        if (current.value !is ExportState.Running || saving) return
         running?.cancel()
         current.value = ExportState.Idle
     }
@@ -115,13 +121,17 @@ class ExportManager @Inject constructor(
             service.start()
             val file = File(dir, "${UUID.randomUUID()}.${work.extension}").also { output = it }
             work.render(file) { percent -> current.value = ExportState.Running(job, percent) }
-            val uri = engine.save(file, work.displayName, work.mimeType, work.kind)
-            current.value = ExportState.Done(job, uri, engine.folderName(work.kind), work.mimeType)
+            saving = true
+            withContext(NonCancellable) {
+                val uri = engine.save(file, work.displayName, work.mimeType, work.kind)
+                current.value = ExportState.Done(job, uri, engine.folderName(work.kind), work.mimeType)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             current.value = ExportState.Failed(job, reasonFor(e))
         } finally {
+            saving = false
             output?.let { file -> withContext(NonCancellable + io) { file.delete() } }
         }
     }

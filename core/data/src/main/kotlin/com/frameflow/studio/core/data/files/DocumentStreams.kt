@@ -1,6 +1,7 @@
 package com.frameflow.studio.core.data.files
 
 import android.content.Context
+import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import com.frameflow.studio.core.common.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,6 +20,9 @@ interface DocumentStreams {
 
     /** Opens [uri] for reading. Throws [IOException] if it cannot. */
     suspend fun openForReading(uri: String): InputStream
+
+    /** Deletes the document at [uri]. False if the provider refuses or anything goes wrong. */
+    suspend fun delete(uri: String): Boolean
 }
 
 class ContentResolverDocumentStreams @Inject constructor(
@@ -43,6 +47,15 @@ class ContentResolverDocumentStreams @Inject constructor(
 
     override suspend fun openForReading(uri: String): InputStream = withContext(io) {
         open(uri) { context.contentResolver.openInputStream(uri.toUri()) }
+    }
+
+    override suspend fun delete(uri: String): Boolean = withContext(io) {
+        try {
+            DocumentsContract.deleteDocument(context.contentResolver, uri.toUri())
+        } catch (_: Exception) {
+            // Refused, gone or not a document: the caller says the file may be left behind.
+            false
+        }
     }
 
     private inline fun <T : Any> open(uri: String, block: () -> T?): T = try {

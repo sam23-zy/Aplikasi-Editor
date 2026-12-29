@@ -296,6 +296,39 @@ class ProjectsViewModelTest {
     }
 
     @Test
+    fun failedExportDeletesTheHalfWrittenFile() = runTest {
+        put("p1", "Trip")
+        documents.brokenWrites += "content://docs/out.ffproj"
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.requestExport("p1")
+            awaitItem()
+            viewModel.onExportTarget("content://docs/out.ffproj")
+
+            assertEquals(ProjectsEffect.ShowMessage(ProjectsMessage.ExportFailed), awaitItem())
+        }
+        assertEquals(listOf("content://docs/out.ffproj"), documents.deleted)
+        assertTrue(documents.files.isEmpty())
+    }
+
+    @Test
+    fun failedExportThatCannotDeleteSaysTheFileMayBeIncomplete() = runTest {
+        put("p1", "Trip")
+        documents.brokenWrites += "content://docs/out.ffproj"
+        documents.refuseDelete = true
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.requestExport("p1")
+            awaitItem()
+            viewModel.onExportTarget("content://docs/out.ffproj")
+
+            assertEquals(ProjectsEffect.ShowMessage(ProjectsMessage.ExportFailedPartial), awaitItem())
+        }
+    }
+
+    @Test
     fun anExportStillLandsAfterTheAppWasRecreatedWhileThePickerWasOpen() = runTest {
         put("p1", "Trip")
         val savedState = SavedStateHandle()

@@ -98,6 +98,9 @@ enum class ProjectsMessage {
     Duplicated,
     Exported,
     ExportFailed,
+
+    /** The export failed and the half-written file could not be deleted from the folder. */
+    ExportFailedPartial,
     NotAProjectFile,
     ImportFailed,
     ProjectUnavailable,
@@ -203,7 +206,15 @@ class ProjectsViewModel @AssistedInject constructor(
         savedState.remove<String>(KEY_PENDING_EXPORT)
         if (uri == null) return
         act(showWorking = true, failure = ProjectsMessage.ExportFailed) {
-            documents.openForWriting(uri).use { out -> repository.exportTo(id, out) }
+            try {
+                documents.openForWriting(uri).use { out -> repository.exportTo(id, out) }
+            } catch (e: IOException) {
+                // The picker made the file before anything was written: a half-written one left
+                // in the folder would look like a project file that does not open.
+                if (documents.delete(uri)) throw e
+                _effects.send(ProjectsEffect.ShowMessage(ProjectsMessage.ExportFailedPartial))
+                return@act
+            }
             _effects.send(ProjectsEffect.ShowMessage(ProjectsMessage.Exported))
         }
     }

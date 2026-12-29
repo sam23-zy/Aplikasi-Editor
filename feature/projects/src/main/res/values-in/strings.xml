@@ -39,6 +39,7 @@
     <string name="projects_message_duplicated">Salinan dibuat</string>
     <string name="projects_message_exported">File proyek disimpan</string>
     <string name="projects_message_export_failed">File proyek tidak dapat disimpan. Tidak ada yang berubah pada proyek Anda.</string>
+    <string name="projects_message_export_partial">File proyek tidak dapat disimpan. File yang tertinggal di folder itu mungkin tidak lengkap.</string>
     <string name="projects_message_not_a_project">File itu bukan file proyek FRAMEFLOW.</string>
     <string name="projects_message_import_failed">File itu tidak dapat dibaca.</string>
     <string name="projects_message_unavailable">Proyek itu sudah tidak ada.</string>

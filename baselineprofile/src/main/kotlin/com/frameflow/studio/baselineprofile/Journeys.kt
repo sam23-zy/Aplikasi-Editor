@@ -1,6 +1,7 @@
 package com.frameflow.studio.baselineprofile
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -20,6 +21,10 @@ private const val SCREEN_MS = 5_000L
 private const val GALLERY_MS = 15_000L
 private const val PROJECT_MS = 30_000L
 private const val PLAY_MS = 2_000L
+private const val JOURNEY_TAG = "FfJourney"
+private const val SHOWN_ITEMS = 40
+private const val EXIT_CHARS = 700
+private const val LOG_LINES = 400
 
 private val TABS = listOf("tab_projects", "tab_ai_studio", "tab_templates", "tab_settings", "tab_home")
 private val POSTER: Pattern = Pattern.compile("template_poster_(?!image_).+")
@@ -109,4 +114,43 @@ private fun UiDevice.mediaStoreId(displayName: String): Long {
 private fun UiDevice.tap(selector: BySelector) = waitFor(selector, SCREEN_MS).click()
 
 private fun UiDevice.waitFor(selector: BySelector, timeoutMs: Long): UiObject2 =
-    checkNotNull(wait(Until.findObject(selector), timeoutMs)) { "Nothing matched $selector in $timeoutMs ms" }
+    checkNotNull(wait(Until.findObject(selector), timeoutMs)) { "Nothing matched $selector in $timeoutMs ms; ${whatIsShown()}" }
+
+/**
+ * What the phone shows when a journey finds nothing, in short for the failure and at length in the
+ * log (tag FfJourney): the app in front and the focused window, whether the app's process lives,
+ * the ids and words on the app's screen, how its last process ended as the system recorded it, when
+ * Play services was last updated, and the phone's last log lines.
+ */
+private fun UiDevice.whatIsShown(): String {
+    val shown = runCatching {
+        findObjects(By.pkg(TARGET_PACKAGE))
+            .mapNotNull { node -> node.resourceName ?: node.text?.takeIf(String::isNotBlank) }
+            .distinct()
+            .take(SHOWN_ITEMS)
+            .joinToString()
+    }.getOrElse { "unreadable: $it" }
+    val facts = listOf(
+        "in front: $currentPackageName",
+        "focus: ${shell("dumpsys window").lineSequence().firstOrNull { "mCurrentFocus" in it }?.trim()}",
+        "app process: ${shell("pidof $TARGET_PACKAGE").trim().ifEmpty { "none" }}",
+        "on its screen: ${shown.ifEmpty { "nothing" }}",
+        "its last end: ${lastExit()}",
+        "Play services: " + shell("dumpsys package com.google.android.gms").lineSequence().map(String::trim)
+            .filter { it.startsWith("versionName=") || it.startsWith("lastUpdateTime=") }.distinct().joinToString(),
+    )
+    facts.forEach { Log.w(JOURNEY_TAG, it) }
+    shell("logcat -d -v time -t $LOG_LINES ActivityManager:I Zygote:I FfEngines:I FfPreview:I *:W")
+        .lineSequence()
+        .forEach { Log.w(JOURNEY_TAG, "log | $it") }
+    return facts.joinToString("; ")
+}
+
+/** The newest record of how the app's process ended, on one line. */
+private fun UiDevice.lastExit(): String {
+    val record = shell("dumpsys activity exit-info $TARGET_PACKAGE").split(Regex("ApplicationExitInfo #\\d+:")).getOrNull(1)
+        ?: return "none recorded"
+    return record.split(Regex("\\s+")).filter(String::isNotEmpty).joinToString(" ").take(EXIT_CHARS)
+}
+
+private fun UiDevice.shell(command: String): String = runCatching { executeShellCommand(command) }.getOrElse { "($command: $it)" }

@@ -113,18 +113,25 @@ for line in lines:
 sys.exit(0 if cases else 1)
 PY
 
-# A test process that ended unlike a test (see ExitReasonListener): its own last log lines.
+# A test process that ended unlike a test (see ExitReasonListener), or whose test failed: its own
+# last log lines, the app's included (the app runs in the test's process), less the thread stacks
+# already printed as they were logged.
 python3 -I - "$results/app.log" "$results/full.log" <<'PY' || true
 import re, sys
-ended = sorted(set(re.findall(r"earlier process (\d+) ", open(sys.argv[1], errors="replace").read())))
-if ended:
+log = open(sys.argv[1], errors="replace").read()
+ended = sorted(set(re.findall(r"earlier process (\d+) ", log)))
+failed = sorted(set(re.findall(r"TestRunner\(\s*(\d+)\): failed:", log)) - set(ended))
+if ended or failed:
     lines = open(sys.argv[2], errors="replace").read().splitlines()
-    for pid in ended:
-        own = [line for line in lines if re.match(r"\S+ \S+\s+" + pid + r"\s", line)]
-        print(f"Process {pid}: its last {min(len(own), 150)} of {len(own)} log lines")
-        for line in own[-150:]:
+    for pid in ended + failed:
+        own = [line for line in lines if re.match(r"\S+ \S+\s+" + pid + r"\s", line) and " FfStuck" not in line]
+        print(f"Process {pid}: its last {min(len(own), 200)} of {len(own)} log lines")
+        for line in own[-200:]:
             print(f"Process {pid} | " + line[:500])
 PY
+
+# When Play services was last updated: an update ends the processes that use its code.
+timeout 30 adb shell dumpsys package com.google.android.gms | grep -E "versionName=|lastUpdateTime=" | sort -u | sed 's/^ */Play services: /' || true
 
 # How each FRAMEFLOW process ended, as the system tells it, and its events (start, kill, death, crash).
 grep -E "am_(proc_start|proc_died|kill|crash|anr|wtf)|killinfo" "$results/events.log" | grep -i "frameflow" | cut -c1-400 | sed 's/^/Event: /' || true

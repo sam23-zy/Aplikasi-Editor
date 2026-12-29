@@ -1,6 +1,7 @@
 package com.frameflow.studio.core.media.preview
 
 import android.content.Context
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -73,6 +74,9 @@ fun interface PreviewPlayerFactory {
  * A composition player keeps the video graph it was built with, and cannot take a sequence away
  * from it, so a new one is made whenever the sequences change shape (their track types, in
  * order): one input's graph for a single picture layer, Media3's multiple-input graph for layers.
+ * Each player leaves a few lines in the log (tag FfPreview), never one for each edit: when it is
+ * made and goes, the size of the surface it is given, when it is first ready and first draws, and
+ * why it fails; enough to tell a stage that stays black apart without a debugger.
  */
 @OptIn(UnstableApi::class, ExperimentalApi::class)
 class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
@@ -86,6 +90,8 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
     private var hasComposition = false
     private var layered = false
     private var muted = false
+    private var readyLogged = false
+    private var frameLogged = false
 
     override val state: StateFlow<PreviewState> = _state.asStateFlow()
 
@@ -93,6 +99,7 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            note(player, events)
             publish()
             if (player.isPlaying) startTicker() else stopTicker()
         }
@@ -148,6 +155,7 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
     override fun release() {
         stopTicker()
         scope.cancel()
+        _player.value?.let { Log.i(TAG, "${name(it)} released with its screen") }
         _player.value?.let(::dispose)
         _player.value = null
     }
@@ -158,6 +166,9 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
         val created = builder(context, layered).build()
         created.addListener(listener)
         created.volume = volume()
+        Log.i(TAG, "${name(created)} made for ${if (layered) "several picture layers" else "one picture layer"}${old?.let { "; ${name(it)} released" }.orEmpty()}")
+        readyLogged = false
+        frameLogged = false
         _player.value = created
         old?.let(::dispose)
         return created
@@ -169,6 +180,26 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
     }
 
     private fun volume(): Float = if (muted) 0f else 1f
+
+    /** The log's lines for the current player's [events]: its surface, first ready, first frame, failure. */
+    private fun note(player: Player, events: Player.Events) {
+        if (events.contains(Player.EVENT_SURFACE_SIZE_CHANGED)) {
+            Log.i(TAG, "${name(player)}: surface ${player.surfaceSize.width}x${player.surfaceSize.height}")
+        }
+        if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && player.playbackState == Player.STATE_READY && !readyLogged) {
+            readyLogged = true
+            Log.i(TAG, "${name(player)}: ready")
+        }
+        if (events.contains(Player.EVENT_RENDERED_FIRST_FRAME) && !frameLogged) {
+            frameLogged = true
+            Log.i(TAG, "${name(player)}: first frame drawn")
+        }
+        if (events.contains(Player.EVENT_PLAYER_ERROR)) {
+            player.playerError?.let { Log.w(TAG, "${name(player)} failed: ${it.errorCodeName}", it) }
+        }
+    }
+
+    private fun name(player: Player): String = "preview player ${Integer.toHexString(System.identityHashCode(player))}"
 
     private fun publish() {
         val current = _player.value ?: return
@@ -201,6 +232,7 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
 
     internal companion object {
         private const val TICK_MS = 33L
+        private const val TAG = "FfPreview"
 
         /**
          * A player for one shape of composition: Media3's defaults for one picture layer; for

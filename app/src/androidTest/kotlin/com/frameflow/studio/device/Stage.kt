@@ -35,7 +35,9 @@ const val STAGE_MS = 10_000L
  * it. Time passes for the screen too while it waits ([passTime]), as on a phone: a player handed
  * over meanwhile is given its surface. The log line, and the message when it stays black, also say
  * what the player's surface itself holds, read with PixelCopy, so a picture drawn but not shown is
- * told apart from no picture at all, and what the stage and the play button say.
+ * told apart from no picture at all, and what the stage and the play button say. A stage that
+ * stays black also has every thread's stack logged ([logThreads]): the player's threads at work or
+ * waiting.
  */
 fun ComposeRule.waitForStagePicture(timeoutMs: Long = STAGE_MS) {
     val deadline = SystemClock.elapsedRealtime() + timeoutMs
@@ -46,6 +48,7 @@ fun ComposeRule.waitForStagePicture(timeoutMs: Long = STAGE_MS) {
     }
     val report = "${surfaceReport()}; ${stageWords()}"
     Log.w("FfDiag", "stage picture: ${shot.share} of its middle is not black, screen ${shot.grid}; $report")
+    if (shot.share < STAGE_PICTURE_SHARE) logThreads("The editor's stage stayed black")
     assertTrue("The editor's stage stayed black: ${shot.share} of its middle shows a picture; $report", shot.share >= STAGE_PICTURE_SHARE)
 }
 

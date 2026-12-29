@@ -65,6 +65,9 @@ for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
 PY
   ) | tee "$results/tests.txt"
   timeout 60 adb logcat -d | grep -E -A 25 "FATAL EXCEPTION|Fatal signal" | head -150 || true
+  # What a journey that found nothing saw (FfJourney): the screen, the app's process, its last end,
+  # Play services' last update and the phone's last log lines.
+  timeout 60 adb logcat -d -v time -s FfJourney:W | cut -c1-700 | tail -480 || true
   # How the app's last processes ended, as the system recorded it: one that died with no crash
   # logged says why here. The runs stop the app between iterations, so most say "force stop".
   timeout 60 adb shell dumpsys activity exit-info com.frameflow.studio | python3 -I -c '

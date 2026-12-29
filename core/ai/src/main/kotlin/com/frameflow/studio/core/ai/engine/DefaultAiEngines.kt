@@ -1,6 +1,8 @@
 package com.frameflow.studio.core.ai.engine
 
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import com.frameflow.studio.core.model.ai.AiEngine
 import com.frameflow.studio.core.model.ai.EngineState
 import javax.inject.Inject
@@ -12,7 +14,8 @@ import kotlinx.coroutines.coroutineScope
 /**
  * What the phone's engines can do now, asked of each one, all at once: the Play services models
  * for subjects and faces, the speech model's languages, and the text-to-speech engine's offline
- * voices. A check that fails says the engine is not there.
+ * voices. A check that fails says the engine is not there. Each check is logged as it starts and
+ * with what it found and how long it took (tag FfEngines), so one that never ends is named.
  */
 class DefaultAiEngines @Inject constructor(
     private val installer: EngineInstaller,
@@ -22,7 +25,7 @@ class DefaultAiEngines @Inject constructor(
 
     override suspend fun states(): Map<AiEngine, EngineStatus> = coroutineScope {
         AiEngine.entries
-            .map { engine -> async { engine to checked { status(engine) } } }
+            .map { engine -> async { engine to checked(engine) { status(engine) } } }
             .awaitAll()
             .toMap()
     }
@@ -52,15 +55,24 @@ class DefaultAiEngines @Inject constructor(
         voices.release()
     }
 
-    private suspend fun checked(check: suspend () -> EngineStatus): EngineStatus = try {
-        check()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+    private suspend fun checked(engine: AiEngine, check: suspend () -> EngineStatus): EngineStatus {
+        val started = SystemClock.elapsedRealtime()
+        Log.i(TAG, "checking $engine")
+        val status = try {
+            check()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "$engine could not be checked", e)
+            EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+        }
+        Log.i(TAG, "$engine: ${status.state}${status.reason?.let { " ($it)" }.orEmpty()} in ${SystemClock.elapsedRealtime() - started} ms")
+        return status
     }
 
     private companion object {
+        const val TAG = "FfEngines"
+
         /** Android 12, which on-device speech recognition needs. */
         const val SPEECH_MIN_SDK = Build.VERSION_CODES.S
         val SPEECH_ORDER = listOf(EngineState.READY, EngineState.DOWNLOADING, EngineState.DOWNLOADABLE, EngineState.UNAVAILABLE)

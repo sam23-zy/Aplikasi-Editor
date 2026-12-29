@@ -849,11 +849,14 @@ Measured on the emulator: API 34, x86_64, swiftshader (CI run 95; the two start-
   ML Kit's diagnostics in Data safety.
 
 **Verification (section 14).**
-- 2,981 unit tests pass; lint is at the baseline (app 6, designsystem 2, others 0);
-  translation parity has no problems.
-- CI run 97 is green: the device tests on API 26, 34 and 36, the release checks (monkey,
+- 2,981 unit tests pass, and build-logic's 8 (run by hand: CI does not run them); lint is at the
+  baseline (app 6, designsystem 2, others 0); translation parity has no problems.
+- CI run 99 is green: the device tests on API 26, 34 and 36, the release checks (monkey,
   benchmark, journey) and the build with the 16 KB check and the unsigned bundle. The APK targets
-  API 36.
+  API 36. Two emulator faults came first: in run 98 the rotation test hung on API 26, in Compose's
+  test library rather than the app, and the test now waits for the restarted activity; in run 99
+  the emulator's codec service stalled a template export on API 34, which passed when its job ran
+  again.
 
 ## Sources
 

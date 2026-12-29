@@ -15,8 +15,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Housekeeping when the app starts: empty expired trash, delete project media nothing names any
- * more, clear leftover temporary files, remove cloud results older than 7 days, and bring back the
+ * Housekeeping when the app starts: list again any project whose index row was lost, empty expired
+ * trash, delete project media nothing names any more, clear leftover temporary files, remove cloud results older than 7 days, and bring back the
  * cloud jobs that were waiting when the app closed.
  */
 class StartupTasks @Inject constructor(
@@ -27,6 +27,8 @@ class StartupTasks @Inject constructor(
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     fun run(): Job = scope.launch {
+        // First, so that a project found again is purged and swept like the others.
+        attempt("rebuild project index") { projects.rebuildIndex() }
         attempt("purge trash") { projects.purgeTrash() }
         attempt("sweep project media") { projects.sweepMedia() }
         attempt("clear temporary files") { storage.clearTemporaryFiles() }

@@ -56,10 +56,18 @@ class StartupTasksTest {
     }
 
     @Test
+    fun startupRebuildsTheIndexFirst() = runTest {
+        startup(tmpFolder()).run().join()
+
+        assertEquals(listOf("rebuildIndex", "purgeTrash", "sweepMedia"), repository.housekeeping)
+    }
+
+    @Test
     fun startupSweepsProjectMediaAfterPurgingTrash() = runTest {
         startup(tmpFolder()).run().join()
 
-        assertEquals(listOf("purgeTrash", "sweepMedia"), repository.housekeeping)
+        val calls = repository.housekeeping
+        assertTrue("calls were $calls", calls.indexOf("purgeTrash") in 0 until calls.indexOf("sweepMedia"))
     }
 
     @Test

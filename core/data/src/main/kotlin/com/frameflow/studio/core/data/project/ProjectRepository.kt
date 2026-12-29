@@ -71,6 +71,13 @@ interface ProjectRepository {
     suspend fun sweepMedia(): Int
 
     /**
+     * Adds a row for every project folder the index has none for, from its document or, if that is
+     * damaged, its backup or newest snapshot, as an active project. Folders with no readable
+     * document are left alone, and rows are never removed or changed. Returns how many were added.
+     */
+    suspend fun rebuildIndex(): Int
+
+    /**
      * Opens a project for editing. Edits made through the session are saved
      * automatically. Throws [ProjectUnavailableException] if the project
      * cannot be read.

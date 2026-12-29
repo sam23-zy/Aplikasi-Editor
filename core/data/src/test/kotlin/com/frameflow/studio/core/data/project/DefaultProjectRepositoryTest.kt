@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.data.testAudio
+import com.frameflow.studio.core.data.testDocument
 import com.frameflow.studio.core.data.testImage
 import com.frameflow.studio.core.data.testVideo
 import com.frameflow.studio.core.database.FrameflowDatabase
@@ -295,6 +296,53 @@ class DefaultProjectRepositoryTest {
 
         assertEquals(1, repository.sweepMedia())
         assertFalse(orphan.exists())
+    }
+
+    @Test
+    fun rebuildIndexAddsARowForAFolderWithoutOne() = runTest {
+        val repository = repository()
+        store.write(testDocument(id = "lost", name = "Found again"))
+        val thumbnail = store.writeThumbnail("lost", byteArrayOf(1, 2, 3), version = 5)
+
+        assertEquals(1, repository.rebuildIndex())
+        val summary = repository.observeProjects().first().single()
+        assertEquals("lost", summary.id)
+        assertEquals("Found again", summary.name)
+        assertEquals(thumbnail.absolutePath, summary.thumbnailPath)
+    }
+
+    @Test
+    fun rebuildIndexUsesTheBackupWhenTheDocumentIsDamaged() = runTest {
+        val repository = repository()
+        store.write(testDocument(id = "lost", name = "Backup"))
+        store.write(testDocument(id = "lost", name = "Current"))
+        File(store.projectDir("lost"), "project.json").writeText("garbage")
+
+        assertEquals(1, repository.rebuildIndex())
+        assertEquals("Backup", repository.observeProjects().first().single().name)
+    }
+
+    @Test
+    fun rebuildIndexSkipsAFolderWithoutAnyDocument() = runTest {
+        val repository = repository()
+        File(store.projectDir("empty"), "media").mkdirs()
+
+        assertEquals(0, repository.rebuildIndex())
+        assertTrue(repository.observeProjects().first().isEmpty())
+    }
+
+    @Test
+    fun rebuildIndexNeverRemovesOrChangesRows() = runTest {
+        val repository = repository()
+        val id = repository.createProject(ProjectType.VIDEO, listOf(testVideo("v1")), settings)
+        repository.moveToTrash(id)
+        val before = db.projectDao().get(id)
+        store.write(repository.document(id).copy(name = "Changed on disk"))
+
+        assertEquals(0, repository.rebuildIndex())
+        assertEquals(before, db.projectDao().get(id))
+        assertEquals(listOf(id), repository.observeTrash().first().map { it.id })
+        assertTrue(repository.observeProjects().first().isEmpty())
     }
 
     /** A recording no version of the project names, last written long ago. */

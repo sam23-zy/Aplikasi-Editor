@@ -171,6 +171,35 @@ class DefaultProjectRepository @Inject constructor(
         return expired.size
     }
 
+    override suspend fun rebuildIndex(): Int {
+        var added = 0
+        for (id in withContext(io) { store.projectIds() }) {
+            added += try {
+                lockFor(id).withLock { indexIfMissing(id) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not index project $id", e)
+                0
+            }
+        }
+        return added
+    }
+
+    /** Adds the row of the project in folder [id] if it has none; returns 1 if it added one. */
+    private suspend fun indexIfMissing(id: String): Int {
+        if (dao.get(id) != null) return 0
+        val document = when (val read = withContext(io) { store.read(id) }) {
+            is DocumentReadResult.Ok -> read.document
+            is DocumentReadResult.Recovered -> read.document
+            DocumentReadResult.Missing, DocumentReadResult.Unreadable -> return 0
+        }
+        val fixed = if (document.id == id) document else document.copy(id = id)
+        val thumbnail = withContext(io) { store.thumbnailFile(id) }
+        dao.upsert(fixed.toEntity(previous = null).copy(thumbnailPath = thumbnail?.absolutePath))
+        return 1
+    }
+
     override suspend fun sweepMedia(): Int {
         val modifiedBefore = clock.nowMillis() - MEDIA_SWEEP_MIN_AGE_MILLIS
         var deleted = 0

@@ -47,7 +47,7 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         private set
     private val housekeepingCalls = mutableListOf<String>()
 
-    /** The housekeeping calls made, in order: `purgeTrash` and `sweepMedia`. */
+    /** The housekeeping calls made, in order: `rebuildIndex`, `purgeTrash` and `sweepMedia`. */
     val housekeeping: List<String> get() = housekeepingCalls.toList()
 
     /** Thrown by the next [purgeTrash], once. */
@@ -170,6 +170,12 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         val expired = entries.value.filterValues { it.deletedAt != null && it.deletedAt <= now - olderThanMillis }.keys
         entries.update { it - expired }
         return expired.size
+    }
+
+    /** Every project here has its entry: nothing to add. */
+    override suspend fun rebuildIndex(): Int {
+        housekeepingCalls += "rebuildIndex"
+        return 0
     }
 
     /** Projects here keep no media files: nothing to sweep. */

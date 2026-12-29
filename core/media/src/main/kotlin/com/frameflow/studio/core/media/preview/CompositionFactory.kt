@@ -287,7 +287,11 @@ class CompositionFactory @Inject constructor(
     }
 
     /** The clip's effects in their order, timed from the clip's start so a transition's parts continue. */
-    private fun clipEffects(clip: Clip): List<ClipEffect> = clip.effects.map { ClipEffect(it, clip.startUs) }
+    /**
+     * The clip's effects that change something: one at 0 would still cost a pass of the GPU, and
+     * that pass alone moves the picture a little on some phones (Android 16's emulator).
+     */
+    private fun clipEffects(clip: Clip): List<ClipEffect> = clip.effects.filter { it.intensity > 0f }.map { ClipEffect(it, clip.startUs) }
 
     /** An overlay's chroma key and mask, which only overlays hold, on its own picture before the fit. */
     private fun keyAndMaskOf(clip: Clip): List<KeyAndMaskEffect> =

@@ -535,6 +535,18 @@ class CompositionFactoryTest {
         assertPreFitBeforeColourAndEffects(effects)
     }
 
+    @Test
+    fun anEffectAtZeroAddsNoPass() {
+        val clip = clip("c1", video1, 0, 3_000_000).copy(
+            effects = listOf(EffectChoice(EffectKind.BLUR, intensity = 0f), EffectChoice(EffectKind.GLOW, intensity = 0.5f)),
+        )
+        val doc = document(assets = listOf(video1), clips = listOf(clip))
+
+        val passes = items(factory.build(doc, emptySet(), RenderTarget.Export(1080, 1920, 30))!!).single().effects.videoEffects.filterIsInstance<ClipEffect>()
+
+        assertEquals(listOf(EffectKind.GLOW), passes.map { it.choice.kind })
+    }
+
     /** One pre-fit, right after the clip's own turn and before its grade and its effects. */
     private fun assertPreFitBeforeColourAndEffects(effects: List<Effect>) {
         val preFit = effects.indexOfFirst { it is PreFitEffect }

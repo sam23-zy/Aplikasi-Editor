@@ -17,8 +17,9 @@ if ! timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_complete
 fi
 
 timeout 30 adb logcat -c || true
-# StrictMode reports at debug level; everything else from warnings up.
-timeout 4000 adb logcat -v time 'StrictMode:D' '*:W' > "$results/app.log" 2>&1 &
+# StrictMode reports at debug level, and why a process was stopped at info level; everything
+# else from warnings up.
+timeout 4000 adb logcat -v time 'StrictMode:D' 'ActivityManager:I' 'lowmemorykiller:I' 'lmkd:I' '*:W' > "$results/app.log" 2>&1 &
 logcat=$!
 
 timeout 3600 ./gradlew :app:connectedDebugAndroidTest --stacktrace \
@@ -58,13 +59,20 @@ cp -r app/build/outputs/androidTest-results/connected "$results/app" 2>/dev/null
 
 # Each test's result, so a run that passes shows what it ran, and each crash with its stack.
 # No result at all fails the run: the tests did not run.
-python3 -I - "$results/app" "$results/app.log" <<'PY' || { echo "::error title=App device tests::No app test ran"; status=1; }
-import glob, re, sys, xml.etree.ElementTree as ET
+python3 -I - "$results/app" "$results/app.log" app/build/outputs/connected_android_test_additional_output <<'PY' || { echo "::error title=App device tests::No app test ran"; status=1; }
+import glob, os, re, sys, xml.etree.ElementTree as ET
 cases = []
 for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
     for case in ET.parse(path).getroot().iter("testcase"):
         state = "failed" if case.find("failure") is not None or case.find("error") is not None else "skipped" if case.find("skipped") is not None else "passed"
         cases.append((case.get("classname", "").rsplit(".", 1)[-1], case.get("name"), state, case.get("time")))
+        # The orchestrator keeps what a test process that crashed wrote, in a file of its own.
+        text = " ".join((problem.text or problem.get("message") or "") for problem in case.findall("failure") + case.findall("error"))
+        if "process crashed" in text:
+            name = f"{case.get('classname')}#{case.get('name')}.txt"
+            for found in [p for root in (sys.argv[3], sys.argv[1]) for p in glob.glob(root + "/**/" + glob.escape(name), recursive=True)]:
+                print(f"{name}:")
+                print("\n".join(open(found, errors="replace").read().splitlines()[-80:]))
 print(f"App tests: {len(cases)} results")
 for name, test, state, seconds in sorted(cases):
     print(f"App test {name}.{test}: {state} ({seconds} s)")
@@ -72,6 +80,11 @@ lines = open(sys.argv[2], errors="replace").read().splitlines()
 for index, line in enumerate(lines):
     if "FATAL EXCEPTION" in line or "FATAL SIGNAL" in line.upper():
         print("\n".join(lines[index:index + 40]))
+# A test process the system stopped (low memory, a native crash, no answer) leaves no Java stack.
+for line in lines:
+    stopped = re.search(r"Killing \d+:com\.frameflow|lowmemorykiller|lmkd|ANR in com\.frameflow|Low on memory", line)
+    if stopped and "finished inst" not in line:
+        print("Stopped: " + line[:600])
 sys.exit(0 if cases else 1)
 PY
 

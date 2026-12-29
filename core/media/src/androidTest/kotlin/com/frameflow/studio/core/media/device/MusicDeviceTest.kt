@@ -39,12 +39,13 @@ class MusicDeviceTest {
     fun libraryRendersAPlayableTrack() {
         val file = runBlocking { library.ensure(track) }
 
-        assertTrue(library.isReady(track))
+        assertTrue(runBlocking { library.isReady(track) })
         val format = DeviceMedia.trackFormat(file, "audio/")
         assertEquals(MediaFormat.MIMETYPE_AUDIO_AAC, format.getString(MediaFormat.KEY_MIME))
         assertEquals(48_000, format.getInteger(MediaFormat.KEY_SAMPLE_RATE))
         assertEquals(2, format.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
-        assertEquals(track.durationUs.toDouble(), format.getLong(MediaFormat.KEY_DURATION).toDouble(), 50_000.0)
+        val overUs = format.getLong(MediaFormat.KEY_DURATION) - track.durationUs
+        assertTrue("The file is $overUs µs longer than the track", overUs in -50_000..DeviceMedia.AAC_PADDING_US)
         assertTrue("about 192 kbit/s: ${file.length()} bytes", file.length() in 1_500_000L..3_500_000L)
         assertTrue(DeviceMedia.audioRms(file) > 0.03)
         assertTrue(library.sizeBytes() >= file.length())

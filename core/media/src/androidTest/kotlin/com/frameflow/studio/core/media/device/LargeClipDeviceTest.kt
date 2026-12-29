@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
+import com.frameflow.studio.core.media.preview.RenderTarget
 import com.frameflow.studio.core.media.probe.AndroidMediaProbe
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
@@ -48,7 +49,8 @@ class LargeClipDeviceTest {
         val clip = DeviceMedia.wholeClip(asset).copy(effects = listOf(EffectChoice(EffectKind.BLUR)))
         val project = DeviceMedia.project(asset, listOf(clip))
             .copy(canvas = Canvas(AspectRatio.Portrait9x16, ResolutionPreset.P1080, frameRate = 30))
-        val composition = checkNotNull(DeviceMedia.factory(context).build(project, offlineAssetIds = emptySet()))
+        // Built as an export is, at the canvas's size; the preview's is at most 720p.
+        val composition = checkNotNull(DeviceMedia.factory(context).build(project, offlineAssetIds = emptySet(), target = RenderTarget.Export(1080, 1920, 30)))
         val output = File(context.cacheDir, "twice-frame-blur.mp4")
 
         val started = SystemClock.elapsedRealtime()

@@ -25,6 +25,7 @@ import com.frameflow.studio.core.data.templates.FileTemplateStore
 import com.frameflow.studio.core.data.templates.TemplateStore
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.files.filesFolder
 import com.frameflow.studio.core.media.text.FontSource
 import dagger.Binds
 import dagger.Module
@@ -95,7 +96,7 @@ internal object DataProvidersModule {
 
     @Provides
     @LooksDir
-    fun looksDir(@ApplicationContext context: Context): File = File(context.filesDir, "looks")
+    fun looksDir(@ApplicationContext context: Context): File = File(context.filesFolder(), "looks")
 
     @Provides
     @FontsDir

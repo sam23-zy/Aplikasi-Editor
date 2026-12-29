@@ -38,7 +38,7 @@ class StorageRepositoryTest {
 
     /** Built-in music that is only measured here. */
     private class FakeMusic(val bytes: Long) : MusicLibrary {
-        override fun isReady(track: MusicTrack) = false
+        override suspend fun isReady(track: MusicTrack) = false
         override suspend fun ensure(track: MusicTrack): File = throw IOException("not here")
         override fun sizeBytes() = bytes
     }

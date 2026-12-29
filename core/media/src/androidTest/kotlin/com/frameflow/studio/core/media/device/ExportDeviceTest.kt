@@ -20,6 +20,8 @@ import com.frameflow.studio.core.media.export.VideoExportSettings
 import com.frameflow.studio.core.media.export.VideoExporter
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.EffectChoice
+import com.frameflow.studio.core.model.EffectKind
 import com.frameflow.studio.core.model.ExportQuality
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.ProjectDocument
@@ -90,6 +92,23 @@ class ExportDeviceTest {
         assertEquals(MediaFormat.MIMETYPE_VIDEO_AVC, video.getString(MediaFormat.KEY_MIME))
         assertEquals(640, video.getInteger(MediaFormat.KEY_WIDTH))
         assertEquals(480, video.getInteger(MediaFormat.KEY_HEIGHT))
+    }
+
+    /**
+     * Hardware encoding off, at the highest quality, on film grain over a detailed picture: new
+     * detail in every frame, the hardest work for an encoder. Android 8's software encoder stopped
+     * on such frames at a test's own 8 Mbit/s (run 81); the app's own bitrate must go through.
+     */
+    @Test
+    fun softwareEncodersTakeFilmGrainAtTheHighestQuality() {
+        val picture = TestMedia.texturePicture(context)
+        val clip = Clip("c1", picture.id, startUs = 0, sourceStartUs = 0, sourceEndUs = 1_500_000)
+            .copy(effects = listOf(EffectChoice(EffectKind.FILM, intensity = 1f)))
+
+        val file = export(DeviceMedia.project(picture, listOf(clip)), settings(quality = ExportQuality.HIGHER).copy(softwareEncoders = true))
+
+        assertEquals(MediaFormat.MIMETYPE_VIDEO_AVC, DeviceMedia.trackFormat(file, "video/").getString(MediaFormat.KEY_MIME))
+        assertTrue("The file is ${DeviceMedia.durationUs(file)} µs long", DeviceMedia.durationUs(file) >= 1_400_000)
     }
 
     @Test

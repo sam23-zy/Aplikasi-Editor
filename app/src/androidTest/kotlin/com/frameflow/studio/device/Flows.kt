@@ -59,6 +59,18 @@ fun ComposeRule.waitFor(matcher: SemanticsMatcher, timeoutMs: Long = SCREEN_MS) 
 fun ComposeRule.waitGone(matcher: SemanticsMatcher, timeoutMs: Long = SCREEN_MS) =
     waitUntil(timeoutMs) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
 
+/**
+ * [waitFor] while a preview plays. The screen redraws on every tick of the player, so it is never
+ * still, and the usual look, which waits for a still screen first, would wait until the playing ends.
+ */
+fun ComposeRule.waitForWhilePlaying(matcher: SemanticsMatcher, timeoutMs: Long = SCREEN_MS) =
+    waitUntil(timeoutMs) { runWithoutImplicitWait { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() } }
+
+/** Taps what [matcher] finds at once, while a preview plays (see [waitForWhilePlaying]). */
+fun ComposeRule.tapWhilePlaying(matcher: SemanticsMatcher) {
+    runWithoutImplicitWait { onNode(matcher).performClick() }
+}
+
 /** A screen title, as the top bar marks it. */
 fun heading(text: String): SemanticsMatcher = hasText(text) and isHeading()
 

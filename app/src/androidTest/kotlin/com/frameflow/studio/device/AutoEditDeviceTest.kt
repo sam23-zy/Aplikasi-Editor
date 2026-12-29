@@ -36,13 +36,13 @@ class AutoEditDeviceTest {
         val edit = hasTestTag(EDIT) and isEnabled()
         compose.waitFor(edit, MAKE_MS)
         compose.onNodeWithTag(PREVIEW).performClick()
-        compose.waitFor(
+        compose.waitForWhilePlaying(
             hasTestTag(PREVIEW) and
                 SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, AppDevice.str(AutoEditR.string.auto_edit_playing)),
         )
         SystemClock.sleep(PLAY_MS)
 
-        compose.onNode(edit).performClick()
+        compose.tapWhilePlaying(edit)
         compose.waitFor(hasTestTag(TIMELINE), PROJECT_MS)
     }
 

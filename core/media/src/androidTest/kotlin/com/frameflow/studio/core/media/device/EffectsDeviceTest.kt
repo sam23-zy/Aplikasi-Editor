@@ -54,7 +54,9 @@ class EffectsDeviceTest {
         val report = mutableListOf<String>()
         var wrong = false
         for (kind in ANIMATED) {
-            val file = export(still, listOf(clip.with(kind, 1f)))
+            // At the encoder's own bitrate for the size, near what the app asks: Android 8's software
+            // encoder stops on these frames at the rich bitrate.
+            val file = export(still, listOf(clip.with(kind, 1f)), videoBps = null)
             val difference = meanDifference(DeviceMedia.frameAt(file, EARLY_US), DeviceMedia.frameAt(file, LATE_US))
             report += "$kind %.2f".format(difference)
             if (difference <= 3.0) wrong = true
@@ -104,18 +106,20 @@ class EffectsDeviceTest {
         val same = meanDifference(DeviceMedia.frameAt(first, EARLY_US), later)
         val other = meanDifference(DeviceMedia.frameAt(first, LATE_US), later)
 
-        assertTrue("%.2f from the frame at the same time into the clip, %.2f from another".format(same, other), same < 3.0 && other > 6.0)
+        // Two encodings differ a little even where their pictures are the same (3.3 on Android 16):
+        // the same moment must be far closer than another one.
+        assertTrue("%.2f from the frame at the same time into the clip, %.2f from another".format(same, other), same < 6.0 && other > 5 * same)
     }
 
     private fun Clip.with(kind: EffectKind, intensity: Float): Clip = copy(effects = listOf(EffectChoice(kind, intensity)))
 
     private fun frameAt(asset: MediaAsset, clips: List<Clip>, timeUs: Long): Bitmap = DeviceMedia.frameAt(export(asset, clips), timeUs)
 
-    /** [clips] of [asset] on the main track, exported at [RICH_BPS]. */
-    private fun export(asset: MediaAsset, clips: List<Clip>): File {
+    /** [clips] of [asset] on the main track, exported at [videoBps] ([RICH_BPS] unless said). */
+    private fun export(asset: MediaAsset, clips: List<Clip>, videoBps: Int? = RICH_BPS): File {
         val composition = checkNotNull(factory.build(DeviceMedia.project(asset, clips), offlineAssetIds = emptySet()))
         val output = File.createTempFile("effects", ".mp4", context.cacheDir)
-        DeviceMedia.render(context, composition, output, RICH_BPS)
+        DeviceMedia.render(context, composition, output, videoBps)
         return output
     }
 

@@ -42,9 +42,34 @@ monkey() {
   ! grep -qE "// CRASH|// NOT RESPONDING" build/monkey.txt
 }
 
+# A clean slate for the next instrumented run: no results or log lines of an earlier one.
+fresh() {
+  rm -rf baselineprofile/build/outputs/androidTest-results
+  timeout 30 adb logcat -c || true
+}
+
+# Each instrumented test of the last run, the failure of each that failed, and the phone's crashes.
+results() {
+  python3 -I - baselineprofile/build/outputs/androidTest-results <<'PY' || true
+import glob, sys, xml.etree.ElementTree as ET
+for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
+    for case in ET.parse(path).getroot().iter("testcase"):
+        problems = case.findall("failure") + case.findall("error")
+        state = "failed" if problems else "skipped" if case.find("skipped") is not None else "passed"
+        print(f"Release test {case.get('classname', '').rsplit('.', 1)[-1]}.{case.get('name')}: {state} ({case.get('time')} s)")
+        for problem in problems:
+            print((problem.text or problem.get("message") or "")[:4000])
+PY
+  timeout 60 adb logcat -d | grep -E -A 25 "FATAL EXCEPTION|Fatal signal" | head -150 || true
+}
+
 # Makes the profile on this emulator and prints it, packed, for committing.
 profile() {
-  ./gradlew :app:generateBaselineProfile --stacktrace || return 1
+  fresh
+  ./gradlew :app:generateBaselineProfile --stacktrace
+  local status=$?
+  results
+  [ $status -eq 0 ] || return 1
   local name file marker
   for name in baseline-prof startup-prof; do
     file="$profiles/$name.txt"
@@ -65,11 +90,13 @@ profile() {
 
 # Cold start to Home without and with the profile, measured on the minified benchmark build.
 bench() {
+  fresh
   ./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest --stacktrace \
     "-Pandroid.testInstrumentationRunnerArguments.class=com.frameflow.studio.baselineprofile.StartupBenchmark" \
     "-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=Macrobenchmark" \
     "-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR"
   local status=$?
+  results
   python3 -I - <<'PY'
 import glob, json
 paths = glob.glob("baselineprofile/build/outputs/connected_android_test_additional_output/**/*benchmarkData.json", recursive=True)
@@ -87,8 +114,12 @@ PY
 
 # A new project made and played in the minified build, as a person would.
 journey() {
+  fresh
   ./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest --stacktrace \
     "-Pandroid.testInstrumentationRunnerArguments.class=com.frameflow.studio.baselineprofile.MinifiedJourneyTest"
+  local status=$?
+  results
+  return $status
 }
 
 part() {

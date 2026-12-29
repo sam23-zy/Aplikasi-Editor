@@ -454,5 +454,7 @@ class ImportMediaUseCaseTest {
         override suspend fun setPhotoFormat(format: PhotoFormat) = Unit
 
         override suspend fun setPhotoQuality(quality: Int) = Unit
+
+        override suspend fun setHardwareEncoding(on: Boolean) = Unit
     }
 }

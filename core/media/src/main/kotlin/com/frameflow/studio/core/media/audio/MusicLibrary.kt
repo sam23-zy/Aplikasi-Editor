@@ -25,8 +25,8 @@ import kotlinx.coroutines.withContext
 interface MusicLibrary {
     val tracks: List<MusicTrack> get() = MusicTrack.entries
 
-    /** Whether [track]'s file is made, so it plays at once. */
-    fun isReady(track: MusicTrack): Boolean
+    /** Whether [track]'s file is made, so it plays at once; looked up off the caller's thread. */
+    suspend fun isReady(track: MusicTrack): Boolean
 
     /** [track]'s file, rendered the first time. Throws [IOException] when it cannot be made; cancelling stops a render. */
     suspend fun ensure(track: MusicTrack): File
@@ -58,7 +58,7 @@ class SynthMusicLibrary @Inject constructor(
 ) : MusicLibrary {
     private val locks = ConcurrentHashMap<MusicTrack, Mutex>()
 
-    override fun isReady(track: MusicTrack): Boolean = MusicFiles.file(dirs.music, track).let { it.isFile && it.length() > 0 }
+    override suspend fun isReady(track: MusicTrack): Boolean = withContext(io) { MusicFiles.file(dirs.music, track).let { it.isFile && it.length() > 0 } }
 
     override suspend fun ensure(track: MusicTrack): File = withContext(io) {
         val file = MusicFiles.file(dirs.music, track)

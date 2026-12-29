@@ -54,7 +54,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
 
       - name: Unit tests
-        run: ./gradlew :core:model:test :core:common:test :core:autoedit:test testDebugUnitTest --stacktrace
+        run: bash .github/scripts/gradle-retry.sh :core:model:test :core:common:test :core:autoedit:test testDebugUnitTest --stacktrace
 
       - name: Build preview APK
         run: ./gradlew :app:assemblePreview -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} -Pframeflow.reportUrl="$FRAMEFLOW_REPORT_URL" --stacktrace
@@ -241,6 +241,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Build the test APKs
+        # Before the emulator starts, and with its downloads tried again when one fails.
+        run: bash .github/scripts/gradle-retry.sh :core:media:assembleDebugAndroidTest :core:ai:assembleDebugAndroidTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+
       - name: Run the device tests on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -295,7 +299,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
 
       - name: Build the preview APK
-        run: ./gradlew :app:assemblePreview --stacktrace
+        run: bash .github/scripts/gradle-retry.sh :app:assemblePreview --stacktrace
 
       - name: Enable hardware acceleration for the emulator
         run: |

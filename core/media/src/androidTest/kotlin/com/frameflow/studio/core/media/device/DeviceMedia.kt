@@ -48,6 +48,13 @@ import kotlinx.coroutines.Dispatchers
 /** Renders compositions for real, as export will, and reads back what came out. */
 @OptIn(UnstableApi::class)
 internal object DeviceMedia {
+    /**
+     * How much longer than its sound a file of AAC may say it is: the encoder's start-up and
+     * padding frames of 1024 samples (Android 16 counts them, 64 ms; earlier levels do not), up to
+     * four frames at 44.1 kHz.
+     */
+    const val AAC_PADDING_US = 100_000L
+
     private const val EXPORT_TIMEOUT_S = 180L
     private const val DECODE_TIMEOUT_MS = 30_000L
     private const val SAMPLE_BUFFER_BYTES = 8 * 1024 * 1024

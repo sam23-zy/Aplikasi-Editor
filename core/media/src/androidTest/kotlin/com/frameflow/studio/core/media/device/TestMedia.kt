@@ -51,6 +51,12 @@ internal object TestMedia {
     const val DURATION_US = 2_000_000L
     const val LONG_DURATION_US = 10_000_000L
     private const val FRAME_RATE = 30
+
+    /**
+     * How much longer than asked a generated video may come out: the phone's encoders can end it
+     * a video or sound frame late (20 ms on Android 8, 33 ms on Android 16, none on Android 14).
+     */
+    private const val ENCODER_TAIL_US = 100_000L
     private const val SAMPLE_RATE = 44_100
     private const val TONE_HZ = 1_000.0
 
@@ -226,19 +232,59 @@ internal object TestMedia {
         }
     }
 
+    /**
+     * The four steps one after another, their samples copied as they are, so that each step starts
+     * with a key frame, at 0, 0.5, 1 and 1.5 s, on every level. Through an encoder, the key frames
+     * would be where that encoder puts them (only at the start on Android 8's emulator), and a step
+     * could last a frame longer (Android 16).
+     */
     private fun makeSteps(context: Context): MediaAsset {
         val parts = STEPS.map { (argb, hz) -> solidVideo(context, argb, "step-%08x".format(argb), toneHz = hz, durationUs = STEP_US) }
-        val items = parts.map { EditedMediaItem.Builder(MediaItem.fromUri(Uri.parse(it.uri))).build() }
         val dir = File(context.cacheDir, "device-test-steps").apply {
             deleteRecursively()
             mkdirs()
         }
         val video = File(dir, "steps.mp4")
-        DeviceMedia.render(context, Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(items)).build(), video)
+        val muxer = MediaMuxer(video.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        try {
+            var tracks: Map<String, Int>? = null
+            val buffer = ByteBuffer.allocate(REMUX_BUFFER_BYTES)
+            val info = MediaCodec.BufferInfo()
+            parts.forEachIndexed { index, part ->
+                val extractor = MediaExtractor()
+                try {
+                    extractor.setDataSource(checkNotNull(Uri.parse(part.uri).path))
+                    val kinds = (0 until extractor.trackCount).associateBy { kindOf(extractor.getTrackFormat(it)) }
+                    val muxed = tracks ?: kinds.mapValues { (_, track) -> muxer.addTrack(extractor.getTrackFormat(track)) }.also {
+                        tracks = it
+                        muxer.start()
+                    }
+                    kinds.values.forEach(extractor::selectTrack)
+                    while (true) {
+                        val size = extractor.readSampleData(buffer, 0)
+                        if (size < 0) break
+                        // A sample of the encoder's tail, past the step's length, would land on the next step.
+                        if (extractor.sampleTime in 0 until STEP_US) {
+                            val key = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                            info.set(0, size, index * STEP_US + extractor.sampleTime, if (key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                            muxer.writeSampleData(muxed.getValue(kindOf(extractor.getTrackFormat(extractor.sampleTrackIndex))), buffer, info)
+                        }
+                        extractor.advance()
+                    }
+                } finally {
+                    extractor.release()
+                }
+            }
+            muxer.stop()
+        } finally {
+            muxer.release()
+        }
         val asset = probe(context, "steps", video)
         check(asset.width == WIDTH && asset.height == HEIGHT && asset.hasAudio && asset.durationUs > 0) { "The steps video came out wrong: $asset" }
         return asset
     }
+
+    private fun kindOf(format: MediaFormat): String = format.getString(MediaFormat.KEY_MIME).orEmpty().substringBefore('/')
 
     private fun remux(context: Context, asset: MediaAsset, name: String, orientationDegrees: Int, keepSound: Boolean): MediaAsset = synchronized(this) {
         val output = File(context.cacheDir, "device-test-$name-${asset.id}.mp4").apply { delete() }
@@ -317,10 +363,11 @@ internal object TestMedia {
 
         val probe = AndroidMediaProbe(context, IdGenerator { name }, Clock.System, Dispatchers.IO)
         val asset = runBlocking { probe.probe(Uri.fromFile(video).toString()) }.getOrThrow()
-        check(asset.width == width && asset.height == height && asset.hasAudio && asset.durationUs > 0) {
+        check(asset.width == width && asset.height == height && asset.hasAudio && asset.durationUs - durationUs in 0..ENCODER_TAIL_US) {
             "The test video came out wrong: $asset"
         }
-        return asset
+        // Tests time their projects from the length asked for, which the file holds in full.
+        return asset.copy(durationUs = durationUs)
     }
 
     private fun writeSolid(file: File, argb: Int) {

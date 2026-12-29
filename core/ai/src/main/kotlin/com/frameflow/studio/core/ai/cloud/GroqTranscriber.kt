@@ -13,6 +13,7 @@ import com.frameflow.studio.core.ai.speech.WindowedHearing
 import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.media.audio.PcmDecoder
 import com.frameflow.studio.core.media.files.MediaLocator
+import com.frameflow.studio.core.media.files.cacheFolder
 import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ai.AiProviderId
@@ -60,7 +61,7 @@ class GroqTranscriber internal constructor(
         locator: MediaLocator,
         probe: MediaProbe,
         @IoDispatcher io: CoroutineDispatcher,
-    ) : this(http, gate, accounts, locator, probe, SpeechAudio(DecoderPcm(PcmDecoder(context))), File(context.cacheDir, CACHE_FOLDER), io)
+    ) : this(http, gate, accounts, locator, probe, SpeechAudio(DecoderPcm(PcmDecoder(context))), File(context.cacheFolder(), CACHE_FOLDER), io)
 
     private val hearing = WindowedHearing(audio, cacheDir, io)
 

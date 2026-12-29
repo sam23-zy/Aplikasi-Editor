@@ -3,6 +3,7 @@ package com.frameflow.studio.core.media.device
 import android.Manifest
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,7 +50,8 @@ class RecorderDeviceTest {
         assertEquals(2_000_000L, durationUs)
         val probed = runBlocking { probe.probe(Uri.fromFile(file).toString()) }.getOrThrow()
         assertEquals(MediaKind.AUDIO, probed.kind)
-        assertEquals(2_000_000.0, probed.durationUs.toDouble(), 50_000.0)
+        val overUs = probed.durationUs - 2_000_000L
+        assertTrue("The file is $overUs µs longer than its sound", overUs in -50_000..DeviceMedia.AAC_PADDING_US)
         val level = DeviceMedia.decodePcm(file).toneLevel(1_000.0, 500_000, 1_500_000)
         assertTrue("the tone came back at $level", level > 0.2)
     }
@@ -78,7 +80,10 @@ class RecorderDeviceTest {
 
     @Test
     fun recordingFromTheMicrophoneMakesAPlayableFile() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+        // pm grant works on every level; UiAutomation.grantRuntimePermission came in Android 9.
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("pm grant ${context.packageName} ${Manifest.permission.RECORD_AUDIO}")
+            .let { ParcelFileDescriptor.AutoCloseInputStream(it).use { output -> output.readBytes() } }
         val recorder = AndroidVoiceRecorder(context)
         val output = File(context.cacheDir, "recorder-voice.m4a").apply { delete() }
         val session = try {

@@ -18,7 +18,7 @@ class FakeMusicLibrary(private val dir: File = File("music")) : MusicLibrary {
     var gate: CompletableDeferred<Unit>? = null
     var bytes = 0L
 
-    override fun isReady(track: MusicTrack): Boolean = track in ready
+    override suspend fun isReady(track: MusicTrack): Boolean = track in ready
 
     override suspend fun ensure(track: MusicTrack): File {
         ensured += track

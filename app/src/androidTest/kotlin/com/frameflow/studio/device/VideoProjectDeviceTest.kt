@@ -104,7 +104,7 @@ class VideoProjectDeviceTest {
     private fun playFor(ms: Long) {
         compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
         SystemClock.sleep(ms)
-        compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
+        compose.tapWhilePlaying(hasTestTag(TestTags.EDITOR_PLAY))
         compose.waitForIdle()
         // The player says where it stopped a moment after pausing.
         SystemClock.sleep(SETTLE_MS)

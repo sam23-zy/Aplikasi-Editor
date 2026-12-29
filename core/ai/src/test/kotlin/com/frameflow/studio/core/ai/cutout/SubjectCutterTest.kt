@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
+import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.ai.TestInstaller
@@ -40,6 +41,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -152,6 +154,27 @@ class SubjectCutterTest {
     }
 
     @Test
+    fun aModelThatFailsIsLoggedWithItsCause() = runTest {
+        model.failure = IllegalStateException("model stopped")
+
+        assertEquals(CutoutResult.Failed(AiFailure.ENGINE_FAILED), cutter.findSubject("p1", picture) {})
+
+        val logged = ShadowLog.getLogsForTag(MlKitSubjectCutter.TAG).single()
+        assertEquals(Log.WARN, logged.type)
+        assertEquals("model stopped", logged.throwable?.message)
+    }
+
+    @Test
+    fun aMaskOfAnotherSizeIsLoggedWithBothSizes() = runTest {
+        model.size = { bitmap -> bitmap.width * bitmap.height / 4 }
+
+        assertEquals(CutoutResult.Failed(AiFailure.ENGINE_FAILED), cutter.findSubject("p1", picture) {})
+
+        val logged = ShadowLog.getLogsForTag(MlKitSubjectCutter.TAG).single()
+        assertTrue(logged.msg.contains("768") && logged.msg.contains("3072"), logged.msg)
+    }
+
+    @Test
     fun aCancelledFindWritesNoMask() = runTest {
         model.gate = CompletableDeferred()
 
@@ -178,11 +201,14 @@ internal class TestSubjectModel : SubjectModel {
     var gate: CompletableDeferred<Unit>? = null
     val entered = CompletableDeferred<Unit>()
     var calls = 0
+    var failure: Exception? = null
+    var size: (Bitmap) -> Int = { it.width * it.height }
 
     override suspend fun confidences(bitmap: Bitmap): FloatArray {
         calls++
         entered.complete(Unit)
         gate?.await()
-        return FloatArray(bitmap.width * bitmap.height) { confidence(it % bitmap.width, it / bitmap.width) }
+        failure?.let { throw it }
+        return FloatArray(size(bitmap)) { confidence(it % bitmap.width, it / bitmap.width) }
     }
 }

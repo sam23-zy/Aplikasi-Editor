@@ -26,6 +26,8 @@ import com.frameflow.studio.core.media.edit.MediaCodecReverser
 import com.frameflow.studio.core.media.edit.RetrieverFrameStills
 import com.frameflow.studio.core.media.edit.VideoReverser
 import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.files.cacheFolder
+import com.frameflow.studio.core.media.files.filesFolder
 import com.frameflow.studio.core.media.photo.PhotoPreviewFactory
 import com.frameflow.studio.core.media.photo.PhotoPreviewRendererFactory
 import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
@@ -123,16 +125,16 @@ object MediaProvidersModule {
     @Provides
     @Singleton
     fun mediaDirectories(@ApplicationContext context: Context) = MediaDirectories(
-        projects = File(context.filesDir, "projects"),
-        sounds = File(context.filesDir, "sounds"),
-        fonts = File(context.filesDir, "fonts"),
-        waveforms = File(context.cacheDir, "waveforms"),
-        analysis = File(context.cacheDir, "analysis"),
-        music = File(context.filesDir, "music"),
-        art = File(context.filesDir, "assets"),
-        templates = File(context.filesDir, "templates"),
-        placeholders = File(context.cacheDir, "placeholders"),
-        aiResults = File(context.filesDir, MediaDirectories.AI_RESULTS),
+        projects = File(context.filesFolder(), "projects"),
+        sounds = File(context.filesFolder(), "sounds"),
+        fonts = File(context.filesFolder(), "fonts"),
+        waveforms = File(context.cacheFolder(), "waveforms"),
+        analysis = File(context.cacheFolder(), "analysis"),
+        music = File(context.filesFolder(), "music"),
+        art = File(context.filesFolder(), "assets"),
+        templates = File(context.filesFolder(), "templates"),
+        placeholders = File(context.cacheFolder(), "placeholders"),
+        aiResults = File(context.filesFolder(), MediaDirectories.AI_RESULTS),
     )
 
     @Provides

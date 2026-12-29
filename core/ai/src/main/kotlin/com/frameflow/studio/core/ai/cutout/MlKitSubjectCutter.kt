@@ -1,6 +1,7 @@
 package com.frameflow.studio.core.ai.cutout
 
 import android.graphics.Bitmap
+import android.util.Log
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.AiProgress
 import com.frameflow.studio.core.ai.engine.CutoutResult
@@ -118,9 +119,14 @@ class MlKitSubjectCutter internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Kept in the phone's log, for a report of a phone where the model stops.
+                Log.w(TAG, "The subject model failed", e)
                 return CutoutResult.Failed(AiFailure.ENGINE_FAILED)
             }
-            if (confidence.size != bitmap.width * bitmap.height) return CutoutResult.Failed(AiFailure.ENGINE_FAILED)
+            if (confidence.size != bitmap.width * bitmap.height) {
+                Log.w(TAG, "The subject model gave ${confidence.size} values for ${bitmap.width * bitmap.height} pixels")
+                return CutoutResult.Failed(AiFailure.ENGINE_FAILED)
+            }
             if (!MaskStats.subjectFound(confidence)) return CutoutResult.NoSubject
             onProgress(AiProgress.Working(WRITING))
             val result = try {
@@ -161,6 +167,9 @@ class MlKitSubjectCutter internal constructor(
     companion object {
         /** The longest side the model sees. */
         const val MAX_SIDE = 2048
+
+        /** The log tag of the model's failures. */
+        const val TAG = "SubjectCutter"
 
         private const val EXTENSION = "png"
         private const val PART = ".part"

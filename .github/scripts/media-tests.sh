@@ -29,6 +29,8 @@ for class in $classes; do
   kill "$logcat" 2>/dev/null || true
   # Lines a test logged to explain itself or to report a measurement, shown whether it passed or not.
   grep -h "FfDiag" "$results/$name.log" | cut -c1-3500 || true
+  # Why an engine of the phone failed, which the tests only see as a failure.
+  grep -h -A 12 "/SubjectCutter" "$results/$name.log" | cut -c1-600 | head -40 || true
   cp -r "core/$module/build/outputs/androidTest-results/connected" "$results/$name" 2>/dev/null || true
   echo "::endgroup::"
   if ! timeout 30 adb shell true > /dev/null 2>&1; then

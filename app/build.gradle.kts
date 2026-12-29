@@ -150,6 +150,9 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
+    // Android 14 goes on sending a back gesture's progress after its window let go: 1.1 stopped
+    // the app on it, 1.2 ignores it. Above what the activity library asks, for every screen.
+    implementation(libs.androidx.navigationevent)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.compose.material3)

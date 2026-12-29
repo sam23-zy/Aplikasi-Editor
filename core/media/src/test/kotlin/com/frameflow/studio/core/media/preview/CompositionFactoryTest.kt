@@ -2,6 +2,7 @@ package com.frameflow.studio.core.media.preview
 
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Effect
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.Size
 import androidx.media3.effect.OverlayEffect
@@ -14,6 +15,7 @@ import com.frameflow.studio.core.media.audio.ClipGainProcessor
 import com.frameflow.studio.core.media.audio.GainCurve
 import com.frameflow.studio.core.media.color.BuiltInLooks
 import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.effects.ClipEffect
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
 import com.frameflow.studio.core.media.gl.ColorGradeEffect
@@ -31,6 +33,8 @@ import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.ClipTransform
 import com.frameflow.studio.core.model.ColorGrade
+import com.frameflow.studio.core.model.EffectChoice
+import com.frameflow.studio.core.model.EffectKind
 import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
@@ -488,12 +492,51 @@ class CompositionFactoryTest {
 
         val effects = items(factory.build(doc, emptySet())!!).single().effects.videoEffects
 
-        assertEquals(3, effects.size)
+        assertEquals(4, effects.size)
         assertTrue(effects[0] is ScaleAndRotateTransformation)
-        val effect = effects[1] as ColorGradeEffect
+        assertTrue(effects[1] is PreFitEffect)
+        val effect = effects[2] as ColorGradeEffect
         assertEquals(grade, effect.grade)
         assertSame(BuiltInLooks.lut("mono"), effect.lut)
-        assertTrue(effects[2] is Presentation)
+        assertTrue(effects[3] is Presentation)
+    }
+
+    @Test
+    fun largeClipIsShrunkBeforeItsColourAndEffects() {
+        val large = video1.copy(width = 3840, height = 2160)
+        val graded = clip("c1", large, 0, 10_000_000).copy(
+            transform = ClipTransform(rotationDegrees = 90),
+            grade = ColorGrade(adjustments = Adjustments(exposure = 0.3f)),
+            effects = listOf(EffectChoice(EffectKind.BLUR)),
+        )
+        val doc = document(assets = listOf(large), clips = listOf(graded))
+
+        val effects = items(factory.build(doc, emptySet())!!).single().effects.videoEffects
+
+        assertPreFitBeforeColourAndEffects(effects)
+    }
+
+    @Test
+    fun photoItemsGetThePreFitToo() {
+        val graded = clip("c1", photo, 0, 3_000_000).copy(
+            transform = ClipTransform(rotationDegrees = 90),
+            grade = ColorGrade(adjustments = Adjustments(exposure = 0.3f)),
+            effects = listOf(EffectChoice(EffectKind.BLUR)),
+        )
+        val doc = document(assets = listOf(photo), clips = listOf(graded))
+
+        val effects = items(factory.build(doc, emptySet())!!).single().effects.videoEffects
+
+        assertPreFitBeforeColourAndEffects(effects)
+    }
+
+    /** One pre-fit, right after the clip's own turn and before its grade and its effects. */
+    private fun assertPreFitBeforeColourAndEffects(effects: List<Effect>) {
+        val preFit = effects.indexOfFirst { it is PreFitEffect }
+        assertEquals(1, effects.count { it is PreFitEffect })
+        assertTrue(effects[preFit - 1] is ScaleAndRotateTransformation)
+        assertTrue(preFit < effects.indexOfFirst { it is ColorGradeEffect })
+        assertTrue(preFit < effects.indexOfFirst { it is ClipEffect })
     }
 
     @Test
@@ -554,11 +597,12 @@ class CompositionFactoryTest {
 
         val effects = items(factory.build(doc, emptySet(), RenderTarget.Export(1080, 1920, 24))!!).single().effects.videoEffects
 
-        assertEquals(4, effects.size)
+        assertEquals(5, effects.size)
         assertEquals(24, (effects[0] as FrameCapEffect).maxFrameRate)
         assertTrue(effects[1] is ScaleAndRotateTransformation)
-        assertTrue(effects[2] is ColorGradeEffect)
-        assertTrue(effects[3] is Presentation)
+        assertTrue(effects[2] is PreFitEffect)
+        assertTrue(effects[3] is ColorGradeEffect)
+        assertTrue(effects[4] is Presentation)
     }
 
     @Test

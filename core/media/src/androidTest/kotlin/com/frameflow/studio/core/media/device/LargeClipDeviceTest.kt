@@ -75,7 +75,7 @@ class LargeClipDeviceTest {
 
     private companion object {
         /** Which side of the pre-fit change this measurement is from. */
-        private const val LABEL = "before"
+        private const val LABEL = "after"
         const val FIXTURE = "twice-frame-2160x3840.mp4"
         const val WIDTH = 2160
         const val HEIGHT = 3840

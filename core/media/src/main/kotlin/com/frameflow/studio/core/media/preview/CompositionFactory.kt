@@ -184,7 +184,9 @@ class CompositionFactory @Inject constructor(
      */
     private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String, finish: List<Effect>, fromKeyFrame: Boolean): EditedMediaItem {
         val clip = piece.clip
-        val pictureEffects = clip.transform.videoEffects() + gradeEffects(clip) + clipEffects(clip) + keyAndMaskOf(clip) +
+        // Shrunk first to the size it is drawn at, so its colour, effects, key and mask work on those pixels.
+        val preFit = PreFitEffect(frame.width, frame.height, PreFit.largestPlacementScale(clip))
+        val pictureEffects = clip.transform.videoEffects() + preFit + gradeEffects(clip) + clipEffects(clip) + keyAndMaskOf(clip) +
             frame.fit() + placementOf(piece, frame) + finish
         return when (piece.asset.kind) {
             MediaKind.IMAGE -> {

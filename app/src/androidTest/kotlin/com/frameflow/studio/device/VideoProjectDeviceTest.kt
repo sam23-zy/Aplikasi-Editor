@@ -59,6 +59,9 @@ class VideoProjectDeviceTest {
         compose.waitForPreview()
         compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
         compose.waitForStagePicture()
+        // The editor's time as it is now: on the screen it moves only with the test's clock, and on
+        // a busy emulator the stage wait's last look at the screen can take a second or two.
+        compose.passTime(PLAYHEAD_STEP_MS)
         val before = compose.runWithoutImplicitWait { compose.playheadSeconds() }
         val seen = keepPlaying(PLAY_MS)
         val rise = compose.playheadSeconds() - before

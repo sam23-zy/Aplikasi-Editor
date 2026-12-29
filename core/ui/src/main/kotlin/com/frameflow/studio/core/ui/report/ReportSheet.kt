@@ -3,7 +3,6 @@ package com.frameflow.studio.core.ui.report
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
@@ -52,6 +51,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.frameflow.studio.core.designsystem.component.FfBottomSheet
 import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfButtonStyle
@@ -249,7 +249,7 @@ private fun openPage(context: Context, url: String): Boolean = try {
         .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
         .setShowTitle(true)
         .build()
-        .launchUrl(context, Uri.parse(url))
+        .launchUrl(context, url.toUri())
     true
 } catch (_: ActivityNotFoundException) {
     false

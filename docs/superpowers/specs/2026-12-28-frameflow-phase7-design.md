@@ -755,7 +755,8 @@ and what each costs if wrong. Every number here is an emulator's, never a phone'
   own read when a language is picked, and the delete of an old file when an export starts.
 
 **Performance (section 7).**
-- The Baseline Profile and the start-up profile are committed (45,134 rules each), and
+- The Baseline Profile and the start-up profile are committed (45,049 rules each, made by the
+  journey in CI run 97), and
   profileinstaller compiles them on a sideloaded APK's first runs, the preview's included.
 - A picture larger than the frame is shrunk to the size it is drawn at, allowing for its largest
   zoom, right after its crop; one no larger is left as it is. An effect at 0 no longer runs a
@@ -764,12 +765,13 @@ and what each costs if wrong. Every number here is an emulator's, never a phone'
 - An export reads its LUTs before it starts; an export with no sound writes a 32 kbps silent
   track.
 
-Measured on the emulator: API 34, x86_64, swiftshader (CI run 95).
+Measured on the emulator: API 34, x86_64, swiftshader (CI run 95; the two start-up rows over runs
+95 to 97, eight starts each, as emulator start-up times vary from run to run).
 
 | What | Measured |
 |---|---|
-| Cold start to Home, without the profile | median 1,154 ms (min 1,117, max 1,501) |
-| Cold start to Home, with the profile | median 929 ms (min 724, max 1,029) |
+| Cold start to Home, without the profile | median 928 ms in run 97 (min 826, max 1,157); 1,071 ms in run 96; 1,154 ms in run 95 |
+| Cold start to Home, with the profile | median 911 ms in run 97 (min 837, max 1,081), with the profile it made; 1,015 ms in run 96; 929 ms in run 95 |
 | Memory after the editor opens (PSS) | 222,335 KB |
 | Growth over five opens of the editor | 984 KB (197,345 → 198,329 KB) |
 | Export of a 10 s 1080p project (1440 × 1080) | 9,518 ms |
@@ -780,8 +782,8 @@ Measured on the emulator: API 34, x86_64, swiftshader (CI run 95).
 | A silent export's audio | 31,999 bit/s |
 | Auto Edit analysis | 11.7 s per minute of footage |
 | Scenes | 11.4 s per minute of footage |
-| Preview APK | 6,356 KB |
-| Release bundle (unsigned) | 13,676 KB |
+| Preview APK | 6,353 KB |
+| Release bundle (unsigned) | 13,673 KB |
 
 **Fixes from earlier phases (section 8).**
 - At start-up the project index is rebuilt first, then the bin is emptied of expired projects,
@@ -845,6 +847,13 @@ Measured on the emulator: API 34, x86_64, swiftshader (CI run 95).
 - The Play guide also covers creating the report label, a local `keystore.properties`, restarting
   the version code with an offset, where Report appears for the Generative AI declaration, and
   ML Kit's diagnostics in Data safety.
+
+**Verification (section 14).**
+- 2,981 unit tests pass; lint is at the baseline (app 6, designsystem 2, others 0);
+  translation parity has no problems.
+- CI run 97 is green: the device tests on API 26, 34 and 36, the release checks (monkey,
+  benchmark, journey) and the build with the 16 KB check and the unsigned bundle. The APK targets
+  API 36.
 
 ## Sources
 

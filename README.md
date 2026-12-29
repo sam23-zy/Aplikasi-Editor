@@ -1,6 +1,6 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 to 6**: the
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 7**: the
 foundation every later phase builds on — projects you can create, keep
 and resume, a custom gallery, and an honest view of what is still to come — the core video editor:
 a zoomable timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip,
@@ -15,7 +15,9 @@ app's own stickers, shapes, frames, backgrounds, display fonts and sounds for an
 that runs on the phone: cut-outs, retouching, smart crop, auto captions, speech to text and
 voiceovers, with Google's ML Kit and the phone's own voices — and cloud AI with your own keys: Groq
 for captions and speech to text, Stability AI to erase, upscale and enhance photos and to make
-pictures and music, and Google's Veo for video.
+pictures and music, and Google's Veo for video — and, in Phase 7, version 1.0.0: faster start-up
+and previews, tests on Android 8, 14 and 16 on every push, fixes, and what Google Play needs to
+publish it.
 
 ## Install the preview APK
 
@@ -26,7 +28,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (named like `FRAMEFLOW-Studio-0.6.1-build<number>.apk`).
+   download its `.apk` (named like `FRAMEFLOW-Studio-1.0.0-build<number>.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -42,6 +44,42 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 7 contains: 1.0.0
+
+The performance, compatibility and release pass. Every number below was measured on an Android 14
+emulator in CI, not on a phone.
+
+- **Faster** — the app ships a Baseline Profile and a start-up profile, compiled on its first runs
+  (the median cold start to Home over eight starts was 911 ms with them and 928 ms without in the
+  last measured run, and 929 ms and 1,154 ms in an earlier one: emulator start-up times vary
+  widely from run to run).
+  A picture larger than the frame is shrunk to the size it is drawn at before any effect runs: the
+  2× Blur measurement went from 115 s to 19 s. The filmstrip keeps one frame reader per clip,
+  an export reads its LUTs before it starts, and an export with no sound carries a 32 kbps
+  silent track instead of a full one.
+- **Tested on three Android versions** — on every push, the app's own device tests (every tab and
+  Settings page, a video project from the gallery to export, a photo project, Auto Edit, a
+  template, AI Studio, and the editor's memory over five opens) run with the media and AI tests on
+  Android 8, Android 14 and Android 16 with 16 KB memory pages. A release check makes the profile,
+  measures start-up, plays a project in the minified build and runs a monkey.
+- **Fixes** — start-up rebuilds the project list from the project folders, empties the bin of
+  expired projects and removes media no project names any more; Cancel after the gallery copy
+  keeps the copy as Saved; a sound the phone can't decode is refused by name; removing a title,
+  sound or overlay says what was removed; a damaged project says it is damaged; the previews show
+  their first frame as soon as it is drawn, and one made while its screen is out of sight waits for
+  the person to come back instead of playing behind another screen; Home's AI video and AI photo
+  open AI Studio.
+- **Settings** — **Hardware encoding** in Settings › Export (on phones with both kinds of H.264
+  encoder), and **Notifications** opens Android's notification settings for the app.
+- **Report** — an AI result (a picture, music, a video, an erase, upscale or enhance) can be
+  reported from the screen that shows it, through this repository's report form.
+- **Ready for Google Play** — version 1.0.0, a release App Bundle signed with your own upload key,
+  the store listing in English, Bahasa Melayu and Bahasa Indonesia with its graphics and
+  screenshots, and a [privacy policy](docs/privacy-policy.md).
+
+Not yet: the app on Google Play, which its owner publishes from their own Play Console
+([docs/play-release.md](docs/play-release.md)).
 
 ## What Phase 6 (Part B) contains: Cloud AI
 
@@ -401,14 +439,50 @@ You need JDK 21 (what CI uses) and the Android SDK with `platforms;android-37.2`
 ```bash
 ./gradlew :core:model:test :core:common:test :core:autoedit:test testDebugUnitTest   # unit tests, as CI runs them
 ./gradlew :app:assemblePreview    # optimised preview APK in app/build/outputs/apk/preview/
+./gradlew :app:bundleRelease      # release App Bundle; signed when keystore.properties is there
 ./gradlew :core:media:connectedDebugAndroidTest   # real media tests; needs a device or emulator
 ./gradlew :core:ai:connectedDebugAndroidTest      # on-phone AI tests; engines the device lacks are skipped
+./gradlew :app:connectedDebugAndroidTest          # the app's own device tests; needs a device or emulator
+./gradlew :app:generateBaselineProfile            # makes the Baseline Profile on a connected device
 ./gradlew :app:assembleDebug      # debug APK
 ./gradlew lintDebug               # Android lint
 ```
 
 `-Pframeflow.versionCode=<n>` and `-Pframeflow.commit=<sha>` stamp a build; CI passes its run
 number and commit, which Settings › About shows.
+
+## Release
+
+FRAMEFLOW Studio 1.0.0 is a video and photo editor with a multitrack timeline, colour, text,
+transitions, overlays, keyframes, effects, Auto Edit, templates, AI on the phone and cloud AI with
+your own keys. Everything Google Play needs is in this repository, except the upload key and its
+passwords, which only the owner holds.
+
+- **The signed bundle** — in Actions, run the workflow by hand with **Build the signed Play
+  bundle** ticked. It needs four repository secrets (the upload keystore in base64, its password,
+  the key alias and the key's password; see [docs/play-release.md](docs/play-release.md)) and
+  attaches `FRAMEFLOW-Studio-<version>-build<number>.aab`, signed with the upload key, to
+  `preview-latest` beside that run's APK. Without them, the bundle still builds, unsigned, on every
+  push. To sign on your own computer, put `storeFile`, `storePassword`, `keyAlias` and
+  `keyPassword` in a `keystore.properties` at the repository's root (git ignores it) and run
+  `./gradlew :app:bundleRelease`.
+- **The version** — `versionName` is 1.0.0; `versionCode` is the CI run number, so each upload
+  is higher than the last.
+- **The store listing** — `fastlane/metadata/android/` holds the title, short and full
+  description and the change notes in `en-US`, `ms` and `id`; `en-US/images` holds the icon, the
+  feature graphic and the four phone screenshots. `tools/store_graphics.py` draws the icon and the
+  feature graphic again; the screenshots come from the store screenshots device test.
+- **Privacy** — [docs/privacy-policy.md](docs/privacy-policy.md) is the policy the listing links
+  to, and [docs/play-release.md](docs/play-release.md) has the Play Console steps, the Data safety
+  answers and the content rating notes.
+- **How it is checked** — every push runs the unit tests, the 16 KB page check and the build; the
+  device tests on Android 8, 14 and 16 (`.github/scripts/media-tests.sh` and `app-tests.sh`); and
+  the release checks on Android 14 (`.github/scripts/release-checks.sh`: the profile, the start-up
+  benchmark, the minified journey and the monkey). The run is green only when all of them pass. A
+  test whose process Google Play services ended (its own update stops the apps that use it, and its
+  module loader can restart them) runs once more, with a warning in the run, and must then pass;
+  the release checks turn the emulator's Play Store off so that Play services is not updated
+  meanwhile.
 
 ## Project layout
 
@@ -419,14 +493,31 @@ number and commit, which Settings › About shows.
 | `core:common` | Shared utilities (pure Kotlin) |
 | `core:autoedit` | Auto Edit's maths (pure Kotlin): frame measurements, shot changes and scene cuts, the beat tracker, the music composer and synthesizer, the styles and the planner; the thirty templates, the template builder and the turning of a project into a template |
 | `core:designsystem` | Theme, type, icons and components |
-| `core:ui` | Shared media and project thumbnails, and the voice controls the editor and AI Studio share |
+| `core:ui` | Shared media and project thumbnails, the voice controls the editor and AI Studio share, the cloud controls the screens share, and the Report sheet for AI results |
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
 | `core:data` | Project storage, autosave, recovery, storage usage, the font library, saved templates and the template catalogue, and AI Studio's catalogue |
 | `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, media analysis and its cache, the scene finder, the built-in music library and music beats, the app's own pictures (stickers, shapes, backgrounds, frames and template placeholders) and the canvas colour, the bundled fonts, cut-outs and retouching in the photo renderer, video and photo export, saving to the gallery and to Music, encoder capabilities |
-| `core:ai` | The AI that runs on the phone: ML Kit's subject segmentation, face detection and speech recognition (through Google Play services), the phone's text-to-speech, the engines' states, and their pure logic: caption cues and transcripts, 16 kHz sound windows, the smart-crop path, cut-out masks and face shapes |
+| `core:ai` | The AI that runs on the phone: ML Kit's subject segmentation, face detection and speech recognition (through Google Play services), the phone's text-to-speech, the engines' states, and their pure logic: caption cues and transcripts, 16 kHz sound windows, the smart-crop path, cut-out masks and face shapes; and the cloud AI used with the person's own keys: the Groq, Stability AI and Gemini API clients, the key vault, consent, monthly limits and the app-wide cloud jobs |
 | `core:testing` | Fakes and rules for tests |
-| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse, Replace, Save as template, stickers, shapes, frames and backgrounds, Cut out, Retouch, Smart crop, Auto captions and Voiceover), `export` (export choices, progress, Compress, the background export), `autoedit` (the Auto Edit screen and its option sheets; the template and template result screens), `aistudio` (the four statuses, Speech to text and Voiceover), `templates` (the Templates tab: categories, posters and My templates), `settings` (with AI on this phone) |
+| `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse, Replace, Save as template, stickers, shapes, frames and backgrounds, Cut out, Retouch, Smart crop, Auto captions and Voiceover), `export` (export choices, progress, Compress, the background export), `autoedit` (the Auto Edit screen and its option sheets; the template and template result screens), `aistudio` (the four statuses, Speech to text, Voiceover, and image, music and video generation), `templates` (the Templates tab: categories, posters and My templates), `settings` (with AI on this phone and AI providers) |
+| `baselineprofile` | The Baseline Profile generator, the start-up benchmark and the minified journey, through UI Automator |
+
+Packages added in Phase 7:
+
+| Package | Holds |
+| --- | --- |
+| `core.ui.report` | Reporting an AI result: the Report sheet, what a report holds and the page it opens |
+
+Packages added in Phase 6 Part B:
+
+| Package | Holds |
+| --- | --- |
+| `core.ai.cloud` | The Groq, Stability AI and Gemini API (Veo) clients, the key vault with the Android Keystore, consent and monthly limits, one HTTP client for the three hosts, and the app-wide cloud jobs and their results |
+| `core.ai.cloud.photo` | Erase (brush, tiles and blending), Upscale's rules and the Stability photo service |
+| `core.ai.cloud.generate` | Image, music and video generation |
+| `core.ui.cloud` | The cloud controls the screens share: adding a key, consent, error messages and where speech is heard |
+| `feature.aistudio.generate` | The Image, Music and Video screens, and saving their results |
 
 Packages added in Phase 6 Part A:
 
@@ -482,7 +573,9 @@ it, in [`docs/superpowers/specs`](docs/superpowers/specs) and
 [`docs/superpowers/plans`](docs/superpowers/plans): Phase 1 in the `2026-12-21-frameflow-phase1*`
 files, Phase 2 in the `2026-12-22-frameflow-phase2*` files, Phase 3 in the
 `2026-12-22-frameflow-phase3*` files, Phase 4 in the `2026-12-22-frameflow-phase4*` files (Part
-A's plan and decisions are the `phase4a` ones, Part B's the `phase4b` ones), and Phase 5 in the
+A's plan and decisions are the `phase4a` ones, Part B's the `phase4b` ones), Phase 5 in the
 `2026-12-24-frameflow-phase5*` files (Part A's plan and decisions are the `phase5a` ones, Part B's the
-`phase5b` ones). The owner's product brief is
+`phase5b` ones), Phase 6 in the `2026-12-24-frameflow-phase6*` and `2026-12-25-frameflow-phase6b*`
+files (one design; Part A's plan and decisions are the `phase6a` ones, Part B's the `phase6b` ones),
+and Phase 7 in the `2026-12-28-frameflow-phase7*` files. The owner's product brief is
 [`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

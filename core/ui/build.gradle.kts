@@ -28,4 +28,5 @@ dependencies {
     implementation(project(":core:ai"))
     implementation(libs.coil.compose)
     implementation(libs.androidx.browser)
+    implementation(libs.androidx.core.ktx)
 }

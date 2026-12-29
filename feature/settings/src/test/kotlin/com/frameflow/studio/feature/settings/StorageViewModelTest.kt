@@ -56,7 +56,7 @@ class StorageViewModelTest {
     private lateinit var analysisDir: File
 
     private fun file(dir: File, name: String, size: Int) = File(dir, name).apply {
-        parentFile.mkdirs()
+        parentFile?.mkdirs()
         writeBytes(ByteArray(size))
     }
 

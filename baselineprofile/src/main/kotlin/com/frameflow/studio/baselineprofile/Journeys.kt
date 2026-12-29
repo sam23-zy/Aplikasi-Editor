@@ -39,11 +39,16 @@ fun MacrobenchmarkScope.visitEveryTab() {
     }
 }
 
-/** Templates tab: scrolls the posters down and back, opens the first, and comes back. */
+/**
+ * Templates tab: scrolls the posters down and back, opens the first, and comes back. The list is
+ * the one holding the posters: the tabs cross-fade, so the tab being left (Home, with its own
+ * scrolling column and tools row) is still on screen for a moment, and a list of its goes away
+ * under the journey's finger.
+ */
 fun MacrobenchmarkScope.scrollTemplatesAndOpenOne() {
     device.tap(By.res("tab_templates"))
     val poster = device.waitFor(By.res(POSTER), GALLERY_MS)
-    device.findObject(By.scrollable(true))?.let { list ->
+    device.findObject(By.scrollable(true).hasDescendant(By.res(POSTER)))?.let { list ->
         list.setGestureMargin(device.displayWidth / 5)
         list.fling(Direction.DOWN)
         device.waitForIdle()

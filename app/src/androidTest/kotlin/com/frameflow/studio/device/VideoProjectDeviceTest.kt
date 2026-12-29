@@ -47,15 +47,26 @@ class VideoProjectDeviceTest {
         compose.waitForStagePicture()
     }
 
+    /**
+     * Play, tapped as soon as the editor offers it, holds while the preview is still being made
+     * ready, and plays from its first picture on: two seconds from then move the playhead by about
+     * two seconds. A busy phone can take a second or two to make the preview ready; that time is
+     * not playing, and is not counted.
+     */
     @Test
     fun playingMovesThePlayhead() {
         compose.newVideoProject(media)
         compose.waitForPreview()
-        val before = compose.playheadSeconds()
-        val seen = playFor(PLAY_MS)
+        compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
+        compose.waitForStagePicture()
+        val before = compose.runWithoutImplicitWait { compose.playheadSeconds() }
+        val seen = keepPlaying(PLAY_MS)
         val rise = compose.playheadSeconds() - before
         if (rise !in 1.0..3.0) logThisProcess("playingMovesThePlayhead")
-        assertTrue("The playhead moved $rise s in ${PLAY_MS / 1000} s of playing; every $PLAYHEAD_STEP_MS ms: $seen", rise in 1.0..3.0)
+        assertTrue(
+            "The playhead moved $rise s in ${PLAY_MS / 1000} s of playing from the first picture; every $PLAYHEAD_STEP_MS ms: $seen",
+            rise in 1.0..3.0,
+        )
     }
 
     @Test
@@ -110,12 +121,17 @@ class VideoProjectDeviceTest {
         assertTrue("The export is $durationMs ms; the two clips are 12,000 ms", abs(durationMs - 12_000) <= 200)
     }
 
-    /**
-     * Plays for [ms], then pauses. Returns what the editor showed every quarter second meanwhile,
-     * so a run that falls behind shows how: starting late, running slow or stopping.
-     */
+    /** Taps Play, then lets the preview play for [ms] and pauses it ([keepPlaying]). */
     private fun playFor(ms: Long): List<String> {
         compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
+        return keepPlaying(ms)
+    }
+
+    /**
+     * Lets the preview play for [ms], then pauses it. Returns what the editor showed every quarter
+     * second meanwhile, so a run that falls behind shows how: starting late, running slow or stopping.
+     */
+    private fun keepPlaying(ms: Long): List<String> {
         val start = SystemClock.elapsedRealtime()
         val seen = mutableListOf<String>()
         while (SystemClock.elapsedRealtime() - start < ms) {

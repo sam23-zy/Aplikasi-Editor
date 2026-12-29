@@ -57,6 +57,9 @@ class StoreScreenshotsDeviceTest {
 
             compose.firstTemplateIntoEditor(media)
             compose.waitForPreview()
+            // Played from its first picture on: an emulator can take seconds to make the preview
+            // ready, and a screenshot taken before then shows the stage black.
+            compose.waitForStagePicture()
             // A moment in, the template's title has popped up over its first clip. Time passes for
             // the screen too (passTime), or the preview would not move on it while it plays.
             compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()

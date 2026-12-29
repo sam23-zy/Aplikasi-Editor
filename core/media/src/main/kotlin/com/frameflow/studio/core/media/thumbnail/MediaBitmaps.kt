@@ -58,18 +58,24 @@ internal object MediaBitmaps {
      * [widthPx]×[heightPx] box, for views that crop it to fill the box.
      */
     fun videoFrameCovering(context: Context, uri: Uri, atUs: Long, widthPx: Int, heightPx: Int): Bitmap? =
-        withRetriever(context, uri) { retriever ->
-            fun key(key: Int) = retriever.extractMetadata(key)?.toIntOrNull() ?: 0
-            val width = key(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-            val height = key(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
-            val quarterTurned = key(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0
-            val longSide = if (quarterTurned) {
-                coverLongSide(height, width, widthPx, heightPx)
-            } else {
-                coverLongSide(width, height, widthPx, heightPx)
-            }
-            retriever.frameFitting(atUs, longSide)
+        withRetriever(context, uri) { retriever -> videoFrameCovering(retriever, atUs, widthPx, heightPx) }
+
+    /**
+     * As [videoFrameCovering], from a [retriever] already open on the video. A failing retriever
+     * throws rather than giving null, so that whoever keeps it open can let it go.
+     */
+    fun videoFrameCovering(retriever: MediaMetadataRetriever, atUs: Long, widthPx: Int, heightPx: Int): Bitmap? {
+        fun key(key: Int) = retriever.extractMetadata(key)?.toIntOrNull() ?: 0
+        val width = key(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+        val height = key(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+        val quarterTurned = key(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0
+        val longSide = if (quarterTurned) {
+            coverLongSide(height, width, widthPx, heightPx)
+        } else {
+            coverLongSide(width, height, widthPx, heightPx)
         }
+        return retriever.frameFitting(atUs, longSide)
+    }
 
     /**
      * The long side of a [frameWidth]×[frameHeight] picture scaled to just cover a [boxWidth]×

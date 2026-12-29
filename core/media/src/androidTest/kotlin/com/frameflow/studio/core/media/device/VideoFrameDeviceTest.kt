@@ -7,9 +7,15 @@ import coil3.BitmapImage
 import coil3.decode.DataSource
 import coil3.fetch.ImageFetchResult
 import com.frameflow.studio.core.media.device.DeviceMedia.colourAt
+import com.frameflow.studio.core.media.thumbnail.FrameReaders
 import com.frameflow.studio.core.media.thumbnail.VideoFrameFetcher
 import com.frameflow.studio.core.media.thumbnail.VideoFrameRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,13 +25,17 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class VideoFrameDeviceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @After
+    fun stop() = scope.cancel()
 
     @Test
     fun frameIsUprightAndScaled() {
         val asset = TestMedia.twoColourVideo(context)
         val request = VideoFrameRequest(asset.uri, timeUs = 500_000, widthPx = 96, heightPx = 54)
 
-        val result = runBlocking { VideoFrameFetcher(context, request).fetch() } as ImageFetchResult
+        val result = runBlocking { VideoFrameFetcher(FrameReaders(context, scope), request).fetch() } as ImageFetchResult
         val frame = (result.image as BitmapImage).bitmap
 
         assertTrue("frame was ${frame.width}×${frame.height}", frame.width <= 96 && frame.height >= 54)

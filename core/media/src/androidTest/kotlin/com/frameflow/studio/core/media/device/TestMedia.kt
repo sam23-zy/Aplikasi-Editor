@@ -49,6 +49,7 @@ internal object TestMedia {
     const val WIDTH = 320
     const val HEIGHT = 240
     const val DURATION_US = 2_000_000L
+    const val LONG_DURATION_US = 10_000_000L
     private const val FRAME_RATE = 30
     private const val SAMPLE_RATE = 44_100
     private const val TONE_HZ = 1_000.0
@@ -82,6 +83,9 @@ internal object TestMedia {
     private var texture: MediaAsset? = null
 
     @Volatile
+    private var longTexture: MediaAsset? = null
+
+    @Volatile
     private var noise: MediaAsset? = null
 
     @Volatile
@@ -101,6 +105,20 @@ internal object TestMedia {
     fun textureVideo(context: Context): MediaAsset = texture ?: synchronized(this) {
         texture ?: make(context, "texture", TEXTURE_WIDTH, TEXTURE_HEIGHT, ::writeTexture, listOf(turning()), TEXTURE_SOURCE_BPS)
             .also { texture = it }
+    }
+
+    /** As [textureVideo], lasting 10 s: long enough for a filmstrip of twenty frames. */
+    fun longTextureVideo(context: Context): MediaAsset = longTexture ?: synchronized(this) {
+        longTexture ?: make(
+            context,
+            "texture-long",
+            TEXTURE_WIDTH,
+            TEXTURE_HEIGHT,
+            ::writeTexture,
+            listOf(turning()),
+            TEXTURE_SOURCE_BPS,
+            durationUs = LONG_DURATION_US,
+        ).also { longTexture = it }
     }
 
     /** A 320×240, 30 fps, 2 s video whose left half is [leftArgb] and right half [rightArgb], with the usual tone. */

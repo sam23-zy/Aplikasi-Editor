@@ -1,7 +1,5 @@
 package com.frameflow.studio.core.media.thumbnail
 
-import android.content.Context
-import androidx.core.net.toUri
 import coil3.ImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
@@ -17,26 +15,21 @@ import java.io.IOException
  * just large enough to cover the tile. The media itself is only read.
  */
 class VideoFrameFetcher(
-    private val context: Context,
+    private val readers: FrameReaders,
     private val request: VideoFrameRequest,
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult {
-        val frame = MediaBitmaps.videoFrameCovering(
-            context,
-            request.uri.toUri(),
-            atUs = request.timeUs,
-            widthPx = request.widthPx,
-            heightPx = request.heightPx,
-        ) ?: throw IOException("No frame at ${request.timeUs} µs in ${request.uri}")
+        val frame = readers.use(request.uri) { retriever ->
+            MediaBitmaps.videoFrameCovering(retriever, request.timeUs, request.widthPx, request.heightPx)
+        } ?: throw IOException("No frame at ${request.timeUs} µs in ${request.uri}")
         return ImageFetchResult(image = frame.asImage(), isSampled = true, dataSource = DataSource.DISK)
     }
 
-    class Factory(context: Context) : Fetcher.Factory<VideoFrameRequest> {
-        private val appContext = context.applicationContext
-
+    /** Reads through the shared [readers], one open reader per clip. */
+    class Factory(private val readers: FrameReaders) : Fetcher.Factory<VideoFrameRequest> {
         override fun create(data: VideoFrameRequest, options: Options, imageLoader: ImageLoader): Fetcher =
-            VideoFrameFetcher(appContext, data)
+            VideoFrameFetcher(readers, data)
     }
 
     /** Lets Coil keep frames in its memory cache, so scrolling back does not decode again. */

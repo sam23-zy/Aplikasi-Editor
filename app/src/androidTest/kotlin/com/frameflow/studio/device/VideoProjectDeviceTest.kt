@@ -1,5 +1,6 @@
 package com.frameflow.studio.device
 
+import android.app.Activity
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
@@ -10,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage as LifecycleStage
 import androidx.test.uiautomator.UiDevice
 import com.frameflow.studio.core.ui.TestTags
 import org.junit.Assert.assertEquals
@@ -94,11 +97,9 @@ class VideoProjectDeviceTest {
         compose.waitFor(tagStartsWith("timeline_clip_"))
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         try {
-            device.setOrientationLandscape()
-            device.waitForIdle()
+            turnAndWaitForRestart { device.setOrientationLandscape() }
             compose.waitForIdle()
-            device.setOrientationNatural()
-            device.waitForIdle()
+            turnAndWaitForRestart { device.setOrientationNatural() }
         } finally {
             device.unfreezeRotation()
         }
@@ -122,6 +123,39 @@ class VideoProjectDeviceTest {
         assertEquals("Videos added since the export started: $saved", 1, saved.size)
         val durationMs = saved.single().second
         assertTrue("The export is $durationMs ms; the two clips are 12,000 ms", abs(durationMs - 12_000) <= 200)
+    }
+
+    /**
+     * Turns the phone with [turn], then waits until the activity has been restarted for the new
+     * orientation and has stayed the same one for [RESTARTED_STILL_MS]. No Compose query may start
+     * before then: the test library (ui-test 1.13.1) waits for a frame through a view it found
+     * attached, with no time limit, and when that view is the old activity's and is taken away
+     * before the frame comes, it waits forever (CI run 98, API 26).
+     */
+    private fun turnAndWaitForRestart(turn: () -> Unit) {
+        val before = resumedActivity()
+        turn()
+        val deadline = SystemClock.uptimeMillis() + RESTART_MS
+        var seen = before
+        var seenSince = SystemClock.uptimeMillis()
+        while (seen == null || seen === before || SystemClock.uptimeMillis() - seenSince < RESTARTED_STILL_MS) {
+            check(SystemClock.uptimeMillis() < deadline) { "The activity was not restarted for the new orientation within $RESTART_MS ms" }
+            SystemClock.sleep(POLL_MS)
+            val now = resumedActivity()
+            if (now !== seen) {
+                seen = now
+                seenSince = SystemClock.uptimeMillis()
+            }
+        }
+    }
+
+    /** The activity on screen, if one is resumed; asked on the main thread, between its messages. */
+    private fun resumedActivity(): Activity? {
+        var resumed: Activity? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            resumed = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(LifecycleStage.RESUMED).firstOrNull()
+        }
+        return resumed
     }
 
     /** Taps Play, then lets the preview play for [ms] and pauses it ([keepPlaying]). */
@@ -177,5 +211,8 @@ class VideoProjectDeviceTest {
         const val PLAYHEAD_STEP_MS = 250L
         const val EXPORT_MS = 180_000L
         const val SCAN_MS = 15_000L
+        const val RESTART_MS = 15_000L
+        const val RESTARTED_STILL_MS = 500L
+        const val POLL_MS = 50L
     }
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +66,7 @@ import com.frameflow.studio.core.model.ProjectSummary
 import com.frameflow.studio.core.model.ProjectType
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.ui.ProjectThumbnail
+import com.frameflow.studio.core.ui.TestTags
 import kotlinx.coroutines.launch
 
 /** What the system file picker offers for Import: any video or photo, from any app or drive. */
@@ -229,13 +231,13 @@ private fun MainActions(onNewVideo: () -> Unit, onNewPhoto: () -> Unit, modifier
         FfButton(
             text = stringResource(R.string.home_new_video),
             onClick = onNewVideo,
-            modifier = Modifier.weight(1f).height(56.dp),
+            modifier = Modifier.weight(1f).height(56.dp).testTag(TestTags.HOME_NEW_VIDEO),
             icon = FfIcons.NewVideo,
         )
         FfButton(
             text = stringResource(R.string.home_new_photo),
             onClick = onNewPhoto,
-            modifier = Modifier.weight(1f).height(56.dp),
+            modifier = Modifier.weight(1f).height(56.dp).testTag(TestTags.HOME_NEW_PHOTO),
             style = FfButtonStyle.Secondary,
             icon = FfIcons.NewPhoto,
         )

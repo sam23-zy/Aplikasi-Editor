@@ -246,7 +246,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           # On failure the device log goes into the job log, so nothing is uploaded as a zip.
-          script: bash .github/scripts/media-tests.sh
+          # The runner starts each line in its own shell, so both scripts share one line.
+          script: bash .github/scripts/media-tests.sh; media=$?; bash .github/scripts/app-tests.sh; app=$?; [ $media -eq 0 ] && [ $app -eq 0 ]
 
       - name: Show failed device tests
         if: failure()

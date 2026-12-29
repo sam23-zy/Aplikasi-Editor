@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -36,6 +37,7 @@ import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.ui.MediaThumbnail
+import com.frameflow.studio.core.ui.TestTags
 
 /** Smallest cell width: three columns on phones, more on wide screens. */
 private val CellMinSize = 110.dp
@@ -92,6 +94,7 @@ private fun MediaCell(
     Box(
         Modifier
             .aspectRatio(1f)
+            .testTag(TestTags.galleryTile(item.id))
             .combinedClickable(
                 onLongClickLabel = previewLabel,
                 onLongClick = { onPreview(item) },

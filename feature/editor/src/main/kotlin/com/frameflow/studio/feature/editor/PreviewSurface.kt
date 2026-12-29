@@ -54,6 +54,7 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.TimeFormat
+import com.frameflow.studio.core.ui.TestTags
 
 /**
  * The project's picture in its aspect ratio; tapping it plays or pauses. Under it are the time
@@ -247,6 +248,7 @@ private fun Transport(
             text = timeOf(playheadUs, durationUs, frameRate, current = colors.textPrimary, total = colors.textTertiary),
             modifier = Modifier
                 .weight(1f)
+                .testTag(TestTags.EDITOR_TIME)
                 .clip(FrameflowTheme.shapes.small)
                 .clickable(onClickLabel = stringResource(R.string.editor_go_to_time), role = Role.Button, onClick = onGoToTime)
                 .padding(horizontal = spacing.xs, vertical = spacing.md),
@@ -267,6 +269,7 @@ private fun Transport(
             icon = if (isPlaying) FfIcons.Pause else FfIcons.Play,
             contentDescription = stringResource(if (isPlaying) R.string.editor_pause else R.string.editor_play),
             onClick = onTogglePlay,
+            modifier = Modifier.testTag(TestTags.EDITOR_PLAY),
             enabled = canPlay,
             tint = colors.textPrimary,
             iconSize = 28.dp,

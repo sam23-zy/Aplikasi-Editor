@@ -20,6 +20,15 @@ android {
         val commit = providers.gradleProperty("frameflow.commit").orNull
             ?.filter { it.isLetterOrDigit() }?.take(7)?.ifEmpty { null } ?: "local"
         buildConfigField("String", "COMMIT", "\"$commit\"")
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Each test starts from a freshly installed app: no projects, settings or saved state.
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
+    }
+
+    testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        animationsDisabled = true
     }
 
     signingConfigs {
@@ -138,4 +147,13 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.hilt.android.testing)
     kspTest(libs.hilt.compiler)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.uiautomator)
+    androidTestUtil(libs.androidx.test.orchestrator)
+    androidTestUtil(libs.androidx.test.services)
 }

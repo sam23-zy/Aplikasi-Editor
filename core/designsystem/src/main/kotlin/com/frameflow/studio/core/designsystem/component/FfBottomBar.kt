@@ -21,6 +21,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,7 +30,7 @@ import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 
 @Immutable
-data class FfNavItem(val label: String, val icon: FfIcon, val selectedIcon: FfIcon)
+data class FfNavItem(val label: String, val icon: FfIcon, val selectedIcon: FfIcon, val testTag: String? = null)
 
 /**
  * Bottom navigation: icon + label, no colour fills. The active item is shown
@@ -60,6 +61,7 @@ fun FfBottomBar(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .then(item.testTag?.let { Modifier.testTag(it) } ?: Modifier)
                         .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

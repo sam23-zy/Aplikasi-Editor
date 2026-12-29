@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +33,7 @@ import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.media.photo.PhotoGeometry
 import com.frameflow.studio.core.media.photo.PhotoPreview
 import com.frameflow.studio.core.media.photo.PhotoSpec
+import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.feature.editor.R
 
 /**
@@ -65,6 +67,7 @@ internal fun PhotoCanvas(
     val description = stringResource(R.string.editor_photo_description)
     Box(
         modifier
+            .testTag(TestTags.PHOTO_CANVAS)
             .clipToBounds()
             .onSizeChanged { size = it }
             .pointerInput(fitted) {

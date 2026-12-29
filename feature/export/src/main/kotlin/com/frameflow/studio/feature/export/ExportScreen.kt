@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,6 +64,7 @@ import com.frameflow.studio.core.media.photo.PhotoSizeOption
 import com.frameflow.studio.core.model.ExportQuality
 import com.frameflow.studio.core.model.PhotoFormat
 import com.frameflow.studio.core.model.VideoCodec
+import com.frameflow.studio.core.ui.TestTags
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -189,7 +191,8 @@ private fun Sheet(state: ExportUiState, actions: ExportActions, onExport: () -> 
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = FrameflowTheme.spacing.screen, vertical = FrameflowTheme.spacing.md),
+                    .padding(horizontal = FrameflowTheme.spacing.screen, vertical = FrameflowTheme.spacing.md)
+                    .testTag(TestTags.EXPORT_START),
                 icon = FfIcons.Export,
             )
         }

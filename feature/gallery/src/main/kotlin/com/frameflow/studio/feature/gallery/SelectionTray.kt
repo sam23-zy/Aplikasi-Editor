@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,6 +39,7 @@ import com.frameflow.studio.core.media.store.DeviceMedia
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.TimeFormat
 import com.frameflow.studio.core.ui.MediaThumbnail
+import com.frameflow.studio.core.ui.TestTags
 
 /** The picked items in order (tap one to take it out), their count and length, and the main action. */
 @Composable
@@ -94,7 +96,11 @@ internal fun SelectionTray(
                     )
                 }
             }
-            FfButton(text = stringResource(mode.actionRes()), onClick = onConfirm)
+            FfButton(
+                text = stringResource(mode.actionRes()),
+                onClick = onConfirm,
+                modifier = Modifier.testTag(TestTags.GALLERY_CONFIRM),
+            )
         }
     }
 }

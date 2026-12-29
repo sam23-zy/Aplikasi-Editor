@@ -7,7 +7,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -16,20 +19,23 @@ import androidx.navigation.compose.rememberNavController
 import com.frameflow.studio.core.designsystem.component.FfBottomBar
 import com.frameflow.studio.core.designsystem.component.FfNavItem
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
+import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.navigation.FrameflowNavHost
 import com.frameflow.studio.navigation.TopLevelDestination
 import com.frameflow.studio.navigation.navigateToTopLevel
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun FrameflowApp(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.topLevelDestination()
     val tabs = TopLevelDestination.entries
-    val items = tabs.map { FfNavItem(stringResource(it.label), it.icon, it.selectedIcon) }
+    val items = tabs.map { FfNavItem(stringResource(it.label), it.icon, it.selectedIcon, TestTags.tab(it.name)) }
 
     Scaffold(
-        modifier = modifier,
+        // Test tags become resource ids, for UI Automator and the benchmark journeys.
+        modifier = modifier.semantics { testTagsAsResourceId = true },
         containerColor = FrameflowTheme.colors.canvas,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {

@@ -1,5 +1,9 @@
 package com.frameflow.studio.device
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -23,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Assert.assertTrue
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.MainActivity
 import com.frameflow.studio.core.ui.TestTags
@@ -162,6 +167,56 @@ fun ComposeRule.waitForPreview() {
     waitFor(hasTestTag(TestTags.EDITOR_PLAY) and isEnabled(), PROJECT_MS)
     waitUntil(PROJECT_MS) { editorTimes().second > 0.0 }
 }
+
+/** The editor's preview stage, the box its picture is drawn in. */
+const val PREVIEW_STAGE = "preview_stage"
+
+/** How long the stage may take to show its first picture once the preview can play. */
+const val STAGE_MS = 10_000L
+
+/**
+ * Waits until the editor's stage shows a picture: most points around its middle are not black on
+ * the screen. The picture is drawn on a surface the semantics cannot see, so only the screen shows it.
+ */
+fun ComposeRule.waitForStagePicture(timeoutMs: Long = STAGE_MS) {
+    val deadline = SystemClock.elapsedRealtime() + timeoutMs
+    var share = stagePictureShare()
+    while (share < STAGE_PICTURE_SHARE && SystemClock.elapsedRealtime() < deadline) {
+        SystemClock.sleep(STAGE_POLL_MS)
+        share = stagePictureShare()
+    }
+    Log.w("FfDiag", "stage picture: $share of its middle is not black")
+    assertTrue("The editor's stage stayed black: $share of its middle shows a picture", share >= STAGE_PICTURE_SHARE)
+}
+
+/** How much of the stage's middle (the central fifth across, tenth down) is not black on the screen, 0 to 1. */
+private fun ComposeRule.stagePictureShare(): Double {
+    val bounds = runWithoutImplicitWait { onNodeWithTag(PREVIEW_STAGE).fetchSemanticsNode().boundsInWindow }
+    val screen = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()) { "No screenshot" }
+    // Newer Androids give a hardware bitmap, whose pixels cannot be read.
+    val shot = screen.copy(Bitmap.Config.ARGB_8888, false)
+    screen.recycle()
+    try {
+        var lit = 0
+        var seen = 0
+        for (i in 0 until STAGE_GRID) for (j in 0 until STAGE_GRID) {
+            val x = (bounds.left + bounds.width * (0.4f + 0.2f * i / (STAGE_GRID - 1))).toInt()
+            val y = (bounds.top + bounds.height * (0.45f + 0.1f * j / (STAGE_GRID - 1))).toInt()
+            if (x !in 0 until shot.width || y !in 0 until shot.height) continue
+            seen++
+            val colour = shot.getPixel(x, y)
+            if (maxOf(Color.red(colour), Color.green(colour), Color.blue(colour)) > BLACK_LEVEL) lit++
+        }
+        return if (seen == 0) 0.0 else lit.toDouble() / seen
+    } finally {
+        shot.recycle()
+    }
+}
+
+private const val STAGE_PICTURE_SHARE = 0.6
+private const val STAGE_POLL_MS = 250L
+private const val STAGE_GRID = 5
+private const val BLACK_LEVEL = 40
 
 /** Where the playhead is, in seconds, as the editor shows it. */
 fun ComposeRule.playheadSeconds(): Double = editorTimes().first

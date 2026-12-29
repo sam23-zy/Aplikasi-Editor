@@ -38,6 +38,14 @@ class VideoProjectDeviceTest {
         assertEquals(2, compose.timelineClipCount())
     }
 
+    /** The editor opens paused, showing the project's first frame rather than black. */
+    @Test
+    fun theEditorShowsTheFirstFrameBeforePlaying() {
+        compose.newVideoProject(media)
+        compose.waitForPreview()
+        compose.waitForStagePicture()
+    }
+
     @Test
     fun playingMovesThePlayhead() {
         compose.newVideoProject(media)

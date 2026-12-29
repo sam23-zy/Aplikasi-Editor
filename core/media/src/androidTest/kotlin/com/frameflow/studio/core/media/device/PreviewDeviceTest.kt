@@ -28,6 +28,7 @@ import com.frameflow.studio.core.model.TrackKind
 import com.frameflow.studio.core.model.Transition
 import com.frameflow.studio.core.model.TransitionKind
 import com.frameflow.studio.core.model.setTransition
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -51,6 +52,17 @@ class PreviewDeviceTest {
         setOnImageAvailableListener({ reader -> reader.acquireLatestImage()?.use { centre = centreOf(it) } }, Handler(frameThread.looper))
     }
     private var player: ProjectPreviewPlayer? = null
+
+    /**
+     * How many times the player has said it drew a first frame since it was given the surface: the
+     * editor's frame keeps its picture covered until it hears that.
+     */
+    private val firstFrames = AtomicInteger()
+    private val firstFrameListener = object : Player.Listener {
+        override fun onRenderedFirstFrame() {
+            firstFrames.incrementAndGet()
+        }
+    }
 
     @After
     fun tearDown() {
@@ -89,15 +101,38 @@ class PreviewDeviceTest {
         assertTrue("a transition is played as layers", preview.state.value.layered)
     }
 
+    /** The editor's surface can arrive after its player is ready: the frame there is still drawn on it. */
+    @Test
+    fun aSurfaceGivenOnceReadyShowsTheFrameThere() {
+        val preview = start(DeviceMedia.project(asset, listOf(DeviceMedia.wholeClip(asset))), surface = false)
+        awaitState(preview, "ready") { it.ready }
+        instrumentation.runOnMainSync { giveSurface(preview) }
+
+        assertFirstFrameShownWhilePaused(preview, "one layer, surface once ready")
+    }
+
+    @Test
+    fun aSurfaceGivenOnceReadyShowsTheLayeredFrameThere() {
+        val preview = start(redThenBlue(), surface = false)
+        awaitState(preview, "ready") { it.ready }
+        instrumentation.runOnMainSync { giveSurface(preview) }
+
+        assertFirstFrameShownWhilePaused(preview, "layered, surface once ready")
+    }
+
+    /** Within [FIRST_FRAME_MS] of being ready, a paused [preview] shows a picture and says it drew a first frame. */
     private fun assertFirstFrameShownWhilePaused(preview: ProjectPreviewPlayer, what: String) {
         awaitState(preview, "ready") { it.ready }
         val deadline = SystemClock.elapsedRealtime() + FIRST_FRAME_MS
-        while (centre.let { it == null || isBlack(it) } && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50)
+        while ((centre.let { it == null || isBlack(it) } || firstFrames.get() == 0) && SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(50)
+        }
 
         val shown = centre
-        Log.w("FfDiag", "paused preview first frame ($what): ${shown?.let(::hex)}, playing ${preview.state.value.isPlaying}")
+        Log.w("FfDiag", "paused preview ($what): centre ${shown?.let(::hex)}, first frames said ${firstFrames.get()}, playing ${preview.state.value.isPlaying}")
         assertFalse("the $what preview played", preview.state.value.isPlaying)
         assertTrue("the $what preview showed ${shown?.let(::hex) ?: "nothing"} before playing", shown != null && !isBlack(shown))
+        assertTrue("the $what preview never said it drew a first frame, so the editor keeps it covered", firstFrames.get() > 0)
     }
 
     @Test
@@ -231,19 +266,29 @@ class PreviewDeviceTest {
 
     private fun start(clip: Clip): ProjectPreviewPlayer = start(DeviceMedia.project(asset, listOf(clip)))
 
-    /** Plays [document] into the off-screen surface; [probe], when given, sees every composited frame. */
-    private fun start(document: ProjectDocument, probe: CompositedColours? = null): ProjectPreviewPlayer {
+    /**
+     * Prepares [document] for the off-screen surface, given at once unless [surface] is false; [probe],
+     * when given, sees every composited frame.
+     */
+    private fun start(document: ProjectDocument, probe: CompositedColours? = null, surface: Boolean = true): ProjectPreviewPlayer {
         val built = checkNotNull(DeviceMedia.factory(context).build(document, emptySet()))
         val composition = if (probe == null) built else built.withLastVideoEffect(probe)
         lateinit var created: ProjectPreviewPlayer
         instrumentation.runOnMainSync {
             created = ProjectPreviewPlayer(context)
             created.setComposition(composition)
-            // The composition player needs the surface's size with a plain Surface (the app uses a SurfaceView).
-            (checkNotNull(created.player.value) as CompositionPlayer).setVideoSurface(frames.surface, Size(FRAME_WIDTH, FRAME_HEIGHT))
+            if (surface) giveSurface(created)
         }
         player = created
         return created
+    }
+
+    /** Gives [preview]'s player the off-screen surface, listening for first frames from then on. Main thread. */
+    private fun giveSurface(preview: ProjectPreviewPlayer) {
+        val composition = checkNotNull(preview.player.value) as CompositionPlayer
+        composition.addListener(firstFrameListener)
+        // The composition player needs the surface's size with a plain Surface (the app uses a SurfaceView).
+        composition.setVideoSurface(frames.surface, Size(FRAME_WIDTH, FRAME_HEIGHT))
     }
 
     private fun awaitState(preview: ProjectPreviewPlayer, what: String, condition: (PreviewState) -> Boolean): PreviewState {

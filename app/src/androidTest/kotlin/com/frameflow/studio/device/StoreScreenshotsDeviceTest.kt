@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.services.storage.TestStorage
@@ -55,6 +57,10 @@ class StoreScreenshotsDeviceTest {
 
             compose.firstTemplateIntoEditor(media)
             compose.waitForPreview()
+            // A moment in, the template's title has popped up over its first clip.
+            compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
+            SystemClock.sleep(PLAY_MS)
+            compose.tapWhilePlaying(hasTestTag(TestTags.EDITOR_PLAY))
             save("store-3-editor")
 
             // Taken after the editor, so Home lists the project just made.
@@ -66,7 +72,8 @@ class StoreScreenshotsDeviceTest {
             save("store-1-home")
 
             compose.openTab(TopLevelDestination.AI_STUDIO)
-            compose.waitFor(heading(AppDevice.str(AiStudioR.string.ai_studio_title)))
+            // The list, with its filters, is drawn once the phone's AI engines have answered.
+            compose.waitFor(hasText(AppDevice.str(AiStudioR.string.ai_filter_all)), PROJECT_MS)
             save("store-4-ai-studio")
         } finally {
             demoMode(listOf("exit"))
@@ -92,6 +99,9 @@ class StoreScreenshotsDeviceTest {
     private companion object {
         const val SETTLE_MS = 2_000L
         const val MAX_BACKS = 3
+
+        /** How long the editor plays before its screenshot. */
+        const val PLAY_MS = 1_500L
 
         val DEMO_ON = listOf(
             "enter",

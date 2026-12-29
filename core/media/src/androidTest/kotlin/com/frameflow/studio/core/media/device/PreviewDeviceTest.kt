@@ -8,6 +8,7 @@ import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.Size
@@ -69,6 +70,34 @@ class PreviewDeviceTest {
         val state = preview.state.value
         assertFalse("the preview failed", state.failed)
         assertTrue("played only to ${state.positionUs} µs", state.positionUs > 200_000)
+    }
+
+    /** The editor opens paused: its preview shows the first frame there, not black, before anything plays. */
+    @Test
+    fun aPausedPreviewShowsItsFirstFrame() {
+        val preview = start(DeviceMedia.wholeClip(asset))
+
+        assertFirstFrameShownWhilePaused(preview, "one layer")
+    }
+
+    /** The same with layers, as a project with a transition, a text or a sticker is previewed. */
+    @Test
+    fun aPausedLayeredPreviewShowsItsFirstFrame() {
+        val preview = start(redThenBlue())
+
+        assertFirstFrameShownWhilePaused(preview, "layered")
+        assertTrue("a transition is played as layers", preview.state.value.layered)
+    }
+
+    private fun assertFirstFrameShownWhilePaused(preview: ProjectPreviewPlayer, what: String) {
+        awaitState(preview, "ready") { it.ready }
+        val deadline = SystemClock.elapsedRealtime() + FIRST_FRAME_MS
+        while (centre.let { it == null || isBlack(it) } && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50)
+
+        val shown = centre
+        Log.w("FfDiag", "paused preview first frame ($what): ${shown?.let(::hex)}, playing ${preview.state.value.isPlaying}")
+        assertFalse("the $what preview played", preview.state.value.isPlaying)
+        assertTrue("the $what preview showed ${shown?.let(::hex) ?: "nothing"} before playing", shown != null && !isBlack(shown))
     }
 
     @Test
@@ -231,5 +260,8 @@ class PreviewDeviceTest {
     private companion object {
         const val FRAME_WIDTH = 640
         const val FRAME_HEIGHT = 480
+
+        /** How long a ready preview may take to draw its first frame on an emulator's software GPU. */
+        const val FIRST_FRAME_MS = 5_000L
     }
 }

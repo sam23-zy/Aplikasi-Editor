@@ -14,7 +14,7 @@ Later work should read it before changing the code these decisions touch.
 - This machine has no KVM, so the device tests, the Baseline Profile, the start-up benchmark, the minified journey, the monkey and the store screenshots ran only in CI, on emulators (API 26, 34 and 36). Their timings are emulator timings, not phone timings.
 - Published as preview build 99 (`FRAMEFLOW-Studio-1.0.0-build99.apk`, 6,505,131 bytes) on the `preview-latest` release, with one release and one Actions run kept, as the owner asked. The signed Play bundle is built only by hand (the workflow's `play_bundle` input), once the owner has set the upload key secrets.
 - The final review was a self-review: no subagent is used unless the owner asks, and a review by the author is weaker than a fresh reviewer's.
-- Not merged into main: Phases 5, 6 and 7 stay on the branch until the owner says so.
+- Merged into main after the report, when the owner said so ("Langsung ke main semua"); until then Phases 5, 6 and 7 stayed on the branch.
 
 ## Rulings, task by task
 

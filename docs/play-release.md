@@ -68,7 +68,7 @@ code of its own.
 2. **Store listing.** The texts are in `fastlane/metadata/android/` in English (`en-US`), Malay
    (`ms`) and Indonesian (`id`): title, short description, full description and release notes.
    The icon, feature graphic and phone screenshots are in `fastlane/metadata/android/en-US/images/`.
-3. **Privacy policy URL:** once this branch is merged into `main`,
+3. **Privacy policy URL:**
    `https://github.com/sam23-zy/Aplikasi-Editor/blob/main/docs/privacy-policy.md`.
 4. **App access:** no sign-in is needed. Cloud AI features need the tester's own Groq,
    Stability AI or Gemini API key; everything else can be tested without one.

@@ -47,4 +47,21 @@ for (violation, where), count in counts.most_common():
 PY
 
 cp -r app/build/outputs/androidTest-results/connected "$results/app" 2>/dev/null || true
+
+# Each test's result, so a run that passes shows what it ran, and each crash with its stack.
+python3 -I - "$results/app" "$results/app.log" <<'PY' || true
+import glob, re, sys, xml.etree.ElementTree as ET
+cases = []
+for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
+    for case in ET.parse(path).getroot().iter("testcase"):
+        state = "failed" if case.find("failure") is not None or case.find("error") is not None else "skipped" if case.find("skipped") is not None else "passed"
+        cases.append((case.get("classname", "").rsplit(".", 1)[-1], case.get("name"), state, case.get("time")))
+print(f"App tests: {len(cases)} results")
+for name, test, state, seconds in sorted(cases):
+    print(f"App test {name}.{test}: {state} ({seconds} s)")
+lines = open(sys.argv[2], errors="replace").read().splitlines()
+for index, line in enumerate(lines):
+    if "FATAL EXCEPTION" in line or "FATAL SIGNAL" in line.upper():
+        print("\n".join(lines[index:index + 40]))
+PY
 exit $status

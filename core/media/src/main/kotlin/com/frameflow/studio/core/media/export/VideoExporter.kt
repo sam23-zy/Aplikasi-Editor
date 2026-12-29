@@ -47,12 +47,14 @@ class VideoExporter @Inject constructor(
         val target = ExportRules.target(document.canvas.aspectRatio, settings)
         val plan = RenderPlanner.plan(document, offlineAssetIds)
         factory.warm(plan)
-        val composition = factory.build(plan, document.canvas, document.id, target) ?: throw ExportFailure(ExportFailure.Reason.MEDIA_MISSING)
+        // Imported looks are files: read on the I/O dispatcher before building, not by it on this thread.
+        val luts = factory.readLuts(plan)
+        val composition = factory.build(plan, document.canvas, document.id, target, luts) ?: throw ExportFailure(ExportFailure.Reason.MEDIA_MISSING)
         var ended = false
         val transformer = Transformer.Builder(context)
             .setVideoMimeType(settings.codec.mimeType)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
-            .setEncoderFactory(encoders(settings))
+            .setEncoderFactory(encoders(settings, plan.hasSound))
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     ended = true
@@ -103,11 +105,11 @@ class VideoExporter @Inject constructor(
         .flowOn(Dispatchers.Main.immediate)
 
     /** Encoders asked for the bitrates the settings call for; Media3 falls back to the nearest an encoder takes. */
-    private fun encoders(settings: VideoExportSettings): DefaultEncoderFactory {
+    private fun encoders(settings: VideoExportSettings, hasSound: Boolean): DefaultEncoderFactory {
         val videoBps = ExportRules.videoBitrate(settings, catalog)
         return DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(videoBps).build())
-            .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(settings.audioKbps * 1_000).build())
+            .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(ExportRules.audioBitrate(settings, hasSound)).build())
             .build()
     }
 

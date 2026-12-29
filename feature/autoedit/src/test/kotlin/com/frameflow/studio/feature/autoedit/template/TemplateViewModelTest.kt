@@ -86,7 +86,7 @@ class TemplateViewModelTest {
                     assets = TemplateAssets(art, SoundLibrary(dirs, Dispatchers.Unconfined), clock),
                     art = art,
                     materials = EditMaterials(FakeMediaProbe(), FakeMediaAnalyzer(), music, FakeMusicBeats(), ids, clock),
-                    compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root), TextRenderer(FakeFontLibrary())),
+                    compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root), TextRenderer(FakeFontLibrary()), Dispatchers.Unconfined),
                     playerFactory = { FakePreviewPlayer().also(players::add) },
                     settings = FakeSettingsRepository(),
                     ids = ids,

@@ -60,6 +60,21 @@ class ExportRulesTest {
     private val anyEncoder = FakeCatalog()
 
     @Test
+    fun silentExportAsksFor32Kbps() {
+        val settings = VideoExportSettings(P1080, 30, H264, ExportQuality.RECOMMENDED, audioKbps = 192)
+
+        assertEquals(32_000, ExportRules.audioBitrate(settings, hasSound = false))
+        assertEquals(32_000, ExportRules.SILENT_AUDIO_BPS)
+    }
+
+    @Test
+    fun exportWithSoundAsksForItsSetting() {
+        val settings = VideoExportSettings(P1080, 30, H264, ExportQuality.RECOMMENDED, audioKbps = 192)
+
+        assertEquals(192_000, ExportRules.audioBitrate(settings, hasSound = true))
+    }
+
+    @Test
     fun bitrateTable() {
         assertEquals(10_000_000, ExportRules.videoBitrate(P1080, 30, H264, ExportQuality.RECOMMENDED, anyEncoder))
         assertEquals(47_250_000, ExportRules.videoBitrate(P2160, 60, H265, ExportQuality.HIGHER, anyEncoder))

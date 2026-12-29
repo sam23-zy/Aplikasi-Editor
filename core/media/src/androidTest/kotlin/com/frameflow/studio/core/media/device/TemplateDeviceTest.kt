@@ -66,7 +66,7 @@ class TemplateDeviceTest {
 
         override suspend fun warm(fontIds: Collection<String>) = SystemFonts.warm(fontIds)
     }
-    private val factory = CompositionFactory(BuiltInLutSource(), MediaLocator(dirs), TextRenderer(fonts))
+    private val factory = CompositionFactory(BuiltInLutSource(), MediaLocator(dirs), TextRenderer(fonts), Dispatchers.IO)
     private val exporter = VideoExporter(context, factory, AndroidEncoderCatalog())
     private val output = File(context.cacheDir, "template-${System.nanoTime()}.mp4")
 

@@ -134,7 +134,7 @@ class TemplateResultViewModelTest {
                     catalog = TemplateCatalog(FakeTemplateStore()),
                     assets = TemplateAssets(art, SoundLibrary(dirs, Dispatchers.Unconfined), clock),
                     materials = EditMaterials(probe, analyzer, music, beats, ids, clock),
-                    compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root), TextRenderer(FakeFontLibrary())),
+                    compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root), TextRenderer(FakeFontLibrary()), Dispatchers.Unconfined),
                     locator = testMediaLocator(tmp.root),
                     playerFactory = { FakePreviewPlayer().also(players::add) },
                     importer = ImportMediaUseCase(probe, thumbnails, repository, settings, ids, clock),

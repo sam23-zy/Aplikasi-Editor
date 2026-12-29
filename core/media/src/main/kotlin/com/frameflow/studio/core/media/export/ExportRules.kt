@@ -41,6 +41,9 @@ object ExportRules {
         ResolutionPreset.P1440 to 16.0,
         ResolutionPreset.P2160 to 35.0,
     )
+    /** The bitrate of the silent track of an export in which nothing plays sound. */
+    const val SILENT_AUDIO_BPS = 32_000
+
     private const val HIGH_FRAME_RATE = 30
     private const val HIGH_FRAME_RATE_FACTOR = 1.5
     private const val H265_FACTOR = 0.6
@@ -118,6 +121,12 @@ object ExportRules {
 
     /** Whether anything [plan] renders is heard: a clip or sound with sound, at a volume above zero, on a track that is not muted. */
     fun hasSound(plan: RenderPlan): Boolean = plan.hasSound
+
+    /**
+     * The AAC bitrate asked of the encoder: the setting, or [SILENT_AUDIO_BPS] when nothing plays
+     * sound, so a silent track of a long export does not take a music track's room.
+     */
+    fun audioBitrate(settings: VideoExportSettings, hasSound: Boolean): Int = if (hasSound) settings.audioKbps * 1_000 else SILENT_AUDIO_BPS
 
     private fun makes(aspect: AspectRatio, resolution: ResolutionPreset, frameRate: Int, codec: VideoCodec, catalog: EncoderCatalog): Boolean {
         val canvas = Canvas(aspect, resolution, frameRate)

@@ -50,6 +50,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -113,7 +114,7 @@ class AutoEditViewModelTest {
                     route = AutoEditRoute(uris, dates),
                     savedState = savedState,
                     materials = EditMaterials(probe, analyzer, music, beats, ids, clock),
-                    compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root), TextRenderer(FakeFontLibrary())),
+                    compositions = CompositionFactory(BuiltInLutSource(), testMediaLocator(tmp.root), TextRenderer(FakeFontLibrary()), Dispatchers.Unconfined),
                     playerFactory = { FakePreviewPlayer().also(players::add) },
                     importer = ImportMediaUseCase(probe, thumbnails, repository, settings, ids, clock),
                     settings = settings,

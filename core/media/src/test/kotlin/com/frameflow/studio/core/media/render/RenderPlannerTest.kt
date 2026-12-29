@@ -203,6 +203,13 @@ class RenderPlannerTest {
     }
 
     @Test
+    fun clipsAtVolumeZeroWithNoAudioLaneHaveNoSound() {
+        val doc = document(listOf(c1.copy(volume = 0f)))
+
+        assertFalse(RenderPlanner.plan(doc, emptySet()).hasSound)
+    }
+
+    @Test
     fun mutedTracksAreSilentAndHiddenTracksAreLeftOut() {
         val doc = document(
             listOf(c1),

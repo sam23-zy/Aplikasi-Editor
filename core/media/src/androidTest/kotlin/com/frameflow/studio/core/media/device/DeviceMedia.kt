@@ -43,6 +43,7 @@ import com.frameflow.studio.core.media.text.TextRenderer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
 
 /** Renders compositions for real, as export will, and reads back what came out. */
 @OptIn(UnstableApi::class)
@@ -65,7 +66,7 @@ internal object DeviceMedia {
 
     /** The app's composition factory, with media the app owns found under this test's files. */
     fun factory(context: Context): CompositionFactory =
-        CompositionFactory(BuiltInLutSource(), MediaLocator(directories(context)), TextRenderer(SystemFonts))
+        CompositionFactory(BuiltInLutSource(), MediaLocator(directories(context)), TextRenderer(SystemFonts), Dispatchers.IO)
 
     /** Where the app keeps the media it makes, as the app lays it out. */
     fun directories(context: Context): MediaDirectories = MediaDirectories(

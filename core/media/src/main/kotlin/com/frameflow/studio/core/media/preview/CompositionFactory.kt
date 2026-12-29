@@ -16,6 +16,8 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import com.frameflow.studio.core.media.audio.ClipGainProcessor
 import com.frameflow.studio.core.media.audio.GainCurve
+import com.frameflow.studio.core.common.IoDispatcher
+import com.frameflow.studio.core.media.color.Lut3d
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.effects.ClipEffect
 import com.frameflow.studio.core.media.effects.KeyAndMaskEffect
@@ -41,11 +43,14 @@ import com.frameflow.studio.core.media.text.TextLaneOverlay
 import com.frameflow.studio.core.media.text.TextRenderer
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
+import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.TransitionKind
 import javax.inject.Inject
 import kotlin.math.roundToLong
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 /**
  * Turns a project's [RenderPlan] into the Media3 [Composition] the preview plays and export
@@ -75,12 +80,26 @@ class CompositionFactory @Inject constructor(
     private val lutSource: LutSource,
     private val locator: MediaLocator,
     private val texts: TextRenderer,
+    @param:IoDispatcher private val io: CoroutineDispatcher,
 ) {
 
     /** Loads the fonts [plan]'s titles and captions use, so drawing them never waits for a file. */
     suspend fun warm(plan: RenderPlan) {
         val fontIds = plan.texts.flatMap { lane -> lane.captions?.let { listOf(it.style.fontId) } ?: lane.items.map { it.style.fontId } }
         texts.warm(fontIds.toSet())
+    }
+
+    /**
+     * The look of every graded clip in [plan], each filter read once, on the I/O dispatcher: an
+     * imported look is a file. Hand the map to [build] so building reads nothing.
+     */
+    suspend fun readLuts(plan: RenderPlan): Map<FilterChoice, Lut3d?> {
+        val filters = plan.layers.asSequence()
+            .flatMap { it.pieces }
+            .filterIsInstance<MediaPiece>()
+            .mapNotNull { piece -> piece.clip.grade.takeUnless { it.isIdentity }?.filter }
+            .toSet()
+        return withContext(io) { filters.associateWith(lutSource::lut) }
     }
 
     /**
@@ -95,9 +114,19 @@ class CompositionFactory @Inject constructor(
         excludedIds: Set<String> = emptySet(),
     ): Composition? = build(RenderPlanner.plan(document, offlineAssetIds, excludedIds), document.canvas, document.id, target)
 
-    /** The composition of [plan], a plan of project [projectId] whose canvas is [canvas]; see the other [build]. */
-    fun build(plan: RenderPlan, canvas: Canvas, projectId: String, target: RenderTarget = RenderTarget.Preview): Composition? {
+    /**
+     * The composition of [plan], a plan of project [projectId] whose canvas is [canvas]; see the
+     * other [build]. Looks come from [luts] ([readLuts]) when given; one missing from it is read here.
+     */
+    fun build(
+        plan: RenderPlan,
+        canvas: Canvas,
+        projectId: String,
+        target: RenderTarget = RenderTarget.Preview,
+        luts: Map<FilterChoice, Lut3d?>? = null,
+    ): Composition? {
         if (plan.isEmpty) return null
+        val lutOf = { choice: FilterChoice -> if (luts != null && choice in luts) luts[choice] else lutSource.lut(choice) }
         val frame = frameFor(canvas, target)
         val layered = plan.isLayered
         val layers = if (layered) plan.layers else plan.layers.filter { it.role == LayerRole.MAIN }
@@ -108,7 +137,7 @@ class CompositionFactory @Inject constructor(
             for (input in inputs) {
                 val picture = { piece: MediaPiece ->
                     val finish = if (layered) layerEffects(piece, frame, canvas) else emptyList()
-                    pictureItem(piece, frame, projectId, finish = finish, fromKeyFrame = layeredPreview)
+                    pictureItem(piece, frame, projectId, finish = finish, fromKeyFrame = layeredPreview, lutOf = lutOf)
                 }
                 add(
                     when (input.kind) {
@@ -182,11 +211,18 @@ class CompositionFactory @Inject constructor(
      * photos never pull later clips early. With [fromKeyFrame], a video trimmed into its file starts
      * at the key frame before its trim and drops the frames before it ([LeadInDropEffect]).
      */
-    private fun pictureItem(piece: MediaPiece, frame: Frame, projectId: String, finish: List<Effect>, fromKeyFrame: Boolean): EditedMediaItem {
+    private fun pictureItem(
+        piece: MediaPiece,
+        frame: Frame,
+        projectId: String,
+        finish: List<Effect>,
+        fromKeyFrame: Boolean,
+        lutOf: (FilterChoice) -> Lut3d?,
+    ): EditedMediaItem {
         val clip = piece.clip
         // Shrunk first to the size it is drawn at, so its colour, effects, key and mask work on those pixels.
         val preFit = PreFitEffect(frame.width, frame.height, PreFit.largestPlacementScale(clip))
-        val pictureEffects = clip.transform.videoEffects() + preFit + gradeEffects(clip) + clipEffects(clip) + keyAndMaskOf(clip) +
+        val pictureEffects = clip.transform.videoEffects() + preFit + gradeEffects(clip, lutOf) + clipEffects(clip) + keyAndMaskOf(clip) +
             frame.fit() + placementOf(piece, frame) + finish
         return when (piece.asset.kind) {
             MediaKind.IMAGE -> {
@@ -258,8 +294,8 @@ class CompositionFactory @Inject constructor(
         if (clip.chromaKey == null && clip.mask == null) emptyList() else listOf(KeyAndMaskEffect(clip.chromaKey, clip.mask))
 
     /** The clip's colour grade, unless it changes nothing. A look missing from this device is left out. */
-    private fun gradeEffects(clip: Clip): List<ColorGradeEffect> =
-        if (clip.grade.isIdentity) emptyList() else listOf(ColorGradeEffect(clip.grade, clip.grade.filter?.let(lutSource::lut)))
+    private fun gradeEffects(clip: Clip, lutOf: (FilterChoice) -> Lut3d?): List<ColorGradeEffect> =
+        if (clip.grade.isIdentity) emptyList() else listOf(ColorGradeEffect(clip.grade, clip.grade.filter?.let(lutOf)))
 
     /** The frame every clip is letterboxed into: the preview's ([previewFrameSize]) or the export's. */
     private fun frameFor(canvas: Canvas, target: RenderTarget): Frame = when (target) {

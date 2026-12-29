@@ -64,6 +64,7 @@ import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.photo.UprightPhotoSource
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
@@ -189,7 +190,7 @@ abstract class EditorTestRig {
         tracker = sessions().tracker,
         access = access,
         locator = locator,
-        compositions = CompositionFactory(BuiltInLutSource(), locator, texts),
+        compositions = CompositionFactory(BuiltInLutSource(), locator, texts, Dispatchers.Unconfined),
         playerFactory = { FakePreviewPlayer().also(players::add) },
         compute = main.dispatcher,
         photoPreviews = { FakePhotoPreview().also(photoPreviews::add) },

@@ -15,6 +15,8 @@ import com.frameflow.studio.core.media.audio.ClipGainProcessor
 import com.frameflow.studio.core.media.audio.GainCurve
 import com.frameflow.studio.core.media.color.BuiltInLooks
 import com.frameflow.studio.core.media.color.BuiltInLutSource
+import com.frameflow.studio.core.media.color.Lut3d
+import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.effects.ClipEffect
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
@@ -24,6 +26,7 @@ import com.frameflow.studio.core.media.render.GainRamp
 import com.frameflow.studio.core.media.render.GlitchEffect
 import com.frameflow.studio.core.media.render.LayerCompositorSettings
 import com.frameflow.studio.core.media.render.LayerFinishEffect
+import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.render.TransitionBlurEffect
 import com.frameflow.studio.core.media.text.SystemFonts
 import com.frameflow.studio.core.media.text.TextRenderer
@@ -55,6 +58,8 @@ import com.frameflow.studio.core.model.setClipFades
 import com.frameflow.studio.core.model.setTrackOff
 import com.frameflow.studio.core.model.setTransition
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -75,7 +80,7 @@ class CompositionFactoryTest {
         val root = folder.root
         MediaLocator(MediaDirectories(File(root, "projects"), File(root, "sounds"), File(root, "fonts"), File(root, "waveforms"), File(root, "analysis"), File(root, "music"), File(root, "assets"), File(root, "templates"), File(root, "placeholders")))
     }
-    private val factory by lazy { CompositionFactory(BuiltInLutSource(), locator, TextRenderer(SystemFonts)) }
+    private val factory by lazy { CompositionFactory(BuiltInLutSource(), locator, TextRenderer(SystemFonts), Dispatchers.Unconfined) }
     private val video1 = video("v1", durationUs = 10_000_000)
     private val video2 = video("v2", durationUs = 8_000_000)
     private val photo = MediaAsset(
@@ -540,6 +545,48 @@ class CompositionFactoryTest {
     }
 
     @Test
+    fun exportBuildTakesItsLutsFromTheMapItWasGiven() = runTest {
+        val reads = CountingLuts()
+        val counted = CompositionFactory(reads, locator, TextRenderer(SystemFonts), Dispatchers.Unconfined)
+        val grade = ColorGrade(adjustments = Adjustments(contrast = 0.4f), filter = FilterChoice.lut("mine"))
+        val doc = document(assets = listOf(video1), clips = listOf(clip("c1", video1, 0, 10_000_000).copy(grade = grade)))
+        val plan = RenderPlanner.plan(doc, emptySet())
+
+        val luts = counted.readLuts(plan)
+        val effect = items(counted.build(plan, doc.canvas, doc.id, RenderTarget.Export(1080, 1920, 30), luts = luts)!!)
+            .single().effects.videoEffects.filterIsInstance<ColorGradeEffect>().single()
+
+        assertEquals(1, reads.calls)
+        assertSame(luts.getValue(grade.filter!!), effect.lut)
+    }
+
+    @Test
+    fun readLutsReadsEachFilterOnce() = runTest {
+        val reads = CountingLuts()
+        val counted = CompositionFactory(reads, locator, TextRenderer(SystemFonts), Dispatchers.Unconfined)
+        val grade = ColorGrade(filter = FilterChoice.lut("mine"))
+        val doc = document(
+            assets = listOf(video1, video2),
+            clips = listOf(clip("c1", video1, 0, 10_000_000).copy(grade = grade), clip("c2", video2, 0, 8_000_000).copy(grade = grade)),
+        )
+
+        val luts = counted.readLuts(RenderPlanner.plan(doc, emptySet()))
+
+        assertEquals(1, reads.calls)
+        assertEquals(setOf(grade.filter), luts.keys)
+    }
+
+    /** A LUT source that counts its reads, and answers every imported filter with one built-in look. */
+    private class CountingLuts : LutSource {
+        var calls = 0
+
+        override fun lut(choice: FilterChoice): Lut3d? {
+            calls++
+            return BuiltInLooks.lut("mono")
+        }
+    }
+
+    @Test
     fun identityGradeAddsNoEffect() {
         val doc = document(assets = listOf(video1, photo), clips = listOf(clip("c1", video1, 0, 10_000_000), clip("c2", photo, 0, 3_000_000)))
 
@@ -550,7 +597,7 @@ class CompositionFactoryTest {
 
     @Test
     fun missingLutStillGrades() {
-        val noLooks = CompositionFactory({ null }, locator, TextRenderer(SystemFonts))
+        val noLooks = CompositionFactory({ null }, locator, TextRenderer(SystemFonts), Dispatchers.Unconfined)
         val grade = ColorGrade(adjustments = Adjustments(contrast = 0.4f), filter = FilterChoice.lut("gone"))
         val doc = document(assets = listOf(photo), clips = listOf(clip("c1", photo, 0, 3_000_000).copy(grade = grade)))
 

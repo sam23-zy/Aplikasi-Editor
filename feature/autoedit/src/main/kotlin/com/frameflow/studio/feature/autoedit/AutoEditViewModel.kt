@@ -79,6 +79,7 @@ internal class AutoEditViewModel @AssistedInject constructor(
     private class Looked(val items: List<PlanItem>, val unreadable: Int, val settings: AppSettings)
 
     private val preview = playerFactory.create()
+    private val sight = PreviewInSight(preview)
 
     /** The preview's player for a surface to show; a new one comes when the edit needs another video graph. */
     val player: StateFlow<Player?> = preview.player
@@ -148,10 +149,11 @@ internal class AutoEditViewModel @AssistedInject constructor(
         preview.seekTo(positionUs.coerceIn(0, _uiState.value.durationUs))
     }
 
+    /** The screen is in sight again: a preview made meanwhile starts now. */
+    fun onStart() = sight.onStart()
+
     /** The screen went out of sight: the preview pauses. */
-    fun onStop() {
-        preview.pause()
-    }
+    fun onStop() = sight.onStop()
 
     /** Saves the plan as a new project, named [fallbackName] when it has no title, and opens it in the editor. */
     fun edit(fallbackName: String) = save(fallbackName) { AutoEditEffect.OpenEditor(it) }
@@ -222,7 +224,7 @@ internal class AutoEditViewModel @AssistedInject constructor(
         newId = ids::newId,
     )
 
-    /** Makes the plan of the options as they are, after [settleMs], and plays it from the start. */
+    /** Makes the plan of the options as they are, after [settleMs], and plays it from the start once the screen is in sight. */
     @OptIn(UnstableApi::class)
     private fun replan(settleMs: Long = 0) {
         val found = looked ?: return
@@ -249,7 +251,7 @@ internal class AutoEditViewModel @AssistedInject constructor(
                 compositions.build(render, document.canvas, document.id)
             }
             preview.setComposition(composition, 0)
-            preview.play()
+            sight.start()
         }
     }
 

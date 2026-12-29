@@ -108,6 +108,7 @@ internal fun AutoEditScreen(
         }
     }
     LifecycleStartEffect(viewModel) {
+        viewModel.onStart()
         onStopOrDispose { viewModel.onStop() }
     }
     KeepScreenOnWhile(state.isPlaying, LocalView.current)

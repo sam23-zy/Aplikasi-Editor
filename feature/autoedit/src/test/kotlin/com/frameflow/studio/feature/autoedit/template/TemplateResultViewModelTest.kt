@@ -53,6 +53,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -208,6 +209,24 @@ class TemplateResultViewModelTest {
         assertTrue(played.containsAll(uris), "$played")
         assertTrue(played.any { it.endsWith(musicFile(MusicTrack.PARTY_LIGHTS)) }, "the template's music plays: $played")
         assertTrue(player.state.value.isPlaying)
+    }
+
+    @Test
+    fun anEditMadeOutOfSightStartsOnlyWhenTheScreenIsBack() = runTest {
+        analyzer.gate = CompletableDeferred()
+        val viewModel = viewModel(uris = listOf(video(1), photo(2), video(3)))
+
+        viewModel.onStop()
+        analyzer.gate!!.complete(Unit)
+
+        assertEquals(AutoEditStage.Ready, viewModel.uiState.value.stage)
+        assertNotNull(player.compositions.single())
+        assertFalse(player.state.value.isPlaying, "an edit made while the screen is out of sight must not play")
+        viewModel.onStart()
+        assertTrue(player.state.value.isPlaying, "back in sight, the edit starts as it would have")
+        viewModel.onStop()
+        viewModel.onStart()
+        assertFalse(player.state.value.isPlaying, "an edit paused by leaving stays paused")
     }
 
     @Test

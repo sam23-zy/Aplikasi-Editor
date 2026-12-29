@@ -25,6 +25,7 @@ import com.frameflow.studio.core.model.ArtSizes
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Template
 import com.frameflow.studio.feature.autoedit.EditMaterials
+import com.frameflow.studio.feature.autoedit.PreviewInSight
 import com.frameflow.studio.feature.autoedit.MadeMusic
 import com.frameflow.studio.feature.autoedit.MusicStatus
 import com.frameflow.studio.feature.autoedit.navigation.TemplateRoute
@@ -72,6 +73,7 @@ internal class TemplateViewModel @AssistedInject constructor(
     }
 
     private val preview = playerFactory.create()
+    private val sight = PreviewInSight(preview)
 
     /** The preview's player for a surface to show; null until there is something to play. */
     val player: StateFlow<Player?> = preview.player
@@ -112,10 +114,11 @@ internal class TemplateViewModel @AssistedInject constructor(
         preview.seekTo(positionUs.coerceIn(0, _uiState.value.lengthUs))
     }
 
+    /** The screen is in sight again: a preview made meanwhile starts now. */
+    fun onStart() = sight.onStart()
+
     /** The screen went out of sight: the preview pauses. */
-    fun onStop() {
-        preview.pause()
-    }
+    fun onStop() = sight.onStop()
 
     /** Asks the gallery for as many items as the template has media slots. */
     fun useTemplate() {
@@ -175,7 +178,7 @@ internal class TemplateViewModel @AssistedInject constructor(
         }
         preview.setComposition(composition, 0)
         _uiState.update { it.copy(building = false) }
-        preview.play()
+        sight.start()
     }
 
     /**

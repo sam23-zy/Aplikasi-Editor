@@ -156,6 +156,25 @@ class TemplateViewModelTest {
     }
 
     @Test
+    fun aPreviewMadeOutOfSightStartsOnlyWhenTheScreenIsBack() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        music.gate = gate
+        val viewModel = viewModel("bold-intro")
+
+        // The person moved on (Use, to the gallery) before the preview was made.
+        viewModel.onStop()
+        gate.complete(Unit)
+
+        assertNotNull(player.compositions.last())
+        assertFalse(player.state.value.isPlaying, "a preview made while the screen is out of sight must not play")
+        viewModel.onStart()
+        assertTrue(player.state.value.isPlaying, "back in sight, the preview starts as it would have")
+        viewModel.onStop()
+        viewModel.onStart()
+        assertFalse(player.state.value.isPlaying, "a preview paused by leaving stays paused")
+    }
+
+    @Test
     fun aMissingTemplateSaysSo() = runTest {
         val viewModel = viewModel("no-such-template")
 

@@ -40,14 +40,16 @@ const val STAGE_MS = 10_000L
  * waiting.
  */
 fun ComposeRule.waitForStagePicture(timeoutMs: Long = STAGE_MS) {
-    val deadline = SystemClock.elapsedRealtime() + timeoutMs
+    val started = SystemClock.elapsedRealtime()
+    val deadline = started + timeoutMs
     var shot = stageShot()
     while (shot.share < STAGE_PICTURE_SHARE && SystemClock.elapsedRealtime() < deadline) {
         passTime(STAGE_POLL_MS)
         shot = stageShot()
     }
     val report = "${surfaceReport()}; ${stageWords()}"
-    Log.w("FfDiag", "stage picture: ${shot.share} of its middle is not black, screen ${shot.grid}; $report")
+    val waited = SystemClock.elapsedRealtime() - started
+    Log.w("FfDiag", "stage picture after $waited ms: ${shot.share} of its middle is not black, screen ${shot.grid}; $report")
     if (shot.share < STAGE_PICTURE_SHARE) logThreads("The editor's stage stayed black")
     assertTrue("The editor's stage stayed black: ${shot.share} of its middle shows a picture; $report", shot.share >= STAGE_PICTURE_SHARE)
 }

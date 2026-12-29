@@ -428,6 +428,24 @@ class AutoEditViewModelTest {
     }
 
     @Test
+    fun aPlanMadeOutOfSightStartsOnlyWhenTheScreenIsBack() = runTest {
+        analyzer.gate = CompletableDeferred()
+        val viewModel = viewModel()
+
+        // The person left the app while Auto Edit looked through the media.
+        viewModel.onStop()
+        analyzer.gate!!.complete(Unit)
+
+        assertNotNull(player.compositions.single())
+        assertFalse(player.state.value.isPlaying, "a plan made while the screen is out of sight must not play")
+        viewModel.onStart()
+        assertTrue(player.state.value.isPlaying, "back in sight, the plan starts as it would have")
+        viewModel.onStop()
+        viewModel.onStart()
+        assertFalse(player.state.value.isPlaying, "a plan paused by leaving stays paused")
+    }
+
+    @Test
     fun leavingTheScreenPausesAndClearingReleasesThePlayer() = runTest {
         val viewModel = viewModel()
 

@@ -33,6 +33,7 @@ import com.frameflow.studio.feature.autoedit.AutoEditStage
 import com.frameflow.studio.feature.autoedit.EditMaterials
 import com.frameflow.studio.feature.autoedit.MadeMusic
 import com.frameflow.studio.feature.autoedit.MusicStatus
+import com.frameflow.studio.feature.autoedit.PreviewInSight
 import com.frameflow.studio.feature.autoedit.navigation.SlotPick
 import com.frameflow.studio.feature.autoedit.navigation.TemplateResultRoute
 import dagger.assisted.Assisted
@@ -111,6 +112,7 @@ internal class TemplateResultViewModel @AssistedInject constructor(
     private class Pin(val pick: SlotPick, val item: PlanItem)
 
     private val preview = playerFactory.create()
+    private val sight = PreviewInSight(preview)
 
     /** The preview's player for a surface to show; a new one comes when the edit needs another video graph. */
     val player: StateFlow<Player?> = preview.player
@@ -216,10 +218,11 @@ internal class TemplateResultViewModel @AssistedInject constructor(
         preview.seekTo(positionUs.coerceIn(0, _uiState.value.durationUs))
     }
 
+    /** The screen is in sight again: a preview made meanwhile starts now. */
+    fun onStart() = sight.onStart()
+
     /** The screen went out of sight: the preview pauses. */
-    fun onStop() {
-        preview.pause()
-    }
+    fun onStop() = sight.onStop()
 
     /** Saves the edit as a new project named as the template ([fallbackName] for one without a name) and opens it in the editor. */
     fun edit(fallbackName: String) = save(fallbackName) { TemplateResultEffect.OpenEditor(it) }
@@ -370,6 +373,7 @@ internal class TemplateResultViewModel @AssistedInject constructor(
             if (made.clipCount == 0) {
                 // Nothing fills the template at these choices: nothing to play or save.
                 preview.pause()
+                sight.cancel()
                 return@launch
             }
             val document = made.document
@@ -379,7 +383,7 @@ internal class TemplateResultViewModel @AssistedInject constructor(
                 compositions.build(render, document.canvas, document.id)
             }
             preview.setComposition(composition, 0)
-            preview.play()
+            sight.start()
         }
     }
 

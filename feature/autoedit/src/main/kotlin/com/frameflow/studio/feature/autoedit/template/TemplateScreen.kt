@@ -56,6 +56,7 @@ internal fun TemplateScreen(viewModel: TemplateViewModel, onBack: () -> Unit, on
         }
     }
     LifecycleStartEffect(viewModel) {
+        viewModel.onStart()
         onStopOrDispose { viewModel.onStop() }
     }
     KeepScreenOnWhile(state.isPlaying, LocalView.current)

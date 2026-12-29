@@ -34,13 +34,17 @@ interface MediaProbe {
     suspend fun probe(uri: String, hint: DeviceMedia? = null): Result<MediaAsset>
 }
 
-class MediaProbeException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class MediaProbeException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** A sound whose every audio track is in a format no decoder on this phone plays, named as people know it. */
+class UnsupportedSoundFormatException(val formatName: String) : MediaProbeException("No decoder for $formatName")
 
 class AndroidMediaProbe @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val ids: IdGenerator,
     private val clock: Clock,
     @param:IoDispatcher private val io: CoroutineDispatcher,
+    private val audioDecoders: AudioDecoders = DeviceAudioDecoders(),
 ) : MediaProbe {
 
     private val resolver: ContentResolver get() = context.contentResolver
@@ -119,6 +123,7 @@ class AndroidMediaProbe @Inject constructor(
     /** A sound file: it must hold an audio track; its length comes from the file, else from that track. */
     private fun readAudio(uri: Uri): ProbedMedia {
         val tracks = readTracks(uri)
+        tracks?.let(::refuseUndecodableSound)
         val retriever = MediaMetadataRetriever()
         try {
             val keys = try {
@@ -147,6 +152,13 @@ class AndroidMediaProbe @Inject constructor(
         }
     }
 
+    /** A sound none of whose audio tracks this phone can decode is refused, naming the first track's format. */
+    private fun refuseUndecodableSound(tracks: Tracks) {
+        val formats = tracks.audioFormats
+        if (formats.isEmpty() || formats.any(audioDecoders::canDecode)) return
+        throw UnsupportedSoundFormatException(SoundFormats.displayName(formats.first().getString(MediaFormat.KEY_MIME).orEmpty()))
+    }
+
     private fun readTracks(uri: Uri): Tracks? {
         val extractor = MediaExtractor()
         return try {
@@ -155,6 +167,7 @@ class AndroidMediaProbe @Inject constructor(
             var hasVideo = false
             var hasAudio = false
             var audioDurationUs: Long? = null
+            val audioFormats = mutableListOf<MediaFormat>()
             for (index in 0 until extractor.trackCount) {
                 val format = extractor.getTrackFormat(index)
                 val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
@@ -165,13 +178,14 @@ class AndroidMediaProbe @Inject constructor(
                     }
                     mime.startsWith("audio/") -> {
                         hasAudio = true
+                        audioFormats += format
                         if (audioDurationUs == null && format.containsKey(MediaFormat.KEY_DURATION)) {
                             audioDurationUs = format.getLong(MediaFormat.KEY_DURATION)
                         }
                     }
                 }
             }
-            Tracks(frameRate, hasVideo, hasAudio, audioDurationUs)
+            Tracks(frameRate, hasVideo, hasAudio, audioDurationUs, audioFormats)
         } catch (_: IOException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -291,7 +305,13 @@ class AndroidMediaProbe @Inject constructor(
         val hasAudio: Boolean,
     )
 
-    private class Tracks(val frameRate: Float?, val hasVideo: Boolean, val hasAudio: Boolean, val audioDurationUs: Long?)
+    private class Tracks(
+    val frameRate: Float?,
+    val hasVideo: Boolean,
+    val hasAudio: Boolean,
+    val audioDurationUs: Long?,
+    val audioFormats: List<MediaFormat>,
+)
 
     private class Openable(val name: String?, val size: Long?)
 }

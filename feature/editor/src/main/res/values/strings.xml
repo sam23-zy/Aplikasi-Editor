@@ -291,6 +291,7 @@
     <string name="editor_fade_in">Fade in</string>
     <string name="editor_fade_out">Fade out</string>
     <string name="editor_message_audio_unreadable">That file can\'t be used as sound. Pick another sound file.</string>
+    <string name="editor_message_sound_format">This phone can\'t play this sound\'s format (%1$s).</string>
     <plurals name="editor_message_no_room_audio">
         <item quantity="one">The sound lane is full at the playhead. Move the playhead or remove a sound.</item>
         <item quantity="other">All %1$d sound lanes are full at the playhead. Move the playhead or remove a sound.</item>

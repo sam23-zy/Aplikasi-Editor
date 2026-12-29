@@ -103,6 +103,7 @@ import com.frameflow.studio.core.media.preview.PreviewState
 import com.frameflow.studio.core.media.preview.previewFrameSize
 import com.frameflow.studio.core.media.probe.MediaAccess
 import com.frameflow.studio.core.media.probe.MediaProbe
+import com.frameflow.studio.core.media.probe.UnsupportedSoundFormatException
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.text.BuiltinFont
@@ -634,6 +635,9 @@ sealed interface EditorMessage {
 
     /** The picked file is not sound this app can use, or too short to be a clip. */
     data object AudioUnreadable : EditorMessage
+
+    /** The picked sound is in a format ([formatName], e.g. AC-3) no decoder on this phone plays. */
+    data class SoundFormatUnsupported(val formatName: String) : EditorMessage
 
     /** Every lane of [kind] has something at the playhead, and there can be no more of them. */
     data class NoRoom(val kind: TrackKind) : EditorMessage
@@ -2693,9 +2697,11 @@ class EditorViewModel @AssistedInject constructor(
     fun onAudioPicked(uri: String, relinkAssetId: String?) {
         if (busy) return
         viewModelScope.launch {
-            val asset = pickedAudio(uri)
+            val picked = pickedAudio(uri)
+            val asset = picked.getOrNull()
             if (asset == null) {
-                show(EditorMessage.AudioUnreadable)
+                val unsupported = picked.exceptionOrNull() as? UnsupportedSoundFormatException
+                show(unsupported?.let { EditorMessage.SoundFormatUnsupported(it.formatName) } ?: EditorMessage.AudioUnreadable)
                 return@launch
             }
             if (relinkAssetId != null) {
@@ -2711,14 +2717,15 @@ class EditorViewModel @AssistedInject constructor(
 
     /**
      * The sound picked as [uri]: a track of the built-in library, its file made first, or a file of
-     * the person's that is a sound long enough for a clip; null when it is neither.
+     * the person's that is a sound long enough for a clip; null when it is neither, and the probe's
+     * failure when the file could not be read (such as [UnsupportedSoundFormatException]).
      */
-    private suspend fun pickedAudio(uri: String): MediaAsset? {
+    private suspend fun pickedAudio(uri: String): Result<MediaAsset?> {
         OwnedMedia.musicId(uri)?.let { id ->
-            val track = MusicTrack.byId(id) ?: return null
-            return if (made { music.ensure(track) }) music.asset(track, ids.newId(), clock.nowMillis()) else null
+            val track = MusicTrack.byId(id) ?: return Result.success(null)
+            return Result.success(if (made { music.ensure(track) }) music.asset(track, ids.newId(), clock.nowMillis()) else null)
         }
-        return probe.probe(uri).getOrNull()?.takeIf { it.kind == MediaKind.AUDIO && it.durationUs >= MIN_CLIP_US }
+        return probe.probe(uri).map { asset -> asset.takeIf { it.kind == MediaKind.AUDIO && it.durationUs >= MIN_CLIP_US } }
     }
 
     /** Adds a built-in sound at the playhead and selects it; the Sounds panel stays open for more. */

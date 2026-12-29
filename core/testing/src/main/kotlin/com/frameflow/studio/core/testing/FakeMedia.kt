@@ -47,9 +47,12 @@ class FakeMediaStoreSource(media: List<DeviceMedia> = emptyList()) : MediaStoreS
     }
 }
 
-/** Probes nothing: every URI is readable (built from the gallery's hint) unless listed in [failing]. */
+/** Probes nothing: every URI is readable (built from the gallery's hint) unless listed in [failing] or [failures]. */
 class FakeMediaProbe : MediaProbe {
     val failing = mutableSetOf<String>()
+
+    /** URIs whose probe fails with that exception. */
+    val failures = mutableMapOf<String, Exception>()
     val probed = mutableListOf<String>()
 
     /** What a uri reads as, returned as it is; any other uri reads as an asset made from the hint. */
@@ -59,6 +62,7 @@ class FakeMediaProbe : MediaProbe {
     override suspend fun probe(uri: String, hint: DeviceMedia?): Result<MediaAsset> {
         probed += uri
         if (uri in failing) return Result.failure(IOException("Cannot read $uri"))
+        failures[uri]?.let { return Result.failure(it) }
         assets[uri]?.let { return Result.success(it) }
         val kind = hint?.kind ?: MediaKind.VIDEO
         return Result.success(

@@ -7,6 +7,7 @@ import com.frameflow.studio.core.autoedit.music.MusicTrack
 import com.frameflow.studio.core.media.audio.RecordingEnd
 import com.frameflow.studio.core.media.audio.Sound
 import com.frameflow.studio.core.media.files.SoundFiles
+import com.frameflow.studio.core.media.probe.UnsupportedSoundFormatException
 import com.frameflow.studio.core.model.EditorState
 import com.frameflow.studio.core.model.MIN_CLIP_US
 import com.frameflow.studio.core.model.MediaAsset
@@ -89,6 +90,22 @@ class EditorAudioTest : EditorTestRig() {
         }
         assertEquals(listOf(MusicTrack.OPEN_ROAD), music.ensured, "refused because its file could not be made")
         assertEquals(emptyList(), probe.probed)
+        assertEquals(emptyList(), viewModel.soundItems())
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
+    @Test
+    fun addingASoundWithNoDecoderSaysItsFormat() = runTest {
+        repository.put(threeClips())
+        probe.failures[songUri(7)] = UnsupportedSoundFormatException("DTS")
+        val viewModel = viewModel()
+        val before = repository.activeSession("p1")!!.document.value
+
+        viewModel.effects.test {
+            viewModel.onAudioPicked(songUri(7), relinkAssetId = null)
+            assertEquals(EditorEffect.ShowMessage(EditorMessage.SoundFormatUnsupported("DTS")), awaitItem())
+        }
+        assertEquals(before, repository.activeSession("p1")!!.document.value, "the project is as it was")
         assertEquals(emptyList(), viewModel.soundItems())
         assertFalse(viewModel.uiState.value.canUndo)
     }

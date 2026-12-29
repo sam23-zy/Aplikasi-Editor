@@ -31,6 +31,18 @@ class AlbumGroupingTest {
     }
 
     @Test
+    fun albumCarriesItsCoversRotation() {
+        val turnedPhoto = media(id = 5, date = 400, bucketId = "cam", bucketName = "Camera", orientation = 90)
+        val olderTurned = media(id = 6, date = 10, bucketId = "dl", bucketName = "Download", orientation = 270)
+
+        val albums = AlbumGrouping.group(listOf(turnedPhoto, newestCamera, download, olderTurned))
+
+        assertEquals("All media shows the newest item, turned as it is", 90, albums[0].coverRotationDegrees)
+        assertEquals("Camera's cover is its newest item", 90, albums[1].coverRotationDegrees)
+        assertEquals("Download's cover is its newest item, not the turned older one", 0, albums[2].coverRotationDegrees)
+    }
+
+    @Test
     fun noMediaGivesNoAlbums() {
         assertTrue(AlbumGrouping.group(emptyList()).isEmpty())
     }
@@ -50,6 +62,7 @@ class AlbumGroupingTest {
         bucketId: String? = "b",
         bucketName: String? = "B",
         kind: MediaKind = MediaKind.IMAGE,
+        orientation: Int = 0,
     ) = DeviceMedia(
         id = id,
         uri = "content://media/external/images/media/$id",
@@ -59,7 +72,7 @@ class AlbumGroupingTest {
         durationMs = 0,
         width = 100,
         height = 100,
-        orientation = 0,
+        orientation = orientation,
         sizeBytes = 10,
         dateTakenMillis = date,
         bucketId = bucketId,

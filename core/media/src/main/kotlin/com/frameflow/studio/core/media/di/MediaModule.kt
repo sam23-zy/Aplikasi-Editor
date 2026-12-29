@@ -32,6 +32,8 @@ import com.frameflow.studio.core.media.preview.PreviewPlayerFactory
 import com.frameflow.studio.core.media.preview.ProjectPreviewPlayer
 import com.frameflow.studio.core.media.probe.AndroidMediaAccess
 import com.frameflow.studio.core.media.probe.AndroidMediaProbe
+import com.frameflow.studio.core.media.probe.AudioDecoders
+import com.frameflow.studio.core.media.probe.DeviceAudioDecoders
 import com.frameflow.studio.core.media.probe.MediaAccess
 import com.frameflow.studio.core.media.probe.MediaProbe
 import com.frameflow.studio.core.media.store.AndroidAudioStoreSource
@@ -59,6 +61,9 @@ abstract class MediaBindingsModule {
 
     @Binds
     abstract fun mediaProbe(impl: AndroidMediaProbe): MediaProbe
+
+    @Binds
+    abstract fun audioDecoders(impl: DeviceAudioDecoders): AudioDecoders
 
     @Binds
     abstract fun mediaAccess(impl: AndroidMediaAccess): MediaAccess

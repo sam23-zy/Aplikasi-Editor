@@ -287,6 +287,7 @@
     <string name="editor_fade_in">Pudar masuk</string>
     <string name="editor_fade_out">Pudar keluar</string>
     <string name="editor_message_audio_unreadable">Fail itu tidak boleh digunakan sebagai bunyi. Pilih fail bunyi yang lain.</string>
+    <string name="editor_message_sound_format">Telefon ini tidak dapat memainkan format bunyi ini (%1$s).</string>
     <plurals name="editor_message_no_room_audio">
         <item quantity="other">Kesemua %1$d lorong bunyi penuh pada kedudukan main. Alihkan kedudukan main atau buang satu bunyi.</item>
     </plurals>

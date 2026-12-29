@@ -1304,6 +1304,7 @@ internal fun EditorMessage.text(resources: Resources): String = when (this) {
     EditorMessage.NotALut -> resources.getString(R.string.editor_not_a_lut)
     EditorMessage.PresetsFull -> resources.getQuantityString(R.plurals.editor_presets_full, LookLibrary.MAX_PRESETS, LookLibrary.MAX_PRESETS)
     EditorMessage.AudioUnreadable -> resources.getString(R.string.editor_message_audio_unreadable)
+    is EditorMessage.SoundFormatUnsupported -> resources.getString(R.string.editor_message_sound_format, formatName)
     is EditorMessage.NoRoom -> if (kind == TrackKind.AUDIO) {
         resources.getQuantityString(R.plurals.editor_message_no_room_audio, TrackKind.AUDIO.maxTracks, TrackKind.AUDIO.maxTracks)
     } else {

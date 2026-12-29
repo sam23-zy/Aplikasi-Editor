@@ -54,6 +54,7 @@ internal fun AlbumList(
                         uri = album.coverUri,
                         kind = album.coverKind,
                         modifier = Modifier.size(52.dp).clip(FrameflowTheme.shapes.small),
+                        rotationDegrees = album.coverRotationDegrees,
                     )
                 },
                 trailing = { FfIconImage(FfIcons.ChevronRight, null, Modifier.size(20.dp), tint = colors.textTertiary) },

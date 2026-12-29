@@ -35,12 +35,8 @@ class AndroidMediaProbeTest {
     val folder = TemporaryFolder()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val probe = AndroidMediaProbe(
-        context = context,
-        ids = IdGenerator { "asset-1" },
-        clock = Clock { 99 },
-        io = Dispatchers.Unconfined,
-    )
+    // Robolectric lists no codecs: the probes here play every sound unless a test says otherwise.
+    private val probe = probe(AudioDecoders { true })
     private val videoUri = Uri.parse("content://media/external/video/media/7")
 
     @Test
@@ -149,11 +145,49 @@ class AndroidMediaProbeTest {
     }
 
     @Test
+    fun soundWithNoDecodableTrackIsRefusedNamingItsFormat() = runTest {
+        val uri = Uri.parse("content://media/external/audio/media/11")
+        val source = DataSource.toDataSource(context, uri)
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_DURATION, "2000")
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO, "yes")
+        ShadowMediaExtractor.addTrack(source, MediaFormat.createAudioFormat("audio/vnd.dts", 48_000, 6), ByteArray(0))
+
+        val failure = probe(AudioDecoders { false }).probe(uri.toString(), hint = null).exceptionOrNull()
+
+        assertTrue("refused as a format no decoder plays: $failure", failure is UnsupportedSoundFormatException)
+        assertEquals("DTS", (failure as UnsupportedSoundFormatException).formatName)
+    }
+
+    @Test
+    fun soundWithOneDecodableTrackOfTwoIsAccepted() = runTest {
+        val uri = Uri.parse("content://media/external/audio/media/12")
+        val source = DataSource.toDataSource(context, uri)
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_DURATION, "2000")
+        ShadowMediaMetadataRetriever.addMetadata(source, MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO, "yes")
+        ShadowMediaExtractor.addTrack(source, MediaFormat.createAudioFormat("audio/vnd.dts", 48_000, 6), ByteArray(0))
+        ShadowMediaExtractor.addTrack(source, MediaFormat.createAudioFormat("audio/mp4a-latm", 48_000, 2), ByteArray(0))
+        val aacOnly = AudioDecoders { it.getString(MediaFormat.KEY_MIME) == "audio/mp4a-latm" }
+
+        val asset = probe(aacOnly).probe(uri.toString(), hint = null).getOrThrow()
+
+        assertEquals(MediaKind.AUDIO, asset.kind)
+        assertEquals(2_000_000L, asset.durationUs)
+    }
+
+    @Test
     fun fileThatIsNeitherPictureNorSoundFailsTheProbe() = runTest {
         val file = folder.newFile("song.mp3").apply { writeText("not a song") }
 
         assertTrue(probe.probe(Uri.fromFile(file).toString(), hint = null).isFailure)
     }
+
+    private fun probe(decoders: AudioDecoders) = AndroidMediaProbe(
+        context = context,
+        ids = IdGenerator { "asset-1" },
+        clock = Clock { 99 },
+        io = Dispatchers.Unconfined,
+        audioDecoders = decoders,
+    )
 
     private fun registerVideo(uri: Uri, width: Int, height: Int, rotation: Int, durationMs: Long, withAudio: Boolean = true) {
         val source = DataSource.toDataSource(context, uri)

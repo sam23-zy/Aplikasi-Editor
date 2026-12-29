@@ -45,6 +45,8 @@ data class DeviceAlbum(
     val coverUri: String,
     val coverKind: MediaKind,
     val count: Int,
+    /** How far the cover is turned, as the gallery stores it; the thumbnail turns it upright. */
+    val coverRotationDegrees: Int = 0,
 )
 
 /** Reads the device's photos and videos. Everything runs off the main thread. */

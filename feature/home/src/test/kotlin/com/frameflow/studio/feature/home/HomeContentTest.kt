@@ -165,17 +165,15 @@ class HomeContentTest {
     }
 
     @Test
-    fun aToolNotBuiltYetSaysWhichPhaseBringsIt() {
+    fun aiToolsOpenAiStudioAndSayNothingAboutAPhase() {
         show(withProjects)
 
+        compose.onAllNodesWithText("Soon").assertCountEquals(0)
         compose.onNodeWithText("AI video").performScrollTo().performClick()
-        compose.onNodeWithText("AI video is coming in Phase 6.").assertIsDisplayed()
-
         compose.onNodeWithText("AI photo").performScrollTo().performClick()
-        compose.onNodeWithText("AI photo is coming in Phase 6.").assertIsDisplayed()
-        compose.onNodeWithText("AI video is coming in Phase 6.").assertDoesNotExist()
 
-        assertEquals(emptyList(), calls)
+        assertEquals(listOf("aiStudio", "aiStudio"), calls)
+        compose.onNodeWithText("AI video is coming in Phase 6.").assertDoesNotExist()
     }
 
     @Test
@@ -186,8 +184,6 @@ class HomeContentTest {
 
         assertEquals(listOf("quick:AUTO_EDIT"), calls)
         compose.onNodeWithText("Auto Edit is coming in Phase 5.").assertDoesNotExist()
-        // Only the two AI tools still wait for their phase.
-        compose.onAllNodesWithText("Soon").assertCountEquals(2)
     }
 
     @Test
@@ -209,17 +205,6 @@ class HomeContentTest {
 
         assertEquals(listOf("quick:COMPRESS"), calls)
         compose.onNodeWithText("Compress is coming in Phase 3.").assertDoesNotExist()
-    }
-
-    @Test
-    fun anAiToolPointsToAiStudio() {
-        show(withProjects)
-
-        compose.onNodeWithText("AI video").performScrollTo().performClick()
-        compose.onNodeWithText("AI video is coming in Phase 6.").assertIsDisplayed()
-        compose.onNodeWithText("Open AI Studio").performClick()
-
-        assertEquals(listOf("aiStudio"), calls)
     }
 
     @Test

@@ -357,7 +357,7 @@ private fun InputStream.readAtMost(limit: Int): ByteArray {
         val read = read(buffer)
         if (read < 0) break
         out.write(buffer, 0, read)
-        if (out.size() > limit) throw InvalidProjectFileException()
+        if (out.size() > limit) throw InvalidProjectFileException(damaged = false)
     }
     return out.toByteArray()
 }

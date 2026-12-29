@@ -280,6 +280,17 @@ class ProjectsContentTest {
     }
 
     @Test
+    fun countLineIsHiddenWhenTheSearchMatchesNothing() {
+        val state = ProjectsUiState(loaded = true, query = "zzz", totalCount = 2)
+        assertEquals(false, state.showsCount)
+
+        show(state)
+
+        compose.onNodeWithText("0 projects").assertDoesNotExist()
+        compose.onNodeWithText("No matching projects").assertIsDisplayed()
+    }
+
+    @Test
     fun withNoMatchesItOffersToClearSearchAndFilters() {
         show(ProjectsUiState(loaded = true, query = "zzz", filter = ProjectFilter.PHOTO, totalCount = 2))
 

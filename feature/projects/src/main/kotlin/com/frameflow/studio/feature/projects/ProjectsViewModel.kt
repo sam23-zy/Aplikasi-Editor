@@ -77,6 +77,9 @@ data class ProjectsUiState(
 ) {
     val hasNoProjects: Boolean get() = loaded && totalCount == 0
     val hasNoMatches: Boolean get() = loaded && totalCount > 0 && projects.isEmpty()
+
+    /** Whether the line counting the projects shows: not while a search or filter matches nothing. */
+    val showsCount: Boolean get() = !hasNoMatches
 }
 
 sealed interface ProjectsEffect {
@@ -102,6 +105,9 @@ enum class ProjectsMessage {
     /** The export failed and the half-written file could not be deleted from the folder. */
     ExportFailedPartial,
     NotAProjectFile,
+
+    /** The file says it is a FRAMEFLOW project but is damaged. */
+    DamagedProjectFile,
     ImportFailed,
     ProjectUnavailable,
     ActionFailed,
@@ -229,8 +235,9 @@ class ProjectsViewModel @AssistedInject constructor(
         act(showWorking = true, failure = ProjectsMessage.ImportFailed) {
             val id = try {
                 documents.openForReading(uri).use { input -> repository.importFrom(input) }
-            } catch (_: InvalidProjectFileException) {
-                _effects.send(ProjectsEffect.ShowMessage(ProjectsMessage.NotAProjectFile))
+            } catch (e: InvalidProjectFileException) {
+                val message = if (e.damaged) ProjectsMessage.DamagedProjectFile else ProjectsMessage.NotAProjectFile
+                _effects.send(ProjectsEffect.ShowMessage(message))
                 return@act
             }
             _effects.send(ProjectsEffect.OpenEditor(id))

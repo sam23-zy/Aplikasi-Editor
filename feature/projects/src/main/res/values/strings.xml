@@ -42,6 +42,7 @@
     <string name="projects_message_export_failed">Couldn\'t save the project file. Nothing was changed in your projects.</string>
     <string name="projects_message_export_partial">Couldn\'t save the project file. The file left in that folder may be incomplete.</string>
     <string name="projects_message_not_a_project">That file isn\'t a FRAMEFLOW project file.</string>
+    <string name="projects_message_damaged">That project file is damaged and can\'t be opened.</string>
     <string name="projects_message_import_failed">Couldn\'t read that file.</string>
     <string name="projects_message_unavailable">That project is no longer here.</string>
     <string name="projects_message_failed">Couldn\'t finish that. Try again.</string>

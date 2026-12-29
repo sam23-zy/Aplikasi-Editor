@@ -4,15 +4,19 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.navigation.TopLevelDestination
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
@@ -41,6 +45,17 @@ class NavigationDeviceTest {
             compose.openTab(tab)
             compose.waitFor(titleOf(tab))
         }
+    }
+
+    @Test
+    fun homeAiToolsOpenAiStudio() {
+        compose.openTab(TopLevelDestination.HOME)
+        compose.waitFor(titleOf(TopLevelDestination.HOME))
+
+        compose.onNode(hasText(AppDevice.str(HomeR.string.home_tool_ai_video)) and hasClickAction()).performScrollTo().performClick()
+
+        compose.waitFor(titleOf(TopLevelDestination.AI_STUDIO))
+        compose.onNodeWithTag(TestTags.tab(TopLevelDestination.AI_STUDIO.name)).assertIsSelected()
     }
 
     @Test

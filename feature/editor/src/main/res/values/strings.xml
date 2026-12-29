@@ -27,6 +27,10 @@
     <string name="editor_clip_description_offline">Clip %1$d, %2$s, offline</string>
     <string name="editor_relink">Relink</string>
     <string name="editor_clip_removed">Clip removed</string>
+    <string name="editor_overlay_removed">Overlay removed</string>
+    <string name="editor_sound_removed">Sound removed</string>
+    <string name="editor_text_removed">Text removed</string>
+    <string name="editor_caption_removed">Caption removed</string>
     <string name="editor_undo">Undo</string>
     <plurals name="editor_items_skipped">
         <item quantity="one">%d item couldn\'t be added</item>

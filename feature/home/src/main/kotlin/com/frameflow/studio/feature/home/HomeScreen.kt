@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -156,21 +154,7 @@ internal fun HomeContent(
 ) {
     val colors = FrameflowTheme.colors
     val spacing = FrameflowTheme.spacing
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
-    val currentOnOpenAiStudio by rememberUpdatedState(onOpenAiStudio)
 
-    val announceComing: (HomeTool) -> Unit = { tool ->
-        val phase = checkNotNull(tool.arrivesInPhase)
-        val message = resources.getString(R.string.home_tool_coming, resources.getString(tool.label), phase)
-        val action = if (tool.isAi) resources.getString(R.string.home_open_ai_studio) else null
-        // The newest tap wins, so the message always names the tool just tapped.
-        snackbar.currentSnackbarData?.dismiss()
-        scope.launch {
-            val result = snackbar.showSnackbar(message, actionLabel = action, duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) currentOnOpenAiStudio()
-        }
-    }
     val onTool: (HomeTool) -> Unit = { tool ->
         when (tool) {
             HomeTool.IMPORT -> onImport()
@@ -179,7 +163,7 @@ internal fun HomeContent(
             HomeTool.SPEED -> onQuickTool(HomeQuickTool.SPEED)
             HomeTool.COMPRESS -> onQuickTool(HomeQuickTool.COMPRESS)
             HomeTool.AUTO_EDIT -> onQuickTool(HomeQuickTool.AUTO_EDIT)
-            HomeTool.AI_VIDEO, HomeTool.AI_PHOTO -> announceComing(tool)
+            HomeTool.AI_VIDEO, HomeTool.AI_PHOTO -> onOpenAiStudio()
         }
     }
 

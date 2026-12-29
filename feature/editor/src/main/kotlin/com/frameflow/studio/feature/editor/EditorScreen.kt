@@ -171,9 +171,9 @@ internal fun EditorScreen(
                 snackbar.currentSnackbarData?.dismiss()
                 launch {
                     when (effect) {
-                        is EditorEffect.ClipRemoved -> {
+                        is EditorEffect.ItemRemoved -> {
                             val result = snackbar.showSnackbar(
-                                message = resources.getString(R.string.editor_clip_removed),
+                                message = resources.getString(effect.kind.removedMessage),
                                 actionLabel = resources.getString(R.string.editor_undo),
                                 duration = SnackbarDuration.Short,
                             )
@@ -1404,3 +1404,13 @@ private suspend fun displayNameOf(resolver: ContentResolver, uri: Uri): String? 
         null
     }
 }
+
+/** What the message after a removal calls the item, by the lane it was on. */
+private val TrackKind.removedMessage: Int
+    get() = when (this) {
+        TrackKind.MAIN -> R.string.editor_clip_removed
+        TrackKind.OVERLAY -> R.string.editor_overlay_removed
+        TrackKind.AUDIO -> R.string.editor_sound_removed
+        TrackKind.TEXT -> R.string.editor_text_removed
+        TrackKind.CAPTIONS -> R.string.editor_caption_removed
+    }

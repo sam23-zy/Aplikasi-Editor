@@ -58,6 +58,16 @@ class AiStudioContentTest {
 
     private val phaseOne = AiFeatureId.entries.map { feature(it, AiFeatureStatus.IN_DEVELOPMENT) }
 
+    /** One feature in each status but In development, which keeps the other thirteen. */
+    private val everyStatus = phaseOne.map {
+        when (it.id) {
+            AiFeatureId.AUTO_EDIT -> it.copy(status = AiFeatureStatus.AVAILABLE)
+            AiFeatureId.CAPTIONS -> it.copy(status = AiFeatureStatus.REQUIRES_API)
+            AiFeatureId.BACKGROUND_REMOVER -> it.copy(status = AiFeatureStatus.NOT_ON_THIS_PHONE)
+            else -> it
+        }
+    }
+
     private fun hasClickLabel(label: String) =
         SemanticsMatcher("click label is $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
@@ -71,18 +81,31 @@ class AiStudioContentTest {
 
     @Test
     fun theFiltersCountEachStatus() {
-        show(aiStudioState(phaseOne, filter = null))
+        show(aiStudioState(everyStatus, filter = null))
 
         compose.onNode(hasText("All") and hasText("16") and isSelectable()).assertIsSelected()
-        compose.onNode(hasText("Available") and hasText("0") and isSelectable()).assertIsNotSelected()
-        compose.onNode(hasText("In development") and hasText("16") and isSelectable()).assertExists()
-        compose.onNode(hasText("Requires API") and hasText("0") and isSelectable()).assertExists()
-        compose.onNode(hasText("Not on this phone") and hasText("0") and isSelectable()).assertExists()
+        compose.onNode(hasText("Available") and hasText("1") and isSelectable()).assertIsNotSelected()
+        compose.onNode(hasText("In development") and hasText("13") and isSelectable()).assertExists()
+        compose.onNode(hasText("Requires API") and hasText("1") and isSelectable()).assertExists()
+        compose.onNode(hasText("Not on this phone") and hasText("1") and isSelectable()).assertExists()
+    }
+
+    @Test
+    fun statusesWithNoFeaturesAreNotOffered() {
+        val nothingInDevelopment = everyStatus.map {
+            if (it.status == AiFeatureStatus.IN_DEVELOPMENT) it.copy(status = AiFeatureStatus.REQUIRES_API) else it
+        }
+        show(aiStudioState(nothingInDevelopment, filter = null))
+
+        chip("In development").assertDoesNotExist()
+        compose.onNodeWithText("Being built. The tag says which phase brings it.").assertDoesNotExist()
+        chip("Requires API").assertExists()
+        compose.onNode(hasText("Requires API") and hasText("Built, but needs an AI service that isn't connected.")).assertExists()
     }
 
     @Test
     fun fourStatusesHaveFourFilters() {
-        show(aiStudioState(phaseOne, filter = null))
+        show(aiStudioState(everyStatus, filter = null))
 
         for (label in listOf("Available", "In development", "Requires API", "Not on this phone")) {
             chip(label).performScrollTo().assertIsDisplayed()
@@ -111,7 +134,7 @@ class AiStudioContentTest {
 
     @Test
     fun choosingAFilterAsksForIt() {
-        show(aiStudioState(phaseOne, filter = null))
+        show(aiStudioState(everyStatus, filter = null))
 
         chip("Requires API").performScrollTo().performClick()
 
@@ -130,7 +153,7 @@ class AiStudioContentTest {
 
     @Test
     fun theLegendSaysWhatEachStatusMeans() {
-        show(aiStudioState(phaseOne, filter = null))
+        show(aiStudioState(everyStatus, filter = null))
 
         compose.onNode(hasText("Available") and hasText("Works now.")).assertIsDisplayed()
         compose.onNode(hasText("In development") and hasText("Being built. The tag says which phase brings it.")).assertIsDisplayed()
@@ -139,7 +162,7 @@ class AiStudioContentTest {
 
     @Test
     fun theLegendExplainsNotOnThisPhone() {
-        show(aiStudioState(phaseOne, filter = null))
+        show(aiStudioState(everyStatus, filter = null))
 
         compose.onNode(hasText("Not on this phone") and hasText("Built, but this phone can't run it.")).assertIsDisplayed()
     }

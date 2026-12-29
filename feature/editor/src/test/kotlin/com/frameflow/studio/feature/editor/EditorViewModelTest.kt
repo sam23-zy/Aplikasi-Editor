@@ -127,13 +127,37 @@ class EditorViewModelTest : EditorTestRig() {
     }
 
     @Test
+    fun removingAClipSaysClipRemoved() = runTest {
+        repository.put(threeClips())
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.removeClip("c1")
+            assertEquals(EditorEffect.ItemRemoved("c1", TrackKind.MAIN), awaitItem())
+        }
+    }
+
+    @Test
+    fun removingATextSaysTextRemoved() = runTest {
+        var track = 0
+        repository.put(threeClips().addText(TextClip("t1", 0, 2_000_000, "Hello"), { "x${++track}" }, nowMillis = 1))
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.removeClip("t1")
+            assertEquals(EditorEffect.ItemRemoved("t1", TrackKind.TEXT), awaitItem())
+        }
+        assertEquals(null, repository.activeSession("p1")!!.document.value.timeline.trackOf("t1"), "the text is gone")
+    }
+
+    @Test
     fun removeAndUndo_restoresTheClipOrder() = runTest {
         repository.put(threeClips())
         val viewModel = viewModel()
 
         viewModel.effects.test {
             viewModel.removeClip("c2")
-            assertEquals(EditorEffect.ClipRemoved("c2"), awaitItem())
+            assertEquals(EditorEffect.ItemRemoved("c2", TrackKind.MAIN), awaitItem())
         }
         assertEquals(listOf("c1", "c3"), viewModel.uiState.value.clips.map { it.id })
         assertEquals(listOf("c1", "c3"), player.compositions.last()!!.clipIds())

@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -27,33 +26,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.frameflow.studio.core.designsystem.component.FF_DIMMED_ALPHA
-import com.frameflow.studio.core.designsystem.component.FfTag
-import com.frameflow.studio.core.designsystem.component.FfTagStyle
 import com.frameflow.studio.core.designsystem.icon.FfIcon
 import com.frameflow.studio.core.designsystem.icon.FfIconImage
 import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 
-/**
- * The tools row on Home, in order. A tool with [arrivesInPhase] is not built yet: it is shown
- * dimmed with a "Soon" tag, and a tap says which phase brings it.
- */
-internal enum class HomeTool(@param:StringRes val label: Int, val icon: FfIcon, val arrivesInPhase: Int? = null) {
+/** The tools row on Home, in order. The AI tools open AI Studio, which shows what each AI feature needs. */
+internal enum class HomeTool(@param:StringRes val label: Int, val icon: FfIcon) {
     IMPORT(R.string.home_tool_import, FfIcons.FileOpen),
     AUTO_EDIT(R.string.home_tool_auto_edit, FfIcons.AutoEdit),
-    AI_VIDEO(R.string.home_tool_ai_video, FfIcons.AiVideo, arrivesInPhase = 6),
-    AI_PHOTO(R.string.home_tool_ai_photo, FfIcons.AiPhoto, arrivesInPhase = 6),
+    AI_VIDEO(R.string.home_tool_ai_video, FfIcons.AiVideo),
+    AI_PHOTO(R.string.home_tool_ai_photo, FfIcons.AiPhoto),
     TEMPLATES(R.string.home_tool_templates, FfIcons.Templates),
     TRIM(R.string.home_tool_trim, FfIcons.Trim),
     SPEED(R.string.home_tool_speed, FfIcons.Speed),
     COMPRESS(R.string.home_tool_compress, FfIcons.Compress),
-    ;
-
-    val isAvailable: Boolean get() = arrivesInPhase == null
-
-    /** The AI tools point to AI Studio, which shows what each AI feature needs. */
-    val isAi: Boolean get() = this == AI_VIDEO || this == AI_PHOTO
 }
 
 /**
@@ -98,24 +85,17 @@ private fun ToolButton(tool: HomeTool, width: Dp, onClick: () -> Unit) {
             .padding(vertical = spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val dim = if (tool.isAvailable) Modifier else Modifier.alpha(FF_DIMMED_ALPHA)
-        Box(Modifier.size(44.dp).then(dim), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             FfIconImage(tool.icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = colors.textPrimary)
         }
         Spacer(Modifier.height(spacing.xs))
         Text(
             text = stringResource(tool.label),
-            modifier = dim,
             style = FrameflowTheme.typography.caption,
             color = colors.textSecondary,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(spacing.xs))
-        // Every button keeps the tag's height, so labels line up whether or not a tool is ready.
-        Box(Modifier.height(18.dp), contentAlignment = Alignment.Center) {
-            if (!tool.isAvailable) FfTag(stringResource(R.string.home_tool_soon), style = FfTagStyle.Muted)
-        }
     }
 }

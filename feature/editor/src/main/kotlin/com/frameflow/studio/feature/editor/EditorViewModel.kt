@@ -598,8 +598,8 @@ data class SaveTemplateDialog(val name: String, val tooMany: Boolean)
 data class ShapeChoice(val argb: Int = Backdrop.SNOW.topArgb, val filled: Boolean = true)
 
 sealed interface EditorEffect {
-    /** A clip was removed; offer to undo it. */
-    data class ClipRemoved(val clipId: String) : EditorEffect
+    /** Item [itemId] was removed from a lane of [kind]; say what it was and offer to undo it. */
+    data class ItemRemoved(val itemId: String, val kind: TrackKind) : EditorEffect
 
     /** Open the gallery for one photo or video to put in place of main clip [clipId]'s media in project [projectId]. */
     data class ReplaceClip(val projectId: String, val clipId: String) : EditorEffect
@@ -2856,8 +2856,10 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     /** Removes an item from any lane; a lane left empty goes with it. */
+    /** Removes a clip, sound, overlay, text or caption, as one undo step; the message names what it was. */
     fun removeClip(clipId: String) {
-        if (applyEdit { it.removeItem(clipId, clock.nowMillis()) }) _effects.trySend(EditorEffect.ClipRemoved(clipId))
+        val kind = session?.document?.value?.timeline?.trackOf(clipId)?.kind ?: return
+        if (applyEdit { it.removeItem(clipId, clock.nowMillis()) }) _effects.trySend(EditorEffect.ItemRemoved(clipId, kind))
     }
 
     /** Mutes the main or a sound lane, or hides any other, as one undo step. */

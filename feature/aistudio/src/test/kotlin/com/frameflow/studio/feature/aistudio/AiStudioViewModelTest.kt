@@ -184,6 +184,17 @@ class AiStudioViewModelTest {
     }
 
     @Test
+    fun shownStatusesLeaveOutEmptyOnes() {
+        val crop = AiFeatureState(AiFeatureId.SMART_CROP, AiFeatureStatus.NOT_ON_THIS_PHONE, AiPlace.ON_DEVICE)
+        val autoEdit = AiFeatureState(AiFeatureId.AUTO_EDIT, AiFeatureStatus.AVAILABLE, AiPlace.ON_DEVICE)
+
+        val state = aiStudioState(listOf(crop, autoEdit), filter = null)
+
+        assertEquals(listOf(AiFeatureStatus.AVAILABLE, AiFeatureStatus.NOT_ON_THIS_PHONE), state.shownStatuses)
+        assertEquals(emptyList(), AiStudioUiState().shownStatuses, "nothing is offered before the catalogue is read")
+    }
+
+    @Test
     fun countsIncludeTheFourthStatus() {
         val crop = AiFeatureState(AiFeatureId.SMART_CROP, AiFeatureStatus.NOT_ON_THIS_PHONE, AiPlace.ON_DEVICE)
 

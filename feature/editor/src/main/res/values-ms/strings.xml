@@ -27,6 +27,10 @@
     <string name="editor_clip_description_offline">Klip %1$d, %2$s, luar talian</string>
     <string name="editor_relink">Ganti</string>
     <string name="editor_clip_removed">Klip dibuang</string>
+    <string name="editor_overlay_removed">Tindanan dibuang</string>
+    <string name="editor_sound_removed">Bunyi dibuang</string>
+    <string name="editor_text_removed">Teks dibuang</string>
+    <string name="editor_caption_removed">Sari kata dibuang</string>
     <string name="editor_undo">Buat asal</string>
     <plurals name="editor_items_skipped">
         <item quantity="other">%d item tidak dapat ditambah</item>

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,8 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.frameflow.studio.core.designsystem.component.FfListRow
 import com.frameflow.studio.core.designsystem.component.FfSectionHeader
+import com.frameflow.studio.core.designsystem.icon.FfIconImage
+import com.frameflow.studio.core.designsystem.icon.FfIcons
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 
 /** Name, version and build of this app, and the way to its licences. */
@@ -58,6 +62,9 @@ internal fun AboutContent(appInfo: AppInfo, onBack: () -> Unit, onOpenLicences: 
             FfListRow(
                 title = stringResource(R.string.about_licences),
                 subtitle = stringResource(R.string.about_licences_summary),
+                trailing = {
+                    FfIconImage(FfIcons.ChevronRight, null, Modifier.size(20.dp), tint = FrameflowTheme.colors.textTertiary)
+                },
                 onClick = onOpenLicences,
             )
         }

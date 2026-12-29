@@ -23,7 +23,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class InvalidProjectFileException(cause: Throwable? = null) : Exception("Not a FRAMEFLOW project file", cause)
+/**
+ * A file that cannot be imported. [damaged] when it says it is a FRAMEFLOW project but cannot be
+ * read or opened; otherwise it is some other kind of file.
+ */
+class InvalidProjectFileException(val damaged: Boolean, cause: Throwable? = null) :
+    Exception(if (damaged) "A damaged FRAMEFLOW project file" else "Not a FRAMEFLOW project file", cause)
 
 /**
  * The `.ffproj` project file: the project document wrapped with a format
@@ -40,6 +45,12 @@ object ProjectFileCodec {
     const val MAX_BYTES = 8 * 1024 * 1024
 
     private const val FORMAT = "frameflow-project"
+
+    /** How the format reads at the start of a file this app wrote, whatever follows. */
+    private val FORMAT_MARKER = Regex("\"format\"\\s*:\\s*\"$FORMAT\"")
+
+    /** How far into a file that cannot be parsed the format is looked for. */
+    private const val MARKER_SEARCH_CHARS = 256
     private const val FORMAT_VERSION = 1
 
     /** The highest frame rate a project file may ask for. */
@@ -68,16 +79,17 @@ object ProjectFileCodec {
         val root = try {
             ProjectJson.format.parseToJsonElement(text).jsonObject
         } catch (error: Exception) {
-            throw InvalidProjectFileException(error)
+            // A file cut short or garbled still starts the way this app writes it.
+            throw InvalidProjectFileException(damaged = FORMAT_MARKER.containsMatchIn(text.take(MARKER_SEARCH_CHARS)), cause = error)
         }
-        if (root["format"]?.jsonPrimitive?.contentOrNull != FORMAT) throw InvalidProjectFileException()
-        val document = root["document"] ?: throw InvalidProjectFileException()
+        if (root["format"]?.jsonPrimitive?.contentOrNull != FORMAT) throw InvalidProjectFileException(damaged = false)
+        val document = root["document"] ?: throw InvalidProjectFileException(damaged = true)
         val decoded = try {
             ProjectJson.decode(document.toString())
         } catch (error: Exception) {
-            throw InvalidProjectFileException(error)
+            throw InvalidProjectFileException(damaged = true, cause = error)
         }
-        if (!decoded.canBeOpened()) throw InvalidProjectFileException()
+        if (!decoded.canBeOpened()) throw InvalidProjectFileException(damaged = true)
         val tracks = decoded.timeline.tracks.map { if (it.kind == TrackKind.MAIN) it.packed() else it }
         return decoded.copy(timeline = decoded.timeline.copy(tracks = tracks))
     }

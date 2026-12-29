@@ -106,7 +106,7 @@ internal fun AiStudioContent(
             return@Column
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = spacing.xxl)) {
-            item(key = "legend", contentType = "legend") { Legend(Modifier.padding(top = spacing.lg)) }
+            item(key = "legend", contentType = "legend") { Legend(state.shownStatuses, Modifier.padding(top = spacing.lg)) }
             state.groups.forEach { group ->
                 item(key = group.category.name, contentType = "header") {
                     FfSectionHeader(title = stringResource(group.category.title))
@@ -141,7 +141,7 @@ private fun StatusFilters(state: AiStudioUiState, onFilterChange: (AiFeatureStat
             onClick = { onFilterChange(null) },
             count = state.total,
         )
-        AiFeatureStatus.entries.forEach { status ->
+        state.shownStatuses.forEach { status ->
             FfChip(
                 text = stringResource(status.label),
                 selected = state.filter == status,
@@ -152,15 +152,15 @@ private fun StatusFilters(state: AiStudioUiState, onFilterChange: (AiFeatureStat
     }
 }
 
-/** What each status means, read as one line per status. */
+/** What each status shown means, read as one line per status. */
 @Composable
-private fun Legend(modifier: Modifier = Modifier) {
+private fun Legend(statuses: List<AiFeatureStatus>, modifier: Modifier = Modifier) {
     val spacing = FrameflowTheme.spacing
     Column(
         modifier.fillMaxWidth().padding(horizontal = spacing.screen),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        AiFeatureStatus.entries.forEach { status ->
+        statuses.forEach { status ->
             Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
                 Box(Modifier.widthIn(min = LEGEND_TAG_WIDTH)) {
                     FfTag(text = stringResource(status.label), style = status.tagStyle)

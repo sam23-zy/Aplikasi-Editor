@@ -16,6 +16,7 @@ import com.frameflow.studio.core.testing.FakeProjectRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.feature.projects.navigation.ProjectsRoute
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -159,6 +160,19 @@ class ProjectsViewModelTest {
         assertEquals("trip", state.query)
         assertEquals(ProjectFilter.VIDEO, state.filter)
         assertEquals(ProjectSort.NAME, state.sort)
+    }
+
+    @Test
+    fun searchWithNoMatchesHidesTheCount() = runTest {
+        put("p1", "Trip")
+        val viewModel = viewModel()
+        assertTrue(viewModel.uiState.value.showsCount, "the count shows the list")
+
+        viewModel.setQuery("zzz")
+        assertFalse(viewModel.uiState.value.showsCount, "a search matching nothing shows no count")
+
+        viewModel.setQuery("")
+        assertTrue(viewModel.uiState.value.showsCount, "clearing the search brings the count back")
     }
 
     @Test
@@ -368,6 +382,28 @@ class ProjectsViewModelTest {
             viewModel.onImportSource("content://docs/notes.txt")
 
             assertEquals(ProjectsEffect.ShowMessage(ProjectsMessage.NotAProjectFile), awaitItem())
+        }
+        assertTrue(repository.entries.value.isEmpty())
+    }
+
+    @Test
+    fun importingADamagedFileSaysDamaged() = runTest {
+        val document = ProjectDocument(
+            id = "p9",
+            name = "Cut short",
+            type = ProjectType.VIDEO,
+            canvas = Canvas(AspectRatio.Portrait9x16, ResolutionPreset.P1080, frameRate = 30),
+            createdAtMillis = 1,
+            updatedAtMillis = 1,
+        )
+        val exported = ProjectFileCodec.encode(document, exportedAtMillis = 9_000).encodeToByteArray()
+        documents.files["content://docs/cut.ffproj"] = exported.copyOf(exported.size / 2)
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onImportSource("content://docs/cut.ffproj")
+
+            assertEquals(ProjectsEffect.ShowMessage(ProjectsMessage.DamagedProjectFile), awaitItem())
         }
         assertTrue(repository.entries.value.isEmpty())
     }

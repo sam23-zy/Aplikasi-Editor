@@ -12,14 +12,23 @@ import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.CloudRules
 import com.frameflow.studio.core.model.ai.GroqModel
 import com.frameflow.studio.core.model.ai.ProviderAccount
+import java.time.Instant
+import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * Consent, monthly limits and requests counted, per provider, in the `ai_cloud` file. A month is
@@ -30,14 +39,15 @@ class CloudAccounts internal constructor(
     private val store: DataStore<Preferences>,
     private val keys: KeyVault,
     private val clock: Clock,
+    private val waits: CoroutineDispatcher = Dispatchers.Default,
     private val zone: () -> ZoneId,
 ) : CloudGate {
     @Inject
     constructor(@AiCloudPreferences store: DataStore<Preferences>, keys: KeyVault, clock: Clock) :
-        this(store, keys, clock, { ZoneId.systemDefault() })
+        this(store, keys, clock, zone = { ZoneId.systemDefault() })
 
-    val accounts: Flow<Map<AiProviderId, ProviderAccount>> = combine(store.data, keys.states) { prefs, states ->
-        val month = currentMonth()
+    /** Counts are for the month now: a screen left open over midnight at a month's end shows the new month's. */
+    val accounts: Flow<Map<AiProviderId, ProviderAccount>> = combine(store.data, keys.states, monthTicks()) { prefs, states, month ->
         AiProviderId.entries.associateWith { provider ->
             ProviderAccount(
                 key = states.getValue(provider),
@@ -97,6 +107,32 @@ class CloudAccounts internal constructor(
 
     private fun currentMonth(): String = CloudRules.usageMonth(clock.nowMillis(), zone())
 
+    /**
+     * The month now, then again one second after each month starts, and at least once an hour so
+     * a clock or time zone changed by hand is seen within the hour. The timer runs apart from the
+     * watcher, on [waits]: the watcher's dispatcher holds no timer that never ends, and stopping
+     * the watch waits for nothing on another thread.
+     */
+    internal fun monthTicks(): Flow<String> = callbackFlow {
+        send(currentMonth())
+        val timer = CoroutineScope(waits).launch {
+            while (true) {
+                delay(untilNextLook())
+                trySend(currentMonth())
+            }
+        }
+        awaitClose { timer.cancel() }
+    }.distinctUntilChanged()
+
+    /** How long until one second after the next month starts, and never more than an hour. */
+    private fun untilNextLook(): Long {
+        val now = clock.nowMillis()
+        val zone = zone()
+        val nextMonth = YearMonth.from(Instant.ofEpochMilli(now).atZone(zone)).plusMonths(1)
+            .atDay(1).atStartOfDay(zone).toInstant().toEpochMilli() + MONTH_TURN_MARGIN_MILLIS
+        return (nextMonth - now).coerceIn(1, MAX_MONTH_CHECK_MILLIS)
+    }
+
     private fun usedIn(prefs: Preferences, provider: AiProviderId, month: String): Int =
         if (prefs[monthKey(provider)] == month) prefs[countKey(provider)] ?: 0 else 0
 
@@ -110,5 +146,11 @@ class CloudAccounts internal constructor(
 
     private companion object {
         val GROQ_MODEL = stringPreferencesKey("groq_model")
+
+        /** How long after a month starts it is read again, so the new month has surely begun. */
+        const val MONTH_TURN_MARGIN_MILLIS = 1_000L
+
+        /** The longest wait between two looks at the month. */
+        const val MAX_MONTH_CHECK_MILLIS = 60L * 60 * 1_000
     }
 }

@@ -293,6 +293,33 @@ class ProjectFileCodecTest {
     }
 
     @Test
+    fun truncatedFrameflowFileIsDamaged() {
+        val bytes = ProjectFileCodec.encode(testDocument(), exportedAtMillis = 9_000).encodeToByteArray()
+        val firstHalf = bytes.copyOf(bytes.size / 2).decodeToString()
+
+        val failure = assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode(firstHalf) }
+
+        assertTrue(failure.damaged, "a FRAMEFLOW file cut short is a damaged project, not another kind of file")
+    }
+
+    @Test
+    fun otherJsonIsNotAProject() {
+        val failure = assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode("""{"a":1}""") }
+
+        assertFalse(failure.damaged)
+    }
+
+    @Test
+    fun frameflowFileWithABadDocumentIsDamaged() {
+        val text = ProjectFileCodec.encode(testDocument(), exportedAtMillis = 9_000)
+        val badDocument = Regex("\"document\"\\s*:").replace(text, "\"document\":{\"is\":\"not a project\"},\"was\":")
+
+        val failure = assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode(badDocument) }
+
+        assertTrue(failure.damaged, "the file says it is a FRAMEFLOW project, so its document is damaged")
+    }
+
+    @Test
     fun decode_rejectsOtherFiles() {
         assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode("""{"hello":"world"}""") }
         assertFailsWith<InvalidProjectFileException> { ProjectFileCodec.decode("not json") }

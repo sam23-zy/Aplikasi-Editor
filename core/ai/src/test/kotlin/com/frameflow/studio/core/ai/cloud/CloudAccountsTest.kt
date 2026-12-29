@@ -12,14 +12,21 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -36,14 +43,19 @@ class CloudAccountsTest {
     private lateinit var keys: KeyVault
     private lateinit var accounts: CloudAccounts
 
-    private fun accountsTest(body: suspend TestScope.() -> Unit) = runTest {
+    /** With [waitsOnTestClock], the waits between looks at the month run on the test's clock; otherwise where the app runs them. */
+    private fun accountsTest(waitsOnTestClock: Boolean = false, body: suspend TestScope.() -> Unit) = runTest {
         val job = Job()
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val scope = CoroutineScope(dispatcher + job)
         val keyStore = PreferenceDataStoreFactory.create(scope = scope) { File(tmp.root, "ai_keys.preferences_pb") }
         val cloudStore = PreferenceDataStoreFactory.create(scope = scope) { File(tmp.root, "ai_cloud.preferences_pb") }
         keys = KeyVault(keyStore, cipher, dispatcher)
-        accounts = CloudAccounts(cloudStore, keys, { now }, { ZoneOffset.UTC })
+        accounts = if (waitsOnTestClock) {
+            CloudAccounts(cloudStore, keys, { now }, dispatcher) { ZoneOffset.UTC }
+        } else {
+            CloudAccounts(cloudStore, keys, { now }) { ZoneOffset.UTC }
+        }
         try {
             body()
         } finally {
@@ -97,6 +109,41 @@ class CloudAccountsTest {
     }
 
     @Test
+    fun monthCountReadsAgainWhenTheMonthTurns() = accountsTest(waitsOnTestClock = true) {
+        ready(AiProviderId.GROQ)
+        now = Instant.parse("2026-12-31T23:59:00Z").toEpochMilli()
+        accounts.recordRequest(AiProviderId.GROQ)
+        val seen = mutableListOf<Int>()
+        val watching = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            accounts.accounts.collect { seen += it.getValue(AiProviderId.GROQ).usedThisMonth }
+        }
+        assertEquals("the December count, while the accounts are watched", 1, seen.last())
+
+        now = Instant.parse("2027-01-01T00:00:02Z").toEpochMilli()
+        advanceTimeBy(61_000)
+        runCurrent()
+
+        assertEquals("January starts again at nothing without anything else changing", 0, seen.last())
+        watching.cancel()
+    }
+
+    /**
+     * A screen watches from its own scope, as a view model does, and its test runs everything
+     * that scope's dispatcher holds: the month timer must not be there for ever.
+     */
+    @Test(timeout = 20_000)
+    fun watchingTheAccountsLeavesTheWatchersClockIdle() = accountsTest {
+        ready(AiProviderId.GROQ)
+        val screen = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
+        screen.launch { accounts.accounts.collect {} }
+
+        advanceUntilIdle()
+
+        assertTrue("the watcher's clock ran no month timer", testScheduler.currentTime < MONTH_MILLIS)
+        screen.cancel()
+    }
+
+    @Test
     fun consentCanBeTakenBack() = accountsTest {
         ready(AiProviderId.GEMINI)
         accounts.takeBack(AiProviderId.GEMINI)
@@ -126,5 +173,9 @@ class CloudAccountsTest {
         assertEquals(GroqModel.TURBO, accounts.groqModel.first())
         accounts.setGroqModel(GroqModel.LARGE)
         assertEquals(GroqModel.LARGE, accounts.groqModel.first())
+    }
+
+    private companion object {
+        const val MONTH_MILLIS = 31L * 24 * 60 * 60 * 1_000
     }
 }

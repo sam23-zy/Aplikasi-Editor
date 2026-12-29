@@ -14,9 +14,6 @@
     <string name="home_tool_trim">Potong</string>
     <string name="home_tool_speed">Kecepatan</string>
     <string name="home_tool_compress">Kompres</string>
-    <string name="home_tool_soon">Segera</string>
-    <string name="home_tool_coming">%1$s akan hadir di Fase %2$d.</string>
-    <string name="home_open_ai_studio">Buka AI Studio</string>
     <string name="home_recent">Terbaru</string>
     <string name="home_see_all">Lihat semua</string>
     <string name="home_recent_empty">Belum ada proyek. Mulai video atau foto baru; pekerjaan Anda tersimpan di sini secara otomatis.</string>

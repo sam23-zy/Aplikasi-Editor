@@ -225,12 +225,16 @@ internal fun ProjectsContent(
                         Modifier.fillMaxWidth().padding(start = spacing.screen, end = spacing.xs, top = spacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = pluralStringResource(R.plurals.projects_count, state.projects.size, state.projects.size),
-                            modifier = Modifier.weight(1f),
-                            style = FrameflowTheme.typography.caption,
-                            color = colors.textTertiary,
-                        )
+                        if (state.showsCount) {
+                            Text(
+                                text = pluralStringResource(R.plurals.projects_count, state.projects.size, state.projects.size),
+                                modifier = Modifier.weight(1f),
+                                style = FrameflowTheme.typography.caption,
+                                color = colors.textTertiary,
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
                         SortControl(state.sort, onSortChange)
                     }
                     if (state.hasNoMatches) {
@@ -417,6 +421,7 @@ private fun ProjectsMessage.text(resources: Resources): String = when (this) {
     ProjectsMessage.ExportFailed -> resources.getString(R.string.projects_message_export_failed)
     ProjectsMessage.ExportFailedPartial -> resources.getString(R.string.projects_message_export_partial)
     ProjectsMessage.NotAProjectFile -> resources.getString(R.string.projects_message_not_a_project)
+    ProjectsMessage.DamagedProjectFile -> resources.getString(R.string.projects_message_damaged)
     ProjectsMessage.ImportFailed -> resources.getString(R.string.projects_message_import_failed)
     ProjectsMessage.ProjectUnavailable -> resources.getString(R.string.projects_message_unavailable)
     ProjectsMessage.ActionFailed -> resources.getString(R.string.projects_message_failed)

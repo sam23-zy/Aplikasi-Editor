@@ -28,6 +28,9 @@ data class AiStudioUiState(
     val groups: List<AiGroup> = emptyList(),
 ) {
     val total: Int get() = counts.values.sum()
+
+    /** The statuses offered as filters and explained in the legend: those at least one feature has. */
+    val shownStatuses: List<AiFeatureStatus> get() = AiFeatureStatus.entries.filter { (counts[it] ?: 0) > 0 }
 }
 
 /** What AI Studio shows for [features] when only [filter] (or everything, for null) is wanted. */

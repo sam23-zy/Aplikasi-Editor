@@ -1,7 +1,6 @@
 package com.frameflow.studio.device
 
 import android.graphics.Bitmap
-import android.os.SystemClock
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -56,9 +55,10 @@ class StoreScreenshotsDeviceTest {
 
             compose.firstTemplateIntoEditor(media)
             compose.waitForPreview()
-            // A moment in, the template's title has popped up over its first clip.
+            // A moment in, the template's title has popped up over its first clip. Time passes for
+            // the screen too (passTime), or the preview would not move on it while it plays.
             compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
-            SystemClock.sleep(PLAY_MS)
+            compose.passTime(PLAY_MS)
             compose.tapWhilePlaying(hasTestTag(TestTags.EDITOR_PLAY))
             save("store-3-editor")
 
@@ -83,7 +83,7 @@ class StoreScreenshotsDeviceTest {
     private fun save(name: String) {
         compose.waitForIdle()
         // Posters, thumbnails and video frames are drawn a moment after the screen is idle.
-        SystemClock.sleep(SETTLE_MS)
+        compose.passTime(SETTLE_MS)
         val shot = checkNotNull(screenshot()) { "No screenshot for $name" }
         TestStorage().openOutputFile("$name.png").use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         shot.recycle()

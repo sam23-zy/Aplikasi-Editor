@@ -32,13 +32,17 @@ events=$!
 # Every process's lines from info level up, read only for a test process that ended unlike a test.
 timeout 4000 adb logcat -v threadtime '*:I' > "$results/full.log" 2>&1 &
 full=$!
+# Each test's start and end, and a stuck test's threads (FfStuck), printed as they happen: a run
+# that stops shows where, even when CI ends it before anything else is printed.
+timeout 4000 adb logcat -v time 'TestRunner:I' 'FfStuck:W' '*:S' &
+live=$!
 
 # The apps stay installed after the run, so the system's record of how each process ended is still there.
 timeout 3600 ./gradlew :app:connectedDebugAndroidTest --stacktrace \
   "-Pandroid.testInstrumentationRunnerArguments.notClass=com.frameflow.studio.device.StoreScreenshotsDeviceTest" \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 status=$?
-kill "$logcat" "$events" "$full" 2>/dev/null || true
+kill "$logcat" "$events" "$full" "$live" 2>/dev/null || true
 [ $status -eq 0 ] || echo "::error title=App device tests::App device tests failed"
 echo "Memory after the app tests: $(meminfo)"
 timeout 60 adb shell dumpsys meminfo | sed -n '/by process:/,/by OOM adjustment:/p' | head -25 || true

@@ -28,8 +28,10 @@ android {
         // Files a test saves with TestStorage (the store screenshots) are copied back into
         // build/outputs/connected_android_test_additional_output.
         testInstrumentationRunnerArguments["useTestStorageService"] = "true"
-        // Logs how the process of the test before ended, when it did not end as tests do.
-        testInstrumentationRunnerArguments["listener"] = "com.frameflow.studio.device.ExitReasonListener"
+        // Log how the process of the test before ended, when it did not end as tests do, and turn a
+        // test that hangs into a failure that logs its threads.
+        testInstrumentationRunnerArguments["listener"] =
+            "com.frameflow.studio.device.ExitReasonListener,com.frameflow.studio.device.StuckTestListener"
     }
 
     testOptions {

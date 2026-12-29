@@ -193,9 +193,23 @@ jobs:
 
   # Exports and plays real media on an Android emulator: trims, splits,
   # speed, volume, rotation, flips and crops are checked in the output file.
-  media-tests:
+  # The same device tests on the oldest Android the app supports, the one most phones run, and
+  # the newest, whose image uses 16 KB memory pages.
+  device-tests:
+    name: device-tests (API ${{ matrix.api }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 26
+            target: google_apis
+          - api: 34
+            # The Play Store image, whose Play services can download the ML Kit models.
+            target: google_apis_playstore
+          - api: 36
+            target: google_apis_playstore_ps16k
     steps:
       - name: Check out
         uses: actions/checkout@v5
@@ -222,13 +236,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run the media tests on an emulator
+      - name: Run the device tests on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
           arch: x86_64
-          # The Play Store image, whose Play services can download the ML Kit models.
-          target: google_apis_playstore
+          profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           # On failure the device log goes into the job log, so nothing is uploaded as a zip.

@@ -5,12 +5,10 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.frameflow.studio.MainActivity
 import com.frameflow.studio.core.ui.TestTags
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
@@ -25,7 +23,7 @@ class PhotoProjectDeviceTest {
     val permissions = AppDevice.permissions()
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = appComposeRule()
 
     @Test
     fun filterSurvivesRecreationAndExportSaves() {

@@ -7,11 +7,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.frameflow.studio.MainActivity
 import com.frameflow.studio.navigation.TopLevelDestination
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -26,7 +24,7 @@ class EditorMemoryDeviceTest {
     val permissions = AppDevice.permissions()
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = appComposeRule()
 
     @Test
     fun fiveOpensOfTheEditorGrowPssByLessThan40Mb() {

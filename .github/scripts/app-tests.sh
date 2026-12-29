@@ -8,6 +8,12 @@ set -u
 results=build/device-results
 mkdir -p "$results"
 
+# A media test class can take the emulator down; wait for it to finish starting again first.
+if ! timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; then
+  echo "::error title=Emulator::The emulator did not answer before the app tests"
+  exit 1
+fi
+
 timeout 30 adb logcat -c || true
 # StrictMode reports at debug level; everything else from warnings up.
 timeout 4000 adb logcat -v time 'StrictMode:D' '*:W' > "$results/app.log" 2>&1 &
@@ -49,7 +55,8 @@ PY
 cp -r app/build/outputs/androidTest-results/connected "$results/app" 2>/dev/null || true
 
 # Each test's result, so a run that passes shows what it ran, and each crash with its stack.
-python3 -I - "$results/app" "$results/app.log" <<'PY' || true
+# No result at all fails the run: the tests did not run.
+python3 -I - "$results/app" "$results/app.log" <<'PY' || { echo "::error title=App device tests::No app test ran"; status=1; }
 import glob, re, sys, xml.etree.ElementTree as ET
 cases = []
 for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
@@ -63,5 +70,6 @@ lines = open(sys.argv[2], errors="replace").read().splitlines()
 for index, line in enumerate(lines):
     if "FATAL EXCEPTION" in line or "FATAL SIGNAL" in line.upper():
         print("\n".join(lines[index:index + 40]))
+sys.exit(0 if cases else 1)
 PY
 exit $status

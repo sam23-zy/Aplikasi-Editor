@@ -9,12 +9,10 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.frameflow.studio.MainActivity
 import com.frameflow.studio.navigation.TopLevelDestination
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
@@ -35,7 +33,7 @@ class NavigationDeviceTest {
     val permissions = AppDevice.permissions()
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = appComposeRule()
 
     @Test
     fun everyTabOpens() {
@@ -145,8 +143,9 @@ class NavigationDeviceTest {
         compose.waitFor(heading(AppDevice.str(SettingsR.string.settings_title)))
     }
 
-    /** Scrolls the Settings list to the row titled [title] and taps it. */
+    /** Scrolls the Settings list, once it is shown, to the row titled [title] and taps it. */
     private fun openRow(title: String) {
+        compose.waitFor(hasScrollAction())
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(title))
         compose.onNode(hasText(title) and hasClickAction()).performClick()
     }

@@ -7,11 +7,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.frameflow.studio.MainActivity
 import com.frameflow.studio.navigation.TopLevelDestination
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +24,7 @@ class TemplateDeviceTest {
     val permissions = AppDevice.permissions()
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = appComposeRule()
 
     @Test
     fun firstVideoTemplateFilledWithTheClipsOpensInTheEditor() {

@@ -7,13 +7,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.frameflow.studio.MainActivity
 import com.frameflow.studio.navigation.TopLevelDestination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -30,7 +28,7 @@ class AiStudioDeviceTest {
     val permissions = AppDevice.permissions()
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = appComposeRule()
 
     private val places = listOf(AiStudioR.string.ai_place_on_device, AiStudioR.string.ai_place_cloud, AiStudioR.string.ai_place_both)
         .map(AppDevice::str)

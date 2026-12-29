@@ -3,6 +3,7 @@ package com.frameflow.studio.device
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,13 +21,25 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import com.frameflow.studio.core.model.AppSettings
+import com.frameflow.studio.MainActivity
 import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.navigation.TopLevelDestination
 import com.frameflow.studio.feature.gallery.R as GalleryR
 
 /** The steps several flows share, written once. */
 typealias ComposeRule = AndroidComposeTestRule<*, *>
+
+/**
+ * The rule every app test drives the app with. Its effects run unconfined, as on a phone, where an
+ * effect starts and resumes on the thread that starts or resumes it (the main thread). The rule's
+ * default StandardTestDispatcher resumes them on the test thread instead, where media3-ui-compose's
+ * Player.listen trips the player's thread check when it removes its listener.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun appComposeRule() = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(effectContext = UnconfinedTestDispatcher()))
 
 /** How long a screen may take to appear after a tap. */
 const val SCREEN_MS = 5_000L

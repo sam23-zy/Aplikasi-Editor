@@ -165,13 +165,15 @@ class TemplateViewModelTest {
         viewModel.onStop()
         gate.complete(Unit)
 
-        assertNotNull(player.compositions.last())
-        assertFalse(player.state.value.isPlaying, "a preview made while the screen is out of sight must not play")
+        assertTrue(player.compositions.isEmpty(), "a screen out of sight hands its player nothing to prepare")
+        assertFalse(player.state.value.isPlaying)
         viewModel.onStart()
+        assertNotNull(player.compositions.single())
         assertTrue(player.state.value.isPlaying, "back in sight, the preview starts as it would have")
         viewModel.onStop()
         viewModel.onStart()
         assertFalse(player.state.value.isPlaying, "a preview paused by leaving stays paused")
+        assertEquals(1, player.compositions.size, "coming back again hands nothing over again")
     }
 
     @Test

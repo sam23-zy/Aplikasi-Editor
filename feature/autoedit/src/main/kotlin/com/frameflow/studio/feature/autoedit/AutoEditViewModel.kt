@@ -250,8 +250,7 @@ internal class AutoEditViewModel @AssistedInject constructor(
                 compositions.warm(render)
                 compositions.build(render, document.canvas, document.id)
             }
-            preview.setComposition(composition, 0)
-            sight.start()
+            sight.show(composition)
         }
     }
 

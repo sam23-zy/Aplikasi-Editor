@@ -176,9 +176,8 @@ internal class TemplateViewModel @AssistedInject constructor(
             compositions.warm(render)
             compositions.build(render, document.canvas, document.id)
         }
-        preview.setComposition(composition, 0)
+        sight.show(composition)
         _uiState.update { it.copy(building = false) }
-        sight.start()
     }
 
     /**

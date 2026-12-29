@@ -436,13 +436,15 @@ class AutoEditViewModelTest {
         viewModel.onStop()
         analyzer.gate!!.complete(Unit)
 
-        assertNotNull(player.compositions.single())
-        assertFalse(player.state.value.isPlaying, "a plan made while the screen is out of sight must not play")
+        assertTrue(player.compositions.isEmpty(), "a screen out of sight hands its player nothing to prepare")
+        assertFalse(player.state.value.isPlaying)
         viewModel.onStart()
+        assertNotNull(player.compositions.single())
         assertTrue(player.state.value.isPlaying, "back in sight, the plan starts as it would have")
         viewModel.onStop()
         viewModel.onStart()
         assertFalse(player.state.value.isPlaying, "a plan paused by leaving stays paused")
+        assertEquals(1, player.compositions.size, "coming back again hands nothing over again")
     }
 
     @Test

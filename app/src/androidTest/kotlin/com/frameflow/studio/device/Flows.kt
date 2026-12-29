@@ -27,6 +27,7 @@ import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.MainActivity
 import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.navigation.TopLevelDestination
+import com.frameflow.studio.feature.autoedit.R as AutoEditR
 import com.frameflow.studio.feature.gallery.R as GalleryR
 
 /** The steps several flows share, written once. */
@@ -102,6 +103,35 @@ fun ComposeRule.pickInGallery(@StringRes tab: Int, vararg ids: Long) {
 fun ComposeRule.newVideoProject(media: SeededMedia) {
     onNodeWithTag(TestTags.HOME_NEW_VIDEO).performClick()
     pickInGallery(GalleryR.string.gallery_tab_video, media.clipAId, media.clipBId)
+    waitFor(hasTestTag(TIMELINE), PROJECT_MS)
+}
+
+/** How long a template may take to be made from the picked clips. */
+const val TEMPLATE_MS = 180_000L
+
+/** A template poster card; its picture has a tag of its own. */
+val TEMPLATE_POSTER = SemanticsMatcher("a template poster") {
+    val tag = it.config.getOrNull(SemanticsProperties.TestTag).orEmpty()
+    tag.startsWith("template_poster_") && !tag.startsWith("template_poster_image_")
+}
+
+/** Opens the Templates tab and waits for its posters. */
+fun ComposeRule.openTemplates() {
+    openTab(TopLevelDestination.TEMPLATES)
+    waitFor(TEMPLATE_POSTER, GALLERY_MS)
+}
+
+/** On the Templates tab: the first poster › Use › clip A, clip B › Edit, then waits for the editor's timeline. */
+fun ComposeRule.firstTemplateIntoEditor(media: SeededMedia) {
+    onAllNodes(TEMPLATE_POSTER).onFirst().performClick()
+    val use = hasText(AppDevice.str(AutoEditR.string.template_use)) and hasClickAction()
+    waitFor(use, PROJECT_MS)
+    onNode(use).performClick()
+    pickInGallery(GalleryR.string.gallery_tab_video, media.clipAId, media.clipBId)
+
+    val edit = hasTestTag("auto_edit_edit") and isEnabled()
+    waitFor(edit, TEMPLATE_MS)
+    onNode(edit).performClick()
     waitFor(hasTestTag(TIMELINE), PROJECT_MS)
 }
 

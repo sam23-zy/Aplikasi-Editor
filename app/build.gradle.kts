@@ -25,6 +25,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Each test starts from a freshly installed app: no projects, settings or saved state.
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        // Files a test saves with TestStorage (the store screenshots) are copied back into
+        // build/outputs/connected_android_test_additional_output.
+        testInstrumentationRunnerArguments["useTestStorageService"] = "true"
     }
 
     testOptions {
@@ -119,6 +122,13 @@ baselineProfile {
     saveInSrc = true
 }
 
+// StoreListingTest reads the Play listing at the repository's root, so a change to it runs the tests again.
+tasks.withType<Test>().configureEach {
+    inputs.dir(layout.projectDirectory.dir("../fastlane/metadata"))
+        .withPropertyName("storeListing")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     baselineProfile(project(":baselineprofile"))
     implementation(project(":core:model"))
@@ -166,6 +176,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.test.uiautomator)
+    androidTestImplementation(libs.androidx.test.services.storage)
     androidTestUtil(libs.androidx.test.orchestrator)
     androidTestUtil(libs.androidx.test.services)
 }

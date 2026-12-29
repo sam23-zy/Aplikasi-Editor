@@ -1,0 +1,35 @@
+FRAMEFLOW Studio is a video and photo editor for your phone: a timeline under a large preview, Auto Edit, templates and AI tools. Your own files are never changed. Every project is saved as you work and opens where you left it, even after the app was closed.
+
+VIDEO EDITOR
+• A zoomable timeline with lanes for clips, overlays, text, captions, music, sounds and voice-overs
+• Trim, split, speed (0.25× to 4×), volume, crop, rotate, flip, undo and redo
+• Transitions, fades, keyframes, a transform for clips, chroma key, masks, effects, freeze frame and reverse
+• Titles and captions with ten bundled display fonts; import and export SRT files
+• Adjust, HSL, curves, twelve filters of our own, and your own .cube LUTs
+
+PHOTO EDITOR
+• Crop, adjust, filters, layers, text, a border, effects and perspective
+• Cut out the subject and retouch faces on the phone; erase, upscale or enhance with your own Stability AI key
+
+AUTO EDIT AND TEMPLATES
+• Auto Edit turns 1 to 50 videos and photos into a finished, editable edit cut to the beat, in eleven styles, with twelve original music tracks made on the phone
+• Thirty templates to preview and fill with your own media
+• Scene detection, and our own stickers, shapes, frames, backgrounds and sounds
+
+AI ON THE PHONE
+• Cut-outs, retouching, smart crop, auto captions, speech to text, and voiceovers in the phone's own voices, with Google's ML Kit and Android's text-to-speech
+
+CLOUD AI WITH YOUR OWN KEY
+• With your own Groq, Stability AI or Gemini API key: captions and speech to text with Groq; erase, upscale, enhance, pictures and music with Stability AI; video from words or a photo with Google's Veo
+• The app asks before the first request to each provider, sends only what the feature needs, and can stop at a monthly limit you set
+• Report a cloud AI result from the screen that shows it
+
+EXPORT
+• Video up to 2160p (4K) and 60 fps where your phone supports it, never above your footage's frame rate, in H.264 or H.265 with AAC sound
+• Photos as JPEG, PNG or WebP
+• Exports keep going in the background with their real progress, and Compress makes smaller copies of videos
+
+PRIVACY
+• No account, no ads, no tracking. Projects stay on your phone, and your media leaves it only for a cloud AI feature you use.
+
+In English, Bahasa Melayu and Bahasa Indonesia.

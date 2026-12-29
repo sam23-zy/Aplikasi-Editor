@@ -1,0 +1,1 @@
+FRAMEFLOW Studio 1.0.0, keluaran pertama: suntingan video dan foto pada garis masa, Auto Edit dan templat, AI pada telefon, dan AI awan dengan kunci API Groq, Stability AI atau Gemini anda sendiri. Eksport sehingga 4K jika telefon anda menyokongnya. Pengekodan perkakasan boleh dimatikan dalam Tetapan, dan hasil AI awan boleh dilaporkan.

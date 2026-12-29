@@ -1,0 +1,1 @@
+FRAMEFLOW Studio 1.0.0, the first release: video and photo editing on a timeline, Auto Edit and templates, AI on the phone, and cloud AI with your own Groq, Stability AI or Gemini API key. Export up to 4K where your phone supports it. Hardware encoding can be turned off in Settings, and cloud AI results can be reported.

@@ -2,7 +2,9 @@
 # Runs the app's own device tests on the running emulator: the whole app, with its real
 # navigation, gallery, editor and export. The device log is kept in build/device-results/app.log;
 # measurement lines (FfDiag) and a count of StrictMode warnings are printed whether tests pass or not.
-# The store screenshots run on their own, so they are left out here.
+# The store screenshots run on their own, so they are left out of the main run; with
+# SCREENSHOTS=true they run after it, and each PNG is printed into the log, gzipped and in base64
+# between FRAMEFLOW-SCREENSHOT-<name>-BEGIN and -END lines, so nothing is uploaded as a zip.
 set -u
 
 results=build/device-results
@@ -72,4 +74,35 @@ for index, line in enumerate(lines):
         print("\n".join(lines[index:index + 40]))
 sys.exit(0 if cases else 1)
 PY
+
+if [ "${SCREENSHOTS:-false}" = "true" ]; then
+  shots=build/device-results/screenshots
+  rm -rf app/build/outputs/connected_android_test_additional_output "$shots"
+  timeout 1200 ./gradlew :app:connectedDebugAndroidTest --stacktrace \
+    "-Pandroid.testInstrumentationRunnerArguments.class=com.frameflow.studio.device.StoreScreenshotsDeviceTest" \
+    "-Pandroid.testInstrumentationRunnerArguments.screenshots=true"
+  shot_status=$?
+  mkdir -p "$shots"
+  find app/build/outputs/connected_android_test_additional_output -name 'store-*.png' -exec cp {} "$shots/" \; 2>/dev/null
+  # Where the test storage keeps them on the phone, in case Gradle did not copy them back.
+  if [ -z "$(ls "$shots")" ]; then
+    timeout 60 adb pull /sdcard/googletest/test_outputfiles "$shots/device" > /dev/null 2>&1 || true
+    find "$shots/device" -name 'store-*.png' -exec cp {} "$shots/" \; 2>/dev/null
+  fi
+  count=0
+  for png in "$shots"/store-*.png; do
+    [ -f "$png" ] || continue
+    name=$(basename "$png" .png)
+    echo "FRAMEFLOW-SCREENSHOT-$name-BEGIN"
+    # Lines of 3,000 characters keep every log line short.
+    gzip -9c "$png" | base64 -w 3000
+    echo "FRAMEFLOW-SCREENSHOT-$name-END"
+    count=$((count + 1))
+  done
+  echo "Store screenshots: $count"
+  if [ $shot_status -ne 0 ] || [ $count -ne 4 ]; then
+    echo "::error title=Store screenshots::The store screenshots test made $count of 4 screenshots"
+    status=1
+  fi
+fi
 exit $status

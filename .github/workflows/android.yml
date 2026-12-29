@@ -211,6 +211,8 @@ jobs:
           - api: 34
             # The Play Store image, whose Play services can download the ML Kit models.
             target: google_apis_playstore
+            # The Play listing's phone screenshots are taken here (1080 x 1920).
+            screenshots: true
           - api: 36
             target: google_apis_playstore_ps16k
     steps:
@@ -241,6 +243,8 @@ jobs:
 
       - name: Run the device tests on an emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SCREENSHOTS: ${{ matrix.screenshots }}
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}

@@ -1,0 +1,35 @@
+FRAMEFLOW Studio adalah editor video dan foto untuk ponsel Anda: linimasa di bawah pratinjau besar, Auto Edit, template, dan alat AI. File Anda sendiri tidak pernah diubah. Setiap proyek disimpan saat Anda bekerja dan terbuka di tempat Anda berhenti, bahkan setelah aplikasi ditutup.
+
+EDITOR VIDEO
+• Linimasa yang dapat di-zoom, dengan jalur untuk klip, overlay, teks, teks terjemahan, musik, suara, dan sulih suara
+• Pangkas, bagi, kecepatan (0,25× hingga 4×), volume, potong, putar, balik, urungkan, dan ulangi
+• Transisi, fade, keyframe, transformasi klip, chroma key, masker, efek, bingkai beku, dan putar balik
+• Judul dan teks terjemahan dengan sepuluh font tampilan bawaan; impor dan ekspor file SRT
+• Penyesuaian, HSL, kurva, dua belas filter buatan kami, dan LUT .cube milik Anda sendiri
+
+EDITOR FOTO
+• Potong, penyesuaian, filter, lapisan, teks, bingkai tepi, efek, dan perspektif
+• Potong subjek dan percantik wajah di ponsel; hapus, perbesar, atau tingkatkan dengan kunci Stability AI milik Anda sendiri
+
+AUTO EDIT DAN TEMPLATE
+• Auto Edit mengubah 1 hingga 50 video dan foto menjadi hasil edit jadi yang tetap dapat diedit, dipotong mengikuti ketukan, dalam sebelas gaya, dengan dua belas lagu orisinal yang dibuat di ponsel
+• Tiga puluh template untuk dipratinjau dan diisi dengan media Anda sendiri
+• Deteksi adegan, serta stiker, bentuk, bingkai, latar, dan suara buatan kami sendiri
+
+AI DI PONSEL
+• Potongan subjek, percantik wajah, potong pintar, teks terjemahan otomatis, ucapan ke teks, dan sulih suara dengan suara ponsel sendiri, menggunakan ML Kit Google dan teks ke ucapan Android
+
+AI CLOUD DENGAN KUNCI ANDA SENDIRI
+• Dengan kunci API Groq, Stability AI, atau Gemini milik Anda sendiri: teks terjemahan dan ucapan ke teks dengan Groq; hapus, perbesar, tingkatkan, gambar, dan musik dengan Stability AI; video dari kata-kata atau foto dengan Veo Google
+• Aplikasi bertanya sebelum permintaan pertama ke setiap penyedia, hanya mengirim yang dibutuhkan fitur itu, dan dapat berhenti pada batas bulanan yang Anda tetapkan
+• Laporkan hasil AI cloud dari layar yang menampilkannya
+
+EKSPOR
+• Video hingga 2160p (4K) dan 60 fps jika ponsel Anda mendukungnya, tidak pernah melebihi frame rate rekaman Anda, dalam H.264 atau H.265 dengan suara AAC
+• Foto sebagai JPEG, PNG, atau WebP
+• Ekspor tetap berjalan di latar belakang dengan progres sebenarnya, dan Kompres membuat salinan video yang lebih kecil
+
+PRIVASI
+• Tanpa akun, tanpa iklan, tanpa pelacakan. Proyek tetap di ponsel Anda, dan media Anda keluar darinya hanya untuk fitur AI cloud yang Anda gunakan.
+
+Dalam bahasa Inggris, Bahasa Melayu, dan Bahasa Indonesia.

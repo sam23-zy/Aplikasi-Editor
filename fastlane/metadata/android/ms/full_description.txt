@@ -1,0 +1,35 @@
+FRAMEFLOW Studio ialah penyunting video dan foto untuk telefon anda: garis masa di bawah pratonton yang besar, Auto Edit, templat dan alat AI. Fail anda sendiri tidak sekali-kali diubah. Setiap projek disimpan semasa anda bekerja dan dibuka di tempat anda berhenti, walaupun selepas aplikasi ditutup.
+
+PENYUNTING VIDEO
+• Garis masa yang boleh dizum, dengan lorong untuk klip, tindanan, teks, sari kata, muzik, bunyi dan suara latar
+• Potong, belah, kelajuan (0.25× hingga 4×), kelantangan, pangkas, putar, balikkan, buat asal dan buat semula
+• Peralihan, resapan, bingkai kunci, transformasi klip, kunci kroma, topeng, kesan, bingkai beku dan undur
+• Tajuk dan sari kata dengan sepuluh fon paparan terbina dalam; import dan eksport fail SRT
+• Laras, HSL, lengkung, dua belas penapis kami sendiri, dan LUT .cube anda sendiri
+
+PENYUNTING FOTO
+• Pangkas, laras, penapis, lapisan, teks, bingkai tepi, kesan dan perspektif
+• Potong keluar subjek dan perelok wajah pada telefon; padam, besarkan atau pertingkat dengan kunci Stability AI anda sendiri
+
+AUTO EDIT DAN TEMPLAT
+• Auto Edit menjadikan 1 hingga 50 video dan foto satu suntingan siap yang boleh disunting, dipotong mengikut rentak, dalam sebelas gaya, dengan dua belas lagu asli yang dihasilkan pada telefon
+• Tiga puluh templat untuk dipratonton dan diisi dengan media anda sendiri
+• Pengesanan babak, serta pelekat, bentuk, bingkai, latar dan bunyi kami sendiri
+
+AI PADA TELEFON
+• Potongan subjek, perelok wajah, pangkas pintar, sari kata automatik, pertuturan kepada teks, dan suara latar dengan suara telefon sendiri, menggunakan ML Kit Google dan teks kepada pertuturan Android
+
+AI AWAN DENGAN KUNCI ANDA SENDIRI
+• Dengan kunci API Groq, Stability AI atau Gemini anda sendiri: sari kata dan pertuturan kepada teks dengan Groq; padam, besarkan, pertingkat, gambar dan muzik dengan Stability AI; video daripada perkataan atau foto dengan Veo Google
+• Aplikasi bertanya sebelum permintaan pertama kepada setiap penyedia, menghantar hanya apa yang diperlukan ciri itu, dan boleh berhenti pada had bulanan yang anda tetapkan
+• Laporkan hasil AI awan dari skrin yang menunjukkannya
+
+EKSPORT
+• Video sehingga 2160p (4K) dan 60 fps jika telefon anda menyokongnya, tidak melebihi kadar bingkai rakaman anda, dalam H.264 atau H.265 dengan bunyi AAC
+• Foto sebagai JPEG, PNG atau WebP
+• Eksport terus berjalan di latar belakang dengan kemajuan sebenar, dan Mampat menghasilkan salinan video yang lebih kecil
+
+PRIVASI
+• Tiada akaun, tiada iklan, tiada penjejakan. Projek kekal pada telefon anda, dan media anda keluar daripadanya hanya untuk ciri AI awan yang anda gunakan.
+
+Dalam Bahasa Inggeris, Bahasa Melayu dan Bahasa Indonesia.

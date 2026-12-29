@@ -51,9 +51,9 @@ The performance, compatibility and release pass. Every number below was measured
 emulator in CI, not on a phone.
 
 - **Faster** — the app ships a Baseline Profile and a start-up profile, compiled on its first runs
-  (the median cold start to Home over eight starts was 911 ms with them and 928 ms without in the
-  last measured run, and 929 ms and 1,154 ms in an earlier one: emulator start-up times vary
-  widely from run to run).
+  (the median cold start to Home over eight starts was 942 ms with them and 1,048 ms without in
+  the last measured run, and from 843 to 1,015 ms with them and from 904 to 1,154 ms without in
+  the four runs before it: emulator start-up times vary widely from run to run).
   A picture larger than the frame is shrunk to the size it is drawn at before any effect runs: the
   2× Blur measurement went from 115 s to 19 s. The filmstrip keeps one frame reader per clip,
   an export reads its LUTs before it starts, and an export with no sound carries a 32 kbps

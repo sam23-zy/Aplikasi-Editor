@@ -1,0 +1,143 @@
+package com.frameflow.studio.device
+
+import android.os.SystemClock
+import android.provider.MediaStore
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import com.frameflow.studio.MainActivity
+import com.frameflow.studio.core.ui.TestTags
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.abs
+import com.frameflow.studio.feature.editor.R as EditorR
+
+/** A video project made from two picked clips: its order, playback, surviving recreation and rotation, and its export. */
+@RunWith(AndroidJUnit4::class)
+class VideoProjectDeviceTest {
+    @get:Rule(order = 0)
+    val permissions = AppDevice.permissions()
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val media = AppDevice.seedMedia()
+
+    @Test
+    fun twoPickedClipsShowTheirOrderAndOpenTheEditor() {
+        // pickInGallery checks that clip A shows number 1 and clip B number 2.
+        compose.newVideoProject(media)
+        compose.waitFor(tagStartsWith("timeline_clip_"))
+        assertEquals(2, compose.timelineClipCount())
+    }
+
+    @Test
+    fun playingMovesThePlayhead() {
+        compose.newVideoProject(media)
+        compose.waitForPreview()
+        val before = compose.playheadSeconds()
+        playFor(PLAY_MS)
+        val rise = compose.playheadSeconds() - before
+        assertTrue("The playhead moved $rise s in ${PLAY_MS / 1000} s of playing", rise in 1.0..3.0)
+    }
+
+    @Test
+    fun recreationKeepsTheClipsAndThePlayhead() {
+        compose.newVideoProject(media)
+        compose.waitForPreview()
+        playFor(PLAY_MS)
+        val before = compose.playheadSeconds()
+
+        compose.activityRule.scenario.recreate()
+        compose.waitFor(hasTestTag(TIMELINE), PROJECT_MS)
+        compose.waitForPreview()
+
+        assertEquals(2, compose.timelineClipCount())
+        val after = compose.playheadSeconds()
+        assertTrue("The playhead was at $before s and is at $after s after recreation", abs(after - before) <= 0.5)
+    }
+
+    @Test
+    fun aRealRotationKeepsTheProject() {
+        compose.newVideoProject(media)
+        compose.waitFor(tagStartsWith("timeline_clip_"))
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        try {
+            device.setOrientationLandscape()
+            device.waitForIdle()
+            compose.waitForIdle()
+            device.setOrientationNatural()
+            device.waitForIdle()
+        } finally {
+            device.unfreezeRotation()
+        }
+        compose.waitFor(hasTestTag(TIMELINE), PROJECT_MS)
+        compose.waitFor(tagStartsWith("timeline_clip_"))
+        assertEquals(2, compose.timelineClipCount())
+    }
+
+    @Test
+    fun exportFromTheEditorSavesAVideoOfTheProjectsLength() {
+        compose.newVideoProject(media)
+        compose.waitForPreview()
+        val startedS = System.currentTimeMillis() / 1000
+
+        compose.onNode(hasContentDescription(AppDevice.str(EditorR.string.editor_export)) and hasClickAction()).performClick()
+        compose.waitFor(hasTestTag(TestTags.EXPORT_START))
+        compose.onNodeWithTag(TestTags.EXPORT_START).performClick()
+        compose.waitFor(hasTestTag(TestTags.EXPORT_SAVED), EXPORT_MS)
+
+        val saved = newVideos(startedS)
+        assertEquals("Videos added since the export started: $saved", 1, saved.size)
+        val durationMs = saved.single().second
+        assertTrue("The export is $durationMs ms; the two clips are 12,000 ms", abs(durationMs - 12_000) <= 200)
+    }
+
+    /** Plays for [ms], then pauses. */
+    private fun playFor(ms: Long) {
+        compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
+        SystemClock.sleep(ms)
+        compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
+        compose.waitForIdle()
+        // The player says where it stopped a moment after pausing.
+        SystemClock.sleep(SETTLE_MS)
+    }
+
+    /** The videos MediaStore holds that were added from [sinceS] on, as (id, duration in ms); waits for their length to be read. */
+    private fun newVideos(sinceS: Long): List<Pair<Long, Long>> {
+        val resolver = AppDevice.target.contentResolver
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val deadline = SystemClock.uptimeMillis() + SCAN_MS
+        while (true) {
+            val rows = resolver.query(
+                collection,
+                arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DURATION),
+                "${MediaStore.Video.Media.DATE_ADDED} >= ?",
+                arrayOf(sinceS.toString()),
+                null,
+            )?.use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getLong(1))
+                }
+            }.orEmpty()
+            if ((rows.isNotEmpty() && rows.all { it.second > 0 }) || SystemClock.uptimeMillis() > deadline) return rows
+            SystemClock.sleep(500)
+        }
+    }
+
+    private companion object {
+        const val PLAY_MS = 2_000L
+        const val SETTLE_MS = 300L
+        const val EXPORT_MS = 180_000L
+        const val SCAN_MS = 15_000L
+    }
+}

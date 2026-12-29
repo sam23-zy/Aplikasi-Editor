@@ -424,6 +424,7 @@ internal fun ExportDone(export: ExportState.Done, snackbar: SnackbarHostState, m
         FfIconImage(FfIcons.Check, contentDescription = null, modifier = Modifier.size(40.dp), tint = colors.accent)
         Text(
             text = stringResource(R.string.export_notification_saved, export.folder),
+            modifier = Modifier.testTag(TestTags.EXPORT_SAVED),
             style = FrameflowTheme.typography.heading,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,

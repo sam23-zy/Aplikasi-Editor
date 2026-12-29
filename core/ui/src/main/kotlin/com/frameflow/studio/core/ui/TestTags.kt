@@ -23,5 +23,6 @@ object TestTags {
     const val EDITOR_TIME = "editor_time"
 
     const val EXPORT_START = "export_start"
+    const val EXPORT_SAVED = "export_saved"
     const val PHOTO_CANVAS = "photo_canvas"
 }

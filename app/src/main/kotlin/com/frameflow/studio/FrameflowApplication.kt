@@ -23,6 +23,7 @@ class FrameflowApplication : Application(), SingletonImageLoader.Factory {
     lateinit var directories: AppDirectories
 
     override fun onCreate() {
+        DebugChecks.install()
         super.onCreate()
         startupTasks.run()
     }

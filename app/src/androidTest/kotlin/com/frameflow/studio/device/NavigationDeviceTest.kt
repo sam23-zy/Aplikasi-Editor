@@ -9,16 +9,12 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
 import com.frameflow.studio.MainActivity
-import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.navigation.TopLevelDestination
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
@@ -41,13 +37,11 @@ class NavigationDeviceTest {
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
-    private val device: UiDevice get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-
     @Test
     fun everyTabOpens() {
         for (tab in TopLevelDestination.entries) {
-            compose.onNodeWithTag(TestTags.tab(tab.name)).performClick()
-            waitFor(titleOf(tab))
+            compose.openTab(tab)
+            compose.waitFor(titleOf(tab))
         }
     }
 
@@ -63,16 +57,16 @@ class NavigationDeviceTest {
         )
         for ((row, title) in pages) {
             openRow(AppDevice.str(row))
-            waitFor(heading(AppDevice.str(title)))
+            compose.waitFor(heading(AppDevice.str(title)))
             if (row == SettingsR.string.settings_about) {
                 compose.onNode(hasText(AppDevice.str(SettingsR.string.about_licences)) and hasClickAction()).performClick()
-                waitFor(heading(AppDevice.str(SettingsR.string.licences_title)))
-                back()
-                waitFor(heading(AppDevice.str(SettingsR.string.about_title)))
+                compose.waitFor(heading(AppDevice.str(SettingsR.string.licences_title)))
+                compose.back()
+                compose.waitFor(heading(AppDevice.str(SettingsR.string.about_title)))
             }
-            back()
-            waitFor(heading(AppDevice.str(SettingsR.string.settings_title)))
-            waitFor(hasText(AppDevice.str(row)))
+            compose.back()
+            compose.waitFor(heading(AppDevice.str(SettingsR.string.settings_title)))
+            compose.waitFor(hasText(AppDevice.str(row)))
         }
 
         val choices = listOf(
@@ -89,9 +83,9 @@ class NavigationDeviceTest {
         )
         for (row in choices) {
             openRow(AppDevice.str(row))
-            waitFor(isDialog())
-            back()
-            waitGone(isDialog())
+            compose.waitFor(isDialog())
+            compose.back()
+            compose.waitGone(isDialog())
         }
     }
 
@@ -129,8 +123,8 @@ class NavigationDeviceTest {
         for (label in listOf(SettingsR.string.settings_theme_light, SettingsR.string.settings_theme_dark).map(AppDevice::str)) {
             openRow(theme)
             compose.onNode(hasText(label) and hasAnyAncestor(isDialog())).performClick()
-            waitGone(isDialog())
-            waitFor(hasText(theme) and hasText(label))
+            compose.waitGone(isDialog())
+            compose.waitFor(hasText(theme) and hasText(label))
         }
     }
 
@@ -139,27 +133,22 @@ class NavigationDeviceTest {
         openSettings()
         openRow(AppDevice.str(SettingsR.string.settings_language))
         compose.onNode(hasText(AppDevice.str(SettingsR.string.settings_language_malay)) and hasAnyAncestor(isDialog())).performClick()
-        waitFor(heading(inLanguage("ms", SettingsR.string.settings_title)), LANGUAGE_TIMEOUT_MS)
+        compose.waitFor(heading(inLanguage("ms", SettingsR.string.settings_title)), LANGUAGE_TIMEOUT_MS)
 
         openRow(inLanguage("ms", SettingsR.string.settings_language))
         compose.onNode(hasText(AppDevice.str(SettingsR.string.settings_language_english)) and hasAnyAncestor(isDialog())).performClick()
-        waitFor(heading(inLanguage("en", SettingsR.string.settings_title)), LANGUAGE_TIMEOUT_MS)
+        compose.waitFor(heading(inLanguage("en", SettingsR.string.settings_title)), LANGUAGE_TIMEOUT_MS)
     }
 
     private fun openSettings() {
-        compose.onNodeWithTag(TestTags.tab(TopLevelDestination.SETTINGS.name)).performClick()
-        waitFor(heading(AppDevice.str(SettingsR.string.settings_title)))
+        compose.openTab(TopLevelDestination.SETTINGS)
+        compose.waitFor(heading(AppDevice.str(SettingsR.string.settings_title)))
     }
 
     /** Scrolls the Settings list to the row titled [title] and taps it. */
     private fun openRow(title: String) {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(title))
         compose.onNode(hasText(title) and hasClickAction()).performClick()
-    }
-
-    private fun back() {
-        device.pressBack()
-        compose.waitForIdle()
     }
 
     private fun titleOf(tab: TopLevelDestination): SemanticsMatcher = when (tab) {
@@ -171,21 +160,12 @@ class NavigationDeviceTest {
         TopLevelDestination.SETTINGS -> heading(AppDevice.str(SettingsR.string.settings_title))
     }
 
-    private fun heading(text: String): SemanticsMatcher = hasText(text) and isHeading()
-
     private fun inLanguage(tag: String, id: Int): String {
         val configuration = Configuration(AppDevice.target.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
         return AppDevice.target.createConfigurationContext(configuration).getString(id)
     }
 
-    private fun waitFor(matcher: SemanticsMatcher, timeoutMs: Long = WAIT_MS) =
-        compose.waitUntil(timeoutMs) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
-
-    private fun waitGone(matcher: SemanticsMatcher, timeoutMs: Long = WAIT_MS) =
-        compose.waitUntil(timeoutMs) { compose.onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
-
     private companion object {
-        const val WAIT_MS = 5_000L
         const val LANGUAGE_TIMEOUT_MS = 10_000L
     }
 }

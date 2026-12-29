@@ -43,6 +43,12 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
     val snapshots = mutableMapOf<String, MutableList<Pair<SnapshotInfo, ProjectDocument>>>()
     var purgeCalls = 0
         private set
+    var sweepCalls = 0
+        private set
+    private val housekeepingCalls = mutableListOf<String>()
+
+    /** The housekeeping calls made, in order: `purgeTrash` and `sweepMedia`. */
+    val housekeeping: List<String> get() = housekeepingCalls.toList()
 
     /** Thrown by the next [purgeTrash], once. */
     var purgeFailure: Exception? = null
@@ -156,6 +162,7 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
 
     override suspend fun purgeTrash(olderThanMillis: Long): Int {
         purgeCalls++
+        housekeepingCalls += "purgeTrash"
         purgeFailure?.let {
             purgeFailure = null
             throw it
@@ -163,6 +170,13 @@ class FakeProjectRepository(var now: Long = 1_000_000L) : ProjectRepository {
         val expired = entries.value.filterValues { it.deletedAt != null && it.deletedAt <= now - olderThanMillis }.keys
         entries.update { it - expired }
         return expired.size
+    }
+
+    /** Projects here keep no media files: nothing to sweep. */
+    override suspend fun sweepMedia(): Int {
+        sweepCalls++
+        housekeepingCalls += "sweepMedia"
+        return 0
     }
 
     override suspend fun openSession(id: String, scope: CoroutineScope): ProjectSession {

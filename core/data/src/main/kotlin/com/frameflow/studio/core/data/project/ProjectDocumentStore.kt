@@ -150,6 +150,36 @@ class ProjectDocumentStore(private val rootDir: File) {
         locks.remove(id)
     }
 
+    /** The projects on disk: every folder under the root whose name is a valid id, in name order. */
+    fun projectIds(): List<String> =
+        rootDir.listFiles { file -> file.isDirectory && ID_PATTERN.matches(file.name) }
+            ?.map { it.name }
+            ?.sorted()
+            .orEmpty()
+
+    /**
+     * Deletes the project's own media files that no version of it names, and returns how many.
+     *
+     * The names kept are every `ff-project:` name in the document, its backup, its snapshots and
+     * any other copy beside the document (a temporary or a damaged one). If the document is
+     * missing, or it, its backup or any snapshot does not decode, nothing is deleted. Only files
+     * directly in the media folder and last written before [modifiedBeforeMillis] are deleted.
+     */
+    fun sweepMedia(id: String, modifiedBeforeMillis: Long): Int = withLock(id) {
+        val dir = projectDir(id)
+        val document = documentFile(id)
+        val versions = listOf(document) + listOfNotNull(backupFile(id).takeIf { it.exists() }) + snapshotFiles(id)
+        if (!document.isFile || versions.any { decodeOrNull(it) == null }) return@withLock 0
+        val copies = dir.listFiles { file -> file.isFile && file.name.startsWith(DOCUMENT) }.orEmpty()
+        val snapshotDirFiles = snapshotDir(id).listFiles { file -> file.isFile }.orEmpty()
+        val kept = (versions + copies + snapshotDirFiles).flatMapTo(HashSet()) { file -> projectFileNamesIn(file) }
+        val media = File(dir, MEDIA_DIR).listFiles { file -> file.isFile }.orEmpty()
+        media.count { file -> file.name !in kept && file.lastModified() < modifiedBeforeMillis && file.delete() }
+    }
+
+    private fun projectFileNamesIn(file: File): List<String> =
+        PROJECT_FILE_REFERENCE.findAll(file.readText(Charsets.UTF_8)).map { it.groupValues[1] }.toList()
+
     /** Bytes used by all projects (documents, history and thumbnails). */
     fun sizeBytes(): Long = rootDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
@@ -189,5 +219,8 @@ class ProjectDocumentStore(private val rootDir: File) {
         private val THUMBNAIL_NAME = Regex("thumbnail-\\d+\\.jpg")
         private val ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
         private val SNAPSHOT_NAME = Regex("\\d{13}-[a-z0-9-]+\\.json")
+
+        /** A project's own file named in a document: `ff-project:<file name>`; see `OwnedMedia`. */
+        private val PROJECT_FILE_REFERENCE = Regex("ff-project:([A-Za-z0-9._-]{1,100})")
     }
 }

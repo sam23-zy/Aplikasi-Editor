@@ -13,6 +13,12 @@ import kotlinx.coroutines.flow.Flow
 /** Projects stay in the trash this long before they are deleted for good. */
 const val TRASH_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 1_000
 
+/**
+ * A project's media file no version of it names is swept only once it is this old, so a file a
+ * flow has written but not yet put in the document is never taken from under it.
+ */
+const val MEDIA_SWEEP_MIN_AGE_MILLIS: Long = 60L * 60 * 1_000
+
 interface ProjectRepository {
     /** Projects not in the trash, most recently edited first. */
     fun observeProjects(): Flow<List<ProjectSummary>>
@@ -55,6 +61,14 @@ interface ProjectRepository {
 
     /** Deletes trashed projects older than [olderThanMillis]; returns how many. */
     suspend fun purgeTrash(olderThanMillis: Long = TRASH_RETENTION_MILLIS): Int
+
+    /**
+     * Deletes every project's own media files, such as recordings, that no saved version of the
+     * project names and that were last written over [MEDIA_SWEEP_MIN_AGE_MILLIS] ago. Projects
+     * open in a session are left alone, and so is a project any version of which cannot be read.
+     * Trashed projects are swept too. Returns how many files were deleted.
+     */
+    suspend fun sweepMedia(): Int
 
     /**
      * Opens a project for editing. Edits made through the session are saved

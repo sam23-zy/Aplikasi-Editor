@@ -29,6 +29,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -268,5 +269,38 @@ class DefaultProjectRepositoryTest {
         assertEquals(listOf("i1"), doc.assets.map { it.id })
         assertEquals(0, doc.clipCount)
         assertEquals(AspectRatio(3, 4), repository.observeSummary(id).first()?.aspectRatio)
+    }
+
+    @Test
+    fun sweepSkipsAProjectOpenInASession() = runTest {
+        now = 10 * MEDIA_SWEEP_MIN_AGE_MILLIS
+        val repository = repository()
+        val id = repository.createProject(ProjectType.VIDEO, listOf(testVideo("v1")), settings)
+        repository.openSession(id, backgroundScope)
+        val orphan = oldOrphanIn(id)
+
+        assertEquals(0, repository.sweepMedia())
+        assertTrue(orphan.isFile)
+    }
+
+    @Test
+    fun sweepCleansAClosedProject() = runTest {
+        now = 10 * MEDIA_SWEEP_MIN_AGE_MILLIS
+        val repository = repository()
+        val id = repository.createProject(ProjectType.VIDEO, listOf(testVideo("v1")), settings)
+        val session = repository.openSession(id, backgroundScope)
+        val orphan = oldOrphanIn(id)
+        session.close()
+        session.awaitClosed()
+
+        assertEquals(1, repository.sweepMedia())
+        assertFalse(orphan.exists())
+    }
+
+    /** A recording no version of the project names, last written long ago. */
+    private fun oldOrphanIn(id: String): File = File(store.projectDir(id), "media/rec-orphan.m4a").apply {
+        parentFile!!.mkdirs()
+        writeText("old")
+        setLastModified(0)
     }
 }

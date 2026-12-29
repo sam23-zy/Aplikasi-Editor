@@ -15,8 +15,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Housekeeping when the app starts: empty expired trash and leftover temporary files, remove cloud
- * results older than 7 days, and bring back the cloud jobs that were waiting when the app closed.
+ * Housekeeping when the app starts: empty expired trash, delete project media nothing names any
+ * more, clear leftover temporary files, remove cloud results older than 7 days, and bring back the
+ * cloud jobs that were waiting when the app closed.
  */
 class StartupTasks @Inject constructor(
     private val projects: ProjectRepository,
@@ -27,6 +28,7 @@ class StartupTasks @Inject constructor(
 ) {
     fun run(): Job = scope.launch {
         attempt("purge trash") { projects.purgeTrash() }
+        attempt("sweep project media") { projects.sweepMedia() }
         attempt("clear temporary files") { storage.clearTemporaryFiles() }
         attempt("sweep AI results") { jobs.sweep() }
         attempt("restore cloud jobs") {

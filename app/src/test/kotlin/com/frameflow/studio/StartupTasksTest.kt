@@ -56,6 +56,13 @@ class StartupTasksTest {
     }
 
     @Test
+    fun startupSweepsProjectMediaAfterPurgingTrash() = runTest {
+        startup(tmpFolder()).run().join()
+
+        assertEquals(listOf("purgeTrash", "sweepMedia"), repository.housekeeping)
+    }
+
+    @Test
     fun aFailedStepDoesNotStopTheNextOne() = runTest {
         repository.purgeFailure = IOException("disk unavailable")
         val temp = tempFolderWithLeftovers()

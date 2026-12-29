@@ -1,6 +1,7 @@
 package com.frameflow.studio.core.data.project
 
 import android.content.Context
+import android.util.Log
 import com.frameflow.studio.core.common.ApplicationScope
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
@@ -28,6 +29,7 @@ import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -169,6 +171,26 @@ class DefaultProjectRepository @Inject constructor(
         return expired.size
     }
 
+    override suspend fun sweepMedia(): Int {
+        val modifiedBefore = clock.nowMillis() - MEDIA_SWEEP_MIN_AGE_MILLIS
+        var deleted = 0
+        for (id in withContext(io) { store.projectIds() }) {
+            deleted += try {
+                lockFor(id).withLock {
+                    // A session's document may name files it has not saved yet.
+                    if (sessions[id] != null) 0 else withContext(io) { store.sweepMedia(id, modifiedBefore) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The next start tries again; one project's trouble must not stop the others.
+                Log.w(TAG, "Could not sweep the media of project $id", e)
+                0
+            }
+        }
+        return deleted
+    }
+
     override suspend fun openSession(id: String, scope: CoroutineScope): ProjectSession {
         sessions.remove(id)?.let { previous ->
             previous.close()
@@ -294,6 +316,7 @@ class DefaultProjectRepository @Inject constructor(
 
     private companion object {
         const val MAX_NAME_LENGTH = 80
+        const val TAG = "ProjectRepository"
     }
 }
 

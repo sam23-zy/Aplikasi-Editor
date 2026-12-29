@@ -1,6 +1,8 @@
 package com.frameflow.studio.core.data.project
 
 import com.frameflow.studio.core.data.testDocument
+import com.frameflow.studio.core.data.testVideo
+import com.frameflow.studio.core.model.OwnedMedia
 import com.frameflow.studio.core.model.ProjectJson
 import java.io.File
 import kotlin.test.assertEquals
@@ -168,5 +170,118 @@ class ProjectDocumentStoreTest {
 
         assertEquals(DocumentReadResult.Missing, store.read("a"))
         assertTrue(store.sizeBytes() in 1 until before)
+    }
+
+    // The media sweep. Files are old unless a test says otherwise.
+
+    private fun naming(vararg files: String, id: String = "p1", name: String = "Trip", updatedAt: Long = 1_000) =
+        testDocument(id = id, name = name, updatedAt = updatedAt).copy(
+            assets = files.mapIndexed { index, file -> testVideo("a$index", uri = OwnedMedia.projectUri(file)) },
+        )
+
+    private fun media(id: String, vararg names: String): List<File> {
+        val dir = File(store.projectDir(id), "media").apply { mkdirs() }
+        return names.map { name -> File(dir, name).apply { writeText(name); setLastModified(0) } }
+    }
+
+    private fun mediaNames(id: String = "p1"): Set<String> =
+        File(store.projectDir(id), "media").listFiles()?.filter { it.isFile }?.map { it.name }?.toSet().orEmpty()
+
+    @Test
+    fun sweepDeletesOnlyUnreferencedMediaFiles() {
+        store.write(naming("rec-1.m4a"))
+        media("p1", "rec-1.m4a", "rec-2.m4a")
+
+        assertEquals(1, store.sweepMedia("p1", modifiedBeforeMillis = SWEEP_CUTOFF))
+        assertEquals(setOf("rec-1.m4a"), mediaNames())
+    }
+
+    @Test
+    fun sweepKeepsFilesNamedByTheBackupOrAnySnapshot() {
+        store.write(naming("rec-2.m4a", updatedAt = 1_000))
+        store.snapshot(naming("rec-3.m4a", updatedAt = 1_500), "edit", nowMillis = 1_600_000_000_000)
+        store.write(naming("rec-1.m4a", updatedAt = 2_000))
+        media("p1", "rec-1.m4a", "rec-2.m4a", "rec-3.m4a")
+
+        assertEquals(0, store.sweepMedia("p1", modifiedBeforeMillis = SWEEP_CUTOFF))
+        assertEquals(setOf("rec-1.m4a", "rec-2.m4a", "rec-3.m4a"), mediaNames())
+    }
+
+    @Test
+    fun sweepKeepsEverythingWhenASnapshotDoesNotDecode() {
+        store.write(naming("rec-1.m4a"))
+        store.snapshot(naming("rec-1.m4a"), "edit", nowMillis = 1_600_000_000_000)
+        val snapshot = File(store.projectDir("p1"), "snapshots").listFiles()!!.single()
+        snapshot.writeText(snapshot.readText().take(40))
+        media("p1", "rec-1.m4a", "rec-2.m4a")
+
+        assertEquals(0, store.sweepMedia("p1", modifiedBeforeMillis = SWEEP_CUTOFF))
+        assertEquals(setOf("rec-1.m4a", "rec-2.m4a"), mediaNames())
+    }
+
+    @Test
+    fun sweepKeepsEverythingWhenTheDocumentIsMissing() {
+        media("p1", "rec-2.m4a")
+
+        assertEquals(0, store.sweepMedia("p1", modifiedBeforeMillis = SWEEP_CUTOFF))
+        assertEquals(setOf("rec-2.m4a"), mediaNames())
+    }
+
+    @Test
+    fun sweepKeepsFilesNewerThanTheCutoff() {
+        store.write(naming())
+        val (recent, old) = media("p1", "rec-recent.m4a", "rec-old.m4a")
+        recent.setLastModified(SWEEP_CUTOFF + 1)
+        old.setLastModified(SWEEP_CUTOFF - 1)
+
+        assertEquals(1, store.sweepMedia("p1", modifiedBeforeMillis = SWEEP_CUTOFF))
+        assertEquals(setOf("rec-recent.m4a"), mediaNames())
+    }
+
+    @Test
+    fun sweepNeverTouchesAnythingOutsideMedia() {
+        store.write(naming())
+        val dir = store.projectDir("p1")
+        val thumbnail = File(dir, "thumbnail-5.jpg").apply { writeText("jpeg"); setLastModified(0) }
+        val stray = File(dir, "stray.bin").apply { writeText("stray"); setLastModified(0) }
+        val nested = File(dir, "media/sub/rec-9.m4a").apply { parentFile!!.mkdirs(); writeText("nested"); setLastModified(0) }
+
+        assertEquals(0, store.sweepMedia("p1", modifiedBeforeMillis = SWEEP_CUTOFF))
+        assertTrue(thumbnail.isFile && stray.isFile && nested.isFile)
+    }
+
+    @Test
+    fun sweepCountsNamesInADamagedCopy() {
+        store.write(naming("rec-1.m4a"))
+        File(store.projectDir("p1"), "project.json.damaged").writeText("{\"uri\":\"ff-project:rec-4.m4a\"")
+        media("p1", "rec-1.m4a", "rec-4.m4a", "rec-5.m4a")
+
+        assertEquals(1, store.sweepMedia("p1", modifiedBeforeMillis = SWEEP_CUTOFF))
+        assertEquals(setOf("rec-1.m4a", "rec-4.m4a"), mediaNames())
+    }
+
+    @Test
+    fun sweepCountsNamesInATemporaryCopy() {
+        store.write(naming("rec-1.m4a"))
+        File(store.projectDir("p1"), "project.json.tmp").writeText("ff-project:rec-6.m4a")
+        media("p1", "rec-1.m4a", "rec-6.m4a")
+
+        assertEquals(0, store.sweepMedia("p1", modifiedBeforeMillis = SWEEP_CUTOFF))
+        assertEquals(setOf("rec-1.m4a", "rec-6.m4a"), mediaNames())
+    }
+
+    @Test
+    fun projectIdsAreTheFoldersWithValidIds() {
+        store.write(naming(id = "p1"))
+        store.write(naming(id = "p2"))
+        File(store.projectDir("p1").parentFile, "not an id").mkdirs()
+        File(store.projectDir("p1").parentFile, "p3").writeText("a file, not a project")
+
+        assertEquals(listOf("p1", "p2"), store.projectIds())
+    }
+
+    private companion object {
+        /** Well after the files the tests age with setLastModified(0). */
+        const val SWEEP_CUTOFF = 1_700_000_000_000L
     }
 }

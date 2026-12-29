@@ -49,6 +49,10 @@ gradlePlugin {
             id = libs.plugins.frameflow.android.room.get().pluginId
             implementationClass = "AndroidRoomConventionPlugin"
         }
+        register("androidTest") {
+            id = libs.plugins.frameflow.android.test.get().pluginId
+            implementationClass = "AndroidTestConventionPlugin"
+        }
         register("hilt") {
             id = libs.plugins.frameflow.hilt.get().pluginId
             implementationClass = "HiltConventionPlugin"

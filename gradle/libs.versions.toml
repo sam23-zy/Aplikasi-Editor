@@ -29,6 +29,9 @@ androidxTestRunner = "1.7.0"
 androidxTestOrchestrator = "1.6.1"
 androidxTestServices = "1.6.0"
 uiautomator = "2.4.1"
+baselineprofile = "1.5.0"
+benchmarkMacro = "1.5.0"
+profileinstaller = "1.4.1"
 mlkitSubjects = "16.0.0-beta1"
 mlkitFaces = "17.1.0"
 mlkitSpeech = "1.0.0-beta1"
@@ -100,6 +103,8 @@ androidx-test-runner = { group = "androidx.test", name = "runner", version.ref =
 androidx-test-orchestrator = { group = "androidx.test", name = "orchestrator", version.ref = "androidxTestOrchestrator" }
 androidx-test-services = { group = "androidx.test.services", name = "test-services", version.ref = "androidxTestServices" }
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
+androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmarkMacro" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 
 # Gradle plugins used by build-logic
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
@@ -111,17 +116,20 @@ room-gradlePlugin = { group = "androidx.room", name = "room-gradle-plugin", vers
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+android-test = { id = "com.android.test", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 room = { id = "androidx.room", version.ref = "room" }
+baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
 
 frameflow-android-application = { id = "frameflow.android.application" }
 frameflow-android-library = { id = "frameflow.android.library" }
 frameflow-android-compose = { id = "frameflow.android.compose" }
 frameflow-android-feature = { id = "frameflow.android.feature" }
 frameflow-android-room = { id = "frameflow.android.room" }
+frameflow-android-test = { id = "frameflow.android.test" }
 frameflow-hilt = { id = "frameflow.hilt" }
 frameflow-jvm-library = { id = "frameflow.jvm.library" }

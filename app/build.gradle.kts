@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.frameflow.android.compose)
     alias(libs.plugins.frameflow.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -110,7 +111,16 @@ android {
     }
 }
 
+baselineProfile {
+    // The profile is made in CI (the release-checks job) and committed, so ordinary builds
+    // never need a device for it.
+    mergeIntoMain = true
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+}
+
 dependencies {
+    baselineProfile(project(":baselineprofile"))
     implementation(project(":core:model"))
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
@@ -131,6 +141,7 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.process)

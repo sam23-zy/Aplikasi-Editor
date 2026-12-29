@@ -5,6 +5,7 @@
 # The store screenshots run on their own, so they are left out of the main run; with
 # SCREENSHOTS=true they run after it, and each PNG is printed into the log, gzipped and in base64
 # between FRAMEFLOW-SCREENSHOT-<name>-BEGIN and -END lines, so nothing is uploaded as a zip.
+# A test whose process Google Play services ended runs once more (see play-services.py).
 set -u
 
 results=build/device-results
@@ -43,7 +44,6 @@ timeout 3600 ./gradlew :app:connectedDebugAndroidTest --stacktrace \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 status=$?
 kill "$logcat" "$events" "$full" "$live" 2>/dev/null || true
-[ $status -eq 0 ] || echo "::error title=App device tests::App device tests failed"
 echo "Memory after the app tests: $(meminfo)"
 timeout 60 adb shell dumpsys meminfo | sed -n '/by process:/,/by OOM adjustment:/p' | head -25 || true
 
@@ -153,6 +153,41 @@ for file in $crashed; do
   echo "On the phone, $file:"
   timeout 30 adb shell "tail -n 60 '$file'" || true
 done
+
+# On the Play Store emulators, Google Play services updates itself and its modules while the tests
+# run, and ends the app's process when it does. When that explains every failed test, those tests
+# run once more, and have to pass (or skip, as they may) then; the warning names them.
+if [ $status -ne 0 ] && again=$(python3 -I .github/scripts/play-services.py again "$results/app" "$results/full.log"); then
+  echo "::warning title=App device tests::Google Play services ended the process of $again; it runs once more"
+  rm -rf app/build/outputs/androidTest-results/connected
+  timeout 30 adb logcat -c || true
+  timeout 2000 adb logcat -v threadtime '*:I' > "$results/again.log" 2>&1 &
+  again_log=$!
+  timeout 1500 ./gradlew :app:connectedDebugAndroidTest --stacktrace \
+    "-Pandroid.testInstrumentationRunnerArguments.class=$again" \
+    -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+  again_status=$?
+  kill "$again_log" 2>/dev/null || true
+  cp -r app/build/outputs/androidTest-results/connected "$results/app-again" 2>/dev/null || true
+  if python3 -I - "$results/app-again" "$again" <<'PY' && [ $again_status -eq 0 ]; then
+import glob, sys, xml.etree.ElementTree as ET
+results = {}
+for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
+    for case in ET.parse(path).getroot().iter("testcase"):
+        problems = case.findall("failure") + case.findall("error")
+        state = "failed" if problems else "skipped" if case.find("skipped") is not None else "passed"
+        results[f"{case.get('classname')}#{case.get('name')}"] = state
+        print(f"App test {case.get('classname', '').rsplit('.', 1)[-1]}.{case.get('name')}, run again: {state} ({case.get('time')} s)")
+        for problem in problems:
+            print((problem.text or problem.get("message") or "")[:4000])
+sys.exit(0 if all(results.get(test) in ("passed", "skipped") for test in sys.argv[2].split(",")) else 1)
+PY
+    status=0
+  else
+    python3 -I .github/scripts/play-services.py ended "$results/again.log" || true
+  fi
+fi
+[ $status -eq 0 ] || echo "::error title=App device tests::App device tests failed"
 
 if [ "${SCREENSHOTS:-false}" = "true" ]; then
   shots=build/device-results/screenshots

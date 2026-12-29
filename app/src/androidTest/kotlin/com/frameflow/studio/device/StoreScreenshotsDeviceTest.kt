@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.services.storage.TestStorage
+import kotlin.time.Duration.Companion.minutes
 import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.navigation.TopLevelDestination
 import org.junit.Assume.assumeTrue
@@ -41,8 +42,9 @@ class StoreScreenshotsDeviceTest {
         }
     }
 
+    /** Four screens, each settled before it is taken, take a minute on an emulator: three are allowed. */
     @get:Rule(order = 2)
-    val compose = appComposeRule()
+    val compose = appComposeRule(testTimeout = 3.minutes)
 
     @Test
     fun storeScreenshots() {

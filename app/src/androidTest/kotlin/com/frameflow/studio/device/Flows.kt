@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import java.util.Locale
+import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import com.frameflow.studio.core.model.AppSettings
@@ -42,9 +43,13 @@ typealias ComposeRule = AndroidComposeTestRule<*, *>
  * effect starts and resumes on the thread that starts or resumes it (the main thread). The rule's
  * default StandardTestDispatcher resumes them on the test thread instead, where media3-ui-compose's
  * Player.listen trips the player's thread check when it removes its listener.
+ *
+ * The rule runs each test in runTest, which fails a test that runs longer than [testTimeout], even
+ * one that finished its work: the rule's own default suits every test but a long one.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-fun appComposeRule() = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(effectContext = UnconfinedTestDispatcher()))
+fun appComposeRule(testTimeout: Duration = ComposeUiTestConfig().testTimeout) =
+    createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(effectContext = UnconfinedTestDispatcher(), testTimeout = testTimeout))
 
 /** How long a screen may take to appear after a tap. */
 const val SCREEN_MS = 5_000L

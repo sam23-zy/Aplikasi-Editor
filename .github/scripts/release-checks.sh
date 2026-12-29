@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Release checks on the running emulator (API 34): the monkey on the preview build, the Baseline
 # Profile, the start-up benchmark and a journey through the minified build. Every part runs even
-# when an earlier one failed; the script fails if any did.
+# when an earlier one failed; the script fails if any did. A part during which Google Play services
+# ended the app runs once more (see play-services.py).
 set -u
 
 results=build/release-checks
@@ -10,6 +11,12 @@ profiles=app/src/main/generated/baselineProfiles
 failed=()
 # The log is read after each part, which can run for minutes: a buffer big enough to keep it all.
 timeout 30 adb logcat -G 16M || true
+
+# A few minutes after the emulator starts, the Play Store updates Google Play services, and the
+# update stops every app that uses Play services, the app being measured too. Nothing here needs the
+# Play Store, so it is turned off first, and Play services keeps the version the emulator came with.
+echo "Play services: $(timeout 30 adb shell dumpsys package com.google.android.gms | grep -m1 -o 'versionName=[^ ]*')"
+timeout 30 adb shell pm disable-user --user 0 com.android.vending || echo "::warning title=Release checks::The Play Store could not be turned off"
 
 # The test clips and photo in the gallery, where a camera would leave them.
 seed() {
@@ -144,16 +151,26 @@ journey() {
   [ $status -eq 0 ] && ran MinifiedJourneyTest.makesAVideoProjectAndPlaysIt
 }
 
+# Each part, with its processes started and stopped kept in a log while it runs. Play services also
+# updates its own modules, which turning the Play Store off does not stop, and ends the app when it
+# does: a part that log explains runs once more, and has to pass then.
 part() {
-  local name=$1
+  local name=$1 log="$results/part.log" watcher
   shift
   echo "::group::$name"
+  timeout 30 adb logcat -c || true
+  timeout 5400 adb logcat -v time 'ActivityManager:I' 'DynamiteLoaderV2Impl:W' '*:S' > "$log" 2>&1 &
+  watcher=$!
   if "$@"; then
     echo "$name: passed"
+  elif python3 -I .github/scripts/play-services.py ended "$log" && \
+      echo "::warning title=Release checks::Google Play services ended the app during $name; it runs once more" && "$@"; then
+    echo "$name: passed when run again"
   else
     echo "::error title=Release checks::$name failed"
     failed+=("$name")
   fi
+  kill "$watcher" 2>/dev/null || true
   echo "::endgroup::"
 }
 

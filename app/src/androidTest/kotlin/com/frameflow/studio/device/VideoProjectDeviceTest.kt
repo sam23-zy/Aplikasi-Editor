@@ -17,7 +17,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.Locale
 import kotlin.math.abs
 import com.frameflow.studio.feature.editor.R as EditorR
 
@@ -53,9 +52,10 @@ class VideoProjectDeviceTest {
         compose.newVideoProject(media)
         compose.waitForPreview()
         val before = compose.playheadSeconds()
-        playFor(PLAY_MS)
+        val seen = playFor(PLAY_MS)
         val rise = compose.playheadSeconds() - before
-        assertTrue("The playhead moved $rise s in ${PLAY_MS / 1000} s of playing", rise in 1.0..3.0)
+        if (rise !in 1.0..3.0) logThisProcess("playingMovesThePlayhead")
+        assertTrue("The playhead moved $rise s in ${PLAY_MS / 1000} s of playing; every $PLAYHEAD_STEP_MS ms: $seen", rise in 1.0..3.0)
     }
 
     @Test
@@ -110,21 +110,24 @@ class VideoProjectDeviceTest {
         assertTrue("The export is $durationMs ms; the two clips are 12,000 ms", abs(durationMs - 12_000) <= 200)
     }
 
-    /** Plays for [ms], then pauses. */
-    private fun playFor(ms: Long) {
+    /**
+     * Plays for [ms], then pauses. Returns what the editor showed every quarter second meanwhile,
+     * so a run that falls behind shows how: starting late, running slow or stopping.
+     */
+    private fun playFor(ms: Long): List<String> {
         compose.onNodeWithTag(TestTags.EDITOR_PLAY).performClick()
         val start = SystemClock.elapsedRealtime()
-        // Where the playhead is every quarter second, so a run that falls behind shows how.
         val seen = mutableListOf<String>()
         while (SystemClock.elapsedRealtime() - start < ms) {
-            SystemClock.sleep(minOf(PLAYHEAD_STEP_MS, ms - (SystemClock.elapsedRealtime() - start)).coerceAtLeast(0))
-            seen += "%.2f".format(Locale.ROOT, compose.playheadSecondsWhilePlaying())
+            compose.passTime(minOf(PLAYHEAD_STEP_MS, ms - (SystemClock.elapsedRealtime() - start)).coerceAtLeast(0))
+            seen += compose.previewWhilePlaying()
         }
         compose.tapWhilePlaying(hasTestTag(TestTags.EDITOR_PLAY))
         Log.w("FfDiag", "playhead every $PLAYHEAD_STEP_MS ms while playing: $seen")
         compose.waitForIdle()
         // The player says where it stopped a moment after pausing.
         SystemClock.sleep(SETTLE_MS)
+        return seen
     }
 
     /** The videos MediaStore holds that were added from [sinceS] on, as (id, duration in ms); waits for their length to be read. */

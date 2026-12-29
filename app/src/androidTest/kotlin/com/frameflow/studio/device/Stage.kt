@@ -11,8 +11,13 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.platform.app.InstrumentationRegistry
+import com.frameflow.studio.core.ui.TestTags
 import org.junit.Assert.assertTrue
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -27,19 +32,21 @@ const val STAGE_MS = 10_000L
 /**
  * Waits until the editor's stage shows a picture: most points around its middle are not black on
  * the screen. The picture is drawn on a surface the semantics cannot see, so only the screen shows
- * it. The log line, and the message when it stays black, also say what the player's surface itself
- * holds, read with PixelCopy: a picture drawn but not shown is told apart from no picture at all.
+ * it. Time passes for the screen too while it waits ([passTime]), as on a phone: a player handed
+ * over meanwhile is given its surface. The log line, and the message when it stays black, also say
+ * what the player's surface itself holds, read with PixelCopy, so a picture drawn but not shown is
+ * told apart from no picture at all, and what the stage and the play button say.
  */
 fun ComposeRule.waitForStagePicture(timeoutMs: Long = STAGE_MS) {
     val deadline = SystemClock.elapsedRealtime() + timeoutMs
     var shot = stageShot()
     while (shot.share < STAGE_PICTURE_SHARE && SystemClock.elapsedRealtime() < deadline) {
-        SystemClock.sleep(STAGE_POLL_MS)
+        passTime(STAGE_POLL_MS)
         shot = stageShot()
     }
-    val surface = surfaceReport()
-    Log.w("FfDiag", "stage picture: ${shot.share} of its middle is not black, screen ${shot.grid}; $surface")
-    assertTrue("The editor's stage stayed black: ${shot.share} of its middle shows a picture; $surface", shot.share >= STAGE_PICTURE_SHARE)
+    val report = "${surfaceReport()}; ${stageWords()}"
+    Log.w("FfDiag", "stage picture: ${shot.share} of its middle is not black, screen ${shot.grid}; $report")
+    assertTrue("The editor's stage stayed black: ${shot.share} of its middle shows a picture; $report", shot.share >= STAGE_PICTURE_SHARE)
 }
 
 /**
@@ -98,6 +105,20 @@ private fun ComposeRule.surfaceReport(): String {
     } finally {
         copy.recycle()
     }
+}
+
+/** What the stage says in words (a message over the picture, if any) and what the play button says. */
+private fun ComposeRule.stageWords(): String = runWithoutImplicitWait {
+    val words = onAllNodes(hasAnyAncestor(hasTestTag(PREVIEW_STAGE)), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+    val play = onAllNodes(hasTestTag(TestTags.EDITOR_PLAY)).fetchSemanticsNodes().firstOrNull()?.config
+    val button = when (play) {
+        null -> "no play button"
+        else -> "play button '${play.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()}'" +
+            if (SemanticsProperties.Disabled in play) ", disabled" else ", enabled"
+    }
+    "stage words ${if (words.isEmpty()) "none" else words.joinToString(" | ")}, $button"
 }
 
 private fun View.firstSurfaceView(): SurfaceView? = when (this) {

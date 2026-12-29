@@ -21,20 +21,24 @@ meminfo() { timeout 30 adb shell cat /proc/meminfo | grep -E "^(MemTotal|MemAvai
 echo "Memory before the app tests: $(meminfo)"
 
 timeout 30 adb logcat -c || true
-# StrictMode reports at debug level, and why a process was stopped at info level; everything
-# else from warnings up.
-timeout 4000 adb logcat -v time 'StrictMode:D' 'ActivityManager:I' 'lowmemorykiller:I' 'lmkd:I' '*:W' > "$results/app.log" 2>&1 &
+timeout 30 adb logcat -G 16M || true
+# StrictMode reports at debug level, why a process was stopped and how it exited (Zygote) at info
+# level; everything else from warnings up.
+timeout 4000 adb logcat -v time 'StrictMode:D' 'ActivityManager:I' 'Zygote:I' 'lowmemorykiller:I' 'lmkd:I' '*:W' > "$results/app.log" 2>&1 &
 logcat=$!
 # The system's own record of each process started, killed or dead, and why.
 timeout 4000 adb logcat -b events -v time > "$results/events.log" 2>&1 &
 events=$!
+# Every process's lines from info level up, read only for a test process that ended unlike a test.
+timeout 4000 adb logcat -v threadtime '*:I' > "$results/full.log" 2>&1 &
+full=$!
 
 # The apps stay installed after the run, so the system's record of how each process ended is still there.
 timeout 3600 ./gradlew :app:connectedDebugAndroidTest --stacktrace \
   "-Pandroid.testInstrumentationRunnerArguments.notClass=com.frameflow.studio.device.StoreScreenshotsDeviceTest" \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 status=$?
-kill "$logcat" "$events" 2>/dev/null || true
+kill "$logcat" "$events" "$full" 2>/dev/null || true
 [ $status -eq 0 ] || echo "::error title=App device tests::App device tests failed"
 echo "Memory after the app tests: $(meminfo)"
 timeout 60 adb shell dumpsys meminfo | sed -n '/by process:/,/by OOM adjustment:/p' | head -25 || true
@@ -96,13 +100,40 @@ for line in lines:
     stopped = re.search(r"Killing \d+:com\.frameflow|lowmemorykiller|lmkd|ANR in com\.frameflow|Low on memory|Start proc \d+:com\.frameflow|Process com\.frameflow\S* \(pid \d+\) has died", line)
     if stopped and "finished inst" not in line:
         print("Stopped: " + line[:600])
+# How each FRAMEFLOW process exited, as Zygote saw it, unless it was stopped as tests are (SIGKILL).
+started = set(re.findall(r"Start proc (\d+):com\.frameflow", "\n".join(lines)))
+for line in lines:
+    exited = re.search(r"Process (\d+) exited (.*)", line)
+    if exited and exited.group(1) in started and "signal 9 " not in exited.group(2):
+        print("Exited: " + line[:600])
 sys.exit(0 if cases else 1)
+PY
+
+# A test process that ended unlike a test (see ExitReasonListener): its own last log lines.
+python3 -I - "$results/app.log" "$results/full.log" <<'PY' || true
+import re, sys
+ended = sorted(set(re.findall(r"earlier process (\d+) ", open(sys.argv[1], errors="replace").read())))
+if ended:
+    lines = open(sys.argv[2], errors="replace").read().splitlines()
+    for pid in ended:
+        own = [line for line in lines if re.match(r"\S+ \S+\s+" + pid + r"\s", line)]
+        print(f"Process {pid}: its last {min(len(own), 150)} of {len(own)} log lines")
+        for line in own[-150:]:
+            print(f"Process {pid} | " + line[:500])
 PY
 
 # How each FRAMEFLOW process ended, as the system tells it, and its events (start, kill, death, crash).
 grep -E "am_(proc_start|proc_died|kill|crash|anr|wtf)|killinfo" "$results/events.log" | grep -i "frameflow" | cut -c1-400 | sed 's/^/Event: /' || true
+# The system keeps the last 16 ends of each app; those that were not a test stopped once it finished.
 for package in com.frameflow.studio com.frameflow.studio.test; do
-  timeout 60 adb shell dumpsys activity exit-info "$package" | grep -E "timestamp=|process=|description=|reason=" | head -120 | sed "s/^/Exit ($package): /" || true
+  timeout 60 adb shell dumpsys activity exit-info "$package" | python3 -I -c '
+import re, sys
+records = re.split(r"ApplicationExitInfo #\d+:", sys.stdin.read())[1:]
+for record in records:
+    text = " ".join(record.split())
+    if "due to finished inst" not in text:
+        print(text[:900])
+' | sed "s/^/Exit ($package): /" || true
 done
 
 # The orchestrator's own record of a test process that crashed, where the phone keeps it.

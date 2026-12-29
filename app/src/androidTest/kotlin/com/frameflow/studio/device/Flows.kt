@@ -1,5 +1,8 @@
 package com.frameflow.studio.device
 
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -14,13 +17,13 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import com.frameflow.studio.core.model.AppSettings
@@ -28,6 +31,7 @@ import com.frameflow.studio.MainActivity
 import com.frameflow.studio.core.ui.TestTags
 import com.frameflow.studio.navigation.TopLevelDestination
 import com.frameflow.studio.feature.autoedit.R as AutoEditR
+import com.frameflow.studio.feature.editor.R as EditorR
 import com.frameflow.studio.feature.gallery.R as GalleryR
 
 /** The steps several flows share, written once. */
@@ -71,6 +75,36 @@ fun ComposeRule.tapWhilePlaying(matcher: SemanticsMatcher) {
     runWithoutImplicitWait { onNode(matcher).performClick() }
 }
 
+/**
+ * Lets [ms] pass for the app and for the screen alike. The app's own work runs on the phone's
+ * clock; the screen's frames and effects run on the test's clock, which moves only while the test
+ * waits for a still screen or moves it. A test that only sleeps leaves the screen as it was, so a
+ * playing preview's time stands still on it, and a player handed over meanwhile is never given its
+ * surface. Moving the test's clock by the same [ms] keeps the screen up with the app, as on a phone.
+ */
+fun ComposeRule.passTime(ms: Long) {
+    SystemClock.sleep(ms)
+    mainClock.advanceTimeBy(ms)
+}
+
+/** This process's last [lines] log lines, logged again under FfDiag, to explain a failure about to be reported. */
+fun logThisProcess(reason: String, lines: Int = PROCESS_LOG_LINES) {
+    val read = try {
+        ProcessBuilder("logcat", "-d", "-v", "time", "--pid", Process.myPid().toString(), "-t", lines.toString(), "*:I")
+            .redirectErrorStream(true)
+            .start()
+            .inputStream
+            .bufferedReader()
+            .use { it.readLines() }
+    } catch (e: Exception) {
+        listOf("logcat could not be read: $e")
+    }
+    Log.w("FfDiag", "$reason: this process's last ${read.size} log lines")
+    read.forEach { Log.w("FfDiag", "log | $it") }
+}
+
+private const val PROCESS_LOG_LINES = 250
+
 /** A screen title, as the top bar marks it. */
 fun heading(text: String): SemanticsMatcher = hasText(text) and isHeading()
 
@@ -99,10 +133,10 @@ fun ComposeRule.pickInGallery(@StringRes tab: Int, vararg ids: Long) {
     waitFor(tagStartsWith("gallery_tile_"), GALLERY_MS)
     ids.forEachIndexed { index, id ->
         val tag = TestTags.galleryTile(id)
-        // Media added after the test clips is listed first, so a clip can be further down.
-        if (onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) {
-            onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag(tag))
-        }
+        // Media added after the test clips is listed first, so a clip can be further down, even
+        // below the screen's edge or, once something is picked, under the tray: a tap lands only on
+        // a tile shown whole, so the grid is scrolled until it is.
+        onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag(tag))
         onNodeWithTag(tag).performClick()
         onNodeWithTag(tag).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, AppDevice.str(GalleryR.string.gallery_cd_selected, index + 1)),
@@ -166,8 +200,17 @@ fun ComposeRule.waitForPreview() {
 /** Where the playhead is, in seconds, as the editor shows it. */
 fun ComposeRule.playheadSeconds(): Double = editorTimes().first
 
-/** The same while the preview plays, when the screen is never idle. */
-fun ComposeRule.playheadSecondsWhilePlaying(): Double = runWithoutImplicitWait { editorTimes().first }
+/**
+ * What the editor shows while its preview plays, read at once: where the playhead is, and
+ * "paused" when the play button does not say Pause. Shows the screen as it is: let the test's
+ * clock move first ([passTime]), or it shows the screen as it was when the clock last moved.
+ */
+fun ComposeRule.previewWhilePlaying(): String = runWithoutImplicitWait {
+    val seconds = editorTimes().first
+    val button = onNodeWithTag(TestTags.EDITOR_PLAY).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
+    val playing = button?.contains(AppDevice.str(EditorR.string.editor_pause)) == true
+    String.format(Locale.ROOT, "%.2f%s", seconds, if (playing) "" else " paused")
+}
 
 /** The editor's time line, "mm:ss:ff / mm:ss:ff", as the playhead and the length in seconds. */
 private fun ComposeRule.editorTimes(): Pair<Double, Double> {

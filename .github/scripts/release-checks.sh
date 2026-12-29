@@ -8,6 +8,8 @@ results=build/release-checks
 mkdir -p "$results"
 profiles=app/src/main/generated/baselineProfiles
 failed=()
+# The log is read after each part, which can run for minutes: a buffer big enough to keep it all.
+timeout 30 adb logcat -G 16M || true
 
 # The test clips and photo in the gallery, where a camera would leave them.
 seed() {
@@ -63,6 +65,14 @@ for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
 PY
   ) | tee "$results/tests.txt"
   timeout 60 adb logcat -d | grep -E -A 25 "FATAL EXCEPTION|Fatal signal" | head -150 || true
+  # How the app's last processes ended, as the system recorded it: one that died with no crash
+  # logged says why here. The runs stop the app between iterations, so most say "force stop".
+  timeout 60 adb shell dumpsys activity exit-info com.frameflow.studio | python3 -I -c '
+import re, sys
+for record in re.split(r"ApplicationExitInfo #\d+:", sys.stdin.read())[1:7]:
+    print("Exit: " + " ".join(record.split())[:900])
+' || true
+  timeout 60 adb logcat -d -v time 'Zygote:I' '*:S' | grep -E "Process [0-9]+ exited" | grep -v "signal 9 " | tail -20 || true
 }
 
 # Whether the last run shows [test] (Class.method) passed: a skipped test proved nothing.

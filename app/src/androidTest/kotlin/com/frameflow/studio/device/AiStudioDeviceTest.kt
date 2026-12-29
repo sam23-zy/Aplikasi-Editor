@@ -51,11 +51,14 @@ class AiStudioDeviceTest {
 
     @Test
     fun everyFeatureShowsAStatusAndAnAvailableOneOpens() {
+        // Each step is logged: on Android 14 and 16 emulators this test's process has ended with no
+        // crash logged, before the rows showed; the next test logs how it ended (ExitReasonListener).
+        Log.w("FfDiag", "ai studio: opening the tab")
         compose.openTab(TopLevelDestination.AI_STUDIO)
         val title = AppDevice.str(AiStudioR.string.ai_studio_title)
         compose.waitFor(heading(title))
+        Log.w("FfDiag", "ai studio: title shown")
         compose.waitFor(featureRow)
-        // Each step is logged: on Android 14 and 16 emulators this test's process has ended with no crash logged.
         Log.w("FfDiag", "ai studio: open")
 
         // Each row's name, its status and where it runs, in list order.

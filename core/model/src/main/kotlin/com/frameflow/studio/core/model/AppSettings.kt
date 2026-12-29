@@ -27,6 +27,8 @@ data class AppSettings(
     val photoFormat: PhotoFormat = PhotoFormat.JPEG,
     /** JPEG and WebP quality, 0–100; PNG keeps every detail. */
     val photoQuality: Int = 92,
+    /** Videos are made by the phone's video chip; off, by its software encoders: slower, for chips that make broken files. */
+    val hardwareEncoding: Boolean = true,
 ) {
     val photoDurationUs: Long get() = photoDurationMs * 1_000
 

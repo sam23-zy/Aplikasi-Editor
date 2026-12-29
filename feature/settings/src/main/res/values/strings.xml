@@ -52,6 +52,12 @@
     <string name="settings_photo_format_webp">WebP</string>
     <string name="settings_photo_quality">Photo quality</string>
     <string name="settings_photo_quality_value">%1$d%%</string>
+    <string name="settings_hardware_encoding">Hardware encoding</string>
+    <string name="settings_hardware_encoding_on">Uses the phone\'s video chip. Fastest.</string>
+    <string name="settings_hardware_encoding_off">Software encoder: slower. Try it if exported videos look broken.</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_on">On</string>
+    <string name="settings_notifications_off">Off — exports can\'t show their progress</string>
 
     <string name="settings_section_storage_privacy">Storage &amp; privacy</string>
     <string name="settings_ai_on_phone">AI on this phone</string>

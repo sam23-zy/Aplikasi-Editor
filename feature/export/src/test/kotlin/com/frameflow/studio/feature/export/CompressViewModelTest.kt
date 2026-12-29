@@ -138,6 +138,21 @@ class CompressViewModelTest {
     }
 
     @Test
+    fun withHardwareEncodingOffTheCompressUsesTheSoftwareEncoders() = runTest {
+        settings.setHardwareEncoding(false)
+        source(width = 1920, height = 1080)
+        val catalog = FakeCatalog(mapOf(H264 to { _ -> 2160 }), software = FakeCatalog(mapOf(H264 to { _ -> 720 })))
+        val viewModel = viewModel(catalog)
+
+        assertEquals(listOf(P480, P720), viewModel.uiState.value.options!!.resolutions, "the software encoder makes up to 720p")
+        viewModel.compress()
+
+        val job = assertIs<ExportJob.Compress>(exports.started.single())
+        assertTrue(job.settings.softwareEncoders)
+        assertEquals(P720, job.settings.resolution)
+    }
+
+    @Test
     fun unreadableVideoSaysSo() = runTest {
         probe.failing += URI
         assertEquals(CompressUiState.Status.UNREADABLE, viewModel().uiState.value.status)

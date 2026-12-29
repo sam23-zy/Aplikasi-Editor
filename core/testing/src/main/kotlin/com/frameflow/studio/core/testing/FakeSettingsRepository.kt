@@ -37,6 +37,8 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 
     override suspend fun setPhotoQuality(quality: Int) = write { it.copy(photoQuality = quality) }
 
+    override suspend fun setHardwareEncoding(on: Boolean) = write { it.copy(hardwareEncoding = on) }
+
     private fun write(change: (AppSettings) -> AppSettings) {
         writeFailure?.let { throw it }
         settings.update(change)

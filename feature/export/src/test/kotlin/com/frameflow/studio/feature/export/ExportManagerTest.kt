@@ -2,6 +2,7 @@ package com.frameflow.studio.feature.export
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.common.Clock
+import com.frameflow.studio.core.media.capabilities.EncoderCatalog
 import com.frameflow.studio.core.media.export.ExportFailure
 import com.frameflow.studio.core.media.export.ExportRules
 import com.frameflow.studio.core.media.export.SavedKind
@@ -49,7 +50,7 @@ class ExportManagerTest {
     private val access = FakeMediaAccess()
     private val probe = FakeMediaProbe()
     private val service = FakeServiceStarter()
-    private val catalog = FakeCatalog()
+    private var catalog: EncoderCatalog = FakeCatalog()
     private val engine by lazy { FakeEngine(folder.newFolder("export")) }
     private val manager by lazy {
         ExportManager(
@@ -184,6 +185,18 @@ class ExportManagerTest {
         assertEquals(0, service.starts)
         val videoBps = ExportRules.videoBitrate(ResolutionPreset.P1080, 30, VideoCodec.H264, ExportQuality.RECOMMENDED, catalog)
         assertEquals(ExportRules.estimateBytes(10_000_000, videoBps, 192_000), engine.askedBytes, "video and sound for the whole length")
+    }
+
+    @Test
+    fun aSoftwareExportIsSizedAtTheSoftwareEncodersBitrate() = runTest {
+        // The software encoder takes at most 2 Mbit/s, under the 10 Mbit/s 1080p30 asks for.
+        catalog = FakeCatalog(software = FakeCatalog(mapOf(VideoCodec.H264 to { _ -> 1080 }), bitrates = 100_000..2_000_000))
+        engine.room = false
+        val job = ExportJob.Video(videoProject(), "Trip", SETTINGS.copy(softwareEncoders = true))
+
+        manager.start(job)
+
+        assertEquals(ExportRules.estimateBytes(10_000_000, 2_000_000, 192_000), engine.askedBytes)
     }
 
     @Test

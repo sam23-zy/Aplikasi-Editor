@@ -12,6 +12,8 @@ import com.frameflow.studio.core.media.probe.offlineAssetIds
 import com.frameflow.studio.core.media.render.RenderPlan
 import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
+import com.frameflow.studio.core.media.capabilities.forHardware
+import com.frameflow.studio.core.media.capabilities.usesSoftwareOnly
 import com.frameflow.studio.core.media.export.ExportRules
 import com.frameflow.studio.core.media.export.VideoExportSettings
 import com.frameflow.studio.core.media.photo.PhotoExportException
@@ -127,8 +129,11 @@ internal class ExportViewModel @AssistedInject constructor(
         fun create(projectId: String): ExportViewModel
     }
 
-    /** The loaded project and what it renders, its offline media left as gaps, for the video estimate. */
-    private class Source(val document: ProjectDocument, val plan: RenderPlan)
+    /**
+     * The loaded project and what it renders, its offline media left as gaps, for the video estimate;
+     * [encoders] are the ones this export may use, as Settings' hardware encoding says.
+     */
+    private class Source(val document: ProjectDocument, val plan: RenderPlan, val encoders: EncoderCatalog)
 
     private var source: Source? = null
     private val sheet = MutableStateFlow(ExportUiState())
@@ -198,14 +203,16 @@ internal class ExportViewModel @AssistedInject constructor(
 
     private suspend fun loadVideo(document: ProjectDocument, defaults: AppSettings) {
         val offline = withContext(io) { access.offlineAssetIds(document, locator) }
-        val loaded = Source(document, RenderPlanner.plan(document, offline)).also { source = it }
+        val encoders = catalog.forHardware(defaults.hardwareEncoding)
+        val loaded = Source(document, RenderPlanner.plan(document, offline), encoders).also { source = it }
         val offlineItems = document.timeline.clips.count { it.assetId in offline }
         sheet.update { it.copy(offlineItems = offlineItems) }
         if (VideoChoices.lengthUs(loaded.plan) <= 0) {
             sheet.update { it.copy(status = ExportUiState.Status.NOTHING_TO_EXPORT) }
             return
         }
-        val choice = VideoChoices.initial(document.canvas, defaults, catalog)
+        val choice = VideoChoices.initial(document.canvas, defaults, encoders)
+            ?.copy(softwareEncoders = catalog.usesSoftwareOnly(defaults.hardwareEncoding))
         if (choice == null) {
             sheet.update { it.copy(status = ExportUiState.Status.NO_ENCODER) }
             return
@@ -239,12 +246,12 @@ internal class ExportViewModel @AssistedInject constructor(
         val aspect: AspectRatio = source.document.canvas.aspectRatio
         return VideoOptions(
             choice = choice,
-            resolutions = VideoChoices.resolutions(aspect, choice, catalog),
-            frameRates = VideoChoices.frameRates(aspect, choice, catalog),
-            codecs = VideoChoices.codecs(aspect, choice, catalog),
+            resolutions = VideoChoices.resolutions(aspect, choice, source.encoders),
+            frameRates = VideoChoices.frameRates(aspect, choice, source.encoders),
+            codecs = VideoChoices.codecs(aspect, choice, source.encoders),
             audioKbps = if (ExportRules.hasSound(source.plan)) ExportRules.AUDIO_KBPS else emptyList(),
-            bitrates = VideoChoices.bitrates(choice, catalog),
-            estimatedBytes = VideoChoices.estimateBytes(source.plan, choice, catalog),
+            bitrates = VideoChoices.bitrates(choice, source.encoders),
+            estimatedBytes = VideoChoices.estimateBytes(source.plan, choice, source.encoders),
         )
     }
 

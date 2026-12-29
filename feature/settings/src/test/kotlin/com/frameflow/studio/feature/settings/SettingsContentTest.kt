@@ -2,6 +2,8 @@ package com.frameflow.studio.feature.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -57,6 +60,8 @@ class SettingsContentTest {
                     onExportQualityChange = { calls += "quality:$it" },
                     onPhotoFormatChange = { calls += "photoFormat:$it" },
                     onPhotoQualityChange = { calls += "photoQuality:$it" },
+                    onHardwareEncodingChange = { calls += "hardware:$it" },
+                    onOpenNotifications = { calls += "notifications" },
                     onOpenAiOnPhone = { calls += "aiOnPhone" },
                     onOpenAiProviders = { calls += "aiProviders" },
                     onOpenStorage = { calls += "storage" },
@@ -284,6 +289,58 @@ class SettingsContentTest {
 
         option("H.264 (plays everywhere)").assertIsSelected()
         option("H.265 (smaller files)").assertDoesNotExist()
+    }
+
+    @Test
+    fun notificationsRowShowsOffWithItsReason() {
+        show(loaded.copy(notificationsOn = false))
+
+        scrollTo("Notifications")
+        compose.onNode(row("Notifications", "Off — exports can't show their progress")).assertIsDisplayed().performClick()
+
+        assertEquals(listOf("notifications"), calls)
+    }
+
+    @Test
+    fun notificationsRowSaysOnWhenAllowed() {
+        show()
+
+        scrollTo("Notifications")
+
+        compose.onNode(row("Notifications", "On")).assertIsDisplayed()
+    }
+
+    @Test
+    fun hardwareEncodingIsASwitchThatSaysWhatItDoes() {
+        show(loaded.copy(showsHardwareEncoding = true))
+
+        scrollTo("Hardware encoding")
+        compose.onNode(hasText("Hardware encoding") and hasText("Uses the phone's video chip. Fastest.") and isToggleable())
+            .assertIsDisplayed()
+            .assertIsOn()
+            .performClick()
+
+        assertEquals(listOf("hardware:false"), calls)
+    }
+
+    @Test
+    fun hardwareEncodingOffSaysWhenToUseIt() {
+        show(loaded.copy(showsHardwareEncoding = true, hardwareEncoding = false))
+
+        scrollTo("Hardware encoding")
+
+        compose.onNode(hasText("Software encoder: slower. Try it if exported videos look broken.") and isToggleable())
+            .assertIsDisplayed()
+            .assertIsOff()
+    }
+
+    @Test
+    fun hardwareEncodingIsHiddenWithoutBothEncoderKinds() {
+        show()
+
+        scrollTo("Notifications")
+
+        compose.onNode(hasText("Hardware encoding")).assertDoesNotExist()
     }
 
     @Test

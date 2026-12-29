@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.frameflow.studio.core.data.settings.SettingsRepository
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
+import com.frameflow.studio.core.media.capabilities.forHardware
+import com.frameflow.studio.core.media.capabilities.usesSoftwareOnly
 import com.frameflow.studio.core.media.export.ExportRules
 import com.frameflow.studio.core.media.export.VideoExportSettings
 import com.frameflow.studio.core.media.probe.MediaProbe
@@ -105,6 +107,9 @@ internal class CompressViewModel @AssistedInject constructor(
     }
 
     private var asset: MediaAsset? = null
+
+    /** The encoders this copy may use, as Settings' hardware encoding says; read with the video. */
+    private var encoders: EncoderCatalog = catalog
     private val sheet = MutableStateFlow(CompressUiState())
 
     val uiState: StateFlow<CompressUiState> = combine(sheet, exports.state) { state, export -> state.copy(export = shown(export)) }
@@ -162,7 +167,9 @@ internal class CompressViewModel @AssistedInject constructor(
             sheet.update { it.copy(status = CompressUiState.Status.TOO_SMALL) }
             return
         }
-        val choice = initial(probed, settings.settings.first())
+        val defaults = settings.settings.first()
+        encoders = catalog.forHardware(defaults.hardwareEncoding)
+        val choice = initial(probed, defaults)
         if (choice == null) {
             sheet.update { it.copy(status = CompressUiState.Status.NO_ENCODER) }
             return
@@ -176,13 +183,21 @@ internal class CompressViewModel @AssistedInject constructor(
      * H.264 makes a larger size; a lower rate only when nothing is made at the video's own.
      */
     private fun initial(video: MediaAsset, defaults: AppSettings): VideoExportSettings? {
-        val codecs = listOf(defaults.exportCodec, VideoCodec.H264).distinct().filter(catalog::has)
+        val codecs = listOf(defaults.exportCodec, VideoCodec.H264).distinct().filter(encoders::has)
         for (rate in ExportRules.FRAME_RATES.filter { it <= frameRateFor(video) }.sortedDescending()) {
             val best = codecs
                 .mapNotNull { codec -> resolutions(video, rate, codec).lastOrNull()?.let { codec to it } }
                 .maxByOrNull { (_, resolution) -> resolution.shortSidePx }
                 ?: continue
-            return VideoExportSettings(best.second, rate, best.first, defaults.exportQuality, AUDIO_KBPS, maxVideoBps = cap(video))
+            return VideoExportSettings(
+                best.second,
+                rate,
+                best.first,
+                defaults.exportQuality,
+                AUDIO_KBPS,
+                maxVideoBps = cap(video),
+                softwareEncoders = catalog.usesSoftwareOnly(defaults.hardwareEncoding),
+            )
         }
         return null
     }
@@ -190,9 +205,9 @@ internal class CompressViewModel @AssistedInject constructor(
     private fun options(video: MediaAsset, choice: VideoExportSettings): CompressOptions = CompressOptions(
         choice = choice,
         resolutions = resolutions(video, choice.frameRate, choice.codec),
-        codecs = VideoCodec.entries.filter { codec -> catalog.has(codec) && choice.resolution in resolutions(video, choice.frameRate, codec) },
-        bitrates = VideoChoices.bitrates(choice, catalog),
-        estimatedBytes = ExportRules.estimateBytes(video.durationUs, ExportRules.videoBitrate(choice, catalog), audioBps(video)),
+        codecs = VideoCodec.entries.filter { codec -> encoders.has(codec) && choice.resolution in resolutions(video, choice.frameRate, codec) },
+        bitrates = VideoChoices.bitrates(choice, encoders),
+        estimatedBytes = ExportRules.estimateBytes(video.durationUs, ExportRules.videoBitrate(choice, encoders), audioBps(video)),
     )
 
     /** Each value offered makes a valid copy with the rest of the choice, so a pick never needs undoing. */
@@ -202,7 +217,7 @@ internal class CompressViewModel @AssistedInject constructor(
     }
 
     private fun resolutions(video: MediaAsset, rate: Int, codec: VideoCodec): List<ResolutionPreset> =
-        ExportRules.resolutions(CanvasRules.photoAspect(video), rate, codec, catalog, maxShortSide = shortSide(video))
+        ExportRules.resolutions(CanvasRules.photoAspect(video), rate, codec, encoders, maxShortSide = shortSide(video))
 
     /** One export at a time: a running one shows whatever it is; a result only on its own video's screen. */
     private fun shown(export: ExportState): ExportState = when (export) {

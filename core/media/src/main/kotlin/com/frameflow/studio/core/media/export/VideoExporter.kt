@@ -13,6 +13,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
+import com.frameflow.studio.core.media.capabilities.forHardware
 import com.frameflow.studio.core.media.preview.CompositionFactory
 import com.frameflow.studio.core.media.render.RenderPlanner
 import com.frameflow.studio.core.model.ProjectDocument
@@ -104,12 +105,16 @@ class VideoExporter @Inject constructor(
         // Transformer runs on, and calls back on, the main thread's looper.
         .flowOn(Dispatchers.Main.immediate)
 
-    /** Encoders asked for the bitrates the settings call for; Media3 falls back to the nearest an encoder takes. */
+    /**
+     * Encoders asked for the bitrates the settings call for; Media3 falls back to the nearest an
+     * encoder takes. With hardware encoding off, the video goes to a software encoder.
+     */
     private fun encoders(settings: VideoExportSettings, hasSound: Boolean): DefaultEncoderFactory {
-        val videoBps = ExportRules.videoBitrate(settings, catalog)
+        val videoBps = ExportRules.videoBitrate(settings, catalog.forHardware(!settings.softwareEncoders))
         return DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(videoBps).build())
             .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(ExportRules.audioBitrate(settings, hasSound)).build())
+            .apply { if (settings.softwareEncoders) setVideoEncoderSelector(softwareEncoderSelector()) }
             .build()
     }
 

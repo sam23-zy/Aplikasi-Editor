@@ -20,16 +20,23 @@ import kotlinx.coroutines.flow.flow
 /**
  * Encoders that make each codec in [limits] up to the short side its function gives for a frame
  * rate; a codec not in [limits] is absent. By default, H.264 only, up to 2160p at any rate.
+ * [software] is what the software encoders alone make; without it there are none.
  */
 internal class FakeCatalog(
     private val limits: Map<VideoCodec, (frameRate: Int) -> Int> = mapOf(VideoCodec.H264 to { _ -> 2160 }),
+    private val software: FakeCatalog? = null,
+    private val bitrates: IntRange = 100_000..100_000_000,
 ) : EncoderCatalog {
     override fun has(codec: VideoCodec): Boolean = codec in limits
 
     override fun supports(codec: VideoCodec, width: Int, height: Int, frameRate: Int): Boolean =
         limits[codec]?.let { limit -> min(width, height) <= limit(frameRate) } ?: false
 
-    override fun bitrateRange(codec: VideoCodec): IntRange? = if (has(codec)) 100_000..100_000_000 else null
+    override fun bitrateRange(codec: VideoCodec): IntRange? = if (has(codec)) bitrates else null
+
+    override fun hasBothKinds(codec: VideoCodec): Boolean = has(codec) && software?.has(codec) == true
+
+    override fun softwareOnly(): EncoderCatalog = software ?: FakeCatalog(emptyMap())
 }
 
 internal class FakeServiceStarter : ExportServiceStarter {

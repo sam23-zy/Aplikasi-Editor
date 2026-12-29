@@ -195,6 +195,21 @@ class ExportViewModelTest {
     }
 
     @Test
+    fun withHardwareEncodingOffOnlySoftwareChoicesAreOfferedAndTheExportUsesThem() = runTest {
+        settings.setHardwareEncoding(false)
+        val id = videoProject()
+        val catalog = FakeCatalog(mapOf(H264 to { _ -> 2160 }), software = FakeCatalog(mapOf(H264 to { _ -> 1080 })))
+        val viewModel = viewModel(id, catalog)
+
+        val video = viewModel.uiState.value.video!!
+        assertEquals(listOf(P480, P720, P1080), video.resolutions, "the software encoder makes up to 1080p")
+        viewModel.export()
+
+        val job = exports.started.single() as ExportJob.Video
+        assertTrue(job.settings.softwareEncoders)
+    }
+
+    @Test
     fun aRunningExportOrThisProjectsOwnResultIsShown() = runTest {
         val id = videoProject()
         val viewModel = viewModel(id)

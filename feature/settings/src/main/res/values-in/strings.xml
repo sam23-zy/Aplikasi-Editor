@@ -47,6 +47,12 @@
     <string name="settings_photo_format_webp">WebP</string>
     <string name="settings_photo_quality">Kualitas foto</string>
     <string name="settings_photo_quality_value">%1$d%%</string>
+    <string name="settings_hardware_encoding">Encoding perangkat keras</string>
+    <string name="settings_hardware_encoding_on">Memakai chip video ponsel. Paling cepat.</string>
+    <string name="settings_hardware_encoding_off">Encoder perangkat lunak: lebih lambat. Coba jika video hasil ekspor terlihat rusak.</string>
+    <string name="settings_notifications">Notifikasi</string>
+    <string name="settings_notifications_on">Aktif</string>
+    <string name="settings_notifications_off">Nonaktif — ekspor tidak dapat menampilkan progresnya</string>
 
     <string name="settings_section_storage_privacy">Penyimpanan &amp; privasi</string>
     <string name="settings_ai_on_phone">AI di ponsel ini</string>

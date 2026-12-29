@@ -112,6 +112,23 @@ class SettingsDataSourceTest {
     }
 
     @Test
+    fun hardwareEncodingDefaultsOnAndIsSaved() = runTest {
+        val file = File(tmp.root, "settings.preferences_pb")
+        val firstJob = Job()
+        val first = SettingsDataSource(dataStore(file, firstJob))
+        assertEquals(true, first.settings.first().hardwareEncoding)
+        first.setHardwareEncoding(false)
+        firstJob.cancelAndJoin()
+
+        val secondJob = Job()
+        val read = SettingsDataSource(dataStore(file, secondJob)).settings.first()
+
+        assertEquals(false, read.hardwareEncoding)
+        assertEquals(AppSettings().copy(hardwareEncoding = false), read)
+        secondJob.cancelAndJoin()
+    }
+
+    @Test
     fun badStoredValuesFallBack() = runTest {
         val job = Job()
         val store = dataStore(File(tmp.root, "settings.preferences_pb"), job)

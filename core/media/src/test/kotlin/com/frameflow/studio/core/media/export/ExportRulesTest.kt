@@ -55,6 +55,10 @@ class ExportRulesTest {
         }
 
         override fun bitrateRange(codec: VideoCodec): IntRange? = bitrates.takeIf { codec in codecs }
+
+        override fun hasBothKinds(codec: VideoCodec) = false
+
+        override fun softwareOnly(): EncoderCatalog = this
     }
 
     private val anyEncoder = FakeCatalog()

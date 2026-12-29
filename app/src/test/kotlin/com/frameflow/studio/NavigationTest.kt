@@ -183,8 +183,8 @@ class NavigationTest {
 
     @Test
     fun anAiToolLeadsToAiStudio() {
+        // The tool opens AI Studio itself, where its status is shown.
         compose.onNode(hasText("AI video") and isButton).performScrollTo().performClick()
-        compose.onNodeWithText("Open AI Studio").performClick()
 
         compose.onNode(hasText("AI Studio") and isHeading()).assertIsDisplayed()
         compose.onNode(hasText("AI Studio") and isTab).assertIsSelected()

@@ -1,5 +1,7 @@
 package com.frameflow.studio.feature.export
 
+import com.frameflow.studio.core.media.capabilities.forHardware
+import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.AspectRatio
 import com.frameflow.studio.core.model.Canvas
 import com.frameflow.studio.core.model.Clip
@@ -11,6 +13,7 @@ import com.frameflow.studio.core.model.ResolutionPreset
 import com.frameflow.studio.core.model.Timeline
 import com.frameflow.studio.core.model.Track
 import com.frameflow.studio.core.model.TrackKind
+import com.frameflow.studio.core.model.VideoCodec
 import kotlin.test.assertEquals
 import org.junit.Test
 
@@ -23,6 +26,23 @@ class VideoChoicesTest {
         assertEquals(15_000_000L, VideoChoices.lengthUs(document, offlineAssetIds = emptySet()))
         assertEquals(15_000_000L, VideoChoices.lengthUs(document, offlineAssetIds = setOf("v1")), "an offline first clip keeps its place")
         assertEquals(0L, VideoChoices.lengthUs(document, offlineAssetIds = setOf("v1", "v2")), "nothing to show")
+    }
+
+    @Test
+    fun savedDefaultsOutsideTheSoftwareRangeFallBack() {
+        // The hardware makes 2160p60 in both codecs; the software encoder only H.264 up to 1080p30.
+        val catalog = FakeCatalog(
+            limits = mapOf(VideoCodec.H264 to { _ -> 2160 }, VideoCodec.H265 to { _ -> 2160 }),
+            software = FakeCatalog(mapOf(VideoCodec.H264 to { fps -> if (fps <= 30) 1080 else 0 })),
+        )
+        val defaults = AppSettings(defaultResolution = ResolutionPreset.P1080, defaultFrameRate = 60, exportCodec = VideoCodec.H265)
+        val canvas = Canvas(AspectRatio(9, 16), ResolutionPreset.P1080, 60)
+
+        val start = VideoChoices.initial(canvas, defaults, catalog.forHardware(enabled = false))
+
+        assertEquals(VideoCodec.H264, start?.codec)
+        assertEquals(ResolutionPreset.P1080, start?.resolution)
+        assertEquals(30, start?.frameRate)
     }
 
     private fun video(id: String, durationUs: Long) = MediaAsset(

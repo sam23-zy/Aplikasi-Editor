@@ -1,7 +1,10 @@
 package com.frameflow.studio.feature.settings
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,8 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -69,6 +77,11 @@ internal fun SettingsScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // The language can also change in Android's own settings, which recreates this screen.
     LaunchedEffect(viewModel) { viewModel.refreshLanguage() }
+    // Notifications change only in Android's settings: read them again each time the screen comes back.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshNotifications()
+        onPauseOrDispose {}
+    }
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.saveFailures.collect { snackbar.showSnackbar(saveFailed) }
@@ -88,6 +101,8 @@ internal fun SettingsScreen(
             onExportQualityChange = viewModel::setExportQuality,
             onPhotoFormatChange = viewModel::setPhotoFormat,
             onPhotoQualityChange = viewModel::setPhotoQuality,
+            onHardwareEncodingChange = viewModel::setHardwareEncoding,
+            onOpenNotifications = { openNotificationSettings(context, viewModel.notificationSettings()) },
             onOpenAiOnPhone = onOpenAiOnPhone,
             onOpenAiProviders = onOpenAiProviders,
             onOpenStorage = onOpenStorage,
@@ -133,6 +148,8 @@ internal fun SettingsContent(
     onExportQualityChange: (ExportQuality) -> Unit,
     onPhotoFormatChange: (PhotoFormat) -> Unit,
     onPhotoQualityChange: (Int) -> Unit,
+    onHardwareEncodingChange: (Boolean) -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenAiOnPhone: () -> Unit,
     onOpenAiProviders: () -> Unit,
     onOpenStorage: () -> Unit,
@@ -222,6 +239,26 @@ internal fun SettingsContent(
                         onClick = { choice = SettingsChoice.PHOTO_QUALITY },
                     )
                 }
+                // Only where the phone has both a hardware and a software encoder is there a choice to make.
+                if (state.showsHardwareEncoding) {
+                    FfListRow(
+                        title = stringResource(R.string.settings_hardware_encoding),
+                        subtitle = stringResource(
+                            if (state.hardwareEncoding) R.string.settings_hardware_encoding_on else R.string.settings_hardware_encoding_off,
+                        ),
+                        modifier = Modifier.toggleable(
+                            value = state.hardwareEncoding,
+                            role = Role.Switch,
+                            onValueChange = onHardwareEncodingChange,
+                        ),
+                        trailing = { SettingSwitch(state.hardwareEncoding) },
+                    )
+                }
+                FfListRow(
+                    title = stringResource(R.string.settings_notifications),
+                    subtitle = stringResource(if (state.notificationsOn) R.string.settings_notifications_on else R.string.settings_notifications_off),
+                    onClick = onOpenNotifications,
+                )
             }
             item(key = "storage_privacy") {
                 FfSectionHeader(stringResource(R.string.settings_section_storage_privacy))
@@ -422,6 +459,35 @@ private fun photoFormatLabel(format: PhotoFormat): String = stringResource(
 
 @Composable
 private fun photoQualityLabel(quality: Int): String = stringResource(R.string.settings_photo_quality_value, quality)
+
+/** The switch drawn at the end of a row that is itself the toggle, so it takes no taps of its own. */
+@Composable
+private fun SettingSwitch(checked: Boolean) {
+    val colors = FrameflowTheme.colors
+    Switch(
+        checked = checked,
+        onCheckedChange = null,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = colors.onAccent,
+            checkedTrackColor = colors.accent,
+            uncheckedThumbColor = colors.textSecondary,
+            uncheckedTrackColor = colors.surface3,
+            uncheckedBorderColor = colors.hairline,
+        ),
+    )
+}
+
+/**
+ * Opens Android's page for this app's notifications; a phone without it still has the app's own
+ * page, which leads there.
+ */
+private fun openNotificationSettings(context: Context, intent: Intent) {
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+    }
+}
 
 @Composable
 private fun photoDurationLabel(durationMs: Long): String {

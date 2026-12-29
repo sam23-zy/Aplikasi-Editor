@@ -3,6 +3,7 @@ package com.frameflow.studio.device
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.res.Configuration
+import android.provider.Settings
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -124,6 +125,33 @@ class NavigationDeviceTest {
             compose.waitForIdle()
             assertEquals(1, opened.size)
             assertEquals(AppDevice.str(SettingsR.string.settings_support_url), opened.single().dataString)
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    @Test
+    fun notificationsRowOpensTheSystemSettings() {
+        openSettings()
+        val opened = CopyOnWriteArrayList<Intent>()
+        // Answers in place of Android's settings, so the test never leaves the app.
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? =
+                if (intent.action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) {
+                    opened += intent
+                    Instrumentation.ActivityResult(0, null)
+                } else {
+                    null
+                }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.addMonitor(monitor)
+        try {
+            openRow(AppDevice.str(SettingsR.string.settings_notifications))
+            compose.waitUntil(5_000) { opened.isNotEmpty() }
+            compose.waitForIdle()
+            assertEquals(1, opened.size)
+            assertEquals(instrumentation.targetContext.packageName, opened.single().getStringExtra(Settings.EXTRA_APP_PACKAGE))
         } finally {
             instrumentation.removeMonitor(monitor)
         }

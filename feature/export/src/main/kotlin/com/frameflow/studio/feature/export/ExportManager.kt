@@ -5,6 +5,7 @@ import com.frameflow.studio.core.common.IoDispatcher
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.data.project.ProjectUnavailableException
 import com.frameflow.studio.core.media.capabilities.EncoderCatalog
+import com.frameflow.studio.core.media.capabilities.forHardware
 import com.frameflow.studio.core.media.export.ExportFailure
 import com.frameflow.studio.core.media.export.ExportRules
 import com.frameflow.studio.core.media.export.SavedKind
@@ -163,8 +164,13 @@ class ExportManager @Inject constructor(
 
     private fun videoWork(document: ProjectDocument, offline: Set<String>, settings: VideoExportSettings, displayName: String): Work =
         Work(
-            // Offline media stays in the file as black and silence, so the whole length counts.
-            bytes = VideoChoices.estimateBytes(RenderPlanner.plan(document, offline), settings, catalog),
+            // Offline media stays in the file as black and silence, so the whole length counts; the
+            // bitrate is the one the encoders this export may use take.
+            bytes = VideoChoices.estimateBytes(
+                RenderPlanner.plan(document, offline),
+                settings,
+                catalog.forHardware(!settings.softwareEncoders),
+            ),
             displayName = displayName,
             mimeType = VIDEO_MIME_TYPE,
             kind = SavedKind.VIDEO,

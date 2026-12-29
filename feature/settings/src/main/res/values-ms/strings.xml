@@ -47,6 +47,12 @@
     <string name="settings_photo_format_webp">WebP</string>
     <string name="settings_photo_quality">Kualiti foto</string>
     <string name="settings_photo_quality_value">%1$d%%</string>
+    <string name="settings_hardware_encoding">Pengekodan perkakasan</string>
+    <string name="settings_hardware_encoding_on">Menggunakan cip video telefon. Paling pantas.</string>
+    <string name="settings_hardware_encoding_off">Pengekod perisian: lebih perlahan. Cuba jika video yang dieksport kelihatan rosak.</string>
+    <string name="settings_notifications">Pemberitahuan</string>
+    <string name="settings_notifications_on">Hidup</string>
+    <string name="settings_notifications_off">Mati — eksport tidak dapat menunjukkan kemajuannya</string>
 
     <string name="settings_section_storage_privacy">Storan &amp; privasi</string>
     <string name="settings_ai_on_phone">AI pada telefon ini</string>

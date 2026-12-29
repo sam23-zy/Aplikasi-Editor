@@ -13,6 +13,7 @@ import com.frameflow.studio.core.testing.FakeSettingsRepository
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import java.io.IOException
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -47,13 +48,17 @@ class SettingsViewModelTest {
             shortSide <= maxShortSide && fps <= (limits[shortSide] ?: maxFps)
         }
 
-    /** A device whose encoders make [codecs], at any size. */
-    private fun catalog(vararg codecs: VideoCodec) = object : EncoderCatalog {
-        override fun has(codec: VideoCodec) = codec in codecs
+    /** A device whose hardware encoders make [codecs] and whose software ones make [software], at any size. */
+    private fun catalog(vararg codecs: VideoCodec, software: Set<VideoCodec> = emptySet()): EncoderCatalog = object : EncoderCatalog {
+        override fun has(codec: VideoCodec) = codec in codecs || codec in software
 
-        override fun supports(codec: VideoCodec, width: Int, height: Int, frameRate: Int) = codec in codecs
+        override fun supports(codec: VideoCodec, width: Int, height: Int, frameRate: Int) = has(codec)
 
         override fun bitrateRange(codec: VideoCodec): IntRange? = null
+
+        override fun hasBothKinds(codec: VideoCodec) = codec in codecs && codec in software
+
+        override fun softwareOnly(): EncoderCatalog = catalog(*software.toTypedArray())
     }
 
     private val settings = FakeSettingsRepository()
@@ -62,8 +67,9 @@ class SettingsViewModelTest {
     private fun TestScope.viewModel(
         encoder: VideoEncoderCapabilities = encoder(1080, 60),
         catalog: EncoderCatalog = catalog(VideoCodec.H264),
+        notifications: AppNotifications = FakeAppNotifications(),
     ): SettingsViewModel {
-        val vm = SettingsViewModel(settings, language, encoder, catalog, UnconfinedTestDispatcher(testScheduler))
+        val vm = SettingsViewModel(settings, language, encoder, catalog, notifications, UnconfinedTestDispatcher(testScheduler))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -216,6 +222,54 @@ class SettingsViewModelTest {
 
         assertEquals(VideoCodec.H264, viewModel(catalog = catalog(VideoCodec.H264)).uiState.value.exportCodec)
         assertEquals(VideoCodec.H265, viewModel(catalog = catalog(VideoCodec.H264, VideoCodec.H265)).uiState.value.exportCodec)
+    }
+
+    @Test
+    fun hardwareEncodingIsShownOnlyWithBothEncoderKinds() = runTest {
+        val both = viewModel(catalog = catalog(VideoCodec.H264, software = setOf(VideoCodec.H264))).uiState.value
+        val hardwareOnly = viewModel(catalog = catalog(VideoCodec.H264)).uiState.value
+
+        assertTrue(both.showsHardwareEncoding)
+        assertTrue(both.hardwareEncoding, "on until it is turned off")
+        assertFalse(hardwareOnly.showsHardwareEncoding)
+    }
+
+    @Test
+    fun turningHardwareEncodingOffOffersOnlySoftwareFormats() = runTest {
+        settings.settings.value = AppSettings(exportCodec = VideoCodec.H265)
+        val vm = viewModel(catalog = catalog(VideoCodec.H264, VideoCodec.H265, software = setOf(VideoCodec.H264)))
+        assertEquals(listOf(VideoCodec.H264, VideoCodec.H265), vm.uiState.value.exportCodecs)
+
+        vm.setHardwareEncoding(false)
+
+        assertFalse(settings.settings.first().hardwareEncoding)
+        val state = vm.uiState.value
+        assertFalse(state.hardwareEncoding)
+        assertEquals(listOf(VideoCodec.H264), state.exportCodecs, "the software encoders make H.264 only")
+        assertEquals(VideoCodec.H264, state.exportCodec, "the saved H.265 reads as H.264 while it cannot be made")
+    }
+
+    @Test
+    fun aSavedHardwareOffIsIgnoredWithoutBothEncoderKinds() = runTest {
+        // Restored from a backup made on a phone with both kinds: the switch is hidden here, so it must not apply.
+        settings.settings.value = AppSettings(exportCodec = VideoCodec.H265, hardwareEncoding = false)
+
+        val state = viewModel(catalog = catalog(VideoCodec.H264, VideoCodec.H265)).uiState.value
+
+        assertEquals(listOf(VideoCodec.H264, VideoCodec.H265), state.exportCodecs)
+        assertEquals(VideoCodec.H265, state.exportCodec)
+    }
+
+    @Test
+    fun notificationsSummaryFollowsTheSystem() = runTest {
+        val notifications = FakeAppNotifications(on = true)
+        val vm = viewModel(notifications = notifications)
+        assertTrue(vm.uiState.value.notificationsOn)
+
+        notifications.on = false
+        vm.refreshNotifications()
+
+        assertFalse(vm.uiState.value.notificationsOn)
     }
 
     @Test

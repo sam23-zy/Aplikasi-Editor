@@ -39,12 +39,16 @@ class SettingsScreenTest {
         override fun supports(codec: VideoCodec, width: Int, height: Int, frameRate: Int) = has(codec)
 
         override fun bitrateRange(codec: VideoCodec): IntRange? = null
+
+        override fun hasBothKinds(codec: VideoCodec) = false
+
+        override fun softwareOnly(): EncoderCatalog = this
     }
 
     @Test
     fun aChoiceThatCannotBeSavedSaysSoAndTheSavedOneStays() {
         val settings = FakeSettingsRepository().apply { writeFailure = IOException("No space left on device") }
-        val viewModel = SettingsViewModel(settings, SystemLanguage, { _, _, _ -> true }, H264Only, Dispatchers.Unconfined)
+        val viewModel = SettingsViewModel(settings, SystemLanguage, { _, _, _ -> true }, H264Only, FakeAppNotifications(), Dispatchers.Unconfined)
         compose.setContent {
             FrameflowTheme {
                 SettingsScreen(viewModel, versionName = "0.1.0", onOpenAiOnPhone = {}, onOpenAiProviders = {}, onOpenStorage = {}, onOpenPrivacy = {}, onOpenAbout = {})

@@ -81,6 +81,17 @@ class ExportDeviceTest {
         assertEquals(MediaFormat.MIMETYPE_AUDIO_AAC, DeviceMedia.trackFormat(file, "audio/").getString(MediaFormat.KEY_MIME))
     }
 
+    /** Hardware encoding off: a software encoder makes the file, or every encoder where the phone has none. */
+    @Test
+    fun softwareEncodersMakeAWorkingFile() {
+        val file = export(whole(), settings().copy(softwareEncoders = true))
+
+        val video = DeviceMedia.trackFormat(file, "video/")
+        assertEquals(MediaFormat.MIMETYPE_VIDEO_AVC, video.getString(MediaFormat.KEY_MIME))
+        assertEquals(640, video.getInteger(MediaFormat.KEY_WIDTH))
+        assertEquals(480, video.getInteger(MediaFormat.KEY_HEIGHT))
+    }
+
     @Test
     fun h265WhenAvailable() {
         assumeTrue("This device has no H.265 encoder for 640×480", catalog.supports(VideoCodec.H265, 640, 480, 30))

@@ -26,6 +26,8 @@ data class VideoExportSettings(
     val quality: ExportQuality,
     val audioKbps: Int,
     val maxVideoBps: Int? = null,
+    /** Made by the phone's software encoders only, as Settings asks when hardware encoding is off. */
+    val softwareEncoders: Boolean = false,
 )
 
 /** The rules behind the export choices: what this device can make, at what bitrate, how big the file is, and its name. */

@@ -32,6 +32,8 @@ interface SettingsRepository {
 
     /** One of [AppSettings.PHOTO_QUALITIES]. */
     suspend fun setPhotoQuality(quality: Int)
+
+    suspend fun setHardwareEncoding(on: Boolean)
 }
 
 class DefaultSettingsRepository @Inject constructor(
@@ -56,4 +58,6 @@ class DefaultSettingsRepository @Inject constructor(
     override suspend fun setPhotoFormat(format: PhotoFormat) = source.setPhotoFormat(format)
 
     override suspend fun setPhotoQuality(quality: Int) = source.setPhotoQuality(quality)
+
+    override suspend fun setHardwareEncoding(on: Boolean) = source.setHardwareEncoding(on)
 }

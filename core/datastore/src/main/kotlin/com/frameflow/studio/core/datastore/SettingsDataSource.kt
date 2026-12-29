@@ -2,6 +2,7 @@ package com.frameflow.studio.core.datastore
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -41,6 +42,7 @@ class SettingsDataSource @Inject constructor(
                 exportQuality = enumOrNull<ExportQuality>(prefs[EXPORT_QUALITY]) ?: defaults.exportQuality,
                 photoFormat = enumOrNull<PhotoFormat>(prefs[PHOTO_FORMAT]) ?: defaults.photoFormat,
                 photoQuality = prefs[PHOTO_QUALITY]?.takeIf { it in AppSettings.PHOTO_QUALITIES } ?: defaults.photoQuality,
+                hardwareEncoding = prefs[HARDWARE_ENCODING] ?: defaults.hardwareEncoding,
             )
         }
         .distinctUntilChanged()
@@ -84,6 +86,10 @@ class SettingsDataSource @Inject constructor(
         dataStore.edit { it[PHOTO_QUALITY] = quality }
     }
 
+    suspend fun setHardwareEncoding(on: Boolean) {
+        dataStore.edit { it[HARDWARE_ENCODING] = on }
+    }
+
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val RESOLUTION = stringPreferencesKey("default_resolution")
@@ -94,6 +100,7 @@ class SettingsDataSource @Inject constructor(
         val EXPORT_QUALITY = stringPreferencesKey("export_quality")
         val PHOTO_FORMAT = stringPreferencesKey("photo_format")
         val PHOTO_QUALITY = intPreferencesKey("photo_quality")
+        val HARDWARE_ENCODING = booleanPreferencesKey("hardware_encoding")
 
         inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? =
             name?.let { stored -> enumValues<T>().firstOrNull { it.name == stored } }

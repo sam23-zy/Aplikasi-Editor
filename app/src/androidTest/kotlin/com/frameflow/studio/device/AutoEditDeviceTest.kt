@@ -1,13 +1,12 @@
 package com.frameflow.studio.device
 
-import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,12 +34,13 @@ class AutoEditDeviceTest {
 
         val edit = hasTestTag(EDIT) and isEnabled()
         compose.waitFor(edit, MAKE_MS)
-        compose.onNodeWithTag(PREVIEW).performClick()
-        compose.waitForWhilePlaying(
-            hasTestTag(PREVIEW) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, AppDevice.str(AutoEditR.string.auto_edit_playing)),
-        )
-        SystemClock.sleep(PLAY_MS)
+        // The made edit plays by itself once its preview is ready: a tap before then would race it.
+        compose.waitForWhilePlaying(preview(AutoEditR.string.auto_edit_playing), PROJECT_MS)
+        // A tap pauses it, and another plays it again.
+        compose.tapWhilePlaying(hasTestTag(PREVIEW))
+        compose.waitForWhilePlaying(preview(AutoEditR.string.auto_edit_paused))
+        compose.tapWhilePlaying(hasTestTag(PREVIEW))
+        compose.waitForWhilePlaying(preview(AutoEditR.string.auto_edit_playing))
 
         compose.tapWhilePlaying(edit)
         compose.waitFor(hasTestTag(TIMELINE), PROJECT_MS)
@@ -50,6 +50,9 @@ class AutoEditDeviceTest {
         const val PREVIEW = "auto_edit_preview"
         const val EDIT = "auto_edit_edit"
         const val MAKE_MS = 240_000L
-        const val PLAY_MS = 2_000L
+
+        /** The preview, saying it is playing or paused as [state] does. */
+        fun preview(@StringRes state: Int) =
+            hasTestTag(PREVIEW) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, AppDevice.str(state))
     }
 }

@@ -1,5 +1,6 @@
 package com.frameflow.studio.device
 
+import android.util.Log
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -54,6 +55,8 @@ class AiStudioDeviceTest {
         val title = AppDevice.str(AiStudioR.string.ai_studio_title)
         compose.waitFor(heading(title))
         compose.waitFor(featureRow)
+        // Each step is logged: on Android 14 and 16 emulators this test's process has ended with no crash logged.
+        Log.w("FfDiag", "ai studio: open")
 
         // Each row's name, its status and where it runs, in list order.
         val rows = linkedMapOf<String, Pair<String?, String>>()
@@ -70,6 +73,7 @@ class AiStudioDeviceTest {
             compose.waitForIdle()
         }
 
+        Log.w("FfDiag", "ai studio: rows $rows")
         assertTrue("AI Studio lists features", rows.isNotEmpty())
         val withoutStatus = rows.filterValues { it.first == null }.keys
         assertEquals("Features without one of the four statuses: $withoutStatus", emptySet<String>(), withoutStatus)
@@ -79,6 +83,7 @@ class AiStudioDeviceTest {
         assertNotNull("A feature available on this phone, among $rows", feature)
         val row = hasText(feature!!) and hasClickAction()
         list.performScrollToNode(row)
+        Log.w("FfDiag", "ai studio: opening $feature")
         compose.onNode(row).performClick()
         // Its own screen, with its own title, replaces AI Studio.
         compose.waitFor(isHeading() and !hasText(title), PROJECT_MS)

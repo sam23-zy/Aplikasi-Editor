@@ -45,12 +45,13 @@ monkey() {
 # A clean slate for the next instrumented run: no results or log lines of an earlier one.
 fresh() {
   rm -rf baselineprofile/build/outputs/androidTest-results
+  rm -f "$results/tests.txt"
   timeout 30 adb logcat -c || true
 }
 
 # Each instrumented test of the last run, the failure of each that failed, and the phone's crashes.
 results() {
-  python3 -I - baselineprofile/build/outputs/androidTest-results <<'PY' || true
+  (python3 -I - baselineprofile/build/outputs/androidTest-results <<'PY' || true
 import glob, sys, xml.etree.ElementTree as ET
 for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
     for case in ET.parse(path).getroot().iter("testcase"):
@@ -60,7 +61,15 @@ for path in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
         for problem in problems:
             print((problem.text or problem.get("message") or "")[:4000])
 PY
+  ) | tee "$results/tests.txt"
   timeout 60 adb logcat -d | grep -E -A 25 "FATAL EXCEPTION|Fatal signal" | head -150 || true
+}
+
+# Whether the last run shows [test] (Class.method) passed: a skipped test proved nothing.
+ran() {
+  grep -q "^Release test $1: passed" "$results/tests.txt" && return 0
+  echo "$1 did not pass: $(grep "^Release test $1:" "$results/tests.txt" || echo "no result")"
+  return 1
 }
 
 # Makes the profile on this emulator and prints it, packed, for committing.
@@ -109,7 +118,7 @@ for path in paths:
 if not paths:
     print("FfDiag startup: no benchmark results")
 PY
-  return $status
+  [ $status -eq 0 ] && ran StartupBenchmark.startupWithoutProfile && ran StartupBenchmark.startupWithProfile
 }
 
 # A new project made and played in the minified build, as a person would.
@@ -119,7 +128,7 @@ journey() {
     "-Pandroid.testInstrumentationRunnerArguments.class=com.frameflow.studio.baselineprofile.MinifiedJourneyTest"
   local status=$?
   results
-  return $status
+  [ $status -eq 0 ] && ran MinifiedJourneyTest.makesAVideoProjectAndPlaysIt
 }
 
 part() {

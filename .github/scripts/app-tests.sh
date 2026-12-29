@@ -16,17 +16,28 @@ if ! timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_complete
   exit 1
 fi
 
+# How much memory the phone has left, and what holds most of it.
+meminfo() { timeout 30 adb shell cat /proc/meminfo | grep -E "^(MemTotal|MemAvailable|SwapFree):" | tr -s ' ' | tr '\n' ' '; }
+echo "Memory before the app tests: $(meminfo)"
+
 timeout 30 adb logcat -c || true
 # StrictMode reports at debug level, and why a process was stopped at info level; everything
 # else from warnings up.
 timeout 4000 adb logcat -v time 'StrictMode:D' 'ActivityManager:I' 'lowmemorykiller:I' 'lmkd:I' '*:W' > "$results/app.log" 2>&1 &
 logcat=$!
+# The system's own record of each process started, killed or dead, and why.
+timeout 4000 adb logcat -b events -v time > "$results/events.log" 2>&1 &
+events=$!
 
+# The apps stay installed after the run, so the system's record of how each process ended is still there.
 timeout 3600 ./gradlew :app:connectedDebugAndroidTest --stacktrace \
-  "-Pandroid.testInstrumentationRunnerArguments.notClass=com.frameflow.studio.device.StoreScreenshotsDeviceTest"
+  "-Pandroid.testInstrumentationRunnerArguments.notClass=com.frameflow.studio.device.StoreScreenshotsDeviceTest" \
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
 status=$?
-kill "$logcat" 2>/dev/null || true
+kill "$logcat" "$events" 2>/dev/null || true
 [ $status -eq 0 ] || echo "::error title=App device tests::App device tests failed"
+echo "Memory after the app tests: $(meminfo)"
+timeout 60 adb shell dumpsys meminfo | sed -n '/by process:/,/by OOM adjustment:/p' | head -25 || true
 
 grep -h "FfDiag" "$results/app.log" | cut -c1-3500 || true
 
@@ -82,11 +93,24 @@ for index, line in enumerate(lines):
         print("\n".join(lines[index:index + 40]))
 # A test process the system stopped (low memory, a native crash, no answer) leaves no Java stack.
 for line in lines:
-    stopped = re.search(r"Killing \d+:com\.frameflow|lowmemorykiller|lmkd|ANR in com\.frameflow|Low on memory", line)
+    stopped = re.search(r"Killing \d+:com\.frameflow|lowmemorykiller|lmkd|ANR in com\.frameflow|Low on memory|Start proc \d+:com\.frameflow|Process com\.frameflow\S* \(pid \d+\) has died", line)
     if stopped and "finished inst" not in line:
         print("Stopped: " + line[:600])
 sys.exit(0 if cases else 1)
 PY
+
+# How each FRAMEFLOW process ended, as the system tells it, and its events (start, kill, death, crash).
+grep -E "am_(proc_start|proc_died|kill|crash|anr|wtf)|killinfo" "$results/events.log" | grep -i "frameflow" | cut -c1-400 | sed 's/^/Event: /' || true
+for package in com.frameflow.studio com.frameflow.studio.test; do
+  timeout 60 adb shell dumpsys activity exit-info "$package" | grep -E "timestamp=|process=|description=|reason=" | head -120 | sed "s/^/Exit ($package): /" || true
+done
+
+# The orchestrator's own record of a test process that crashed, where the phone keeps it.
+crashed=$(timeout 60 adb shell "find /sdcard /data/local/tmp -name '*#*.txt' -exec grep -l -i 'process crashed' {} + 2>/dev/null" | tr -d '\r')
+for file in $crashed; do
+  echo "On the phone, $file:"
+  timeout 30 adb shell "tail -n 60 '$file'" || true
+done
 
 if [ "${SCREENSHOTS:-false}" = "true" ]; then
   shots=build/device-results/screenshots

@@ -7,7 +7,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotEquals
-import org.junit.Assume.assumeTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,10 +21,15 @@ class MinifiedJourneyTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
 
-    /** Profile generation and the benchmarks pick their rules; this test runs only when asked for by class. */
+    /**
+     * The Baseline Profile plugin gives every run of this module its rules: "baselineprofile" when
+     * the profile is made, which this journey is not part of, and "macrobenchmark" otherwise, as
+     * when release-checks asks for this class.
+     */
     @Before
-    fun runOnlyOnItsOwn() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("androidx.benchmark.enabledRules") == null)
+    fun notWhileTheProfileIsMade() {
+        val rules = InstrumentationRegistry.getArguments().getString("androidx.benchmark.enabledRules").orEmpty()
+        assumeFalse(rules.contains("baselineprofile", ignoreCase = true))
     }
 
     @Test

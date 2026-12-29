@@ -54,11 +54,13 @@ fun MacrobenchmarkScope.scrollTemplatesAndOpenOne() {
 fun MacrobenchmarkScope.makeVideoProjectAndPlay() = device.makeVideoProjectAndPlay(packageName)
 
 /**
- * Home › New video › the first test clip › Create › plays 2 s and pauses › Back to Home.
+ * Home › New video › the first test clip › Create › plays 2 s and pauses › Back to Home, from
+ * whichever tab is open (the profile's journey comes from Templates).
  * Returns the editor's time line before and after playing.
  */
 fun UiDevice.makeVideoProjectAndPlay(packageName: String): Pair<String, String> {
     grantPermissions(packageName)
+    tap(By.res("tab_home"))
     tap(By.res("home_new_video"))
     val tile = "gallery_tile_" + mediaStoreId("clip-a.mp4")
     val found = wait(Until.findObject(By.res(tile)), GALLERY_MS)

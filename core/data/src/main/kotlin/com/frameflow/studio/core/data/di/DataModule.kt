@@ -25,6 +25,7 @@ import com.frameflow.studio.core.data.templates.FileTemplateStore
 import com.frameflow.studio.core.data.templates.TemplateStore
 import com.frameflow.studio.core.media.color.LutSource
 import com.frameflow.studio.core.media.files.MediaDirectories
+import com.frameflow.studio.core.media.files.cacheFolder
 import com.frameflow.studio.core.media.files.filesFolder
 import com.frameflow.studio.core.media.text.FontSource
 import dagger.Binds
@@ -78,8 +79,8 @@ internal object DataProvidersModule {
     @Singleton
     fun directories(@ApplicationContext context: Context, media: MediaDirectories) = AppDirectories(
         projects = media.projects,
-        thumbnailCache = File(context.cacheDir, "thumbnails"),
-        temp = File(context.cacheDir, "tmp"),
+        thumbnailCache = File(context.cacheFolder(), "thumbnails"),
+        temp = File(context.cacheFolder(), "tmp"),
     )
 
     @Provides

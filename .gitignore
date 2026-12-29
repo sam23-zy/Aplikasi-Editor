@@ -20,3 +20,6 @@ keystore.properties
 
 # Agent scratch
 .superpowers/
+
+# Python bytecode from the CI script tests
+__pycache__/

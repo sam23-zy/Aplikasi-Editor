@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.frameflow.android.application)
     alias(libs.plugins.frameflow.android.compose)
@@ -13,7 +15,7 @@ android {
         // CI passes the run number so every published preview build can be
         // installed over the previous one.
         versionCode = providers.gradleProperty("frameflow.versionCode").orNull?.toIntOrNull() ?: 1
-        versionName = "0.6.1"
+        versionName = "1.0.0"
         // The commit a build came from, shown in About; CI passes it, local builds say "local".
         val commit = providers.gradleProperty("frameflow.commit").orNull
             ?.filter { it.isLetterOrDigit() }?.take(7)?.ifEmpty { null } ?: "local"
@@ -31,8 +33,35 @@ android {
         }
     }
 
+    // The Play upload key: from CI secrets, or a local keystore.properties that is never
+    // committed. Without one, release builds are unsigned and only good for checking.
+    val keystoreProperties = rootProject.file("keystore.properties").takeIf { it.isFile }?.let { file ->
+        val loaded = Properties().apply { file.inputStream().use(::load) }
+        loaded.stringPropertyNames().associateWith(loaded::getProperty)
+    }
+    val upload = uploadSigning(
+        env = { name -> providers.environmentVariable(name).orNull },
+        properties = keystoreProperties,
+        baseDir = rootDir,
+    )
+    val uploadConfig = when (upload) {
+        UploadSigning.None -> {
+            logger.warn("FRAMEFLOW: no upload key is set, so release builds are unsigned. See docs/play-release.md.")
+            null
+        }
+        is UploadSigning.Incomplete ->
+            throw GradleException("FRAMEFLOW upload key is incomplete. Missing: " + upload.missing.joinToString())
+        is UploadSigning.Complete -> signingConfigs.create("upload") {
+            storeFile = upload.storeFile
+            storePassword = upload.storePassword
+            keyAlias = upload.keyAlias
+            keyPassword = upload.keyPassword
+        }
+    }
+
     buildTypes {
         getByName("release") {
+            signingConfig = uploadConfig
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -44,6 +73,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
+            // Set again after initWith, so a preview never inherits the upload key.
             signingConfig = signingConfigs.getByName("preview")
             matchingFallbacks += listOf("release")
         }
@@ -51,6 +81,11 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    androidResources {
+        // The app's own three languages; libraries' other translations stay out of the APK.
+        localeFilters += listOf("en", "ms", "in")
     }
 
     packaging {

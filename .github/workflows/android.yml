@@ -8,6 +8,11 @@ on:
       - "**/*.md"
   pull_request:
   workflow_dispatch:
+    inputs:
+      play_bundle:
+        description: "Build the signed Play bundle (needs the upload key secrets)"
+        type: boolean
+        default: false
 
 # Every push gets its own APK, so earlier runs are never cancelled.
 concurrency:
@@ -50,6 +55,17 @@ jobs:
 
       - name: Build preview APK
         run: ./gradlew :app:assemblePreview -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} --stacktrace
+
+      # Google Play needs native libraries that load on phones with 16 KB memory pages.
+      - name: Check 16 KB pages
+        run: |
+          python3 -I -m unittest discover -s .github/scripts -p 'test_*.py'
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 app/build/outputs/apk/preview/app-preview.apk | tail -1
+          python3 -I .github/scripts/check-16kb.py app/build/outputs/apk/preview/app-preview.apk
+
+      # The Play build type must keep building; without the upload key it is unsigned.
+      - name: Build the release bundle (unsigned check)
+        run: ./gradlew :app:bundleRelease -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} --stacktrace
 
       - name: Name the APK
         id: apk
@@ -98,6 +114,53 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "FRAMEFLOW Studio ${VERSION_NAME} · build ${RUN_NUMBER}" \
             --notes-file release-notes.md
+
+      # Only on a manual run with "Play bundle" ticked. The key lives in secrets and in the
+      # runner's temporary folder for this step only; no secret is ever printed.
+      - name: Build and attach the signed Play bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.play_bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_BASE64: ${{ secrets.FRAMEFLOW_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.FRAMEFLOW_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FRAMEFLOW_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.FRAMEFLOW_UPLOAD_KEY_PASSWORD }}
+          VERSION_NAME: ${{ steps.apk.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing FRAMEFLOW_UPLOAD_KEYSTORE_BASE64"
+          [ -n "$STORE_PASSWORD" ] || missing="$missing FRAMEFLOW_UPLOAD_STORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing FRAMEFLOW_UPLOAD_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing FRAMEFLOW_UPLOAD_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing"
+            exit 1
+          fi
+          current=$(gh release view preview-latest --json name --jq .name 2>/dev/null | grep -oP 'build \K[0-9]+$' || echo 0)
+          if [ "$current" != "$RUN_NUMBER" ]; then
+            echo "::error::preview-latest holds build $current, not this run's build $RUN_NUMBER; run the workflow again."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          export FRAMEFLOW_UPLOAD_STORE_FILE="$key"
+          export FRAMEFLOW_UPLOAD_STORE_PASSWORD="$STORE_PASSWORD"
+          export FRAMEFLOW_UPLOAD_KEY_ALIAS="$KEY_ALIAS"
+          export FRAMEFLOW_UPLOAD_KEY_PASSWORD="$KEY_PASSWORD"
+          ./gradlew :app:bundleRelease -Pframeflow.versionCode=${{ github.run_number }} -Pframeflow.commit=${{ github.sha }} --stacktrace
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified"
+          aab="FRAMEFLOW-Studio-${VERSION_NAME}-build${RUN_NUMBER}.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "$aab"
+          gh release upload preview-latest "$aab"
+          gh release view preview-latest --json body --jq .body > bundle-notes.md
+          printf '\nPlay bundle: %s (signed with the upload key).\n' "$aab" >> bundle-notes.md
+          gh release edit preview-latest --notes-file bundle-notes.md
+
+      - name: Remove the upload key
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.play_bundle
+        run: rm -f "$RUNNER_TEMP/upload.jks"
 
       # Earlier builds were also kept as preview-build-<n>; none are kept now.
       # Cleanup never fails the build: the APK is already published.

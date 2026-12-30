@@ -4,6 +4,7 @@ import com.frameflow.studio.core.common.AppVersionName
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.CloudError
+import com.frameflow.studio.core.model.ai.CloudUse
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -76,12 +77,22 @@ class CloudHttp internal constructor(
         .encodedQuery(path.substringAfter('?', "").ifEmpty { null })
         .build()
 
-    suspend fun send(provider: AiProviderId, counts: Boolean, build: (key: String) -> Request): CloudReply =
-        call(provider, counts, build) { response -> okReply(response, readUpTo(response.body, BODY_MAX) ?: throw AnswerTooLarge(), null) }
+    /**
+     * Sends the request [build] makes with the key, for [use]. With [readTimeoutMillis], this one
+     * request may wait that long between bytes of the answer; the shared client is unchanged.
+     */
+    suspend fun send(
+        provider: AiProviderId,
+        counts: Boolean,
+        use: CloudUse = CloudUse.GENERAL,
+        readTimeoutMillis: Long? = null,
+        build: (key: String) -> Request,
+    ): CloudReply =
+        call(provider, counts, use, readTimeoutMillis, build) { response -> okReply(response, readUpTo(response.body, BODY_MAX) ?: throw AnswerTooLarge(), null) }
 
     /** Like [send], but a 2xx body that is not JSON is streamed into [target]. */
     suspend fun sendToFile(provider: AiProviderId, counts: Boolean, target: File, build: (key: String) -> Request): CloudReply =
-        call(provider, counts, build) { response ->
+        call(provider, counts, CloudUse.GENERAL, null, build) { response ->
             if (isJson(response.body)) {
                 okReply(response, readUpTo(response.body, BODY_MAX) ?: throw AnswerTooLarge(), null)
             } else {
@@ -144,11 +155,13 @@ class CloudHttp internal constructor(
     private suspend fun call(
         provider: AiProviderId,
         counts: Boolean,
+        use: CloudUse,
+        readTimeoutMillis: Long?,
         build: (key: String) -> Request,
         onOk: (Response) -> CloudReply.Ok,
     ): CloudReply {
         if (!network.isOnline()) return CloudReply.Failed(CloudError.NoInternet)
-        gate.refusal(provider, counts)?.let { return CloudReply.Failed(it) }
+        gate.refusal(provider, counts, use)?.let { return CloudReply.Failed(it) }
         val key = when (val read = keys.read(provider)) {
             is KeyRead.Key -> read.value
             KeyRead.Missing -> return CloudReply.Failed(CloudError.NoKey)
@@ -156,8 +169,9 @@ class CloudHttp internal constructor(
         }
         val request = build(key)
         if (!hosts.isOwnHost(provider, request.url)) return CloudReply.Failed(CloudError.UnexpectedAnswer)
+        val caller = readTimeoutMillis?.let { client.newBuilder().readTimeout(it, TimeUnit.MILLISECONDS).build() } ?: client
         val step = try {
-            client.newCall(request).await { response -> if (response.isSuccessful) Step.Answer(onOk(response)) else refused(response) }
+            caller.newCall(request).await { response -> if (response.isSuccessful) Step.Answer(onOk(response)) else refused(response) }
         } catch (e: IOException) {
             return CloudReply.Failed(CloudErrors.fromException(e))
         } catch (e: AnswerTooLarge) {

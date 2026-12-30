@@ -3,6 +3,7 @@ package com.frameflow.studio.core.ai.cloud
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.CloudError
+import com.frameflow.studio.core.model.ai.CloudUse
 import com.frameflow.studio.core.model.ai.GroqModel
 import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.model.ai.ProviderAccount
@@ -149,6 +150,51 @@ class CloudAccountsTest {
         accounts.takeBack(AiProviderId.GEMINI)
         assertEquals(CloudError.NeedsConsent, accounts.refusal(AiProviderId.GEMINI, counts = false))
         assertFalse(accounts.accounts.first().getValue(AiProviderId.GEMINI).allowed)
+    }
+
+    @Test
+    fun autoEditNeedsItsOwnConsent() = accountsTest {
+        ready(AiProviderId.GEMINI)
+        assertEquals(CloudError.NeedsConsent, accounts.refusal(AiProviderId.GEMINI, counts = true, CloudUse.AUTO_EDIT))
+        accounts.allow(AiProviderId.GEMINI, CloudUse.AUTO_EDIT)
+        assertNull(accounts.refusal(AiProviderId.GEMINI, counts = true, CloudUse.AUTO_EDIT))
+    }
+
+    @Test
+    fun takingBackAutoEditKeepsVideoAllowed() = accountsTest {
+        ready(AiProviderId.GEMINI)
+        accounts.allow(AiProviderId.GEMINI, CloudUse.AUTO_EDIT)
+        accounts.takeBack(AiProviderId.GEMINI, CloudUse.AUTO_EDIT)
+        assertEquals(CloudError.NeedsConsent, accounts.refusal(AiProviderId.GEMINI, counts = true, CloudUse.AUTO_EDIT))
+        assertNull(accounts.refusal(AiProviderId.GEMINI, counts = true, CloudUse.GENERAL))
+    }
+
+    @Test
+    fun accountsShowBothSwitches() = accountsTest {
+        ready(AiProviderId.GEMINI)
+        val gemini = accounts.accounts.first().getValue(AiProviderId.GEMINI)
+        assertTrue(gemini.allowed)
+        assertFalse(gemini.autoEditAllowed)
+    }
+
+    @Test
+    fun oneMonthlyLimitCoversBothUses() = accountsTest {
+        ready(AiProviderId.GEMINI)
+        accounts.allow(AiProviderId.GEMINI, CloudUse.AUTO_EDIT)
+        accounts.setLimit(AiProviderId.GEMINI, 2)
+        accounts.recordRequest(AiProviderId.GEMINI)
+        accounts.recordRequest(AiProviderId.GEMINI)
+        assertEquals(CloudError.LimitReached(2), accounts.refusal(AiProviderId.GEMINI, counts = true, CloudUse.GENERAL))
+        assertEquals(CloudError.LimitReached(2), accounts.refusal(AiProviderId.GEMINI, counts = true, CloudUse.AUTO_EDIT))
+    }
+
+    @Test
+    fun modelListNeedsOnlyTheKey() = accountsTest {
+        assertEquals(CloudError.NoKey, accounts.refusal(AiProviderId.GEMINI, counts = false, CloudUse.MODEL_LIST))
+        keys.save(AiProviderId.GEMINI, "key_abcdefgh")
+        accounts.setLimit(AiProviderId.GEMINI, 1)
+        accounts.recordRequest(AiProviderId.GEMINI)
+        assertNull(accounts.refusal(AiProviderId.GEMINI, counts = false, CloudUse.MODEL_LIST))
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.AiProviderId.GEMINI
 import com.frameflow.studio.core.model.ai.AiProviderId.STABILITY
 import com.frameflow.studio.core.model.ai.CloudError
+import com.frameflow.studio.core.model.ai.CloudUse
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -53,9 +54,9 @@ class CloudJobsTest {
     }
 
     private class TestGate(var refusal: CloudError? = null) : CloudGate {
-        override suspend fun refusal(provider: AiProviderId, counts: Boolean) = refusal
+        override suspend fun refusal(provider: AiProviderId, counts: Boolean, use: CloudUse) = refusal
 
-        override suspend fun allow(provider: AiProviderId) = Unit
+        override suspend fun allow(provider: AiProviderId, use: CloudUse) = Unit
     }
 
     private val day = 24 * 60 * 60 * 1000L

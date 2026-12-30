@@ -10,6 +10,7 @@ import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.CloudError
+import com.frameflow.studio.core.model.ai.CloudUse
 import com.frameflow.studio.core.media.analysis.AnalysisCache
 import com.frameflow.studio.core.media.audio.MusicLibrary
 import com.frameflow.studio.core.media.files.MediaDirectories
@@ -62,9 +63,9 @@ class StorageRepositoryTest {
             override suspend fun save(records: List<CloudJobRecord>) = Unit
         },
         object : CloudGate {
-            override suspend fun refusal(provider: AiProviderId, counts: Boolean): CloudError? = null
+            override suspend fun refusal(provider: AiProviderId, counts: Boolean, use: CloudUse): CloudError? = null
 
-            override suspend fun allow(provider: AiProviderId) = Unit
+            override suspend fun allow(provider: AiProviderId, use: CloudUse) = Unit
         },
         IdGenerator { "job" },
         Clock { 0 },

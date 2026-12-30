@@ -10,6 +10,7 @@ import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.CloudRules
+import com.frameflow.studio.core.model.ai.CloudUse
 import com.frameflow.studio.core.model.ai.GroqModel
 import com.frameflow.studio.core.model.ai.ProviderAccount
 import java.time.Instant
@@ -31,8 +32,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Consent, monthly limits and requests counted, per provider, in the `ai_cloud` file. A month is
- * the calendar month in the phone's time zone; a request counts once the provider accepts it.
+ * Consent, monthly limits and requests counted, per provider, in the `ai_cloud` file. Consent is
+ * kept per use (a provider's features, and Auto Edit on its own); the limit and the count are one
+ * per provider, whatever the use. A month is the calendar month in the phone's time zone; a
+ * request counts once the provider accepts it.
  */
 @Singleton
 class CloudAccounts internal constructor(
@@ -54,6 +57,7 @@ class CloudAccounts internal constructor(
                 allowed = prefs[allowedKey(provider)] == true,
                 limit = prefs[limitKey(provider)],
                 usedThisMonth = usedIn(prefs, provider, month),
+                autoEditAllowed = prefs[autoEditAllowedKey(provider)] == true,
             )
         }
     }.distinctUntilChanged()
@@ -62,14 +66,15 @@ class CloudAccounts internal constructor(
         .map { prefs -> GroqModel.entries.firstOrNull { it.name == prefs[GROQ_MODEL] } ?: GroqModel.TURBO }
         .distinctUntilChanged()
 
-    override suspend fun refusal(provider: AiProviderId, counts: Boolean): CloudError? {
+    override suspend fun refusal(provider: AiProviderId, counts: Boolean, use: CloudUse): CloudError? {
         when (keys.read(provider)) {
             KeyRead.Missing -> return CloudError.NoKey
             KeyRead.Unreadable -> return CloudError.EnterKeyAgain
             is KeyRead.Key -> Unit
         }
+        val consent = consentKey(provider, use) ?: return null
         val prefs = store.data.first()
-        if (prefs[allowedKey(provider)] != true) return CloudError.NeedsConsent
+        if (prefs[consent] != true) return CloudError.NeedsConsent
         val limit = prefs[limitKey(provider)]
         if (counts && limit != null && usedIn(prefs, provider, currentMonth()) >= limit) {
             return CloudError.LimitReached(limit)
@@ -77,12 +82,14 @@ class CloudAccounts internal constructor(
         return null
     }
 
-    override suspend fun allow(provider: AiProviderId) {
-        store.edit { it[allowedKey(provider)] = true }
+    override suspend fun allow(provider: AiProviderId, use: CloudUse) {
+        val consent = consentKey(provider, use) ?: return
+        store.edit { it[consent] = true }
     }
 
-    suspend fun takeBack(provider: AiProviderId) {
-        store.edit { it.remove(allowedKey(provider)) }
+    suspend fun takeBack(provider: AiProviderId, use: CloudUse = CloudUse.GENERAL) {
+        val consent = consentKey(provider, use) ?: return
+        store.edit { it.remove(consent) }
     }
 
     /** [limit] requests a month, or no limit when null. */
@@ -137,6 +144,15 @@ class CloudAccounts internal constructor(
         if (prefs[monthKey(provider)] == month) prefs[countKey(provider)] ?: 0 else 0
 
     private fun allowedKey(provider: AiProviderId) = booleanPreferencesKey("${provider.name}_allowed")
+
+    private fun autoEditAllowedKey(provider: AiProviderId) = booleanPreferencesKey("${provider.name}_auto_edit_allowed")
+
+    /** The consent [use] needs; none for reading the model list, which only the key decides. */
+    private fun consentKey(provider: AiProviderId, use: CloudUse) = when (use) {
+        CloudUse.GENERAL -> allowedKey(provider)
+        CloudUse.AUTO_EDIT -> autoEditAllowedKey(provider)
+        CloudUse.MODEL_LIST -> null
+    }
 
     private fun limitKey(provider: AiProviderId) = intPreferencesKey("${provider.name}_limit")
 

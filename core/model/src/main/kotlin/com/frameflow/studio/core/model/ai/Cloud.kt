@@ -42,12 +42,23 @@ enum class KeyState { NOT_SET, SAVED, ENTER_AGAIN }
 /** Where speech is heard: on this phone, or by Groq with the person's key. */
 enum class HearWith { PHONE, GROQ }
 
-/** What Settings shows for a provider: its key, consent, monthly limit (null is Off) and use. */
+/**
+ * What a cloud request is for. Consent is asked per use: [GENERAL] covers the provider's other
+ * features, [AUTO_EDIT] sends a whole edit's pictures and sound and is asked for on its own, and
+ * [MODEL_LIST] only reads which models the key may use, which needs the key alone.
+ */
+enum class CloudUse { GENERAL, AUTO_EDIT, MODEL_LIST }
+
+/**
+ * What Settings shows for a provider: its key, consent for its features ([allowed]) and for Auto
+ * Edit ([autoEditAllowed]), the one monthly limit (null is Off) and the use counted against it.
+ */
 data class ProviderAccount(
     val key: KeyState = KeyState.NOT_SET,
     val allowed: Boolean = false,
     val limit: Int? = null,
     val usedThisMonth: Int = 0,
+    val autoEditAllowed: Boolean = false,
 )
 
 /** The Groq transcription model the person chose. */

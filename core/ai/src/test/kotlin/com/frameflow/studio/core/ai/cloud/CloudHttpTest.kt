@@ -7,6 +7,7 @@ import com.frameflow.studio.core.model.ai.AiProviderId.GEMINI
 import com.frameflow.studio.core.model.ai.AiProviderId.GROQ
 import com.frameflow.studio.core.model.ai.AiProviderId.STABILITY
 import com.frameflow.studio.core.model.ai.CloudError
+import com.frameflow.studio.core.model.ai.CloudUse
 import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
@@ -190,6 +191,31 @@ class CloudHttpTest {
         server.enqueue(MockResponse.Builder().code(302).addHeader("Location", server.url("/elsewhere")).build())
         assertEquals(CloudReply.Failed(CloudError.UnexpectedAnswer), http.send(GROQ, true) { get("x", it) })
         assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun autoEditUseAsksTheGateForItsConsent() = runBlocking<Unit> {
+        // Gemini is allowed for video only (set up above), not for Auto Edit.
+        assertEquals(
+            CloudReply.Failed(CloudError.NeedsConsent),
+            http.send(GEMINI, counts = true, use = CloudUse.AUTO_EDIT) { key -> Request.Builder().url(http.url(GEMINI, "x")).keyed(GEMINI, key).build() },
+        )
+        assertEquals(0, server.requestCount)
+
+        server.enqueue(ok("{}"))
+        assertTrue(http.send(GEMINI, counts = true) { key -> Request.Builder().url(http.url(GEMINI, "x")).keyed(GEMINI, key).build() } is CloudReply.Ok)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun aLongerReadTimeoutLetsASlowAnswerThrough() = runBlocking<Unit> {
+        val hosts = CloudHosts(AiProviderId.entries.associateWith { server.url("/") }, listOf(server.hostName), requireHttps = false)
+        val slowHttp = CloudHttp(CloudHttp.newClient("test", readTimeoutMillis = 1_000), accounts, keys, accounts, { online }, hosts, clock)
+        server.enqueue(ok("{}").newBuilder().bodyDelay(2, TimeUnit.SECONDS).build())
+        server.enqueue(ok("{}").newBuilder().bodyDelay(2, TimeUnit.SECONDS).build())
+
+        assertTrue(slowHttp.send(GROQ, false, readTimeoutMillis = 5_000) { get("x", it) } is CloudReply.Ok)
+        assertEquals(CloudReply.Failed(CloudError.TimedOut), slowHttp.send(GROQ, false) { get("x", it) })
     }
 
     @Test

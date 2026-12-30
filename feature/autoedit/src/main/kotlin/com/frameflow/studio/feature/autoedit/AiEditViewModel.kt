@@ -332,7 +332,10 @@ internal class AiEditViewModel @AssistedInject constructor(
             _uiState.update { it.copy(stage = AiEditStage.NothingReadable, unreadable = media.unreadable) }
             return
         }
-        _uiState.update { it.copy(itemCount = clips.size, totalUs = clips.sumOf { clip -> clip.lengthUs }, unreadable = media.unreadable) }
+        val thumbnails = clips.take(AiEditUiState.THUMBNAILS).map { clip -> clip.item.asset.let { ClipThumbnail(it.uri, it.kind, it.rotationDegrees) } }
+        _uiState.update {
+            it.copy(itemCount = clips.size, totalUs = clips.sumOf { clip -> clip.lengthUs }, unreadable = media.unreadable, thumbnails = thumbnails)
+        }
         val text = savedState.get<String>(ANSWER)?.let(cache::readAnswer)
         val used = savedState.get<String>(ENGINE_USED)?.let { saved -> runCatching { json.decodeFromString(UsedEngine.serializer(), saved) }.getOrNull() }
         when {
@@ -564,7 +567,8 @@ internal class AiEditViewModel @AssistedInject constructor(
         savedState.remove<String>(RESULT_MUSIC)
         dropped?.cancel()
         if (shown) sight.show(null)
-        _uiState.update { it.copy(result = null, resultAspect = null, resultMusic = null, durationUs = 0, positionUs = 0) }
+        // Music made for the dropped result is no news to Setup.
+        _uiState.update { it.copy(result = null, resultAspect = null, resultMusic = null, musicStatus = MusicStatus.NONE, durationUs = 0, positionUs = 0) }
     }
 
     private fun resultAspect(): AspectChoice? = savedState.get<String>(RESULT_ASPECT)?.let { name -> AspectChoice.entries.firstOrNull { it.name == name } }

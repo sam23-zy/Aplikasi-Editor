@@ -17,6 +17,7 @@ import com.frameflow.studio.feature.aistudio.navigation.MusicGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
 import com.frameflow.studio.feature.aistudio.navigation.VideoGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.VoiceoverRoute
+import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
@@ -51,6 +52,7 @@ class AiFeatureOpeningTest {
                 composable<VideoGenerationRoute> { Text("video") }
                 composable<AiProvidersRoute> { Text("ai providers") }
                 composable<EditorRoute> { Text("editor") }
+                composable<AutoEditRoute> { Text("auto edit") }
             }
         }
         compose.waitForIdle()
@@ -255,6 +257,23 @@ class AiFeatureOpeningTest {
             assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
             nav.popBackStack()
             assertTrue(nav.currentDestination!!.hasRoute<EditorRoute>(), "one AI providers page, so one Back returns to the editor")
+        }
+    }
+
+    @Test
+    fun connectGeminiInAutoEditOpensOneAiProvidersPage() {
+        showAiStudio()
+        compose.runOnIdle { nav.navigate(AutoEditRoute(listOf("content://media/external/video/media/1"), listOf(0L))) }
+
+        compose.runOnIdle {
+            nav.openAiProvidersFromAutoEdit()
+            nav.openAiProvidersFromAutoEdit()
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AutoEditRoute>(), "one AI providers page, so one Back returns to Auto Edit")
         }
     }
 

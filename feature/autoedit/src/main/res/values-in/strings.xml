@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="auto_edit_title">Auto Edit</string>
-    <string name="auto_edit_shuffle">Acak</string>
     <string name="auto_edit_looking">Memeriksa media Anda · %1$d dari %2$d</string>
     <string name="auto_edit_looking_note">Auto Edit mengukur kecerahan, ketajaman, warna, gerakan, dan suara untuk memilih momennya. Auto Edit tidak mengenali orang atau wajah.</string>
     <string name="auto_edit_cancel">Batal</string>
@@ -27,20 +26,12 @@
     <string name="auto_edit_duration">Durasi</string>
     <string name="auto_edit_music">Musik</string>
     <string name="auto_edit_aspect">Rasio</string>
-    <string name="auto_edit_transitions">Transisi</string>
-    <string name="auto_edit_intensity">Intensitas</string>
-    <string name="auto_edit_original_sound">Suara asli</string>
-    <string name="auto_edit_order">Urutan</string>
-    <string name="auto_edit_title_row">Judul</string>
-    <string name="auto_edit_title_hint">Tambahkan judul</string>
 
     <string name="auto_edit_auto">Otomatis</string>
-    <string name="auto_edit_duration_auto">Otomatis · %s</string>
     <string name="auto_edit_seconds">%d dtk</string>
 
     <string name="auto_edit_preparing_music">Menyiapkan musik…</string>
     <string name="auto_edit_finding_beat">Mencari ketukan…</string>
-    <string name="auto_edit_weak_beat">Lagu ini tidak punya ketukan yang stabil, jadi potongan mengikuti gaya</string>
     <string name="auto_edit_music_failed">Musik tidak dapat disiapkan, jadi hasil edit ini tanpa musik</string>
     <string name="auto_edit_save_failed">Hasil edit ini tidak dapat disimpan. Periksa penyimpanan Anda dan coba lagi.</string>
     <string name="auto_edit_from_phone">Dari ponsel Anda…</string>
@@ -64,24 +55,85 @@
     <string name="auto_edit_style_minimal">Minimalis</string>
     <string name="auto_edit_style_music_sync">Sinkron Musik</string>
 
-    <string name="auto_edit_transitions_style">Ikuti gaya</string>
-    <string name="auto_edit_transitions_style_detail">Transisi yang dipakai gaya yang dipilih</string>
-    <string name="auto_edit_transitions_cuts">Potongan saja</string>
-    <string name="auto_edit_transitions_cuts_detail">Potongan langsung, tanpa transisi</string>
-    <string name="auto_edit_transitions_smooth">Halus</string>
-    <string name="auto_edit_transitions_smooth_detail">Larut, pudar ke hitam atau putih, dan buram</string>
-    <string name="auto_edit_transitions_dynamic">Dinamis</string>
-    <string name="auto_edit_transitions_dynamic_detail">Dorong, geser, perbesar, dan putar</string>
-    <string name="auto_edit_transitions_glitch">Glitch</string>
-    <string name="auto_edit_transitions_glitch_detail">Glitch, perbesar, dan sapu</string>
+    <string name="auto_edit_getting_ready">Menyiapkan klip Anda · %1$d dari %2$d</string>
+    <string name="auto_edit_getting_ready_note">Aplikasi membaca klip Anda di ponsel untuk memilih gambar yang akan dilihat AI.</string>
 
-    <string name="auto_edit_intensity_low">Rendah</string>
-    <string name="auto_edit_intensity_medium">Sedang</string>
-    <string name="auto_edit_intensity_high">Tinggi</string>
+    <string name="auto_edit_needs_ai">Auto Edit memerlukan AI</string>
+    <string name="auto_edit_needs_ai_message">Auto Edit dibuat oleh Gemini dengan kunci Anda sendiri, atau oleh Gemini Nano di ponsel yang memilikinya. Ponsel ini tidak memiliki Gemini Nano.</string>
+    <string name="auto_edit_connect_gemini">Hubungkan Gemini</string>
+    <string name="auto_edit_close">Tutup</string>
 
-    <string name="auto_edit_order_picked">Sesuai pilihan</string>
-    <string name="auto_edit_order_date">Menurut tanggal</string>
-    <string name="auto_edit_order_date_detail">Terlama dulu, menurut waktu pengambilan</string>
+    <string name="auto_edit_description">Jelaskan video yang Anda inginkan</string>
+    <string name="auto_edit_description_hint">vlog liburan, ceria, 30 detik</string>
+    <string name="auto_edit_description_count">%1$d/%2$d</string>
+    <string name="auto_edit_ai">AI</string>
+    <string name="auto_edit_style">Gaya</string>
+    <string name="auto_edit_length">Durasi</string>
+    <string name="auto_edit_ai_chooses">AI memilih</string>
+    <string name="auto_edit_gemini">Gemini</string>
+    <string name="auto_edit_gemini_model">Gemini · %1$s</string>
+    <string name="auto_edit_nano">Di ponsel ini (Gemini Nano)</string>
+    <string name="auto_edit_nano_short">Gemini Nano</string>
+    <string name="auto_edit_nano_download_first">Unduh dulu</string>
+    <string name="auto_edit_nano_not_here">Tidak ada di ponsel ini</string>
+    <string name="auto_edit_minutes">%d mnt</string>
+    <string name="auto_edit_minutes_seconds">%1$d mnt %2$d dtk</string>
+    <string name="auto_edit_make">Buat dengan AI</string>
+    <string name="auto_edit_sends_gemini">Gambar kecil dan suara klip Anda dikirim ke Google Gemini.</string>
+    <string name="auto_edit_sends_nothing">Semuanya tetap di ponsel ini.</string>
+
+    <string name="auto_edit_preparing">Menyiapkan gambar dan suara · %1$d dari %2$d</string>
+    <string name="auto_edit_preparing_start">Menyiapkan gambar dan suara…</string>
+    <string name="auto_edit_downloading">Mengunduh Gemini Nano · %1$d%%</string>
+    <string name="auto_edit_sending">Mengirim · %1$.1f dari %2$.1f MB</string>
+    <string name="auto_edit_looking_at_pictures">Melihat gambar · %1$d dari %2$d</string>
+    <string name="auto_edit_thinking">AI sedang mengedit…</string>
+    <string name="auto_edit_building">Menyusun hasil edit Anda…</string>
+    <string name="auto_edit_already_sent">Sudah dikirim: Google menghitung permintaan ini meskipun Anda berhenti.</string>
+    <string name="auto_edit_stop_title">Hentikan edit AI?</string>
+    <string name="auto_edit_stop">Hentikan</string>
+    <string name="auto_edit_keep_going">Lanjutkan</string>
+
+    <string name="auto_edit_result_line">%1$s · %2$s %3$s · %4$s</string>
+    <plurals name="auto_edit_moments">
+        <item quantity="other">%d momen</item>
+    </plurals>
+    <plurals name="auto_edit_from_clips">
+        <item quantity="other">dari %d klip</item>
+    </plurals>
+    <string name="auto_edit_quoted">“%1$s”</string>
+    <string name="auto_edit_result_style">Gaya %1$s</string>
+    <string name="auto_edit_result_look">Filter %1$s</string>
+    <string name="auto_edit_result_music">Musik %1$s</string>
+    <plurals name="auto_edit_unused_clips">
+        <item quantity="other">%d klip tidak digunakan</item>
+    </plurals>
+    <string name="auto_edit_made_shorter">AI membuat %1$s (Anda meminta %2$s)</string>
+    <string name="auto_edit_without_sound">Di ponsel ini · tanpa suara</string>
+    <string name="auto_edit_try_again">Coba lagi</string>
+    <string name="auto_edit_change_settings">Ubah pengaturan</string>
+
+    <string name="auto_edit_unusable">Jawaban AI tidak dapat digunakan</string>
+    <string name="auto_edit_interrupted">Terhenti: aplikasi tertutup sebelum AI menjawab</string>
+    <string name="auto_edit_nano_busy">Gemini Nano sedang sibuk. Coba lagi sebentar lagi.</string>
+    <string name="auto_edit_nano_failed">Gemini Nano tidak dapat membuat hasil edit ini.</string>
+    <string name="auto_edit_nano_download_failed">Gemini Nano tidak dapat diunduh.</string>
+    <string name="auto_edit_nano_missing">Gemini Nano tidak ada di ponsel ini.</string>
+    <string name="auto_edit_stopped_sent">Dihentikan. Google tetap menghitung permintaan itu.</string>
+    <string name="auto_edit_music_unusable">Musik itu tidak dapat disiapkan. Pilih musik lain.</string>
+
+    <string name="auto_edit_look_vivid">Cerah</string>
+    <string name="auto_edit_look_warm">Hangat</string>
+    <string name="auto_edit_look_cool">Sejuk</string>
+    <string name="auto_edit_look_film">Film</string>
+    <string name="auto_edit_look_fade">Pudar</string>
+    <string name="auto_edit_look_mono">Mono</string>
+    <string name="auto_edit_look_noir">Noir</string>
+    <string name="auto_edit_look_teal_orange">Teal &amp; oranye</string>
+    <string name="auto_edit_look_vintage">Vintage</string>
+    <string name="auto_edit_look_pastel">Pastel</string>
+    <string name="auto_edit_look_dusk">Senja</string>
+    <string name="auto_edit_look_matte">Matte</string>
     <string name="template_use">Pakai template</string>
     <string name="template_summary">%1$s · %2$s · %3$s</string>
     <string name="template_missing">Template ini sudah tidak ada</string>

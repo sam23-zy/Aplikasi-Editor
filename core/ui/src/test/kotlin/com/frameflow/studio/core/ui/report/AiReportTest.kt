@@ -43,6 +43,16 @@ class AiReportTest {
     }
 
     @Test
+    fun autoEditIsReportedByName() {
+        val values = report(about = ReportSubject(ReportFeature.AUTO_EDIT, provider = "Google Gemini API", model = "Gemini 3.0 Flash", prompt = null)).values()
+
+        assertEquals("Auto Edit", ReportFeature.AUTO_EDIT.english)
+        assertEquals("Auto Edit", values.getValue("feature"))
+        assertEquals("Content report: Auto Edit", values.getValue("title"))
+        assertEquals("Google Gemini API · Gemini 3.0 Flash", values.getValue("provider"))
+    }
+
+    @Test
     fun theDayIsTheDayInUtc() {
         val zone = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone(ZoneId.of("Asia/Kuala_Lumpur")))

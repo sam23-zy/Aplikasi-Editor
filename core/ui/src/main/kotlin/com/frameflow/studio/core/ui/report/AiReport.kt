@@ -16,6 +16,7 @@ enum class ReportFeature(val english: String) {
     ERASE("Erase"),
     UPSCALE("Upscale"),
     ENHANCE("Enhance"),
+    AUTO_EDIT("Auto Edit"),
 }
 
 /** Why a result is reported: shown in the person's language, sent in English. */

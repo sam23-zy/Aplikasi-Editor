@@ -8,8 +8,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.frameflow.studio.feature.autoedit.AutoEditScreen
-import com.frameflow.studio.feature.autoedit.AutoEditViewModel
+import com.frameflow.studio.feature.autoedit.AiEditScreen
+import com.frameflow.studio.feature.autoedit.AiEditViewModel
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.Serializable
 
@@ -45,28 +45,31 @@ fun NavController.navigateToAutoEdit(uris: List<String>, dates: List<Long>, buil
 
 /**
  * [onOpenEditor] opens a saved project in the editor and [onOpenExport] opens its export screen
- * over the editor; [onPickMusic] opens the music picker to answer with [AUTO_EDIT_MUSIC_RESULT].
+ * over the editor; [onPickMusic] opens the music picker to answer with [AUTO_EDIT_MUSIC_RESULT];
+ * [onOpenAiProviders] opens Settings › AI providers, where the Gemini key is added.
  */
 fun NavGraphBuilder.autoEditScreen(
     onBack: () -> Unit,
     onOpenEditor: (projectId: String) -> Unit,
     onOpenExport: (projectId: String) -> Unit,
     onPickMusic: () -> Unit,
+    onOpenAiProviders: () -> Unit,
 ) {
     composable<AutoEditRoute> { entry ->
         val route = entry.toRoute<AutoEditRoute>()
-        val viewModel = hiltViewModel<AutoEditViewModel, AutoEditViewModel.Factory>(
+        val viewModel = hiltViewModel<AiEditViewModel, AiEditViewModel.Factory>(
             creationCallback = { factory -> factory.create(route) },
         )
         LaunchedEffect(entry, viewModel) {
             entry.savedStateHandle.collectPickedMusic(viewModel::onMusicPicked)
         }
-        AutoEditScreen(
+        AiEditScreen(
             viewModel = viewModel,
             onBack = onBack,
             onOpenEditor = onOpenEditor,
             onOpenExport = onOpenExport,
             onPickMusic = onPickMusic,
+            onOpenAiProviders = onOpenAiProviders,
         )
     }
 }

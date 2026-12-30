@@ -191,6 +191,26 @@ class AiEditViewModelTest {
     }
 
     @Test
+    fun setupShowsTheFirstFiveReadableClips() = runTest {
+        val uris = listOf(video(1), "content://media/external/video/media/9", photo(2), video(3), video(4), video(5), video(6))
+        probe.failing += uris[1]
+        probe.assets[uris[2]] = probe.assets.getValue(uris[2]).copy(rotationDegrees = 90)
+
+        val viewModel = viewModel(uris)
+
+        assertEquals(
+            listOf(
+                ClipThumbnail(uris[0], MediaKind.VIDEO, 0),
+                ClipThumbnail(uris[2], MediaKind.IMAGE, 90),
+                ClipThumbnail(uris[3], MediaKind.VIDEO, 0),
+                ClipThumbnail(uris[4], MediaKind.VIDEO, 0),
+                ClipThumbnail(uris[5], MediaKind.VIDEO, 0),
+            ),
+            viewModel.uiState.value.thumbnails,
+        )
+    }
+
+    @Test
     fun nothingReadableSaysSo() = runTest {
         val uris = listOf(videoUri(1), videoUri(2))
         probe.failing += uris
@@ -817,6 +837,21 @@ class AiEditViewModelTest {
 
         assertEquals(AiEditStage.Setup, viewModel.uiState.value.stage)
         assertTrue(player.compositions.filterNotNull().isEmpty(), "${player.compositions}")
+    }
+
+    @Test
+    fun changingSettingsWhileTheMusicIsMadeLeavesNoMusicStatus() = runTest {
+        val viewModel = viewModel()
+        viewModel.made()
+        music.gate = CompletableDeferred()
+        viewModel.setResultMusic(MusicChoice.Library(MusicTrack.WIDE_HORIZONS.id))
+        assertEquals(MusicStatus.PREPARING, viewModel.uiState.value.musicStatus)
+
+        viewModel.changeSettings()
+        music.gate?.complete(Unit)
+
+        assertEquals(AiEditStage.Setup, viewModel.uiState.value.stage)
+        assertEquals(MusicStatus.NONE, viewModel.uiState.value.musicStatus, "Setup's music is not being made")
     }
 
     @Test

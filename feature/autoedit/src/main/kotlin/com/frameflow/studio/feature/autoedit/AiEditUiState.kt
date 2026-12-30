@@ -9,6 +9,7 @@ import com.frameflow.studio.core.autoedit.ai.EditEngine
 import com.frameflow.studio.core.autoedit.plan.AutoEditStyle
 import com.frameflow.studio.core.autoedit.plan.MusicChoice
 import com.frameflow.studio.core.model.AspectChoice
+import com.frameflow.studio.core.model.MediaKind
 
 /** Where AI Auto Edit is (design §4.2 to §4.6). */
 sealed interface AiEditStage {
@@ -62,16 +63,21 @@ data class ResultSummary(
     val musicFailed: Boolean,
 )
 
+/** A picked clip as Setup shows it: a small picture of [uri], turned by [rotationDegrees] if a photo. */
+data class ClipThumbnail(val uri: String, val kind: MediaKind, val rotationDegrees: Int)
+
 /**
  * The AI Auto Edit screen. [itemCount] and [totalUs] are the readable picks and their footage;
  * [engine] is the AI a Make would use (the person's choice while it can be used, else the
  * default), null when there is none. [resultAspect] and [resultMusic] are what the result uses.
+ * [thumbnails] are the first of the readable clips, at most [AiEditUiState.THUMBNAILS].
  */
 data class AiEditUiState(
     val stage: AiEditStage,
     val itemCount: Int = 0,
     val totalUs: Long = 0,
     val unreadable: Int = 0,
+    val thumbnails: List<ClipThumbnail> = emptyList(),
     val choices: EditChoices = EditChoices(),
     val engine: EditEngine? = null,
     val engines: AutoEditEngines? = null,
@@ -90,6 +96,11 @@ data class AiEditUiState(
 ) {
     /** No AI can make the edit: no Gemini key, and no Gemini Nano on this phone. */
     val needsAi: Boolean get() = engines?.any == false
+
+    companion object {
+        /** How many of the clips Setup shows as pictures. */
+        const val THUMBNAILS = 5
+    }
 }
 
 /** What the screen is asked to do once. */

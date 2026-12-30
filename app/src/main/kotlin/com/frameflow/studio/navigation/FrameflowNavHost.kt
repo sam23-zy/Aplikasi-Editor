@@ -166,6 +166,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenEditor = { projectId -> navController.openGeneratedProject(projectId, export = false) },
             onOpenExport = { projectId -> navController.openGeneratedProject(projectId, export = true) },
             onPickMusic = { navController.pickMusicForAutoEdit() },
+            onOpenAiProviders = { navController.openAiProvidersFromAutoEdit() },
         )
         speechToTextScreen(
             onBack = { navController.popBackStack() },
@@ -273,6 +274,11 @@ internal fun NavController.openAiProvidersFromAiStudio() {
 /** Opens Settings › AI providers to add a key, from the editor only, so taps in a row open one page. */
 internal fun NavController.openAiProvidersFromEditor() {
     if (currentDestination?.hasRoute<EditorRoute>() == true) navigateToAiProviders()
+}
+
+/** Opens Settings › AI providers to add a key, from Auto Edit only, so taps in a row open one page. */
+internal fun NavController.openAiProvidersFromAutoEdit() {
+    if (currentDestination?.hasRoute<AutoEditRoute>() == true) navigateToAiProviders()
 }
 
 /** Opens Settings › AI providers for a Groq key, from Speech to text only, so taps in a row open one page. */

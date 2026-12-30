@@ -1,6 +1,7 @@
 package com.frameflow.studio
 
 import android.util.Log
+import com.frameflow.studio.core.ai.autoedit.AutoEditCache
 import com.frameflow.studio.core.ai.cloud.CloudJobKind
 import com.frameflow.studio.core.ai.cloud.CloudJobs
 import com.frameflow.studio.core.ai.cloud.CloudResumer
@@ -16,12 +17,14 @@ import kotlinx.coroutines.launch
 
 /**
  * Housekeeping when the app starts: list again any project whose index row was lost, empty expired
- * trash, delete project media nothing names any more, clear leftover temporary files, remove cloud results older than 7 days, and bring back the
+ * trash, delete project media nothing names any more, clear leftover temporary files, sweep AI Auto Edit's
+ * leftover inputs and day-old answers, remove cloud results older than 7 days, and bring back the
  * cloud jobs that were waiting when the app closed.
  */
 class StartupTasks @Inject constructor(
     private val projects: ProjectRepository,
     private val storage: StorageRepository,
+    private val autoEditCache: AutoEditCache,
     private val jobs: CloudJobs,
     private val videoMaker: VideoMaker,
     @param:ApplicationScope private val scope: CoroutineScope,
@@ -32,6 +35,7 @@ class StartupTasks @Inject constructor(
         attempt("purge trash") { projects.purgeTrash() }
         attempt("sweep project media") { projects.sweepMedia() }
         attempt("clear temporary files") { storage.clearTemporaryFiles() }
+        attempt("sweep Auto Edit files") { autoEditCache.sweep() }
         attempt("sweep AI results") { jobs.sweep() }
         attempt("restore cloud jobs") {
             // A video's operation goes on at Google while the app is closed: it is checked again.

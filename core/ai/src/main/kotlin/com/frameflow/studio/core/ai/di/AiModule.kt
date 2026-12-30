@@ -1,5 +1,7 @@
 package com.frameflow.studio.core.ai.di
 
+import com.frameflow.studio.core.ai.autoedit.InputWriter
+import com.frameflow.studio.core.ai.autoedit.RunInputWriter
 import com.frameflow.studio.core.ai.cutout.MlKitSubjectCutter
 import com.frameflow.studio.core.ai.engine.AiEngines
 import com.frameflow.studio.core.ai.engine.DefaultAiEngines
@@ -38,4 +40,7 @@ abstract class AiBindingsModule {
 
     @Binds
     abstract fun aiEngines(engines: DefaultAiEngines): AiEngines
+
+    @Binds
+    abstract fun inputWriter(writer: RunInputWriter): InputWriter
 }

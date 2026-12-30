@@ -139,6 +139,7 @@ internal fun AiOnPhoneContent(
                 FfSectionHeader(stringResource(R.string.ai_on_phone_section_pictures))
                 ModelRow(stringResource(R.string.ai_on_phone_subjects), state.subjects, onDownload = { actions.download(AiEngine.SUBJECTS) })
                 ModelRow(stringResource(R.string.ai_on_phone_faces), state.faces, onDownload = { actions.download(AiEngine.FACES) })
+                ModelRow(stringResource(R.string.ai_on_phone_nano), state.nano, onDownload = { actions.download(AiEngine.GEMINI_NANO) })
             }
             item(key = "speech_header") { FfSectionHeader(stringResource(R.string.ai_on_phone_section_speech)) }
             val speechUnavailable = state.speechUnavailable
@@ -199,7 +200,7 @@ internal fun AiOnPhoneContent(
 /** A row's name and state, read as one item; its button stays a stop of its own. */
 private val OneItem = Modifier.semantics(mergeDescendants = true) {}
 
-/** A Play services model: its state, and "Download now" while it is still to download. */
+/** A model the phone downloads: its state, and "Download now" while it is still to download. */
 @Composable
 private fun ModelRow(title: String, row: EngineRow, onDownload: () -> Unit) {
     FfListRow(

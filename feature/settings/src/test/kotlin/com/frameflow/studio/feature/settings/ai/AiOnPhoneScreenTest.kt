@@ -95,6 +95,35 @@ class AiOnPhoneScreenTest {
     }
 
     @Test
+    fun nanoRowShowsItsStatus() {
+        show()
+
+        compose.onNode(row("Gemini Nano (Auto Edit)", "Not available: Not offered on this phone")).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDownloadableNanoOffersTheDownload() {
+        show(
+            state.copy(
+                faces = EngineRow(AiEngine.FACES, EngineState.READY),
+                nano = EngineRow(AiEngine.GEMINI_NANO, EngineState.DOWNLOADABLE),
+            ),
+        )
+
+        compose.onNode(row("Gemini Nano (Auto Edit)", "Downloads when first used")).assertIsDisplayed()
+        compose.onNode(hasText("Download now") and hasClickAction()).performClick()
+
+        assertEquals(listOf("download:GEMINI_NANO"), calls)
+    }
+
+    @Test
+    fun downloadingNanoShowsProgress() {
+        show(state.copy(nano = EngineRow(AiEngine.GEMINI_NANO, EngineState.DOWNLOADING, progress = 0.42f)))
+
+        compose.onNode(row("Gemini Nano (Auto Edit)", "Downloading 42%")).assertIsDisplayed()
+    }
+
+    @Test
     fun voiceSettingsIsOffered() {
         show()
 

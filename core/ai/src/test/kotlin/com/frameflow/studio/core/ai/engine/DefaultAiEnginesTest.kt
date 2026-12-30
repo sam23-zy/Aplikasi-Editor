@@ -2,22 +2,43 @@ package com.frameflow.studio.core.ai.engine
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.ai.TestInstaller
+import com.frameflow.studio.core.ai.nano.FakeNanoModel
+import com.frameflow.studio.core.ai.nano.fileMemory
 import com.frameflow.studio.core.model.ProjectDocument
 import com.frameflow.studio.core.model.ai.AiEngine
 import com.frameflow.studio.core.model.ai.EngineState
 import java.io.File
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class DefaultAiEnginesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val installer = TestInstaller()
     private val listener = TestListener()
     private val voices = TestVoices()
-    private val engines = DefaultAiEngines(installer, listener, voices)
+    private val nano = FakeNanoModel()
+    private val memory by lazy { fileMemory(folder.newFolder("store"), scope) }
+    private val engines by lazy { DefaultAiEngines(installer, listener, voices, nano, memory) }
+
+    @After
+    fun tearDown() {
+        scope.coroutineContext[Job]?.cancel()
+    }
 
     @Test
     fun everyEngineHasAState() = runTest {
@@ -29,11 +50,31 @@ class DefaultAiEnginesTest {
         assertEquals(EngineStatus(EngineState.READY), states[AiEngine.FACES])
         assertEquals(EngineStatus(EngineState.READY), states[AiEngine.SPEECH])
         assertEquals(EngineStatus(EngineState.READY), states[AiEngine.VOICES])
+        assertEquals(EngineStatus(EngineState.READY), states[AiEngine.GEMINI_NANO])
     }
 
     @Test
-    fun geminiNanoIsNotOnThisPhoneYet() = runTest {
-        assertEquals(EngineState.UNAVAILABLE, engines.states()[AiEngine.GEMINI_NANO]?.state)
+    fun geminiNanoUnavailableFromTheModelIsNotOnThisPhone() = runTest {
+        nano.state = EngineState.UNAVAILABLE
+
+        assertEquals(EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED), engines.states()[AiEngine.GEMINI_NANO])
+    }
+
+    @Test
+    fun geminiNanoFollowsTheModelsStatus() = runTest {
+        nano.state = EngineState.DOWNLOADABLE
+        assertEquals(EngineStatus(EngineState.DOWNLOADABLE), engines.states()[AiEngine.GEMINI_NANO])
+
+        nano.state = EngineState.READY
+        assertEquals(EngineStatus(EngineState.READY), engines.states()[AiEngine.GEMINI_NANO])
+    }
+
+    @Test
+    fun aNanoThatRefusesPicturesIsNotOnThisPhone() = runBlocking {
+        nano.state = EngineState.READY
+        memory.rememberRefusesPictures()
+
+        assertEquals(EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED), engines.states()[AiEngine.GEMINI_NANO])
     }
 
     @Test

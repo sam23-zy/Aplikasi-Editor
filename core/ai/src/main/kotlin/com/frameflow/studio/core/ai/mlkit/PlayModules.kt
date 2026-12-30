@@ -4,6 +4,9 @@ import android.content.Context
 import com.frameflow.studio.core.ai.engine.EngineInstaller
 import com.frameflow.studio.core.ai.engine.EngineStatus
 import com.frameflow.studio.core.ai.engine.UnavailableReason
+import com.frameflow.studio.core.ai.nano.NanoError
+import com.frameflow.studio.core.ai.nano.NanoModel
+import com.frameflow.studio.core.ai.nano.nanoStatus
 import com.frameflow.studio.core.model.ai.AiEngine
 import com.frameflow.studio.core.model.ai.EngineState
 import com.google.android.gms.common.ConnectionResult
@@ -28,17 +31,22 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * The models Google Play services downloads when an app first needs them: subject segmentation and
- * face detection. Play services that are missing or out of date make them unavailable; the other
- * engines are not Play services modules ([AiEngine.ANALYSIS] is always ready).
+ * face detection. Play services that are missing or out of date make them unavailable. Gemini Nano
+ * is downloaded by the phone's AICore instead, through [nano]. The other engines are not downloaded
+ * here ([AiEngine.ANALYSIS] is always ready).
  */
 @Singleton
-class PlayModules @Inject constructor(@param:ApplicationContext private val context: Context) : EngineInstaller {
+class PlayModules @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val nano: NanoModel,
+) : EngineInstaller {
     private val client: ModuleInstallClient by lazy { ModuleInstall.getClient(context) }
     private val installing: MutableSet<AiEngine> = Collections.synchronizedSet(EnumSet.noneOf(AiEngine::class.java))
 
     override suspend fun status(engine: AiEngine): EngineStatus = when (engine) {
         AiEngine.ANALYSIS -> EngineStatus(EngineState.READY)
-        AiEngine.SPEECH, AiEngine.VOICES, AiEngine.GEMINI_NANO -> EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+        AiEngine.SPEECH, AiEngine.VOICES -> EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+        AiEngine.GEMINI_NANO -> nanoStatus(nano.status())
         AiEngine.SUBJECTS, AiEngine.FACES -> when {
             !playServicesReady() -> EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.PLAY_SERVICES_MISSING)
             engine in installing -> EngineStatus(EngineState.DOWNLOADING)
@@ -58,6 +66,7 @@ class PlayModules @Inject constructor(@param:ApplicationContext private val cont
     override suspend fun install(engine: AiEngine, onProgress: (Float) -> Unit): EngineStatus {
         val before = status(engine)
         if (before.state == EngineState.READY || before.state == EngineState.UNAVAILABLE) return before
+        if (engine == AiEngine.GEMINI_NANO) return downloadNano(onProgress)
         installing += engine
         try {
             return withModule(engine) { module -> download(module, onProgress) }
@@ -91,6 +100,13 @@ class PlayModules @Inject constructor(@param:ApplicationContext private val cont
         } finally {
             client.unregisterListener(listener)
         }
+    }
+
+    /** Asks AICore for Gemini Nano now: ready, not on this phone after all, or still downloadable when it failed. */
+    private suspend fun downloadNano(onProgress: (Float) -> Unit): EngineStatus = when (nano.download(onProgress)) {
+        null -> EngineStatus(EngineState.READY)
+        NanoError.NOT_AVAILABLE -> EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+        else -> EngineStatus(EngineState.DOWNLOADABLE)
     }
 
     private fun playServicesReady(): Boolean =

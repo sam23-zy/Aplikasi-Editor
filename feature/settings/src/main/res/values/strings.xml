@@ -156,6 +156,7 @@
     <string name="ai_on_phone_section_pictures">Photos and video</string>
     <string name="ai_on_phone_subjects">Subject cut-out</string>
     <string name="ai_on_phone_faces">Face finding</string>
+    <string name="ai_on_phone_nano">Gemini Nano (Auto Edit)</string>
     <string name="ai_on_phone_section_speech">Speech recognition</string>
     <string name="ai_on_phone_speech_tools">Auto captions and speech to text</string>
     <string name="ai_on_phone_section_voices">Voices</string>

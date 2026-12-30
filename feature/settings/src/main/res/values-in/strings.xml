@@ -143,6 +143,7 @@
     <string name="ai_on_phone_section_pictures">Foto dan video</string>
     <string name="ai_on_phone_subjects">Potongan subjek</string>
     <string name="ai_on_phone_faces">Deteksi wajah</string>
+    <string name="ai_on_phone_nano">Gemini Nano (Auto Edit)</string>
     <string name="ai_on_phone_section_speech">Pengenalan ucapan</string>
     <string name="ai_on_phone_speech_tools">Subtitel otomatis dan ucapan ke teks</string>
     <string name="ai_on_phone_section_voices">Suara</string>

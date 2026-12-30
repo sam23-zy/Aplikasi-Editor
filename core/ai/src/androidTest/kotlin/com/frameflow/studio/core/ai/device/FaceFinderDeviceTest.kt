@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.ai.engine.FacesResult
 import com.frameflow.studio.core.ai.framing.MlKitFaceFinder
 import com.frameflow.studio.core.ai.mlkit.PlayModules
+import com.frameflow.studio.core.ai.nano.MlKitNanoModel
 import com.frameflow.studio.core.media.analysis.FrameSampler
 import com.frameflow.studio.core.media.files.MediaDirectories
 import com.frameflow.studio.core.media.files.MediaLocator
@@ -70,7 +71,7 @@ class FaceFinderDeviceTest {
 
     @Test
     fun searchesAGeneratedFace() = runBlocking {
-        val installer = PlayModules(context)
+        val installer = PlayModules(context, MlKitNanoModel())
         var status = installer.status(AiEngine.FACES)
         if (status.state == EngineState.DOWNLOADABLE || status.state == EngineState.DOWNLOADING) {
             status = withTimeoutOrNull(120_000) { installer.install(AiEngine.FACES) {} } ?: status

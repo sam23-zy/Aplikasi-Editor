@@ -98,6 +98,57 @@ class AiOnPhoneViewModelTest {
     }
 
     @Test
+    fun nanoRowShowsItsStatus() = runTest {
+        assertEquals(
+            EngineRow(AiEngine.GEMINI_NANO, EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED),
+            viewModel().state.value.nano,
+            "not on this phone",
+        )
+
+        engines.states[AiEngine.GEMINI_NANO] = EngineStatus(EngineState.DOWNLOADABLE)
+
+        assertEquals(EngineRow(AiEngine.GEMINI_NANO, EngineState.DOWNLOADABLE), viewModel().state.value.nano)
+    }
+
+    @Test
+    fun downloadingNanoShowsProgress() = runTest {
+        engines.states[AiEngine.GEMINI_NANO] = EngineStatus(EngineState.DOWNLOADABLE)
+        val gate = CompletableDeferred<Unit>().also { installer.gate = it }
+        val viewModel = viewModel()
+
+        viewModel.download(AiEngine.GEMINI_NANO)
+
+        assertEquals(EngineRow(AiEngine.GEMINI_NANO, EngineState.DOWNLOADING, progress = 0.5f), viewModel.state.value.nano)
+        assertEquals(EngineRow(AiEngine.SUBJECTS, EngineState.READY), viewModel.state.value.subjects, "only the Nano row moves")
+        gate.complete(Unit)
+        assertEquals(EngineRow(AiEngine.GEMINI_NANO, EngineState.READY), viewModel.state.value.nano)
+        assertEquals(listOf(AiEngine.GEMINI_NANO), installer.installs)
+    }
+
+    @Test
+    fun aNanoDownloadThatFailsSaysSo() = runTest {
+        engines.states[AiEngine.GEMINI_NANO] = EngineStatus(EngineState.DOWNLOADABLE)
+        installer.installResult = EngineStatus(EngineState.DOWNLOADABLE)
+        val viewModel = viewModel()
+
+        viewModel.messages.test {
+            viewModel.download(AiEngine.GEMINI_NANO)
+            assertEquals(AiOnPhoneMessage.DownloadFailed, awaitItem())
+        }
+
+        assertEquals(EngineRow(AiEngine.GEMINI_NANO, EngineState.DOWNLOADABLE), viewModel.state.value.nano)
+    }
+
+    @Test
+    fun aNanoNotOnThisPhoneIsNotDownloaded() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.download(AiEngine.GEMINI_NANO)
+
+        assertTrue(installer.installs.isEmpty())
+    }
+
+    @Test
     fun languagesDownloadOneByOne() = runTest {
         val gate = CompletableDeferred<Unit>().also { speech.gate = it }
         val viewModel = viewModel()

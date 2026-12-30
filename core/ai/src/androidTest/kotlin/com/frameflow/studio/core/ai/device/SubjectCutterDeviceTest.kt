@@ -15,6 +15,7 @@ import com.frameflow.studio.core.ai.cutout.MlKitSubjectCutter
 import com.frameflow.studio.core.ai.engine.AiFailure
 import com.frameflow.studio.core.ai.engine.CutoutResult
 import com.frameflow.studio.core.ai.mlkit.PlayModules
+import com.frameflow.studio.core.ai.nano.MlKitNanoModel
 import com.frameflow.studio.core.common.Clock
 import com.frameflow.studio.core.common.IdGenerator
 import com.frameflow.studio.core.media.files.MediaDirectories
@@ -69,7 +70,7 @@ class SubjectCutterDeviceTest {
 
     @Test
     fun findsTheSubjectOfAGeneratedPicture() = runBlocking {
-        val installer = PlayModules(context)
+        val installer = PlayModules(context, MlKitNanoModel())
         var status = installer.status(AiEngine.SUBJECTS)
         if (status.state == EngineState.DOWNLOADABLE || status.state == EngineState.DOWNLOADING) {
             status = withTimeoutOrNull(120_000) { installer.install(AiEngine.SUBJECTS) {} } ?: status

@@ -28,8 +28,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * A model Google Play services downloads: its [state], why it cannot run, and how far a download
- * from this page has come ([progress], 0..1 in whole percent).
+ * A model the phone downloads (Google Play services, or AICore for Gemini Nano): its [state], why it
+ * cannot run, and how far a download from this page has come ([progress], 0..1 in whole percent).
  */
 data class EngineRow(val engine: AiEngine, val state: EngineState, val reason: UnavailableReason? = null, val progress: Float? = null)
 
@@ -51,6 +51,7 @@ data class VoicesRow(
 data class AiOnPhoneUiState(
     val subjects: EngineRow = EngineRow(AiEngine.SUBJECTS, EngineState.UNAVAILABLE),
     val faces: EngineRow = EngineRow(AiEngine.FACES, EngineState.UNAVAILABLE),
+    val nano: EngineRow = EngineRow(AiEngine.GEMINI_NANO, EngineState.UNAVAILABLE),
     val speech: List<LanguageRow> = emptyList(),
     val speechUnavailable: UnavailableReason? = null,
     val voices: VoicesRow = VoicesRow(),
@@ -63,8 +64,8 @@ sealed interface AiOnPhoneMessage {
 }
 
 /**
- * AI on this phone: the models Google Play services downloads, speech recognition's languages and
- * the phone's voices, each as it is now, with a way to download what can be.
+ * AI on this phone: the models Google Play services downloads, Gemini Nano, speech recognition's
+ * languages and the phone's voices, each as it is now, with a way to download what can be.
  */
 @HiltViewModel
 class AiOnPhoneViewModel @Inject constructor(
@@ -107,7 +108,7 @@ class AiOnPhoneViewModel @Inject constructor(
 
     /** Downloads [engine]'s model now rather than when it is first used. */
     fun download(engine: AiEngine) {
-        if (engine != AiEngine.SUBJECTS && engine != AiEngine.FACES || engine in installing) return
+        if (engine !in DOWNLOADS || engine in installing) return
         if (rowOf(engine).state != EngineState.DOWNLOADABLE) return
         changeRow(engine) { it.copy(state = EngineState.DOWNLOADING, reason = null, progress = 0f) }
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
@@ -183,6 +184,7 @@ class AiOnPhoneViewModel @Inject constructor(
         return old.copy(
             subjects = row(AiEngine.SUBJECTS),
             faces = row(AiEngine.FACES),
+            nano = row(AiEngine.GEMINI_NANO),
             speech = rows,
             speechUnavailable = speechUnavailable,
             voices = voicesRow,
@@ -197,6 +199,7 @@ class AiOnPhoneViewModel @Inject constructor(
             when (engine) {
                 AiEngine.SUBJECTS -> state.copy(subjects = change(state.subjects))
                 AiEngine.FACES -> state.copy(faces = change(state.faces))
+                AiEngine.GEMINI_NANO -> state.copy(nano = change(state.nano))
                 else -> state
             }
         }
@@ -207,7 +210,14 @@ class AiOnPhoneViewModel @Inject constructor(
     }
 }
 
-private fun AiOnPhoneUiState.rowOf(engine: AiEngine): EngineRow = if (engine == AiEngine.FACES) faces else subjects
+private fun AiOnPhoneUiState.rowOf(engine: AiEngine): EngineRow = when (engine) {
+    AiEngine.FACES -> faces
+    AiEngine.GEMINI_NANO -> nano
+    else -> subjects
+}
+
+/** The engines this page downloads. */
+private val DOWNLOADS = setOf(AiEngine.SUBJECTS, AiEngine.FACES, AiEngine.GEMINI_NANO)
 
 /** What [read] gives, or null when the engine could not say. */
 private suspend fun <T> orNull(read: suspend () -> T): T? = try {

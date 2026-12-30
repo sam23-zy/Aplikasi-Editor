@@ -8,7 +8,7 @@ android {
     namespace = "com.frameflow.studio.core.ai"
 }
 
-// AI that runs on the phone (subject cut-out, faces, speech and voices) and in the cloud with the
+// AI that runs on the phone (subject cut-out, faces, speech, voices and Gemini Nano) and in the cloud with the
 // person's own keys (Groq, Stability AI, Gemini API).
 dependencies {
     api(project(":core:media"))
@@ -20,6 +20,7 @@ dependencies {
     implementation(libs.mlkit.subject.segmentation)
     implementation(libs.mlkit.face.detection)
     implementation(libs.mlkit.genai.speech)
+    implementation(libs.mlkit.genai.prompt)
     implementation(libs.play.services.base)
     implementation(libs.okhttp)
 

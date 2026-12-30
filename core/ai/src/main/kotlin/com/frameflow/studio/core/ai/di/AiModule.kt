@@ -12,6 +12,8 @@ import com.frameflow.studio.core.ai.engine.SpeechListener
 import com.frameflow.studio.core.ai.engine.SubjectCutter
 import com.frameflow.studio.core.ai.engine.VoiceMaker
 import com.frameflow.studio.core.ai.mlkit.PlayModules
+import com.frameflow.studio.core.ai.nano.MlKitNanoModel
+import com.frameflow.studio.core.ai.nano.NanoModel
 import com.frameflow.studio.core.ai.speech.MlKitSpeechListener
 import com.frameflow.studio.core.ai.voice.AndroidVoiceMaker
 import dagger.Binds
@@ -43,4 +45,7 @@ abstract class AiBindingsModule {
 
     @Binds
     abstract fun inputWriter(writer: RunInputWriter): InputWriter
+
+    @Binds
+    abstract fun nanoModel(model: MlKitNanoModel): NanoModel
 }

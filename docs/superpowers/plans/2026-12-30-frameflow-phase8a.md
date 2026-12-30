@@ -73,7 +73,7 @@ These decide what the spec leaves open or gets wrong. Ledger each one as given w
 |---|---|---|---|
 | P1 | A feature's on-phone side counts toward its place only when its engine is not `UNAVAILABLE`. | §12 wants Auto Edit to read CLOUD without Nano, and one rule is simpler than a special case. | Captions and Speech to text read CLOUD instead of BOTH on phones without on-device speech, which is true. |
 | P2 | A shot change adds a picture at the change unless one already lies in [change, change + spacing/2). | §5.1's "unless one is within half a spacing" can never add one: every moment is within spacing/2 of a regular picture. | Up to one extra picture per shot change, still thinned to the cap of 240. |
-| P3 | `maxOutputTokens` is 32,768, not §6.4's 8,192. | Gemini counts thinking tokens against the cap; a small cap gives an empty answer with MAX_TOKENS. The schema still bounds the answer. | More tokens are paid when the model thinks a lot. |
+| P3 | `maxOutputTokens` is 32,768, not §6.4's 8,192, or the model's own `outputTokenLimit` from the model list when that is lower. | Gemini counts thinking tokens against the cap; a small cap gives an empty answer with MAX_TOKENS. A model with a lower limit would refuse a larger cap. The schema still bounds the answer. | More tokens are used when the model thinks a lot. |
 | P4 | Gemini Nano plans in short lines (`NanoLines`), not JSON: 256 output tokens for the plan, 64 for each picture, at most 12 moments. A plan cut short keeps its complete lines. | The Prompt API advises against output over 256 tokens; JSON would not fit. | Nano edits have at most 12 moments. |
 | P5 | Nano sees max(40, item count) pictures. | The gallery allows 50 items, and every item must be seen at least once. | Up to 10 more picture calls on Nano. |
 | P6 | §7 rule 6 (length) and rule 11 (never silent) are applied in the builder, after packing and after the music is ready or has failed. | Only then are the real length and the sound known. | None. |
@@ -1012,7 +1012,7 @@ git commit -F $SP/msg-t8.txt   # "Write Auto Edit's pictures and ADTS sound on t
   - the test bed `CloudBed` in `CloudFixtures.kt`: a MockWebServer, saved keys for every provider, GENERAL consent for each, and `used(provider)`.
 - Produces:
   ```kotlin
-  data class ListedModel(val name: String, val displayName: String, val methods: List<String>)
+  data class ListedModel(val name: String, val displayName: String, val methods: List<String>, val outputTokenLimit: Int?)
   internal object GeminiModelList {
       /** Up to 5 pages of 1,000, by nextPageToken; names that fail isModelName are dropped. */
       suspend fun read(http: CloudHttp, use: CloudUse): CloudOutcome<List<ListedModel>>
@@ -1024,7 +1024,8 @@ git commit -F $SP/msg-t8.txt   # "Write Auto Edit's pictures and ADTS sound on t
       /** One counted generateContent request; the answer's text without its thought parts. */
       suspend fun edit(
           model: String, prompt: Prompt, files: Map<MediaKey, File>,
-          temperature: Float, seed: Int, onSent: (sent: Long, total: Long) -> Unit,
+          temperature: Float, seed: Int, maxOutputTokens: Int = MAX_OUTPUT_TOKENS,
+          onSent: (sent: Long, total: Long) -> Unit,
       ): CloudOutcome<String>
       companion object {
           const val MAX_BODY_BYTES = 20_000_000L
@@ -1041,7 +1042,7 @@ git commit -F $SP/msg-t8.txt   # "Write Auto Edit's pictures and ADTS sound on t
   - The body:
     - `systemInstruction.parts[0].text` = `prompt.system`;
     - `contents[0]` = `{role: "user", parts}`, where each `Text` is `{text}` and each `Media` is `{inlineData: {mimeType, data}}`, with `image/jpeg` for pictures and `audio/aac` for sound;
-    - `generationConfig` = `{temperature, seed, maxOutputTokens: 32768, responseMimeType: "application/json", responseJsonSchema: prompt.schema}` (P3).
+    - `generationConfig` = `{temperature, seed, maxOutputTokens, responseMimeType: "application/json", responseJsonSchema: prompt.schema}` (P3).
   - No `thinkingConfig` is sent: thinking is left to the model (§6.4).
   - Sending keeps the shared client's 120 s write timeout (§6.4).
   - A `Media` part whose file is missing from `files` is left out, with the label before it.
@@ -1061,6 +1062,7 @@ git commit -F $SP/msg-t8.txt   # "Write Auto Edit's pictures and ADTS sound on t
 - `bodyIsStreamedWithItsExactLength`: the received body's length equals the request's `Content-Length`, and the last `onSent` call is `(total, total)`.
 - `aBodyOverTwentyMegabytesIsRefusedBeforeSending`: files of 15.1 MB in all (over 20 MB as base64) give `Failed(TooLarge)`, and the server received no request.
 - `generationConfigAsksForJsonWithTheSchema`: temperature 0.9, seed 42, `maxOutputTokens` 32768, `responseMimeType` "application/json", and `responseJsonSchema` equal to `prompt.schema`.
+- `aLowerOutputCapIsSentAsGiven`: `maxOutputTokens = 8_192` gives `maxOutputTokens` 8192 in the body.
 - `thoughtPartsAreSkipped`: parts `[{"text": "thinking…", "thought": true}, {"text": "{\"segments\":[]}"}]` give `Ok("{\"segments\":[]}")`.
 - `filteredAnswersAreContentFiltered`: finishReason SAFETY, PROHIBITED_CONTENT and BLOCKLIST, and `promptFeedback.blockReason` "OTHER", each give `ContentFiltered`.
 - `cutShortAnswerIsUnexpected`: finishReason MAX_TOKENS gives `Failed(UnexpectedAnswer)`.
@@ -1110,7 +1112,7 @@ git commit -F $SP/msg-t9.txt   # "Send Auto Edit's pictures and sound to Gemini 
 - Consumes: `GeminiEditClient.models()` and `ListedModel` (Task 9); `CloudUse`, `CloudAccounts.takeBack(provider, use)` (Task 2).
 - Produces:
   ```kotlin
-  @Serializable data class GeminiModel(val name: String, val displayName: String)
+  @Serializable data class GeminiModel(val name: String, val displayName: String, val outputTokenLimit: Int? = null)
   object GeminiEditModels {
       /** Models with generateContent named models/gemini-…, without image, tts, audio, live, embedding, aqa, computer-use or robotics in the name. */
       fun eligible(models: List<ListedModel>): List<GeminiModel>
@@ -1160,7 +1162,7 @@ git commit -F $SP/msg-t9.txt   # "Send Auto Edit's pictures and sound to Gemini 
 - [ ] **Step 1: Write the failing tests**
 
 `GeminiEditModelsTest`:
-- `eligibleKeepsGenerateContentGeminiModelsOnly`: from `models/gemini-2.5-flash` (generateContent), `models/gemini-2.5-flash-image`, `models/gemini-2.5-flash-preview-tts`, `models/gemini-embedding-001`, `models/veo-3.0-generate-001`, `models/gemini-live-2.5-flash`, `models/gemma-3-27b-it`, `models/gemini-2.5-pro` (countTokens only), `models/aqa`, `models/gemini-2.5-computer-use-preview` and `models/gemini-robotics-er-1.5-preview`, only `models/gemini-2.5-flash` is kept.
+- `eligibleKeepsGenerateContentGeminiModelsOnly`: from `models/gemini-2.5-flash` (generateContent), `models/gemini-2.5-flash-image`, `models/gemini-2.5-flash-preview-tts`, `models/gemini-embedding-001`, `models/veo-3.0-generate-001`, `models/gemini-live-2.5-flash`, `models/gemma-3-27b-it`, `models/gemini-2.5-pro` (countTokens only), `models/aqa`, `models/gemini-2.5-computer-use-preview` and `models/gemini-robotics-er-1.5-preview`, only `models/gemini-2.5-flash` is kept, with its `outputTokenLimit`.
 - `flashLatestAliasIsTheDefault`: [gemini-2.5-pro, gemini-flash-latest, gemini-3.8-flash] gives gemini-flash-latest.
 - `highestStableFlashWithoutAnAlias`: [gemini-2.5-flash, gemini-3.8-flash-preview-05-20, gemini-3.0-flash, gemini-3.8-flash-lite] gives gemini-3.0-flash.
 - `previewFlashWhenThereIsNoStableOne`: [gemini-3.8-flash-preview, gemini-2.5-pro] gives gemini-3.8-flash-preview.
@@ -1410,7 +1412,7 @@ git commit -F $SP/msg-t11.txt   # "Run Auto Edit on Gemini Nano where the phone 
   2. `chooser.current()`.
   3. `folder = cache.newRun()`; `inputs.write(clips, PicturePlan.forGemini(clips), SoundPlan.forGemini(clips), side = 384, folder) { Preparing }`.
   4. `EditPrompt.build(…)`, with the pictures and sound actually written, and the app language named in English: `Locale.forLanguageTag(appLanguage ?: phone.toLanguageTag()).getDisplayLanguage(Locale.ENGLISH)`.
-  5. `client.edit(model.name, prompt, files, temperature = if (previous != null) 1.0f else 0.9f, seed = Random.nextInt(), onSent)`. `onSent` emits `Sending`, and `Thinking(now)` once every byte is sent.
+  5. `client.edit(model.name, prompt, files, temperature = if (previous != null) 1.0f else 0.9f, seed = Random.nextInt(), maxOutputTokens = min(MAX_OUTPUT_TOKENS, model.outputTokenLimit ?: MAX_OUTPUT_TOKENS), onSent)`. `onSent` emits `Sending`, and `Thinking(now)` once every byte is sent.
   6. `Ok(text)` → `Answer(text, cache.saveAnswer(text), UsedEngine(GEMINI, model.displayName))`. `Failed(UnexpectedAnswer)` → `Failed(Unusable)`; any other error → `Failed(Cloud(error))`.
   7. In `finally`: `cache.deleteRun(folder)`.
 - Nano runs:
@@ -1434,6 +1436,7 @@ git commit -F $SP/msg-t11.txt   # "Run Auto Edit on Gemini Nano where the phone 
 - `inputsAreDeletedWhateverHappens`: after a success, after a 500 and after a cancelled run, the run folder is gone.
 - `aRefusalStopsBeforePreparing`: `NeedsConsent` gives `Failed(Cloud(NeedsConsent))`, and the writer was never called.
 - `aCutShortAnswerIsUnusable`: finishReason MAX_TOKENS gives `Failed(Unusable)`.
+- `outputCapIsTheModelsWhenLower`: a saved model with `outputTokenLimit` 8192 gives a request with `maxOutputTokens` 8192; one with 65536 gives 32768.
 - `tryAgainUsesTemperatureOneAndANewSeed`: two runs, the second with `previous`. The request bodies have temperatures 0.9 and 1.0 and different seeds.
 - `nanoDownloadsFirstWhenNeeded`: DOWNLOADABLE gives Downloading stages, then Looking, then Thinking, and `Answer` with engine NANO.
 - `nanoNotOnThePhoneFailsAtOnce`: `Failed(Nano(NOT_AVAILABLE))`, with nothing prepared.

@@ -1,7 +1,5 @@
 package com.frameflow.studio.core.autoedit.plan
 
-import com.frameflow.studio.core.autoedit.analysis.MediaAnalysis
-import com.frameflow.studio.core.autoedit.beat.BeatGrid
 import com.frameflow.studio.core.autoedit.music.synth.Rng
 import com.frameflow.studio.core.model.AspectChoice
 import com.frameflow.studio.core.model.Canvas
@@ -21,12 +19,6 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToLong
 
-/** A picked video or photo, with what analysis measured: null when the file could not be read. */
-data class PlanItem(val asset: MediaAsset, val analysis: MediaAnalysis?)
-
-/** The edit's music: its asset, its beats, and where in the file the edit starts. */
-data class PlanMusic(val asset: MediaAsset, val grid: BeatGrid, val startUs: Long)
-
 /** Everything a plan is made from. New ids come from [newId]; nothing else varies between calls. */
 data class AutoEditRequest(
     val items: List<PlanItem>,
@@ -39,10 +31,6 @@ data class AutoEditRequest(
     val nowMillis: Long,
     val newId: () -> String,
 )
-
-enum class LeftOutReason { UNREADABLE, TOO_SHORT, NO_ROOM }
-
-data class LeftOut(val assetId: String, val reason: LeftOutReason)
 
 /** A planned edit: an ordinary project, what it holds, what was left out and whether the beat was weak. */
 data class AutoEditPlan(

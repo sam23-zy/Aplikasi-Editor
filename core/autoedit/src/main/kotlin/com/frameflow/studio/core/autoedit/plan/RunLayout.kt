@@ -4,7 +4,6 @@ import com.frameflow.studio.core.model.MediaKind
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToLong
 
 /** A usable item as the layout sees it: how much footage it has, at what speed, and how good it is. */
 internal class Entry(
@@ -135,10 +134,6 @@ internal class RunAllocator(private val layout: RunLayout, private val nominalRu
     }
 }
 
-/** The source footage a run of [runUs] on the timeline plays at [speed]. */
-internal fun sourceUs(runUs: Long, speed: Float): Long = (runUs * speed.toDouble()).roundToLong()
-
-internal const val MIN_RUN_US = 400_000L
 internal const val GAP_US = 500_000L
 internal const val PHOTO_MIN_US = 1_000_000L
 internal const val PHOTO_MAX_US = 5_000_000L

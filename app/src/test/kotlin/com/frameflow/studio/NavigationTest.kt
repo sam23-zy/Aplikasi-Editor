@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -20,14 +21,21 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.ai.autoedit.AutoEditAvailability
+import com.frameflow.studio.core.ai.autoedit.AutoEditEngines
+import com.frameflow.studio.core.ai.autoedit.NanoAvailability
+import com.frameflow.studio.core.ai.di.AutoEditAvailabilityModule
 import com.frameflow.studio.core.data.project.ProjectRepository
 import com.frameflow.studio.core.model.AppSettings
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectType
+import com.frameflow.studio.core.testing.FakeAutoEditAvailability
+import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import dagger.hilt.android.testing.UninstallModules
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -38,6 +46,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @HiltAndroidTest
+@UninstallModules(AutoEditAvailabilityModule::class)
 @RunWith(AndroidJUnit4::class)
 @Config(application = HiltTestApplication::class, qualifiers = "w400dp-h860dp")
 class NavigationTest {
@@ -50,6 +59,13 @@ class NavigationTest {
 
     @Inject
     lateinit var projects: ProjectRepository
+
+    /** The AIs Auto Edit can use: none, as on a phone with no key and no Gemini Nano, unless a test says. */
+    private val ai = FakeAutoEditAvailability(NO_AI)
+
+    @BindValue
+    @JvmField
+    val availability: AutoEditAvailability = ai
 
     @Test
     fun everyTabOpensItsScreen() {
@@ -150,9 +166,11 @@ class NavigationTest {
 
     @Test
     fun autoEditGoesThroughTheGalleryAndBackReturnsToThePicks() {
+        ai.state.value = GEMINI
         Robolectric.setupContentProvider(OneVideoMediaStore::class.java, MediaStore.AUTHORITY)
         shadowOf(compose.activity.application).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
 
+        // With Gemini, the gate goes straight on to the gallery.
         compose.onNode(hasText("Auto Edit") and isButton).performScrollTo().performClick()
 
         compose.onNode(hasText("Choose for Auto Edit") and isHeading()).assertIsDisplayed()
@@ -171,6 +189,22 @@ class NavigationTest {
         // Back at the gallery, with the pick still made, to change it.
         compose.onNode(hasText("Choose for Auto Edit") and isHeading()).assertIsDisplayed()
         compose.onNode(hasText("Next") and isButton).assertIsDisplayed()
+    }
+
+    @Test
+    fun autoEditWithoutAiAsksForItAndConnectGeminiOpensGeminisKey() {
+        compose.onNode(hasText("Auto Edit") and isButton).performScrollTo().performClick()
+
+        compose.onNode(hasText("Auto Edit needs AI") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Choose for Auto Edit") and isHeading()).assertDoesNotExist()
+        compose.onNode(hasTestTag("auto_edit_connect_gemini")).performClick()
+
+        compose.onNode(hasText("AI providers") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasTestTag("enter_key_GEMINI")).assertIsDisplayed()
+
+        // The gate left as AI providers opened, so Back returns Home.
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(hasText("FRAMEFLOW") and isHeading()).assertIsDisplayed()
     }
 
     @Test
@@ -273,4 +307,9 @@ class NavigationTest {
 
     private val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
     private val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+
+    private companion object {
+        val NO_AI = AutoEditEngines(gemini = false, geminiModel = null, nano = NanoAvailability.NOT_ON_THIS_PHONE)
+        val GEMINI = AutoEditEngines(gemini = true, geminiModel = "Gemini 3 Flash", nano = NanoAvailability.NOT_ON_THIS_PHONE)
+    }
 }

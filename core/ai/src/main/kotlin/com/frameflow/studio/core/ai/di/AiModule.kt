@@ -55,7 +55,12 @@ abstract class AiBindingsModule {
 
     @Binds
     abstract fun editRunner(runner: DefaultEditRunner): EditRunner
+}
 
+/** Which AIs Auto Edit can use. Kept apart from the engines so a test can put its own in. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class AutoEditAvailabilityModule {
     @Binds
     abstract fun autoEditAvailability(availability: DefaultAutoEditAvailability): AutoEditAvailability
 }

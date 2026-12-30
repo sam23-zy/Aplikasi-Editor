@@ -2,17 +2,22 @@ package com.frameflow.studio.feature.settings.ai
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.ai.cloud.CloudOutcome
+import com.frameflow.studio.core.ai.cloud.GeminiEditModelStore
+import com.frameflow.studio.core.ai.cloud.GeminiModel
 import com.frameflow.studio.core.ai.cloud.KeyRead
 import com.frameflow.studio.core.model.ai.AiProviderId.GEMINI
 import com.frameflow.studio.core.model.ai.AiProviderId.GROQ
 import com.frameflow.studio.core.model.ai.AiProviderId.STABILITY
 import com.frameflow.studio.core.model.ai.CloudError
+import com.frameflow.studio.core.model.ai.CloudUse
 import com.frameflow.studio.core.model.ai.GroqModel
 import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.model.ai.ProviderAccount
+import com.frameflow.studio.core.testing.FakeEditModelChooser
 import com.frameflow.studio.core.testing.FakeProviderTester
 import com.frameflow.studio.core.testing.MainDispatcherRule
 import com.frameflow.studio.core.testing.TestCloudAccounts
+import com.frameflow.studio.core.testing.testGeminiEditModelStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -42,10 +47,14 @@ class AiProvidersViewModelTest {
 
     private val tester = FakeProviderTester()
     private lateinit var cloud: TestCloudAccounts
+    private val modelStore: GeminiEditModelStore = testGeminiEditModelStore()
+    private val chooser = FakeEditModelChooser(modelStore)
+    private val flash = GeminiModel("models/gemini-3.0-flash", "Gemini 3.0 Flash", 65_536)
+    private val pro = GeminiModel("models/gemini-2.5-pro", "Gemini 2.5 Pro", 65_536)
 
     private fun TestScope.newViewModel(): AiProvidersViewModel {
         cloud = TestCloudAccounts(CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job()), folder.newFolder())
-        val vm = AiProvidersViewModel(cloud.accounts, cloud.vault, tester)
+        val vm = AiProvidersViewModel(cloud.accounts, cloud.vault, tester, chooser, modelStore)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         return vm
     }
@@ -208,5 +217,114 @@ class AiProvidersViewModelTest {
         vm.setLimit(STABILITY, null)
         advanceUntilIdle()
         assertNull(cloud.accounts.accounts.first().getValue(STABILITY).limit)
+    }
+
+    @Test
+    fun turningOnAutoEditAsksItsOwnConsent() = runTest {
+        val vm = newViewModel()
+
+        vm.askToAllow(GEMINI, CloudUse.AUTO_EDIT)
+        assertEquals(GEMINI, vm.uiState.value.asking)
+        assertEquals(CloudUse.AUTO_EDIT, vm.uiState.value.askingUse)
+        vm.allow()
+        advanceUntilIdle()
+
+        val gemini = cloud.accounts.accounts.first().getValue(GEMINI)
+        assertTrue(gemini.autoEditAllowed)
+        assertFalse(gemini.allowed)
+        assertNull(vm.uiState.value.asking)
+        assertEquals(CloudUse.GENERAL, vm.uiState.value.askingUse)
+    }
+
+    @Test
+    fun takingBackAutoEditKeepsVideo() = runTest {
+        val vm = newViewModel()
+        cloud.accounts.allow(GEMINI)
+        cloud.accounts.allow(GEMINI, CloudUse.AUTO_EDIT)
+
+        vm.takeBack(GEMINI, CloudUse.AUTO_EDIT)
+        advanceUntilIdle()
+
+        val gemini = cloud.accounts.accounts.first().getValue(GEMINI)
+        assertFalse(gemini.autoEditAllowed)
+        assertTrue(gemini.allowed)
+    }
+
+    @Test
+    fun aTestStillAsksForTheGeneralConsent() = runTest {
+        val vm = newViewModel()
+        cloud.vault.save(GEMINI, "AIzaabcdefgh")
+        cloud.accounts.allow(GEMINI, CloudUse.AUTO_EDIT)
+
+        vm.test(GEMINI)
+        advanceUntilIdle()
+
+        assertEquals(GEMINI, vm.uiState.value.asking)
+        assertEquals(CloudUse.GENERAL, vm.uiState.value.askingUse)
+        assertEquals(emptyList<Any>(), tester.calls)
+    }
+
+    @Test
+    fun choosingTheModelReadsTheListAndSavesTheChoice() = runTest {
+        val vm = newViewModel()
+        chooser.listed = CloudOutcome.Ok(listOf(pro, flash))
+        assertNull(vm.uiState.value.autoEditModel)
+
+        vm.chooseAutoEditModel()
+        advanceUntilIdle()
+
+        assertEquals(1, chooser.lists)
+        assertEquals(listOf(pro, flash), vm.uiState.value.modelChoice)
+        assertFalse(vm.uiState.value.loadingModels)
+        // Until the person picks, the model shown is the one Auto Edit would use.
+        assertEquals("Gemini 3.0 Flash", vm.uiState.value.autoEditModel)
+
+        vm.setAutoEditModel(pro.name)
+        advanceUntilIdle()
+
+        assertEquals(pro.name, modelStore.choice.first())
+        assertNull(vm.uiState.value.modelChoice)
+        assertEquals("Gemini 2.5 Pro", vm.uiState.value.autoEditModel)
+    }
+
+    @Test
+    fun closingTheChoiceChangesNothing() = runTest {
+        val vm = newViewModel()
+        chooser.listed = CloudOutcome.Ok(listOf(pro, flash))
+        vm.chooseAutoEditModel()
+        advanceUntilIdle()
+
+        vm.closeModelChoice()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.modelChoice)
+        assertNull(modelStore.choice.first())
+    }
+
+    @Test
+    fun aListThatFailsIsShown() = runTest {
+        val vm = newViewModel()
+        chooser.listed = CloudOutcome.Failed(CloudError.NoInternet)
+
+        vm.chooseAutoEditModel()
+        advanceUntilIdle()
+
+        assertEquals(CloudError.NoInternet, vm.uiState.value.modelsError)
+        assertNull(vm.uiState.value.modelChoice)
+        assertFalse(vm.uiState.value.loadingModels)
+
+        // An empty list is no choice at all.
+        chooser.listed = CloudOutcome.Ok(emptyList())
+        vm.chooseAutoEditModel()
+        advanceUntilIdle()
+        assertEquals(CloudError.UnexpectedAnswer, vm.uiState.value.modelsError)
+        assertNull(vm.uiState.value.modelChoice)
+
+        // A list read afterwards clears the error.
+        chooser.listed = CloudOutcome.Ok(listOf(flash))
+        vm.chooseAutoEditModel()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.modelsError)
+        assertEquals(listOf(flash), vm.uiState.value.modelChoice)
     }
 }

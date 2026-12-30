@@ -18,6 +18,8 @@ import com.frameflow.studio.core.ai.cloud.GroqTranscriber
 import com.frameflow.studio.core.ai.cloud.KeyCipher
 import com.frameflow.studio.core.ai.cloud.KeystoreKeyCipher
 import com.frameflow.studio.core.ai.cloud.NetworkCheck
+import com.frameflow.studio.core.ai.cloud.EditModelChooser
+import com.frameflow.studio.core.ai.cloud.GeminiEditModelChooser
 import com.frameflow.studio.core.ai.cloud.HttpProviderTester
 import com.frameflow.studio.core.ai.cloud.ProviderTester
 import com.frameflow.studio.core.ai.cloud.generate.ImageMaker
@@ -86,6 +88,9 @@ abstract class CloudBindingsModule {
 
     @Binds
     abstract fun providerTester(tester: HttpProviderTester): ProviderTester
+
+    @Binds
+    abstract fun editModelChooser(chooser: GeminiEditModelChooser): EditModelChooser
 
     @Binds
     abstract fun photoCloud(cloud: StabilityPhotoCloud): PhotoCloud

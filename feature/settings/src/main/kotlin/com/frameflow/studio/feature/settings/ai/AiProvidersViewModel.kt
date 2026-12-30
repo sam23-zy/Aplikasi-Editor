@@ -4,11 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.frameflow.studio.core.ai.cloud.CloudAccounts
 import com.frameflow.studio.core.ai.cloud.CloudOutcome
+import com.frameflow.studio.core.ai.cloud.EditModelChooser
+import com.frameflow.studio.core.ai.cloud.GeminiEditModelStore
+import com.frameflow.studio.core.ai.cloud.GeminiEditModels
+import com.frameflow.studio.core.ai.cloud.GeminiModel
 import com.frameflow.studio.core.ai.cloud.KeyVault
 import com.frameflow.studio.core.ai.cloud.ProviderTester
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.CloudRules
+import com.frameflow.studio.core.model.ai.CloudUse
 import com.frameflow.studio.core.model.ai.GroqModel
 import com.frameflow.studio.core.model.ai.ProviderAccount
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,8 +36,12 @@ data class ProviderRow(val provider: AiProviderId, val account: ProviderAccount)
 
 /**
  * The providers, in [AiProviderId] order, and what is open: the key being [entering] (and
- * whether the last try was [keyRefused]), the provider being [asking] for consent, and the
- * provider whose [testing] request is on its way.
+ * whether the last try was [keyRefused]), the provider being [asking] for consent for
+ * [askingUse], and the provider whose [testing] request is on its way.
+ *
+ * For Auto Edit: [autoEditModel] is the name of the Gemini model it uses, or null before the
+ * key's list was first read; [modelChoice] holds the list while the choice is open; the list is
+ * being read while [loadingModels], and [modelsError] says why the last read failed.
  */
 data class AiProvidersUiState(
     val rows: List<ProviderRow> = emptyList(),
@@ -40,7 +49,12 @@ data class AiProvidersUiState(
     val entering: AiProviderId? = null,
     val keyRefused: Boolean = false,
     val asking: AiProviderId? = null,
+    val askingUse: CloudUse = CloudUse.GENERAL,
     val testing: AiProviderId? = null,
+    val autoEditModel: String? = null,
+    val modelChoice: List<GeminiModel>? = null,
+    val loadingModels: Boolean = false,
+    val modelsError: CloudError? = null,
 )
 
 /** One-off news for the snackbar. */
@@ -57,12 +71,17 @@ sealed interface AiProvidersMessage {
     data object NotSaved : AiProvidersMessage
 }
 
-/** Settings › AI providers: keys, consent, monthly limits, Groq's model and a free test request. */
+/**
+ * Settings › AI providers: keys, consent for each use, monthly limits, Groq's model, Auto Edit's
+ * Gemini model and a free test request.
+ */
 @HiltViewModel
 class AiProvidersViewModel @Inject constructor(
     private val accounts: CloudAccounts,
     private val keys: KeyVault,
     private val tester: ProviderTester,
+    private val editModels: EditModelChooser,
+    private val editModelStore: GeminiEditModelStore,
 ) : ViewModel() {
     private val open = MutableStateFlow(AiProvidersUiState())
 
@@ -72,8 +91,18 @@ class AiProvidersViewModel @Inject constructor(
     private val news = Channel<AiProvidersMessage>(Channel.BUFFERED)
     val messages: Flow<AiProvidersMessage> = news.receiveAsFlow()
 
-    val uiState: StateFlow<AiProvidersUiState> = combine(accounts.accounts, accounts.groqModel, open) { all, model, shown ->
-        shown.copy(rows = AiProviderId.entries.map { ProviderRow(it, all.getValue(it)) }, groqModel = model)
+    val uiState: StateFlow<AiProvidersUiState> = combine(
+        accounts.accounts,
+        accounts.groqModel,
+        editModelStore.models,
+        editModelStore.choice,
+        open,
+    ) { all, model, editModels, editChoice, shown ->
+        shown.copy(
+            rows = AiProviderId.entries.map { ProviderRow(it, all.getValue(it)) },
+            groqModel = model,
+            autoEditModel = GeminiEditModels.resolve(editModels, editChoice)?.displayName,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiProvidersUiState())
 
     fun enterKey(provider: AiProviderId) = open.update { it.copy(entering = provider, keyRefused = false) }
@@ -108,36 +137,66 @@ class AiProvidersViewModel @Inject constructor(
                 runTest(provider)
             } else {
                 waitingTest = provider
-                open.update { it.copy(asking = provider) }
+                open.update { it.copy(asking = provider, askingUse = CloudUse.GENERAL) }
             }
         }
     }
 
-    /** The "Allowed to send" switch turned on: asks, with no test waiting. */
-    fun askToAllow(provider: AiProviderId) {
+    /** An "Allowed to send" switch turned on: asks for [use]'s own consent, with no test waiting. */
+    fun askToAllow(provider: AiProviderId, use: CloudUse = CloudUse.GENERAL) {
         waitingTest = null
-        open.update { it.copy(asking = provider) }
+        open.update { it.copy(asking = provider, askingUse = use) }
     }
 
-    /** Consent given: kept, then the waiting test, if any, is sent. */
+    /** Consent given for the use being asked: kept, then the waiting test, if any, is sent. */
     fun allow() {
         val provider = open.value.asking ?: return
-        val test = waitingTest.takeIf { it == provider }
+        val use = open.value.askingUse
+        val test = waitingTest.takeIf { it == provider && use == CloudUse.GENERAL }
         waitingTest = null
-        open.update { it.copy(asking = null) }
+        open.update { it.copy(asking = null, askingUse = CloudUse.GENERAL) }
         viewModelScope.launch {
-            if (kept { accounts.allow(provider) } != null && test != null) runTest(test)
+            if (kept { accounts.allow(provider, use) } != null && test != null) runTest(test)
         }
     }
 
     fun refuse() {
         waitingTest = null
-        open.update { it.copy(asking = null) }
+        open.update { it.copy(asking = null, askingUse = CloudUse.GENERAL) }
     }
 
-    fun takeBack(provider: AiProviderId) {
-        viewModelScope.launch { kept { accounts.takeBack(provider) } }
+    /** An "Allowed to send" switch turned off: takes back [use] only. */
+    fun takeBack(provider: AiProviderId, use: CloudUse = CloudUse.GENERAL) {
+        viewModelScope.launch { kept { accounts.takeBack(provider, use) } }
     }
+
+    /** "Model for Auto Edit": reads the key's list fresh, then opens the choice; an empty or failed list says why. */
+    fun chooseAutoEditModel() {
+        if (open.value.loadingModels) return
+        open.update { it.copy(loadingModels = true, modelsError = null) }
+        viewModelScope.launch {
+            val listed = try {
+                editModels.list()
+            } finally {
+                open.update { it.copy(loadingModels = false) }
+            }
+            open.update {
+                when {
+                    listed is CloudOutcome.Ok && listed.value.isNotEmpty() -> it.copy(modelChoice = listed.value)
+                    listed is CloudOutcome.Failed -> it.copy(modelsError = listed.error)
+                    else -> it.copy(modelsError = CloudError.UnexpectedAnswer)
+                }
+            }
+        }
+    }
+
+    /** The person picked [name] for Auto Edit: kept, and the choice closes. */
+    fun setAutoEditModel(name: String) {
+        open.update { it.copy(modelChoice = null) }
+        viewModelScope.launch { kept { editModelStore.choose(name) } }
+    }
+
+    fun closeModelChoice() = open.update { it.copy(modelChoice = null) }
 
     fun setLimit(provider: AiProviderId, limit: Int?) {
         if (limit !in CloudRules.MONTHLY_LIMITS) return

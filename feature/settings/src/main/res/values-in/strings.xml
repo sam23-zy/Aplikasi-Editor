@@ -187,6 +187,10 @@
     <string name="ai_providers_model_turbo">Whisper large v3 turbo (lebih cepat)</string>
     <string name="ai_providers_model_large">Whisper large v3 (lebih akurat)</string>
     <string name="ai_providers_allowed">Diizinkan mengirim</string>
+    <string name="ai_providers_allowed_video">Video (Veo)</string>
+    <string name="ai_providers_allowed_auto_edit">Auto Edit</string>
+    <string name="ai_providers_model_auto_edit">Model untuk Auto Edit</string>
+    <string name="ai_providers_model_auto_edit_later">Dipilih saat Anda pertama kali memakai Auto Edit</string>
     <string name="ai_providers_enter_key">Masukkan kunci</string>
     <string name="ai_providers_change_key">Ganti kunci</string>
     <string name="ai_providers_test">Uji</string>

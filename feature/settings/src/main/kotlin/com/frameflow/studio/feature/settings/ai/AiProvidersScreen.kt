@@ -55,7 +55,9 @@ import com.frameflow.studio.core.designsystem.component.FfSpinner
 import com.frameflow.studio.core.designsystem.component.FfTopBar
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.CloudError
 import com.frameflow.studio.core.model.ai.CloudRules
+import com.frameflow.studio.core.model.ai.CloudUse
 import com.frameflow.studio.core.model.ai.GroqModel
 import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.model.ai.ProviderAccount
@@ -80,8 +82,8 @@ internal interface AiProvidersActions {
 
     fun test(provider: AiProviderId)
 
-    /** The "Allowed to send" switch: on asks for consent, off takes it back. */
-    fun setAllowed(provider: AiProviderId, allowed: Boolean)
+    /** An "Allowed to send" switch for [use]: on asks for that use's consent, off takes back only it. */
+    fun setAllowed(provider: AiProviderId, use: CloudUse, allowed: Boolean)
 
     fun allow()
 
@@ -90,6 +92,13 @@ internal interface AiProvidersActions {
     fun setLimit(provider: AiProviderId, limit: Int?)
 
     fun setGroqModel(model: GroqModel)
+
+    /** "Model for Auto Edit": reads the Gemini key's list and opens the choice. */
+    fun chooseAutoEditModel()
+
+    fun setAutoEditModel(name: String)
+
+    fun closeModelChoice()
 }
 
 /** Settings › AI providers, bound to its [AiProvidersViewModel]. */
@@ -127,8 +136,8 @@ internal fun AiProvidersScreen(viewModel: AiProvidersViewModel, onBack: () -> Un
 
             override fun test(provider: AiProviderId) = viewModel.test(provider)
 
-            override fun setAllowed(provider: AiProviderId, allowed: Boolean) =
-                if (allowed) viewModel.askToAllow(provider) else viewModel.takeBack(provider)
+            override fun setAllowed(provider: AiProviderId, use: CloudUse, allowed: Boolean) =
+                if (allowed) viewModel.askToAllow(provider, use) else viewModel.takeBack(provider, use)
 
             override fun allow() = viewModel.allow()
 
@@ -137,6 +146,12 @@ internal fun AiProvidersScreen(viewModel: AiProvidersViewModel, onBack: () -> Un
             override fun setLimit(provider: AiProviderId, limit: Int?) = viewModel.setLimit(provider, limit)
 
             override fun setGroqModel(model: GroqModel) = viewModel.setGroqModel(model)
+
+            override fun chooseAutoEditModel() = viewModel.chooseAutoEditModel()
+
+            override fun setAutoEditModel(name: String) = viewModel.setAutoEditModel(name)
+
+            override fun closeModelChoice() = viewModel.closeModelChoice()
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -191,6 +206,7 @@ internal fun AiProvidersContent(
                 ProviderSection(
                     row = row,
                     groqModel = state.groqModel,
+                    autoEdit = AutoEditModelRow(state.autoEditModel, state.loadingModels, state.modelsError),
                     testing = state.testing == row.provider,
                     actions = actions,
                     onChoose = { choice = it },
@@ -211,7 +227,17 @@ internal fun AiProvidersContent(
         KeyEntryDialog(provider, refused = state.keyRefused, onSave = actions::saveKey, onCancel = actions::cancelKey)
     }
     state.asking?.let { provider ->
-        ConsentDialog(provider, onAllow = actions::allow, onCancel = actions::refuse)
+        ConsentDialog(provider, use = state.askingUse, onAllow = actions::allow, onCancel = actions::refuse)
+    }
+    state.modelChoice?.let { models ->
+        ChoiceDialog(
+            title = stringResource(R.string.ai_providers_model_auto_edit),
+            options = models,
+            selected = models.firstOrNull { it.displayName == state.autoEditModel },
+            label = { it.displayName },
+            onSelect = { actions.setAutoEditModel(it.name) },
+            onDismiss = actions::closeModelChoice,
+        )
     }
     when (val open = choice) {
         is ProviderChoice.Limit -> ChoiceDialog(
@@ -252,10 +278,14 @@ internal fun AiProvidersContent(
     }
 }
 
+/** What the "Model for Auto Edit" row shows: the model's name, the list being read, or why it failed. */
+private data class AutoEditModelRow(val name: String?, val loading: Boolean, val error: CloudError?)
+
 @Composable
 private fun ProviderSection(
     row: ProviderRow,
     groqModel: GroqModel,
+    autoEdit: AutoEditModelRow,
     testing: Boolean,
     actions: AiProvidersActions,
     onChoose: (ProviderChoice) -> Unit,
@@ -291,7 +321,44 @@ private fun ProviderSection(
                 onClick = { onChoose(ProviderChoice.GroqModelChoice) },
             )
         }
-        AllowedRow(provider, account.allowed, onChange = { actions.setAllowed(provider, it) })
+        if (provider == AiProviderId.GEMINI) {
+            AllowedRow(
+                tag = "allowed_${provider.name}",
+                allowed = account.allowed,
+                use = stringResource(R.string.ai_providers_allowed_video),
+                onChange = { actions.setAllowed(provider, CloudUse.GENERAL, it) },
+            )
+            AllowedRow(
+                tag = "allowed_${provider.name}_AUTO_EDIT",
+                allowed = account.autoEditAllowed,
+                use = stringResource(R.string.ai_providers_allowed_auto_edit),
+                onChange = { actions.setAllowed(provider, CloudUse.AUTO_EDIT, it) },
+            )
+            if (account.key == KeyState.SAVED) {
+                FfListRow(
+                    title = stringResource(R.string.ai_providers_model_auto_edit),
+                    modifier = Modifier.testTag("model_auto_edit_${provider.name}"),
+                    subtitle = when {
+                        autoEdit.error != null -> cloudErrorText(autoEdit.error, provider)
+                        else -> autoEdit.name ?: stringResource(R.string.ai_providers_model_auto_edit_later)
+                    },
+                    trailing = if (autoEdit.loading) {
+                        { FfSpinner(size = 20.dp) }
+                    } else {
+                        null
+                    },
+                    titleMaxLines = 2,
+                    onClick = if (autoEdit.loading) null else actions::chooseAutoEditModel,
+                )
+            }
+        } else {
+            AllowedRow(
+                tag = "allowed_${provider.name}",
+                allowed = account.allowed,
+                use = null,
+                onChange = { actions.setAllowed(provider, CloudUse.GENERAL, it) },
+            )
+        }
         FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = spacing.screen, vertical = spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -334,24 +401,29 @@ private fun ProviderSection(
     }
 }
 
+/** An "Allowed to send" switch, for [use] when the provider has more than one. */
 @Composable
-private fun AllowedRow(provider: AiProviderId, allowed: Boolean, onChange: (Boolean) -> Unit) {
+private fun AllowedRow(tag: String, allowed: Boolean, use: String?, onChange: (Boolean) -> Unit) {
     val colors = FrameflowTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
             .toggleable(value = allowed, role = Role.Switch, onValueChange = onChange)
-            .testTag("allowed_${provider.name}")
+            .testTag(tag)
             .heightIn(min = 56.dp)
             .padding(horizontal = FrameflowTheme.spacing.screen, vertical = FrameflowTheme.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.ai_providers_allowed),
-            modifier = Modifier.weight(1f),
-            style = FrameflowTheme.typography.body,
-            color = colors.textPrimary,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.ai_providers_allowed),
+                style = FrameflowTheme.typography.body,
+                color = colors.textPrimary,
+            )
+            if (use != null) {
+                Text(text = use, style = FrameflowTheme.typography.bodySmall, color = colors.textSecondary)
+            }
+        }
         Switch(
             checked = allowed,
             onCheckedChange = null,

@@ -3,6 +3,7 @@ package com.frameflow.studio.core.testing
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.frameflow.studio.core.ai.cloud.GeminiEditModelStore
 import com.frameflow.studio.core.ai.cloud.KeyCipher
 import com.frameflow.studio.core.ai.cloud.KeyVault
 import com.frameflow.studio.core.ai.cloud.VeoModelStore
@@ -30,3 +31,6 @@ fun testKeyVault(cipher: KeyCipher = FakeKeyCipher()): KeyVault = KeyVault(Memor
 
 /** The Veo models list and pick, in memory, timed by [clock]; it starts with neither. */
 fun testVeoModelStore(clock: Clock = Clock { 1_800_000_000_000L }): VeoModelStore = VeoModelStore(MemoryPreferences(), clock)
+
+/** Auto Edit's Gemini models and choice, in memory, timed by [clock]; it starts with neither. */
+fun testGeminiEditModelStore(clock: Clock = Clock { 1_800_000_000_000L }): GeminiEditModelStore = GeminiEditModelStore(MemoryPreferences(), clock)

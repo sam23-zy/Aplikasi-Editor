@@ -13,6 +13,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.CloudUse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,6 +36,18 @@ class ConsentDialogTest {
         compose.onNodeWithText("Allow and continue").performClick()
 
         assertTrue(allowed)
+    }
+
+    @Test
+    fun autoEditConsentSaysWhatIsSent() {
+        compose.setContent { FrameflowTheme { ConsentDialog(AiProviderId.GEMINI, use = CloudUse.AUTO_EDIT, onAllow = {}, onCancel = {}) } }
+
+        compose.onNodeWithText("Send to Google Gemini API?").assertExists()
+        compose.onNodeWithText("Small pictures from your clips (not the whole videos) and their sound", substring = true).assertExists()
+        compose.onNodeWithText("Google may use what you send to improve its products, and people may review it.", substring = true).assertExists()
+        compose.onNodeWithText("terms and privacy policy apply", substring = true).assertExists()
+        // The video consent's words are not the ones shown.
+        compose.onNodeWithText("to make a video", substring = true).assertDoesNotExist()
     }
 
     @Test

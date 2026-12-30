@@ -203,6 +203,10 @@
     <string name="ai_providers_model_turbo">Whisper large v3 turbo (faster)</string>
     <string name="ai_providers_model_large">Whisper large v3 (more accurate)</string>
     <string name="ai_providers_allowed">Allowed to send</string>
+    <string name="ai_providers_allowed_video">Video (Veo)</string>
+    <string name="ai_providers_allowed_auto_edit">Auto Edit</string>
+    <string name="ai_providers_model_auto_edit">Model for Auto Edit</string>
+    <string name="ai_providers_model_auto_edit_later">Chosen when you first use Auto Edit</string>
     <string name="ai_providers_enter_key">Enter key</string>
     <string name="ai_providers_change_key">Change key</string>
     <string name="ai_providers_test">Test</string>

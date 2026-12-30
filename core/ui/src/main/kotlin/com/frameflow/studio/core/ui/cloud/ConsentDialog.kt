@@ -14,19 +14,21 @@ import com.frameflow.studio.core.designsystem.component.FfButton
 import com.frameflow.studio.core.designsystem.component.FfButtonStyle
 import com.frameflow.studio.core.designsystem.theme.FrameflowTheme
 import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.CloudUse
 import com.frameflow.studio.core.ui.R
 
 /**
- * Asked before the first request to [provider]: what goes where, whose terms apply and whose
- * credits are used. Only "Allow and continue" allows; Cancel, Back and tapping outside do not.
+ * Asked before the first request to [provider] for [use]: what goes where, whose terms apply and
+ * whose credits are used. Auto Edit's consent says what it sends, apart from Gemini's video
+ * consent. Only "Allow and continue" allows; Cancel, Back and tapping outside do not.
  */
 @Composable
-fun ConsentDialog(provider: AiProviderId, onAllow: () -> Unit, onCancel: () -> Unit) {
+fun ConsentDialog(provider: AiProviderId, use: CloudUse = CloudUse.GENERAL, onAllow: () -> Unit, onCancel: () -> Unit) {
     val colors = FrameflowTheme.colors
     val sent = when (provider) {
         AiProviderId.GROQ -> R.string.cloud_consent_groq
         AiProviderId.STABILITY -> R.string.cloud_consent_stability
-        AiProviderId.GEMINI -> R.string.cloud_consent_gemini
+        AiProviderId.GEMINI -> if (use == CloudUse.AUTO_EDIT) R.string.cloud_consent_gemini_auto_edit else R.string.cloud_consent_gemini
     }
     AlertDialog(
         onDismissRequest = onCancel,

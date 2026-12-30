@@ -1,5 +1,9 @@
 package com.frameflow.studio.core.ai.di
 
+import com.frameflow.studio.core.ai.autoedit.AutoEditAvailability
+import com.frameflow.studio.core.ai.autoedit.DefaultAutoEditAvailability
+import com.frameflow.studio.core.ai.autoedit.DefaultEditRunner
+import com.frameflow.studio.core.ai.autoedit.EditRunner
 import com.frameflow.studio.core.ai.autoedit.InputWriter
 import com.frameflow.studio.core.ai.autoedit.RunInputWriter
 import com.frameflow.studio.core.ai.cutout.MlKitSubjectCutter
@@ -21,7 +25,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 
-/** Binds the on-phone AI engines. */
+/** Binds the on-phone AI engines and AI Auto Edit's runner. */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AiBindingsModule {
@@ -48,4 +52,10 @@ abstract class AiBindingsModule {
 
     @Binds
     abstract fun nanoModel(model: MlKitNanoModel): NanoModel
+
+    @Binds
+    abstract fun editRunner(runner: DefaultEditRunner): EditRunner
+
+    @Binds
+    abstract fun autoEditAvailability(availability: DefaultAutoEditAvailability): AutoEditAvailability
 }

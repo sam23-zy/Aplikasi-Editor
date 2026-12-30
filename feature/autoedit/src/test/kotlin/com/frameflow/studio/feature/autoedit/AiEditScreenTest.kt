@@ -9,10 +9,12 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -197,6 +199,22 @@ class AiEditScreenTest {
         compose.onNode(inSheet("sheet_music", "AI chooses")).performScrollTo().performClick()
 
         assertEquals(listOf("style TRAVEL", "aspect R1_1", "length 60", "music None", "phone", "music null"), calls)
+    }
+
+    @Test
+    fun theMusicSheetMarksWhatIsChosenAndKeepsAPhoneSong() {
+        show(setup(choices = EditChoices(music = MusicChoice.Library(MusicTrack.OPEN_ROAD.id))))
+
+        compose.onNodeWithTag("auto_edit_row_music").performScrollTo().performClick()
+        compose.onNode(inSheet("sheet_music", MusicTrack.OPEN_ROAD.title)).performScrollTo().assertIsSelected()
+        compose.onNode(inSheet("sheet_music", MusicTrack.WIDE_HORIZONS.title)).performScrollTo().assertIsNotSelected()
+        compose.onNode(inSheet("sheet_music", "None")).performScrollTo().assertIsNotSelected()
+        compose.onNode(inSheet("sheet_music", "AI chooses")).performScrollTo().assertIsNotSelected()
+
+        val song = MusicChoice.Phone("content://media/song", "Our song")
+        state = setup(choices = EditChoices(music = song))
+        compose.onNode(inSheet("sheet_music", "Our song") and hasText("From your phone")).performScrollTo().assertIsSelected().performClick()
+        assertEquals(listOf("music $song"), calls)
     }
 
     @Test

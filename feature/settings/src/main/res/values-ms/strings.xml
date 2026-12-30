@@ -170,7 +170,7 @@
     <string name="ai_providers_note">Ciri awan menggunakan kunci anda sendiri dengan setiap penyedia. Tiada apa-apa dihantar sehingga anda membenarkannya.</string>
     <string name="ai_providers_groq_powers">Sari kata dan pertuturan ke teks</string>
     <string name="ai_providers_stability_powers">Penjanaan imej, padam, naikkan resolusi, perbaiki dan muzik</string>
-    <string name="ai_providers_gemini_powers">Video daripada perkataan atau foto (Veo)</string>
+    <string name="ai_providers_gemini_powers">Video daripada perkataan atau foto (Veo), dan Auto Edit</string>
     <string name="ai_providers_key">Kunci</string>
     <string name="ai_providers_key_not_set">Belum ditetapkan</string>
     <string name="ai_providers_key_saved">Disimpan</string>

@@ -170,7 +170,7 @@
     <string name="ai_providers_note">Fitur cloud memakai kunci Anda sendiri di setiap penyedia. Tidak ada yang dikirim sampai Anda mengizinkannya.</string>
     <string name="ai_providers_groq_powers">Subtitel dan ucapan ke teks</string>
     <string name="ai_providers_stability_powers">Pembuatan gambar, hapus objek, perbesar resolusi, perbaiki, dan musik</string>
-    <string name="ai_providers_gemini_powers">Video dari kata-kata atau foto (Veo)</string>
+    <string name="ai_providers_gemini_powers">Video dari kata-kata atau foto (Veo), dan Auto Edit</string>
     <string name="ai_providers_key">Kunci</string>
     <string name="ai_providers_key_not_set">Belum diatur</string>
     <string name="ai_providers_key_saved">Tersimpan</string>

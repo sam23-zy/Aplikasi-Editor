@@ -36,9 +36,9 @@ class AiStudioViewModelTest {
         }
 
     private val builtCounts = mapOf(
-        AiFeatureStatus.AVAILABLE to 9,
+        AiFeatureStatus.AVAILABLE to 8,
         AiFeatureStatus.IN_DEVELOPMENT to 0,
-        AiFeatureStatus.REQUIRES_API to 7,
+        AiFeatureStatus.REQUIRES_API to 8,
         AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
     )
 
@@ -52,7 +52,6 @@ class AiStudioViewModelTest {
         assertEquals(16, features.size)
         assertEquals(
             listOf(
-                AiFeatureId.AUTO_EDIT,
                 AiFeatureId.SCENE_DETECTION,
                 AiFeatureId.SMART_CROP,
                 AiFeatureId.CAPTIONS,
@@ -106,7 +105,6 @@ class AiStudioViewModelTest {
         assertEquals(listOf(AiCategory.VIDEO, AiCategory.PHOTO, AiCategory.AUDIO_SPEECH), state.groups.map { it.category })
         assertEquals(
             listOf(
-                AiFeatureId.AUTO_EDIT,
                 AiFeatureId.SCENE_DETECTION,
                 AiFeatureId.SMART_CROP,
                 AiFeatureId.CAPTIONS,

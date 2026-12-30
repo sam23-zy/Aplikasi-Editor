@@ -38,7 +38,7 @@ class PlayModules @Inject constructor(@param:ApplicationContext private val cont
 
     override suspend fun status(engine: AiEngine): EngineStatus = when (engine) {
         AiEngine.ANALYSIS -> EngineStatus(EngineState.READY)
-        AiEngine.SPEECH, AiEngine.VOICES -> EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+        AiEngine.SPEECH, AiEngine.VOICES, AiEngine.GEMINI_NANO -> EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
         AiEngine.SUBJECTS, AiEngine.FACES -> when {
             !playServicesReady() -> EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.PLAY_SERVICES_MISSING)
             engine in installing -> EngineStatus(EngineState.DOWNLOADING)
@@ -112,7 +112,7 @@ class PlayModules @Inject constructor(@param:ApplicationContext private val cont
                 detector.close()
             }
         }
-        AiEngine.ANALYSIS, AiEngine.SPEECH, AiEngine.VOICES -> throw IllegalArgumentException("$engine is not a Play services module")
+        AiEngine.ANALYSIS, AiEngine.SPEECH, AiEngine.VOICES, AiEngine.GEMINI_NANO -> throw IllegalArgumentException("$engine is not a Play services module")
     }
 
     private companion object {

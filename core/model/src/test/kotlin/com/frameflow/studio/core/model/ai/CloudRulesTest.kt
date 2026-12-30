@@ -59,7 +59,7 @@ class CloudRulesTest {
             listOf(AiCapability.IMAGE_EDIT, AiCapability.IMAGE_GENERATION, AiCapability.MUSIC_GENERATION),
             AiProviderId.STABILITY.capabilities,
         )
-        assertEquals(listOf(AiCapability.VIDEO_GENERATION), AiProviderId.GEMINI.capabilities)
+        assertEquals(listOf(AiCapability.VIDEO_GENERATION, AiCapability.AUTO_EDIT), AiProviderId.GEMINI.capabilities)
     }
 
     @Test

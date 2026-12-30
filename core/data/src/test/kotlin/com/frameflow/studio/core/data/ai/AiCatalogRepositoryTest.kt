@@ -152,7 +152,51 @@ class AiCatalogRepositoryTest {
 
         assertEquals(AiFeatureId.entries.toList(), features.map { it.id })
         val available = features.filter { it.status == AiFeatureStatus.AVAILABLE }.map { it.id }
-        assertEquals(listOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION), available)
+        assertEquals(listOf(AiFeatureId.SCENE_DETECTION), available)
+    }
+
+    @Test
+    fun autoEditWithoutKeyOrNanoRequiresApi() = runTest {
+        keys.value = emptyMap()
+        engines.states[AiEngine.GEMINI_NANO] = EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+
+        val autoEdit = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first().single { it.id == AiFeatureId.AUTO_EDIT }
+
+        assertEquals(AiFeatureStatus.REQUIRES_API, autoEdit.status)
+        assertEquals(AiPlace.CLOUD, autoEdit.place)
+    }
+
+    @Test
+    fun autoEditWithAGeminiKeyIsAvailableInTheCloud() = runTest {
+        keys.value = mapOf(AiProviderId.GEMINI to KeyState.SAVED)
+        engines.states[AiEngine.GEMINI_NANO] = EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+
+        val autoEdit = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first().single { it.id == AiFeatureId.AUTO_EDIT }
+
+        assertEquals(AiFeatureStatus.AVAILABLE, autoEdit.status)
+        assertEquals(AiPlace.CLOUD, autoEdit.place)
+    }
+
+    @Test
+    fun autoEditWithNanoDownloadableIsAvailableOnBoth() = runTest {
+        keys.value = emptyMap()
+        engines.states[AiEngine.GEMINI_NANO] = EngineStatus(EngineState.DOWNLOADABLE)
+
+        val autoEdit = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first().single { it.id == AiFeatureId.AUTO_EDIT }
+
+        assertEquals(AiFeatureStatus.AVAILABLE, autoEdit.status)
+        assertEquals(AiPlace.BOTH, autoEdit.place)
+    }
+
+    @Test
+    fun captionsWithoutSpeechOnThePhoneRunInTheCloud() = runTest {
+        keys.value = emptyMap()
+        engines.states[AiEngine.SPEECH] = EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
+
+        val captions = catalogue(builtCloud = cloudBuilt).features.first().single { it.id == CAPTIONS }
+
+        assertEquals(AiFeatureStatus.REQUIRES_API, captions.status)
+        assertEquals(AiPlace.CLOUD, captions.place)
     }
 
     @Test

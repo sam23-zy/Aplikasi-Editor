@@ -3,7 +3,7 @@ package com.frameflow.studio.core.model.ai
 enum class AiCategory { VIDEO, PHOTO, AUDIO_SPEECH, GENERATIVE }
 
 /** The parts of the phone that run a feature without the internet. */
-enum class AiEngine { ANALYSIS, SUBJECTS, FACES, SPEECH, VOICES }
+enum class AiEngine { ANALYSIS, SUBJECTS, FACES, SPEECH, VOICES, GEMINI_NANO }
 
 /** A cloud provider the person can connect with their own key. */
 enum class AiProviderId(val displayName: String) {
@@ -19,6 +19,7 @@ enum class AiCapability(val provider: AiProviderId) {
     IMAGE_GENERATION(AiProviderId.STABILITY),
     MUSIC_GENERATION(AiProviderId.STABILITY),
     VIDEO_GENERATION(AiProviderId.GEMINI),
+    AUTO_EDIT(AiProviderId.GEMINI),
 }
 
 /**
@@ -32,7 +33,7 @@ enum class AiFeatureId(
     val cloud: AiCapability?,
     val targetPhase: Int,
 ) {
-    AUTO_EDIT(AiCategory.VIDEO, AiEngine.ANALYSIS, null, 5),
+    AUTO_EDIT(AiCategory.VIDEO, AiEngine.GEMINI_NANO, AiCapability.AUTO_EDIT, 8),
     SCENE_DETECTION(AiCategory.VIDEO, AiEngine.ANALYSIS, null, 5),
     SMART_CROP(AiCategory.VIDEO, AiEngine.FACES, null, 6),
     CAPTIONS(AiCategory.VIDEO, AiEngine.SPEECH, AiCapability.TRANSCRIPTION, 6),

@@ -32,6 +32,11 @@ class DefaultAiEnginesTest {
     }
 
     @Test
+    fun geminiNanoIsNotOnThisPhoneYet() = runTest {
+        assertEquals(EngineState.UNAVAILABLE, engines.states()[AiEngine.GEMINI_NANO]?.state)
+    }
+
+    @Test
     fun speechTakesTheBestLanguage() = runTest {
         listener.states = listOf(EngineState.UNAVAILABLE, EngineState.DOWNLOADABLE, EngineState.DOWNLOADING)
         assertEquals(EngineStatus(EngineState.DOWNLOADING), engines.states()[AiEngine.SPEECH])

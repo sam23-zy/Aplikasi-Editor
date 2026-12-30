@@ -35,6 +35,7 @@ class DefaultAiEngines @Inject constructor(
         AiEngine.SUBJECTS, AiEngine.FACES -> installer.status(engine)
         AiEngine.SPEECH -> speech()
         AiEngine.VOICES -> voices()
+        AiEngine.GEMINI_NANO -> EngineStatus(EngineState.UNAVAILABLE, UnavailableReason.NOT_SUPPORTED)
     }
 
     /** The best of the languages offered: one ready beats one downloading, which beats one to download. */

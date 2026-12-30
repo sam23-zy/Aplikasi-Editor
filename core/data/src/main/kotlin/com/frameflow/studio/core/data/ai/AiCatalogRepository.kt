@@ -5,6 +5,7 @@ import com.frameflow.studio.core.ai.engine.AiEngines
 import com.frameflow.studio.core.model.ai.AiFeatureId
 import com.frameflow.studio.core.model.ai.AiFeatureState
 import com.frameflow.studio.core.model.ai.AiProviderId
+import com.frameflow.studio.core.model.ai.EngineState
 import com.frameflow.studio.core.model.ai.KeyState
 import com.frameflow.studio.core.model.ai.placeWith
 import com.frameflow.studio.core.model.ai.resolveAiStatus
@@ -19,7 +20,8 @@ import kotlinx.coroutines.flow.map
  * built, what the phone's engines can do and which keys are saved. The engines are checked again
  * each time the list is collected and each time the keys change. The features in [builtOnDevice]
  * run on the phone, those in [builtCloud] with the person's key; a key to enter again counts as
- * no key.
+ * no key. A feature's on-phone side counts toward its place only when its engine is on this phone
+ * (not unavailable), so a feature whose engine is missing reads as running in the cloud.
  */
 @Singleton
 class AiCatalogRepository internal constructor(
@@ -36,15 +38,19 @@ class AiCatalogRepository internal constructor(
         AiFeatureId.entries.map { id ->
             val onDevice = id in builtOnDevice
             val cloud = id in builtCloud
+            val engineState = id.onDevice?.let { states[it]?.state }
             AiFeatureState(
                 id = id,
                 status = resolveAiStatus(
                     builtOnDevice = onDevice,
                     builtCloud = cloud,
-                    engine = id.onDevice?.let { states[it]?.state },
+                    engine = engineState,
                     keySaved = id.cloud?.let { saved[it.provider] == KeyState.SAVED } == true,
                 ),
-                place = id.placeWith(builtOnDevice = onDevice, builtCloud = cloud),
+                place = id.placeWith(
+                    builtOnDevice = onDevice && engineState != null && engineState != EngineState.UNAVAILABLE,
+                    builtCloud = cloud,
+                ),
             )
         }
     }
@@ -74,6 +80,7 @@ class AiCatalogRepository internal constructor(
             AiFeatureId.MUSIC_GENERATION,
             AiFeatureId.PHOTO_TO_VIDEO,
             AiFeatureId.VIDEO_GENERATION,
+            AiFeatureId.AUTO_EDIT,
         )
     }
 }

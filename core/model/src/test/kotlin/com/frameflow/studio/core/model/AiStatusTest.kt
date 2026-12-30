@@ -68,9 +68,16 @@ class AiStatusTest {
         assertEquals(AiEngine.FACES, AiFeatureId.PORTRAIT_ENHANCEMENT.onDevice)
         assertEquals(AiEngine.SPEECH, AiFeatureId.CAPTIONS.onDevice)
         assertEquals(AiEngine.VOICES, AiFeatureId.VOICEOVER.onDevice)
-        assertEquals(AiEngine.ANALYSIS, AiFeatureId.AUTO_EDIT.onDevice)
+        assertEquals(AiEngine.ANALYSIS, AiFeatureId.SCENE_DETECTION.onDevice)
         assertNull(AiFeatureId.UPSCALING.onDevice)
-        assertNull(AiFeatureId.AUTO_EDIT.cloud)
+        assertNull(AiFeatureId.SCENE_DETECTION.cloud)
+    }
+
+    @Test
+    fun autoEditIsBuiltOnBothSides() {
+        assertEquals(AiEngine.GEMINI_NANO, AiFeatureId.AUTO_EDIT.onDevice)
+        assertEquals(AiCapability.AUTO_EDIT, AiFeatureId.AUTO_EDIT.cloud)
+        assertEquals(AiProviderId.GEMINI, AiCapability.AUTO_EDIT.provider)
     }
 
     @Test

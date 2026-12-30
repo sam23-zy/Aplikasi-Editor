@@ -184,7 +184,7 @@
     <string name="ai_providers_note">Cloud features use your own key with each provider. Nothing is sent until you allow it.</string>
     <string name="ai_providers_groq_powers">Captions and speech to text</string>
     <string name="ai_providers_stability_powers">Image generation, erase, upscale, enhance and music</string>
-    <string name="ai_providers_gemini_powers">Video from words or a photo (Veo)</string>
+    <string name="ai_providers_gemini_powers">Video from words or a photo (Veo), and Auto Edit</string>
     <string name="ai_providers_key">Key</string>
     <string name="ai_providers_key_not_set">Not set</string>
     <string name="ai_providers_key_saved">Saved</string>

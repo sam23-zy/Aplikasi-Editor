@@ -171,7 +171,8 @@ class AiStudioContentTest {
     fun eachFeatureShowsItsStatusPhaseAndWhereItRuns() {
         show(aiStudioState(phaseOne, filter = null))
 
-        compose.onNode(hasText("Auto Edit") and hasText("In development · Phase 5") and hasText("On this phone")).assertIsDisplayed()
+        compose.onNode(hasText("Auto Edit") and hasText("In development · Phase 8") and hasText("On this phone or cloud")).assertIsDisplayed()
+        compose.onNode(hasText("Scene detection") and hasText("In development · Phase 5") and hasText("On this phone")).assertIsDisplayed()
         row(hasText("Auto captions") and hasText("In development · Phase 6") and hasText("On this phone or cloud")).assertIsDisplayed()
     }
 
@@ -180,14 +181,14 @@ class AiStudioContentTest {
         show(
             aiStudioState(
                 listOf(
-                    feature(AiFeatureId.AUTO_EDIT, AiFeatureStatus.AVAILABLE),
+                    feature(AiFeatureId.SCENE_DETECTION, AiFeatureStatus.AVAILABLE),
                     feature(AiFeatureId.CAPTIONS, AiFeatureStatus.REQUIRES_API, AiPlace.CLOUD),
                 ),
                 filter = null,
             ),
         )
 
-        compose.onNode(hasText("Auto Edit") and hasText("Available") and hasText("On this phone")).assertIsDisplayed()
+        compose.onNode(hasText("Scene detection") and hasText("Available") and hasText("On this phone")).assertIsDisplayed()
         compose.onNode(hasText("Auto captions") and hasText("Requires API") and hasText("Cloud · your key · Groq")).assertIsDisplayed()
     }
 
@@ -229,7 +230,7 @@ class AiStudioContentTest {
     fun availableRowsOpenTheirFeature() {
         show(aiStudioState(phaseFive, filter = null), opens = setOf(AiFeatureId.AUTO_EDIT, AiFeatureId.SCENE_DETECTION))
 
-        compose.onNode(hasText("Picks the best moments and cuts them to music, on your phone.")).assertIsDisplayed()
+        compose.onNode(hasText("Gemini watches your clips and edits them for you, with your key or on this phone where it can.")).assertIsDisplayed()
         compose.onNode(hasText("Finds the cuts in a video by comparing its frames, on your phone.")).assertIsDisplayed()
         compose.onNode(hasText("Auto Edit") and hasText("Available") and hasClickAction()).performClick()
         compose.onNode(hasText("Scene detection") and hasText("Available") and hasClickAction()).performClick()
@@ -283,7 +284,7 @@ class AiStudioContentTest {
     fun builtFeaturesThatCannotOpenYetAreNotTappableEitherWhenInDevelopment() {
         show(aiStudioState(phaseOne, filter = null), opens = setOf(AiFeatureId.AUTO_EDIT))
 
-        compose.onNode(hasText("Auto Edit") and hasText("In development · Phase 5")).assertHasNoClickAction()
+        compose.onNode(hasText("Auto Edit") and hasText("In development · Phase 8")).assertHasNoClickAction()
     }
 
     @Test

@@ -32,7 +32,7 @@
     <string name="ai_add_key">Add a key</string>
 
     <string name="ai_feature_auto_edit">Auto Edit</string>
-    <string name="ai_feature_auto_edit_description">Picks the best moments and cuts them to music, on your phone.</string>
+    <string name="ai_feature_auto_edit_description">Gemini watches your clips and edits them for you, with your key or on this phone where it can.</string>
     <string name="ai_feature_scene_detection">Scene detection</string>
     <string name="ai_feature_scene_detection_description">Finds the cuts in a video by comparing its frames, on your phone.</string>
     <string name="ai_feature_smart_crop">Smart crop</string>

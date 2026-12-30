@@ -3,9 +3,6 @@ package com.frameflow.studio.core.autoedit.plan
 import com.frameflow.studio.core.autoedit.analysis.AnalysisSample
 import com.frameflow.studio.core.autoedit.music.synth.Rng
 import com.frameflow.studio.core.model.Adjustments
-import com.frameflow.studio.core.model.ColorGrade
-import com.frameflow.studio.core.model.EffectChoice
-import com.frameflow.studio.core.model.FilterChoice
 import com.frameflow.studio.core.model.Keyframe
 import com.frameflow.studio.core.model.LayerPlacement
 import com.frameflow.studio.core.model.MediaAsset
@@ -16,7 +13,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/** How each clip looks (design §6.3 steps 7–10): its framing, photo motion, colour and effects. */
+/** A clip's framing, a photo's motion and the colour correction footage needs: shared by templates and the AI edit. */
 internal object PlanStyling {
     private const val FILL_LIMIT = 1.67f
     private const val MAX_DRIFT = 0.03f
@@ -56,17 +53,6 @@ internal object PlanStyling {
     }
 
     /**
-     * The style's look, plus the [correction] measured from the [samples] the clip shows; Minimal
-     * and Memories keep their colours as they are.
-     */
-    fun grade(style: AutoEditStyle, samples: List<AnalysisSample>): ColorGrade {
-        val look = FilterChoice.builtin(style.look, style.lookStrength)
-        val correction = correction(samples)
-        val keepsColour = style == AutoEditStyle.MINIMAL || style == AutoEditStyle.MEMORIES
-        return ColorGrade(adjustments = if (keepsColour) correction.copy(saturation = 0f) else correction, filter = look)
-    }
-
-    /**
      * A basic correction measured from [samples]: dark footage is lifted and bright footage
      * lowered, flat footage gains contrast, and dull footage a little saturation. None for none.
      */
@@ -82,13 +68,6 @@ internal object PlanStyling {
         }
         val lift = if (contrast < FLAT) min(0.3f, (0.18f - contrast) * 2f) else 0f
         return Adjustments(exposure = exposure, contrast = lift, saturation = if (colour < DULL) 0.1f else 0f)
-    }
-
-    /** The style's effect at this intensity, on every clip or only on one starting at an accent. */
-    fun effects(style: AutoEditStyle, intensity: Intensity, accent: Boolean): List<EffectChoice> {
-        val effect = style.effect ?: return emptyList()
-        if (effect.accentsOnly && !accent) return emptyList()
-        return listOf(EffectChoice(effect.kind, intensity.strength(effect)))
     }
 
     /** The samples inside [startUs]..[endUs], or the nearest one when none is. */

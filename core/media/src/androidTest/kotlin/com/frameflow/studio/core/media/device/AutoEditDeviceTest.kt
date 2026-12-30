@@ -4,12 +4,13 @@ import android.content.Context
 import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.core.autoedit.ai.AnswerChecker
+import com.frameflow.studio.core.autoedit.ai.AnswerReader
+import com.frameflow.studio.core.autoedit.ai.BuildRequest
+import com.frameflow.studio.core.autoedit.ai.EditBuilder
+import com.frameflow.studio.core.autoedit.ai.EditChoices
+import com.frameflow.studio.core.autoedit.ai.EditClips
 import com.frameflow.studio.core.autoedit.music.MusicTrack
-import com.frameflow.studio.core.autoedit.plan.AutoEditOptions
-import com.frameflow.studio.core.autoedit.plan.AutoEditPlanner
-import com.frameflow.studio.core.autoedit.plan.AutoEditRequest
-import com.frameflow.studio.core.autoedit.plan.AutoEditStyle
-import com.frameflow.studio.core.autoedit.plan.MusicChoice
 import com.frameflow.studio.core.autoedit.plan.PlanItem
 import com.frameflow.studio.core.autoedit.plan.PlanMusic
 import com.frameflow.studio.core.media.analysis.AnalysisCache
@@ -35,7 +36,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Auto Edit from start to end on the phone: looking through real clips, planning, and exporting the plan. */
+/**
+ * Auto Edit's last steps on the phone, with no network: real clips are read, a fixed answer (as
+ * the AI would give it) is read, checked and built with a library track, and the edit exports and
+ * plays to its length.
+ */
 @RunWith(AndroidJUnit4::class)
 class AutoEditDeviceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -52,17 +57,27 @@ class AutoEditDeviceTest {
     }
 
     @Test
-    fun threeClipsBecomeAnEdit() {
-        val clips = listOf(TestMedia.stepsVideo(context), TestMedia.solidVideo(context, Color.RED, "red"), TestMedia.textureVideo(context))
+    fun anEditBuiltFromAFixedAnswerExportsAndPlays() {
+        val clips = listOf(TestMedia.stepsVideo(context), TestMedia.solidVideo(context, Color.RED, "red"))
         val analyses = runBlocking { analyzer.analyzeAll(clips) { _, _ -> } }
         val track = MusicTrack.OPEN_ROAD
         runBlocking { library.ensure(track) }
+        val numbered = EditClips.of(clips.map { PlanItem(it, analyses[it.id]) })
+        val choices = EditChoices()
+
+        val answer = checkNotNull(AnswerReader.read(ANSWER)) { "the answer reads" }
+        val edit = checkNotNull(AnswerChecker.check(answer, numbered, choices)) { "the answer passes the checks" }
+        assertEquals(2, edit.segments.size)
+        assertEquals(track, edit.music)
         var next = 0
-        val plan = AutoEditPlanner.plan(
-            AutoEditRequest(
-                items = clips.map { PlanItem(it, analyses[it.id]) },
-                options = AutoEditOptions(style = AutoEditStyle.TRAVEL, music = MusicChoice.Library(track.id)),
+        val built = EditBuilder.build(
+            BuildRequest(
+                edit = edit,
+                clips = numbered,
+                choices = choices,
+                aspect = null,
                 music = PlanMusic(library.asset(track, "music", nowMillis = 1), track.beatGrid(), startUs = 0),
+                musicFailed = false,
                 resolution = ResolutionPreset.P480,
                 frameRate = 30,
                 defaultAspect = AspectChoice.AUTO,
@@ -71,19 +86,34 @@ class AutoEditDeviceTest {
                 newId = { "n${next++}" },
             ),
         )
-        assertEquals(clips.size, analyses.size)
-        assertTrue("every clip is used: ${plan.leftOut}", plan.leftOut.isEmpty())
-        assertTrue(plan.document.timeline.tracks.any { it.kind == TrackKind.AUDIO })
+        assertEquals(2, built.clipsUsed)
+        assertTrue(built.document.timeline.tracks.any { it.kind == TrackKind.AUDIO })
 
         val settings = VideoExportSettings(ResolutionPreset.P480, 30, VideoCodec.H264, ExportQuality.RECOMMENDED, audioKbps = 128)
-        val progress = runBlocking { exporter.export(plan.document, emptySet(), settings, output).toList() }
+        val progress = runBlocking { exporter.export(built.document, emptySet(), settings, output).toList() }
 
         assertEquals(100, progress.last())
         DeviceMedia.trackFormat(output, "video/")
         DeviceMedia.trackFormat(output, "audio/")
         val lengthUs = DeviceMedia.durationUs(output)
-        assertTrue("${lengthUs} µs for a plan of ${plan.durationUs} µs", abs(lengthUs - plan.durationUs) <= 100_000)
+        assertTrue("$lengthUs µs for an edit of ${built.durationUs} µs", abs(lengthUs - built.durationUs) <= 100_000)
         assertTrue("the music is heard", DeviceMedia.audioRms(output) > 0.01)
         DeviceMedia.frameAt(output, 0)
+    }
+
+    private companion object {
+        /** Two moments, the clips' own sound off, under Open Road. */
+        val ANSWER = """
+            {
+              "summary": "Four colours, then red.",
+              "style": "travel",
+              "aspect": "16:9",
+              "music": "open-road",
+              "segments": [
+                {"clip": 1, "start": 0.2, "end": 1.8, "transition": "cut", "sound": false},
+                {"clip": 2, "start": 0.2, "end": 1.6, "transition": "dissolve", "sound": false}
+              ]
+            }
+        """.trimIndent()
     }
 }

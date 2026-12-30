@@ -4,12 +4,11 @@ import com.frameflow.studio.core.autoedit.analysis.AnalysisSample
 import com.frameflow.studio.core.autoedit.analysis.FrameMetrics
 import com.frameflow.studio.core.autoedit.analysis.MediaAnalysis
 import com.frameflow.studio.core.autoedit.beat.BeatGrid
-import com.frameflow.studio.core.model.AspectChoice
-import com.frameflow.studio.core.model.Clip
 import com.frameflow.studio.core.model.MediaAsset
 import com.frameflow.studio.core.model.MediaKind
-import com.frameflow.studio.core.model.ResolutionPreset
 import java.util.concurrent.atomic.AtomicInteger
+
+/** Clips, photos, samples and music for the tests of templates and the AI edit. */
 
 private val assetIds = AtomicInteger()
 
@@ -119,31 +118,3 @@ internal fun music(bpm: Double, bars: Int, startUs: Long = 0, weak: Boolean = fa
         startUs = startUs,
     )
 }
-
-/** A request whose new ids come from its own counter, so two equal requests plan equal documents. */
-internal fun request(
-    items: List<PlanItem>,
-    options: AutoEditOptions = AutoEditOptions(),
-    music: PlanMusic? = null,
-    resolution: ResolutionPreset = ResolutionPreset.P1080,
-    frameRate: Int = 30,
-    defaultAspect: AspectChoice = AspectChoice.AUTO,
-    fallbackName: String = "Cinematic · 24 Dec",
-): AutoEditRequest {
-    val ids = AtomicInteger()
-    return AutoEditRequest(
-        items = items,
-        options = options,
-        music = music,
-        resolution = resolution,
-        frameRate = frameRate,
-        defaultAspect = defaultAspect,
-        fallbackName = fallbackName,
-        nowMillis = 1_766_000_000_000,
-        newId = { "id${ids.incrementAndGet()}" },
-    )
-}
-
-internal fun AutoEditPlan.mainClips(): List<Clip> = document.timeline.mainTrack?.clips.orEmpty()
-
-internal fun AutoEditPlan.clipsOf(item: PlanItem): List<Clip> = mainClips().filter { it.assetId == item.asset.id }

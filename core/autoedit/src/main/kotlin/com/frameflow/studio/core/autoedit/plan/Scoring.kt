@@ -10,14 +10,11 @@ import kotlin.math.roundToInt
  * - quality = 0.35·sharpness + 0.25·exposure + 0.2·colourfulness + 0.2·(1 − clipping), where
  *   exposure = 1 − 2·|luma − 0.5| before it is normalised;
  * - a sample's score = 0.6·quality + 0.3·(1 − |motion − the motion target|) + the sound weight ×
- *   loudness, loudness mapping −50..0 dBFS to 0..1 (0 without sound). Auto Edit takes both from
- *   its style; a template uses a neutral target of 0.5 and no sound weight.
+ *   loudness, loudness mapping −50..0 dBFS to 0..1 (0 without sound). A template uses a neutral
+ *   target of 0.5 and no sound weight.
  * A sample with normalised motion over 0.7 and sharpness under 0.3 is shaky.
  */
 internal class Scoring(items: List<PlanItem>, private val motionTarget: Float, private val soundWeight: Float) {
-    /** Scores for an Auto Edit in [style]: its motion target and the weight of the clips' sound. */
-    constructor(items: List<PlanItem>, style: AutoEditStyle) : this(items, style.motionTarget, style.soundWeight)
-
     private val all = items.flatMap { it.analysis?.samples.orEmpty() }
     private val sharpness = Span.over(all) { it.metrics.sharpness }
     private val exposure = Span.over(all) { exposureOf(it) }

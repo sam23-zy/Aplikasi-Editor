@@ -61,7 +61,7 @@ data class BuiltEdit(
     val forcedSound: Boolean,
 )
 
-/** A checked answer built into a project (design §8), in the same shape the old planner wrote. */
+/** A checked answer built into an ordinary project the editor opens (design §8). */
 object EditBuilder {
     const val LOOK_STRENGTH = 0.6f
     const val MUSIC_UNDER_CLIPS = 0.35f

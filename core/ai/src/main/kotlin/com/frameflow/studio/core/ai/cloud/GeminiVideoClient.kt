@@ -2,6 +2,7 @@ package com.frameflow.studio.core.ai.cloud
 
 import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.core.model.ai.CloudError
+import com.frameflow.studio.core.model.ai.CloudUse
 import com.frameflow.studio.core.model.ai.VideoAspect
 import java.io.File
 import java.util.Base64
@@ -42,33 +43,12 @@ sealed interface VeoCheck {
  */
 @Singleton
 class GeminiVideoClient @Inject constructor(private val http: CloudHttp) {
-    /** The Veo models that run long, from at most [MAX_PAGES] pages of the list. Not counted. */
-    suspend fun models(): CloudOutcome<List<VeoModel>> {
-        val found = mutableListOf<VeoModel>()
-        var pageToken: String? = null
-        for (page in 1..MAX_PAGES) {
-            val url = http.url(AiProviderId.GEMINI, MODELS).newBuilder()
-                .addQueryParameter("pageSize", PAGE_SIZE)
-                .apply { pageToken?.let { addQueryParameter("pageToken", it) } }
-                .build()
-            val reply = http.send(AiProviderId.GEMINI, counts = false) { key ->
-                Request.Builder().url(url).keyed(AiProviderId.GEMINI, key).get().build()
-            }
-            val root = when (reply) {
-                is CloudReply.Failed -> return CloudOutcome.Failed(reply.error)
-                is CloudReply.Ok -> jsonObject(reply.text()) ?: return CloudOutcome.Failed(CloudError.UnexpectedAnswer)
-            }
-            (root["models"] as? JsonArray).orEmpty().forEach { element ->
-                val model = element as? JsonObject ?: return@forEach
-                val name = model["name"].string() ?: return@forEach
-                val methods = (model["supportedGenerationMethods"] as? JsonArray).orEmpty().mapNotNull { it.string() }
-                if (VEO in name.lowercase() && LONG_RUNNING in methods && isModelName(name)) {
-                    found += VeoModel(name, model["displayName"].string()?.takeIf { it.isNotBlank() } ?: name.removePrefix("models/"))
-                }
-            }
-            pageToken = root["nextPageToken"].string()?.takeIf { it.isNotEmpty() } ?: break
-        }
-        return CloudOutcome.Ok(found)
+    /** The Veo models that run long, from at most [GeminiModelList.MAX_PAGES] pages of the list. Not counted. */
+    suspend fun models(): CloudOutcome<List<VeoModel>> = when (val listed = GeminiModelList.read(http, CloudUse.GENERAL)) {
+        is CloudOutcome.Failed -> listed
+        is CloudOutcome.Ok -> CloudOutcome.Ok(
+            listed.value.filter { VEO in it.name.lowercase() && LONG_RUNNING in it.methods }.map { VeoModel(it.name, it.displayName) },
+        )
     }
 
     /**
@@ -142,8 +122,6 @@ class GeminiVideoClient @Inject constructor(private val http: CloudHttp) {
     internal companion object {
         const val VERSION = "v1beta"
         const val MODELS = "$VERSION/models"
-        const val MAX_PAGES = 5
-        private const val PAGE_SIZE = "1000"
         private const val VEO = "veo"
         private const val LONG_RUNNING = "predictLongRunning"
         private const val JPEG = "image/jpeg"

@@ -6,6 +6,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +19,7 @@ import com.frameflow.studio.feature.aistudio.navigation.SpeechToTextRoute
 import com.frameflow.studio.feature.aistudio.navigation.VideoGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.VoiceoverRoute
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
+import com.frameflow.studio.feature.autoedit.navigation.AutoEditStartRoute
 import com.frameflow.studio.feature.editor.navigation.EditorRoute
 import com.frameflow.studio.feature.editor.navigation.EditorStartTool
 import com.frameflow.studio.feature.gallery.GalleryMode
@@ -30,7 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A tap on an AI Studio feature opens its gallery, once however fast the taps come. */
+/** A tap on an AI Studio feature opens its gallery or its screen, once however fast the taps come. */
 @RunWith(AndroidJUnit4::class)
 class AiFeatureOpeningTest {
 
@@ -53,6 +55,7 @@ class AiFeatureOpeningTest {
                 composable<AiProvidersRoute> { Text("ai providers") }
                 composable<EditorRoute> { Text("editor") }
                 composable<AutoEditRoute> { Text("auto edit") }
+                dialog<AutoEditStartRoute> { Text("gate") }
             }
         }
         compose.waitForIdle()
@@ -75,12 +78,85 @@ class AiFeatureOpeningTest {
     }
 
     @Test
-    fun autoEditOpensItsGallery() {
+    fun autoEditOpensTheGate() {
         showAiStudio()
 
+        compose.runOnIdle {
+            nav.openAiFeature(AiFeatureId.AUTO_EDIT)
+            nav.openAiFeature(AiFeatureId.AUTO_EDIT)
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<AutoEditStartRoute>(), "the gate decides before any gallery")
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one gate, so one Back returns to AI Studio")
+        }
+    }
+
+    @Test
+    fun autoEditWaitingForAKeyOpensTheGateToo() {
+        showAiStudio()
+
+        compose.runOnIdle {
+            nav.openAutoEditStartFromAiStudio()
+            nav.openAutoEditStartFromAiStudio()
+        }
+
+        compose.runOnIdle {
+            assertTrue(nav.currentDestination!!.hasRoute<AutoEditStartRoute>())
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "one gate, so one Back returns to AI Studio")
+        }
+    }
+
+    @Test
+    fun theGateGoesOnToTheGalleryInItsPlace() {
+        showAiStudio()
         compose.runOnIdle { nav.openAiFeature(AiFeatureId.AUTO_EDIT) }
 
-        compose.runOnIdle { assertEquals(GalleryMode.AUTO_EDIT, nav.currentBackStackEntry!!.toRoute<GalleryRoute>().mode) }
+        compose.runOnIdle {
+            nav.openAutoEditGallery()
+            nav.openAutoEditGallery()
+        }
+
+        compose.runOnIdle {
+            assertEquals(GalleryMode.AUTO_EDIT, nav.currentBackStackEntry!!.toRoute<GalleryRoute>().mode)
+            assertTrue(nav.previousBackStackEntry!!.destination.hasRoute<AiStudioRoute>(), "the gate is gone, and one gallery opened")
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>(), "Back from the gallery returns to AI Studio")
+        }
+    }
+
+    @Test
+    fun connectGeminiOpensAiProvidersAtGemini() {
+        showAiStudio()
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.AUTO_EDIT) }
+
+        compose.runOnIdle {
+            nav.openAiProvidersForAutoEdit()
+            nav.openAiProvidersForAutoEdit()
+        }
+
+        compose.runOnIdle {
+            assertEquals(AiProvidersRoute(focus = "GEMINI"), nav.currentBackStackEntry!!.toRoute<AiProvidersRoute>())
+            assertTrue(nav.previousBackStackEntry!!.destination.hasRoute<AiStudioRoute>(), "the gate is gone, and one page opened")
+            nav.popBackStack()
+            assertTrue(nav.currentDestination!!.hasRoute<AiStudioRoute>())
+        }
+    }
+
+    @Test
+    fun closingTheGateTwiceLeavesOnlyIt() {
+        showAiStudio()
+        compose.runOnIdle { nav.openAiFeature(AiFeatureId.AUTO_EDIT) }
+
+        // Close, then Close again or a tap outside, before the gate has gone.
+        compose.runOnIdle {
+            nav.closeAutoEditStart()
+            nav.closeAutoEditStart()
+        }
+
+        compose.runOnIdle { assertTrue(nav.currentDestination?.hasRoute<AiStudioRoute>() == true, "AI Studio stays open under the gate") }
     }
 
     @Test
@@ -271,7 +347,7 @@ class AiFeatureOpeningTest {
         }
 
         compose.runOnIdle {
-            assertTrue(nav.currentDestination!!.hasRoute<AiProvidersRoute>())
+            assertEquals("GEMINI", nav.currentBackStackEntry!!.toRoute<AiProvidersRoute>().focus, "at Gemini, whose key Auto Edit uses")
             nav.popBackStack()
             assertTrue(nav.currentDestination!!.hasRoute<AutoEditRoute>(), "one AI providers page, so one Back returns to Auto Edit")
         }

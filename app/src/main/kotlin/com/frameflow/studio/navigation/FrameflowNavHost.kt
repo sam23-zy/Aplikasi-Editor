@@ -14,6 +14,7 @@ import com.frameflow.studio.BuildConfig
 import com.frameflow.studio.core.model.MediaKind
 import com.frameflow.studio.core.model.ProjectFilter
 import com.frameflow.studio.core.model.ai.AiFeatureId
+import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.feature.aistudio.navigation.AiStudioRoute
 import com.frameflow.studio.feature.aistudio.navigation.ImageGenerationRoute
 import com.frameflow.studio.feature.aistudio.navigation.MusicGenerationRoute
@@ -32,7 +33,10 @@ import com.frameflow.studio.feature.aistudio.navigation.videoGenerationScreen
 import com.frameflow.studio.feature.aistudio.navigation.voiceoverScreen
 import com.frameflow.studio.feature.autoedit.navigation.AUTO_EDIT_MUSIC_RESULT
 import com.frameflow.studio.feature.autoedit.navigation.AutoEditRoute
+import com.frameflow.studio.feature.autoedit.navigation.AutoEditStartRoute
 import com.frameflow.studio.feature.autoedit.navigation.autoEditScreen
+import com.frameflow.studio.feature.autoedit.navigation.autoEditStartDialog
+import com.frameflow.studio.feature.autoedit.navigation.navigateToAutoEditStart
 import com.frameflow.studio.feature.autoedit.navigation.TemplateResultRoute
 import com.frameflow.studio.feature.autoedit.navigation.templateResultScreen
 import com.frameflow.studio.feature.autoedit.navigation.templateScreen
@@ -103,7 +107,7 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
             onOpenDrafts = { navController.navigateToProjects(ProjectFilter.DRAFTS) },
             onOpenTemplates = { navController.navigateToTopLevel(TopLevelDestination.TEMPLATES) },
             onOpenAiStudio = { navController.navigateToTopLevel(TopLevelDestination.AI_STUDIO) },
-            onQuickTool = { tool -> navController.navigateToGallery(galleryModeFor(tool)) },
+            onQuickTool = { tool -> navController.openQuickTool(tool) },
         )
         projectsScreen(
             onOpenProject = { projectId -> navController.navigateToEditor(projectId) },
@@ -114,7 +118,10 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
         aiStudioScreen(
             opens = aiFeaturesThatOpen,
             onOpenFeature = { feature -> navController.openAiFeature(feature) },
-            onOpenAiProviders = { navController.openAiProvidersFromAiStudio() },
+            // Auto Edit's gate decides where its key is added; the others open AI providers.
+            onOpenAiProviders = { feature ->
+                if (feature == AiFeatureId.AUTO_EDIT) navController.openAutoEditStartFromAiStudio() else navController.openAiProvidersFromAiStudio()
+            },
         )
         templatesScreen(onOpenTemplate = { templateId -> navController.openTemplate(templateId) })
         templateScreen(
@@ -158,6 +165,11 @@ fun FrameflowNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.popBackStack()
             },
             onPicked = { route, uris, dates -> navController.deliverGalleryPick(route, uris, dates) },
+        )
+        autoEditStartDialog(
+            onPick = { navController.openAutoEditGallery() },
+            onConnectGemini = { navController.openAiProvidersForAutoEdit() },
+            onClose = { navController.closeAutoEditStart() },
         )
         autoEditScreen(
             onBack = { navController.popBackStack() },
@@ -250,12 +262,22 @@ internal val aiFeaturesThatOpen: Set<AiFeatureId> =
     AiFeatureId.entries.filterTo(mutableSetOf()) { it in aiFeaturesWithAScreen || galleryModeFor(it) != null }
 
 /**
- * Opens [feature]'s own screen, or its gallery, from AI Studio; a second tap, before AI Studio has
- * gone, opens nothing more.
+ * Opens a Home quick tool, from Home only, so taps in a row open one: Auto Edit's gate, which
+ * finds an AI before any gallery, or the tool's gallery.
+ */
+internal fun NavController.openQuickTool(tool: HomeQuickTool) {
+    if (currentDestination?.hasRoute<HomeRoute>() != true) return
+    if (tool == HomeQuickTool.AUTO_EDIT) navigateToAutoEditStart() else navigateToGallery(galleryModeFor(tool))
+}
+
+/**
+ * Opens [feature]'s own screen, or its gallery, from AI Studio (Auto Edit's gate before its
+ * gallery); a second tap, before AI Studio has gone, opens nothing more.
  */
 internal fun NavController.openAiFeature(feature: AiFeatureId) {
     if (currentDestination?.hasRoute<AiStudioRoute>() != true) return
     when (feature) {
+        AiFeatureId.AUTO_EDIT -> navigateToAutoEditStart()
         AiFeatureId.SPEECH_TO_TEXT -> navigateToSpeechToText()
         AiFeatureId.VOICEOVER -> navigateToVoiceover()
         AiFeatureId.IMAGE_GENERATION -> navigateToImageGeneration()
@@ -271,14 +293,39 @@ internal fun NavController.openAiProvidersFromAiStudio() {
     if (currentDestination?.hasRoute<AiStudioRoute>() == true) navigateToAiProviders()
 }
 
+/** Opens Auto Edit's gate for its row that waits for a key, from AI Studio only, so taps in a row open one gate. */
+internal fun NavController.openAutoEditStartFromAiStudio() {
+    if (currentDestination?.hasRoute<AiStudioRoute>() == true) navigateToAutoEditStart()
+}
+
+/**
+ * The gate's way on, with an AI to make the edit: Auto Edit's gallery in the gate's place, once,
+ * so Back from the gallery returns where the gate was opened.
+ */
+internal fun NavController.openAutoEditGallery() {
+    if (currentDestination?.hasRoute<AutoEditStartRoute>() != true) return
+    navigateToGallery(GalleryMode.AUTO_EDIT) { popUpTo<AutoEditStartRoute> { inclusive = true } }
+}
+
+/** The gate's Connect Gemini: Settings › AI providers at Gemini, in the gate's place, once. */
+internal fun NavController.openAiProvidersForAutoEdit() {
+    if (currentDestination?.hasRoute<AutoEditStartRoute>() != true) return
+    navigateToAiProviders(focus = AiProviderId.GEMINI) { popUpTo<AutoEditStartRoute> { inclusive = true } }
+}
+
+/** Leaves the gate; a second Close, or Close after a tap outside, leaves nothing more. */
+internal fun NavController.closeAutoEditStart() {
+    popBackStack<AutoEditStartRoute>(inclusive = true)
+}
+
 /** Opens Settings › AI providers to add a key, from the editor only, so taps in a row open one page. */
 internal fun NavController.openAiProvidersFromEditor() {
     if (currentDestination?.hasRoute<EditorRoute>() == true) navigateToAiProviders()
 }
 
-/** Opens Settings › AI providers to add a key, from Auto Edit only, so taps in a row open one page. */
+/** Opens Settings › AI providers at Gemini, from Auto Edit only, so taps in a row open one page. */
 internal fun NavController.openAiProvidersFromAutoEdit() {
-    if (currentDestination?.hasRoute<AutoEditRoute>() == true) navigateToAiProviders()
+    if (currentDestination?.hasRoute<AutoEditRoute>() == true) navigateToAiProviders(focus = AiProviderId.GEMINI)
 }
 
 /** Opens Settings › AI providers for a Groq key, from Speech to text only, so taps in a row open one page. */

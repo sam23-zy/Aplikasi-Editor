@@ -3,7 +3,10 @@ package com.frameflow.studio.feature.settings.navigation
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import com.frameflow.studio.core.model.ai.AiProviderId
 import com.frameflow.studio.feature.settings.AboutContent
 import com.frameflow.studio.feature.settings.AppInfo
 import com.frameflow.studio.feature.settings.LicencesContent
@@ -20,8 +23,12 @@ data object SettingsRoute
 @Serializable
 data object AiOnPhoneRoute
 
+/**
+ * Settings › AI providers, opened at the section of the provider named [focus] (an
+ * [AiProviderId]'s name), or at the top when it is null or names none.
+ */
 @Serializable
-data object AiProvidersRoute
+data class AiProvidersRoute(val focus: String? = null)
 
 @Serializable
 data object StorageRoute
@@ -37,7 +44,12 @@ data object LicencesRoute
 
 fun NavController.navigateToAiOnPhone() = navigate(AiOnPhoneRoute) { launchSingleTop = true }
 
-fun NavController.navigateToAiProviders() = navigate(AiProvidersRoute) { launchSingleTop = true }
+/** Opens Settings › AI providers, at [focus]'s section when it is given. */
+fun NavController.navigateToAiProviders(focus: AiProviderId? = null, builder: NavOptionsBuilder.() -> Unit = {}) =
+    navigate(AiProvidersRoute(focus?.name)) {
+        launchSingleTop = true
+        builder()
+    }
 
 fun NavController.navigateToStorage() = navigate(StorageRoute) { launchSingleTop = true }
 
@@ -73,7 +85,9 @@ fun NavGraphBuilder.aiOnPhoneScreen(onBack: () -> Unit) {
 }
 
 fun NavGraphBuilder.aiProvidersScreen(onBack: () -> Unit) {
-    composable<AiProvidersRoute> { AiProvidersScreen(viewModel = hiltViewModel(), onBack = onBack) }
+    composable<AiProvidersRoute> { entry ->
+        AiProvidersScreen(viewModel = hiltViewModel(), focus = entry.toRoute<AiProvidersRoute>().focus, onBack = onBack)
+    }
 }
 
 fun NavGraphBuilder.storageScreen(onBack: () -> Unit) {

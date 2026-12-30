@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -31,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,9 +103,9 @@ internal interface AiProvidersActions {
     fun closeModelChoice()
 }
 
-/** Settings › AI providers, bound to its [AiProvidersViewModel]. */
+/** Settings › AI providers, bound to its [AiProvidersViewModel]; [focus] as for [AiProvidersContent]. */
 @Composable
-internal fun AiProvidersScreen(viewModel: AiProvidersViewModel, onBack: () -> Unit) {
+internal fun AiProvidersScreen(viewModel: AiProvidersViewModel, focus: String?, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
@@ -155,7 +157,7 @@ internal fun AiProvidersScreen(viewModel: AiProvidersViewModel, onBack: () -> Un
         }
     }
     Box(Modifier.fillMaxSize()) {
-        AiProvidersContent(state, actions, onBack, snackbar = snackbar)
+        AiProvidersContent(state, actions, onBack, snackbar = snackbar, focus = focus)
         FfSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars))
     }
 }
@@ -169,6 +171,11 @@ private sealed interface ProviderChoice {
     data class Remove(val provider: AiProviderId) : ProviderChoice
 }
 
+/**
+ * The providers, each with its key, limits and uses. With [focus], the name of an [AiProviderId],
+ * the list opens at that provider's section, once, as it is first drawn (Auto Edit's Connect
+ * Gemini opens it at Gemini's key); a name that is no provider's opens it at the top.
+ */
 @Composable
 internal fun AiProvidersContent(
     state: AiProvidersUiState,
@@ -176,6 +183,7 @@ internal fun AiProvidersContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState? = null,
+    focus: String? = null,
 ) {
     val spacing = FrameflowTheme.spacing
     val uriHandler = LocalUriHandler.current
@@ -193,7 +201,16 @@ internal fun AiProvidersContent(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FfSpinner(size = 28.dp) }
             return@Column
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = spacing.xxl)) {
+        val list = rememberLazyListState()
+        var focused by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (focused) return@LaunchedEffect
+            focused = true
+            val row = state.rows.indexOfFirst { it.provider.name == focus }
+            // The providers follow the note, the list's first item.
+            if (row >= 0) list.scrollToItem(row + 1)
+        }
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = spacing.xxl)) {
             item(key = "note") {
                 Text(
                     text = stringResource(R.string.ai_providers_note),

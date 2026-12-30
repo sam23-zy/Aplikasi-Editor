@@ -47,7 +47,7 @@ class AiStudioContentTest {
                     opens = opens,
                     onFilterChange = { calls += "filter:$it" },
                     onOpenFeature = { calls += "open:$it" },
-                    onOpenAiProviders = { calls += "providers" },
+                    onOpenAiProviders = { calls += "providers:$it" },
                 )
             }
         }
@@ -277,7 +277,27 @@ class AiStudioContentTest {
         val waitingForAKey = hasText("Image generation") and hasText("Requires API")
         row(waitingForAKey and hasClickLabel("Add a key")).performClick()
 
-        assertEquals(listOf("providers"), calls)
+        assertEquals(listOf("providers:IMAGE_GENERATION"), calls)
+    }
+
+    @Test
+    fun requiresApiPassesItsFeature() {
+        show(
+            aiStudioState(
+                listOf(
+                    feature(AiFeatureId.AUTO_EDIT, AiFeatureStatus.REQUIRES_API),
+                    feature(AiFeatureId.CAPTIONS, AiFeatureStatus.REQUIRES_API, AiPlace.CLOUD),
+                ),
+                filter = null,
+            ),
+            opens = setOf(AiFeatureId.AUTO_EDIT, AiFeatureId.CAPTIONS),
+        )
+
+        // Auto Edit's gate decides where a key is added; the others go straight to AI providers.
+        row(hasText("Auto Edit") and hasText("Requires API") and hasClickLabel("Add a key")).performClick()
+        row(hasText("Auto captions") and hasText("Requires API") and hasClickLabel("Add a key")).performClick()
+
+        assertEquals(listOf("providers:AUTO_EDIT", "providers:CAPTIONS"), calls)
     }
 
     @Test

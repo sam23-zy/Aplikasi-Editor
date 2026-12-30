@@ -1,23 +1,26 @@
 package com.frameflow.studio.device
 
-import androidx.annotation.StringRes
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.frameflow.studio.navigation.TopLevelDestination
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.frameflow.studio.feature.autoedit.R as AutoEditR
-import com.frameflow.studio.feature.gallery.R as GalleryR
+import com.frameflow.studio.feature.aistudio.R as AiStudioR
 import com.frameflow.studio.feature.home.R as HomeR
 
-/** Auto Edit of the two test clips: it is made, plays, and opens in the editor. */
+/**
+ * Auto Edit is made by AI only. The app has no Gemini key here and the emulators have no Gemini
+ * Nano, so Auto Edit asks for AI before any gallery, opens AI providers at Gemini's key, and AI
+ * Studio says it requires an API.
+ */
 @RunWith(AndroidJUnit4::class)
 class AutoEditDeviceTest {
     @get:Rule(order = 0)
@@ -27,32 +30,27 @@ class AutoEditDeviceTest {
     val compose = appComposeRule()
 
     @Test
-    fun autoEditOfTwoClipsPlaysAndOpensInTheEditor() {
-        val media = AppDevice.seedMedia()
+    fun withoutAKeyAutoEditAsksForAi() {
         compose.onNode(hasText(AppDevice.str(HomeR.string.home_tool_auto_edit)) and hasClickAction()).performScrollTo().performClick()
-        compose.pickInGallery(GalleryR.string.gallery_tab_video, media.clipAId, media.clipBId)
+        compose.waitFor(hasTestTag(NEEDS_AI))
 
-        val edit = hasTestTag(EDIT) and isEnabled()
-        compose.waitFor(edit, MAKE_MS)
-        // The made edit plays by itself once its preview is ready: a tap before then would race it.
-        compose.waitForWhilePlaying(preview(AutoEditR.string.auto_edit_playing), PROJECT_MS)
-        // A tap pauses it, and another plays it again.
-        compose.tapWhilePlaying(hasTestTag(PREVIEW))
-        compose.waitForWhilePlaying(preview(AutoEditR.string.auto_edit_paused))
-        compose.tapWhilePlaying(hasTestTag(PREVIEW))
-        compose.waitForWhilePlaying(preview(AutoEditR.string.auto_edit_playing))
+        compose.onNode(hasTestTag(CONNECT_GEMINI)).performClick()
+        compose.waitFor(hasTestTag(GEMINI_KEY))
+        compose.onNode(hasTestTag(GEMINI_KEY)).assertIsDisplayed()
 
-        compose.tapWhilePlaying(edit)
-        compose.waitFor(hasTestTag(TIMELINE), PROJECT_MS)
+        // The gate left as AI providers opened, so Back returns Home.
+        compose.back()
+        compose.openTab(TopLevelDestination.AI_STUDIO)
+        val autoEdit = hasText(AppDevice.str(AiStudioR.string.ai_feature_auto_edit)) and
+            hasText(AppDevice.str(AiStudioR.string.ai_status_requires_api))
+        compose.waitFor(hasScrollToNodeAction())
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(autoEdit)
+        compose.onNode(autoEdit).assertIsDisplayed()
     }
 
     private companion object {
-        const val PREVIEW = "auto_edit_preview"
-        const val EDIT = "auto_edit_edit"
-        const val MAKE_MS = 240_000L
-
-        /** The preview, saying it is playing or paused as [state] does. */
-        fun preview(@StringRes state: Int) =
-            hasTestTag(PREVIEW) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, AppDevice.str(state))
+        const val NEEDS_AI = "auto_edit_needs_ai"
+        const val CONNECT_GEMINI = "auto_edit_connect_gemini"
+        const val GEMINI_KEY = "enter_key_GEMINI"
     }
 }

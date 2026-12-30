@@ -3,6 +3,7 @@ package com.frameflow.studio.feature.gallery.navigation
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.frameflow.studio.feature.gallery.GalleryMode
@@ -41,8 +42,9 @@ fun NavController.navigateToGallery(
     slot: Int? = null,
     clipId: String? = null,
     limit: Int? = null,
+    builder: NavOptionsBuilder.() -> Unit = {},
 ) {
-    navigate(GalleryRoute(mode, projectId, assetId, atUs, templateId, slot, clipId, limit))
+    navigate(GalleryRoute(mode, projectId, assetId, atUs, templateId, slot, clipId, limit), builder)
 }
 
 /**

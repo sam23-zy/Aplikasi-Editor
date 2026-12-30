@@ -262,4 +262,43 @@ class AiProvidersScreenTest {
         scrollToTag("model_auto_edit_GEMINI")
         compose.onNodeWithText("No internet connection.").assertExists()
     }
+
+    private val note = "Cloud features use your own key with each provider. Nothing is sent until you allow it."
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun focusOnGeminiScrollsToIt() {
+        // As the page opens: the providers are read first, then the list is drawn.
+        val holder = mutableStateOf(AiProvidersUiState())
+        compose.setContent { FrameflowTheme { AiProvidersContent(holder.value, actions, onBack = {}, focus = "GEMINI") } }
+        compose.runOnIdle { holder.value = state }
+
+        compose.onNodeWithTag("enter_key_GEMINI").assertIsDisplayed()
+        compose.onNodeWithTag("get_key_GEMINI").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun theFocusScrollsOnlyOnce() {
+        val holder = mutableStateOf(state)
+        compose.setContent { FrameflowTheme { AiProvidersContent(holder.value, actions, onBack = {}, focus = "GEMINI") } }
+        compose.onNodeWithTag("enter_key_GEMINI").assertIsDisplayed()
+
+        scrollTo(note)
+        compose.runOnIdle {
+            holder.value = state.copy(
+                rows = state.rows.map { if (it.provider == GEMINI) it.copy(account = it.account.copy(usedThisMonth = 5)) else it },
+            )
+        }
+
+        compose.onNodeWithText(note).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun anUnknownFocusIsIgnored() {
+        compose.setContent { FrameflowTheme { AiProvidersContent(state, actions, onBack = {}, focus = "NOT_A_PROVIDER") } }
+
+        compose.onNodeWithText(note).assertIsDisplayed()
+    }
 }

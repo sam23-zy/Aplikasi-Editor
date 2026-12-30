@@ -54,7 +54,7 @@ internal fun AiStudioScreen(
     viewModel: AiStudioViewModel,
     opens: Set<AiFeatureId>,
     onOpenFeature: (AiFeatureId) -> Unit,
-    onOpenAiProviders: () -> Unit,
+    onOpenAiProviders: (AiFeatureId) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     AiStudioContent(
@@ -70,8 +70,8 @@ internal fun AiStudioScreen(
  * Every planned AI feature with its honest status: what works, what is being built (and in
  * which phase), what is built but waits for an AI service, and what is built but cannot run on
  * this phone. An available feature in [opens] is tapped to use it, through [onOpenFeature]; a
- * feature that waits for a key is tapped to add one, through [onOpenAiProviders]; no other row
- * can be tapped.
+ * feature that waits for a key is tapped to add one, through [onOpenAiProviders] with that
+ * feature; no other row can be tapped.
  */
 @Composable
 internal fun AiStudioContent(
@@ -79,7 +79,7 @@ internal fun AiStudioContent(
     opens: Set<AiFeatureId>,
     onFilterChange: (AiFeatureStatus?) -> Unit,
     onOpenFeature: (AiFeatureId) -> Unit,
-    onOpenAiProviders: () -> Unit,
+    onOpenAiProviders: (AiFeatureId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FrameflowTheme.spacing
@@ -114,7 +114,7 @@ internal fun AiStudioContent(
                 items(group.features, key = { it.id.name }, contentType = { "feature" }) { feature ->
                     val tap = when {
                         feature.status == AiFeatureStatus.AVAILABLE && feature.id in opens -> RowTap.Open { onOpenFeature(feature.id) }
-                        feature.status == AiFeatureStatus.REQUIRES_API -> RowTap.AddKey(onOpenAiProviders)
+                        feature.status == AiFeatureStatus.REQUIRES_API -> RowTap.AddKey { onOpenAiProviders(feature.id) }
                         else -> null
                     }
                     FeatureRow(feature, tap = tap)

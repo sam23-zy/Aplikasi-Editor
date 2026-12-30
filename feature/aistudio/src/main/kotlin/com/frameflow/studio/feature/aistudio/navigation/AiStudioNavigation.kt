@@ -12,9 +12,10 @@ data object AiStudioRoute
 
 /**
  * AI Studio; a tap on an available feature in [opens] goes to [onOpenFeature], a tap on a feature
- * that waits for a key goes to [onOpenAiProviders], and no other row can be tapped.
+ * that waits for a key goes to [onOpenAiProviders] with that feature, and no other row can be
+ * tapped.
  */
-fun NavGraphBuilder.aiStudioScreen(opens: Set<AiFeatureId>, onOpenFeature: (AiFeatureId) -> Unit, onOpenAiProviders: () -> Unit) {
+fun NavGraphBuilder.aiStudioScreen(opens: Set<AiFeatureId>, onOpenFeature: (AiFeatureId) -> Unit, onOpenAiProviders: (AiFeatureId) -> Unit) {
     composable<AiStudioRoute> {
         AiStudioScreen(viewModel = hiltViewModel(), opens = opens, onOpenFeature = onOpenFeature, onOpenAiProviders = onOpenAiProviders)
     }

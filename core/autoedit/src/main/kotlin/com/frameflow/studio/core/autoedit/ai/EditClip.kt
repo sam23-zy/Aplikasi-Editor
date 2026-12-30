@@ -11,8 +11,9 @@ import kotlinx.serialization.Serializable
 data class EditClip(val number: Int, val item: PlanItem, val dateRank: Int?) {
     val isPhoto: Boolean get() = item.asset.kind == MediaKind.IMAGE
 
-    /** The clip's length; 0 for a photo. */
-    val lengthUs: Long get() = if (isPhoto) 0 else item.asset.durationUs.coerceAtLeast(0)
+    /** The clip's length, as the old planner read it: the file's, else what analysis measured; 0 for a photo. */
+    val lengthUs: Long
+        get() = if (isPhoto) 0 else item.asset.durationUs.takeIf { it > 0 } ?: item.analysis?.durationUs?.coerceAtLeast(0) ?: 0L
 }
 
 object EditClips {

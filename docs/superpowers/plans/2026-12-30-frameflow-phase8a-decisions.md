@@ -506,3 +506,63 @@ These are left for later, each as the review found it:
     answer FRAMEFLOW couldn't read" and a Try again.
 11. **The Generative AI item in `docs/play-release.md` leaves out Auto Edit.** It doesn't name Auto
     Edit's AI-written title, texts and summary, or its Report button.
+
+## After the merge: layered previews
+
+### What went wrong
+
+In CI run 104, on main after the merge, a template's layered preview ended the test process with
+a native crash on API 34. The same code had passed in runs 102 and 103. Media3 1.11.1's source
+shows why, and two new device tests showed it on the emulators (run 105):
+
+- A layered preview has no video pre-warming: Phase 4A turned it off, as a layer otherwise stopped
+  at its first change of clip. Without it, Media3 lets the shared picture graph go with the first
+  sequence's video renderer whenever a composition player lets its sequences go: when the player
+  is released, and when it is given another composition.
+- When the player was released, later sequences' decoders were still writing into the graph's
+  surfaces. A decoder then failed ("BufferQueue has been abandoned", then "Codec reported err
+  0xe/14 … while in state 6/STARTED"). In run 104, the player's own thread then crashed while it
+  copied into one of that decoder's input buffers, which ended the process.
+- Media3 never makes the picture graph again, so a layered preview given a second composition
+  failed. In the editor, the first edit of a project with a transition put "This phone can't
+  preview these layers together" on the stage, though the phone could. This was so from Phase 4A
+  to 1.1.0.
+
+Media3's source on its main branch (31 December 2026) lets the graph go the same way, so a newer
+Media3 would not fix it.
+
+### Rulings
+
+Each ruling comes with what it costs if it proves wrong.
+
+- **A preview player is stopped before it is released.** Stopping releases every decoder while
+  the picture graph is still there, so none is left writing into it. Cost if wrong: the crash of
+  run 104 can still come when a layered preview goes; the device test of a release while playing
+  is there to show it.
+- **Each layered composition gets a new player,** as a change of shape already did. A one-layer
+  preview keeps its player. Cost if wrong: each edit of a project with layers builds a new player
+  and picture graph, so the edited preview shows a moment later, and two players exist for a
+  moment.
+
+### CI
+
+#### Run 104 (main 4e0bdc5, the merge)
+
+- build, the device tests on API 26 and 36, and release-checks passed. On API 34,
+  `TemplateDeviceTest#firstVideoTemplateFilledWithTheClipsOpensInTheEditor` ended with "Fatal
+  signal 11 (SIGSEGV)" in the composition player's thread, while it copied into a decoder's input
+  buffer. Within 0.1 s before it, the template's layered preview was released, a
+  SurfaceTexture's queue reported "BufferQueue has been abandoned", and a decoder reported "Codec
+  reported err 0xe/14 … while in state 6/STARTED".
+- `preview-latest` held only `FRAMEFLOW-Studio-1.1.0-build104.apk` (6,826,142 bytes).
+
+#### Run 105 (dd1078c, two preview tests before the fix)
+
+- `aLayeredPreviewReleasedWhilePlayingLeavesNoDecoderOnAGoneSurface` failed on API 34 and 36,
+  with the lines that came before run 104's crash ("dequeueBuffer: BufferQueue has been
+  abandoned", "Codec reported err 0xe/14 … while in state 6/STARTED", then "cancelBuffer:
+  BufferQueue has been abandoned" six times). It passed on API 26.
+- `aLayeredPreviewPlaysAnEditOfItsComposition` failed on API 26, 34 and 36: "The preview failed
+  while waiting for ready after the edit".
+- The other 41 core:media and core:ai classes and the app tests passed on all three, with no
+  class run again.

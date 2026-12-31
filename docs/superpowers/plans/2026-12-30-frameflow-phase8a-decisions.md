@@ -552,6 +552,12 @@ Each ruling comes with what it costs if it proves wrong.
   process logged nothing meanwhile. Why is not known yet; the next hang will show where it waits.
   A reverse there takes 1 to 6 s. Cost if wrong: a reverse slower than 90 s on a slow emulator
   fails a test that would have passed.
+- **The fix goes into main after run 107, whose two failures on API 36 came from the emulator.**
+  The owner asked for everything in main and the newest release. Every test of the preview passed
+  on the three emulators, API 26 and 34 passed whole, and the editor's memory measured as before.
+  Cost if wrong: if the memory the rotation test takes comes from the app, a phone short of memory
+  closes other apps when the editor turns, as it did before this fix; main's own run tests it
+  again.
 
 ### CI
 
@@ -594,3 +600,23 @@ Each ruling comes with what it costs if it proves wrong.
   each. On API 36, Play services also ended the process of
   `AiStudioDeviceTest#everyFeatureShowsAStatusAndAnAvailableOneOpens`, which passed when run once
   more.
+
+#### Run 107 (7a39b09, play intent and the reverse test's limit)
+
+- The three tests of a layered preview passed on API 26, 34 and 36, and so did
+  `ReverseDeviceTest`, none of whose tests came near its 90 s limit.
+- API 26 and 34 passed whole: 42 classes and 18 app tests each.
+- On API 36, Google Play services again ended `NanoDeviceTest`'s process both times it ran
+  ("Module config changed, forcing restart due to module vision.face", then
+  "mlkit_subject_segmentation"), as in run 106. It passed in runs 101 to 105.
+- On API 36, the app tests stopped after 13 of 18. At 11:28:36, during
+  `VideoProjectDeviceTest#aRealRotationKeepsTheProject`, the low-memory killer ended
+  `androidx.test.services` ("min watermark is breached even after kill"), and the test
+  orchestrator, which starts each test through it, crashed. The five tests after it did not run.
+  Play services had already ended `AiStudioDeviceTest`'s process; the script runs such a test
+  once more only when Play services explains every failure, and the crash it did not explain.
+- That rotation test has made the low-memory killer end other processes on API 36 since run 100:
+  4, 6, 6, 9 and 7 of them in runs 100, 102, 105, 106 and 107, before the fix as after it. Run 107
+  is the first in which it reached processes as important as the keyboard and the test services
+  (oom_score_adj 200). The editor's memory test measured as before: 211,603 to 212,311 kB over its
+  five opens on API 36, against 211,921 to 212,399 kB in run 106.

@@ -5,12 +5,19 @@ import android.graphics.Bitmap
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.frameflow.studio.core.ai.autoedit.ClipSoundWriter
 import com.frameflow.studio.core.ai.autoedit.RunInputWriter
+import com.frameflow.studio.core.ai.cloud.EditRequestBody
+import com.frameflow.studio.core.ai.cloud.GeminiEditClient
+import com.frameflow.studio.core.autoedit.ai.EditChoices
 import com.frameflow.studio.core.autoedit.ai.EditClips
+import com.frameflow.studio.core.autoedit.ai.EditPrompt
 import com.frameflow.studio.core.autoedit.ai.MediaKey
+import com.frameflow.studio.core.autoedit.ai.PromptInput
 import com.frameflow.studio.core.autoedit.plan.PlanItem
 import com.frameflow.studio.core.media.analysis.FrameSampler
 import com.frameflow.studio.core.media.audio.AacFileWriter
@@ -86,11 +93,29 @@ class AutoEditSoundDeviceTest {
         val progress = mutableListOf<Pair<Int, Int>>()
         val writer = RunInputWriter(PictureWriter(context, FrameSampler(context), Dispatchers.IO), ClipSoundWriter(context, Dispatchers.IO))
 
+        val started = SystemClock.elapsedRealtime()
         val written = runBlocking {
             writer.write(clips, listOf(MediaKey(1, null), MediaKey(2, 500_000), MediaKey(3, 500_000)), setOf(2, 3), side = 384, folder) { done, total ->
                 progress += done to total
             }
         }
+        val preparedMs = SystemClock.elapsedRealtime() - started
+        val input = PromptInput(
+            clips = clips,
+            pictures = written.files.keys.filter { !it.sound },
+            sound = written.files.keys.filter { it.sound }.map { it.clip }.toSet(),
+            choices = EditChoices(),
+            personMusic = null,
+            appLanguage = "English",
+            previous = null,
+        )
+        val body = EditRequestBody(EditPrompt.build(input), written.files, 0.9f, 1, GeminiEditClient.MAX_OUTPUT_TOKENS) { _, _ -> }
+        // An emulator figure for the decisions file: counts, bytes and milliseconds only.
+        Log.w(
+            "FfDiag",
+            "auto edit request: ${body.contentLength()} B for ${input.pictures.size} picture (${written.pictureBytes} B) and " +
+                "${input.sound.size} sound of ${CLIP_US / 1_000} ms (${written.soundBytes} B), prepared in $preparedMs ms",
+        )
 
         assertEquals(
             mapOf(MediaKey(1, null) to File(folder, "c1-photo.jpg"), MediaKey(2, null, sound = true) to File(folder, "c2.aac")),

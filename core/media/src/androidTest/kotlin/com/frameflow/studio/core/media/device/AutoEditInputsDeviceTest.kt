@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -43,8 +45,17 @@ class AutoEditInputsDeviceTest {
     @Test
     fun picturesAreDecodedAndFitInTheirSquare() {
         val times = listOf(300_000L, 1_000_000L, 1_700_000L)
+        val video = TestMedia.textureVideo(context)
 
-        val files = write(TestMedia.textureVideo(context), times)
+        val started = SystemClock.elapsedRealtime()
+        val files = write(video, times)
+        // An emulator figure for the decisions file: counts, bytes and milliseconds only.
+        Log.w(
+            "FfDiag",
+            "auto edit pictures: ${files.size} at $SIDE px from the ${TestMedia.TEXTURE_WIDTH}×${TestMedia.TEXTURE_HEIGHT} texture video, " +
+                "${files.values.sumOf { it.length() }} B in all, largest ${files.values.maxOfOrNull { it.length() } ?: 0} B, " +
+                "in ${SystemClock.elapsedRealtime() - started} ms",
+        )
 
         assertEquals(times.toSet(), files.keys)
         val height = SIDE * TestMedia.TEXTURE_HEIGHT / TestMedia.TEXTURE_WIDTH

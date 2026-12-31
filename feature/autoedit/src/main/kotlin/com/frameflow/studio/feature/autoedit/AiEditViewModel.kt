@@ -77,6 +77,9 @@ import kotlinx.serialization.json.Json
  * The choices, the answer's name in the cache and whether a request is on its way are kept in saved
  * state: a restart after the answer arrived rebuilds the result without asking again, and one
  * before it shows Interrupted. Nothing is ever sent again on its own.
+ *
+ * Try again sets the result shown aside until the new edit is built: a Try again that is stopped,
+ * fails or gives nothing usable leaves the way back to it, after a restart too.
  */
 @HiltViewModel(assistedFactory = AiEditViewModel.Factory::class)
 internal class AiEditViewModel @AssistedInject constructor(
@@ -103,6 +106,15 @@ internal class AiEditViewModel @AssistedInject constructor(
 
     /** A checked answer, who made it and the choices it was asked with: Aspect and Music rebuild from it. */
     private class Answered(val used: UsedEngine, val edit: CheckedEdit, val choices: EditChoices)
+
+    /** The result Try again set aside, and what its screen showed, so it can show again at once. */
+    private class Kept(
+        val answered: Answered,
+        val result: ResultSummary?,
+        val resultAspect: AspectChoice?,
+        val resultMusic: MusicChoice?,
+        val durationUs: Long,
+    )
 
     private val preview = playerFactory.create()
     private val sight = PreviewInSight(preview)
@@ -134,6 +146,9 @@ internal class AiEditViewModel @AssistedInject constructor(
 
     private var answered: Answered? = null
     private var built: BuiltEdit? = null
+
+    /** The result set aside while Try again asks for another; after a restart only saved state has it. */
+    private var kept: Kept? = null
 
     /** The aspect the result shown was built with (null: the edit's own), and what its music status was. */
     private var shownAspect: AspectChoice? = null
@@ -211,6 +226,14 @@ internal class AiEditViewModel @AssistedInject constructor(
         start(previous)
     }
 
+    /** Back to the result Try again set aside, as it was: nothing is asked again. */
+    fun backToEdit() {
+        when (_uiState.value.stage) {
+            is AiEditStage.Failed, AiEditStage.Interrupted -> showKept()
+            else -> Unit
+        }
+    }
+
     /** The person allowed Auto Edit to send to Gemini in the consent dialog: the request goes now. */
     fun allow() {
         if (!_uiState.value.asking) return
@@ -228,20 +251,24 @@ internal class AiEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(asking = false) }
     }
 
-    /** Stops the AI at once and goes back to Setup; a request that has all gone is still counted by Google. */
+    /**
+     * Stops the AI at once and goes back to Setup, or to the result a Try again would have replaced;
+     * a request that has all gone is still counted by Google.
+     */
     fun cancel() {
         val working = _uiState.value.stage as? AiEditStage.Working ?: return
         stop()
         if (working.sent) _effects.trySend(AiEditEffect.ShowMessage(AiEditMessage.STOPPED_AFTER_SENDING))
     }
 
-    /** Back to Setup with every choice kept; the result and its answer are dropped. */
+    /** Back to Setup with every choice kept; the result and its answer are dropped, and any set aside. */
     fun changeSettings() {
         when (_uiState.value.stage) {
             AiEditStage.Result, is AiEditStage.Failed, AiEditStage.Interrupted -> Unit
             else -> return
         }
         forgetResult()
+        dropKept()
         savedState[WORKING] = false
         savedState.remove<String>(PREVIOUS)
         _uiState.update { it.copy(stage = AiEditStage.Setup) }
@@ -273,11 +300,14 @@ internal class AiEditViewModel @AssistedInject constructor(
         }
     }
 
-    /** "Stop the AI edit?" answered Stop: the run stops and the screen is left. */
+    /**
+     * "Stop the AI edit?" answered Stop: the run stops and the screen is left, unless it was a Try
+     * again, which goes back to the result it would have replaced.
+     */
     fun confirmLeave() {
-        if (_uiState.value.stage is AiEditStage.Working) stop()
+        val backToEdit = _uiState.value.stage is AiEditStage.Working && stop()
         _uiState.update { it.copy(confirmingLeave = false) }
-        _effects.trySend(AiEditEffect.Leave)
+        if (!backToEdit) _effects.trySend(AiEditEffect.Leave)
     }
 
     /** "Stop the AI edit?" answered Keep going. */
@@ -307,6 +337,7 @@ internal class AiEditViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         savedState.get<String>(ANSWER)?.let(cache::deleteAnswer)
+        savedState.get<String>(KEPT_ANSWER)?.let(cache::deleteAnswer)
         preview.release()
     }
 
@@ -336,17 +367,36 @@ internal class AiEditViewModel @AssistedInject constructor(
         _uiState.update {
             it.copy(itemCount = clips.size, totalUs = clips.sumOf { clip -> clip.lengthUs }, unreadable = media.unreadable, thumbnails = thumbnails)
         }
-        val text = savedState.get<String>(ANSWER)?.let(cache::readAnswer)
-        val used = savedState.get<String>(ENGINE_USED)?.let { saved -> runCatching { json.decodeFromString(UsedEngine.serializer(), saved) }.getOrNull() }
         when {
             // The answer arrived before the app closed: it is built again, and nothing is asked.
-            text != null && used != null -> build(text, used, _uiState.value.choices)
-            savedState.get<Boolean>(WORKING) == true -> _uiState.update { it.copy(stage = AiEditStage.Interrupted) }
+            savedAnswer() != null -> rebuildSaved()
+            savedState.get<Boolean>(WORKING) == true ->
+                _uiState.update { it.copy(stage = AiEditStage.Interrupted, keptEdit = savedState.contains(KEPT_ANSWER)) }
+            // A Try again that failed before the app closed: the result it would have replaced shows.
+            putBackKept() -> rebuildSaved()
             else -> {
                 forgetResult()
                 _uiState.update { it.copy(stage = AiEditStage.Setup) }
             }
         }
+    }
+
+    /** The saved answer and who made it, when both can be read. */
+    private fun savedAnswer(): Pair<String, UsedEngine>? {
+        val text = savedState.get<String>(ANSWER)?.let(cache::readAnswer) ?: return null
+        val used = savedState.get<String>(ENGINE_USED)
+            ?.let { saved -> runCatching { json.decodeFromString(UsedEngine.serializer(), saved) }.getOrNull() } ?: return null
+        return text to used
+    }
+
+    /** Builds the saved answer again without asking; Setup when it can no longer be read. */
+    private suspend fun rebuildSaved() {
+        val (text, used) = savedAnswer() ?: run {
+            forgetResult()
+            _uiState.update { it.copy(stage = AiEditStage.Setup) }
+            return
+        }
+        build(text, used, _uiState.value.choices)
     }
 
     /** Asks for consent first when Gemini needs it, then runs [previous]'s request. */
@@ -377,8 +427,9 @@ internal class AiEditViewModel @AssistedInject constructor(
             }
             MusicChoice.None, null -> null
         }
-        // A new request replaces the result shown: a restart from here on is an interruption.
-        forgetResult()
+        // A new request sets the result shown aside until its own edit is built (a Try again from
+        // the result); a restart from here on is an interruption.
+        if (answered != null) setAside() else forgetResult()
         if (previous == null) savedState.remove<String>(PREVIOUS) else savedState[PREVIOUS] = previous
         savedState[WORKING] = true
         val token = Any().also { runToken = it }
@@ -438,6 +489,8 @@ internal class AiEditViewModel @AssistedInject constructor(
             return
         }
         answered = Answered(used, edit, choices)
+        // The new edit replaces the one Try again set aside.
+        dropKept()
         rebuildResult()
     }
 
@@ -540,14 +593,91 @@ internal class AiEditViewModel @AssistedInject constructor(
         sight.show(composition)
     }
 
-    /** Stops whatever runs and goes back to Setup; an answer that already arrived is not kept. */
-    private fun stop() {
+    /**
+     * Stops whatever runs and goes back to Setup, an answer that already arrived not being kept; a
+     * Try again goes back to the result it would have replaced instead, and gives true.
+     */
+    private fun stop(): Boolean {
         runToken = null
         work?.cancel()
         work = null
         savedState[WORKING] = false
         forgetResult()
+        if (showKept()) return true
         _uiState.update { it.copy(stage = AiEditStage.Setup, confirmingLeave = false) }
+        return false
+    }
+
+    /**
+     * Sets the result shown aside for Try again: its preview goes, but its answer and what was
+     * chosen for it stay, in saved state too, until the new edit is built.
+     */
+    private fun setAside() {
+        val answer = answered ?: return
+        dropKept()
+        val state = _uiState.value
+        kept = Kept(answer, state.result, state.resultAspect, state.resultMusic, state.durationUs)
+        move(ANSWER, KEPT_ANSWER)
+        move(ENGINE_USED, KEPT_ENGINE)
+        move(RESULT_ASPECT, KEPT_ASPECT)
+        move(RESULT_MUSIC, KEPT_MUSIC)
+        // Its answer is no longer the result's, so forgetting the result leaves the answer's file.
+        forgetResult()
+        _uiState.update { it.copy(keptEdit = true) }
+    }
+
+    /** Makes the result set aside the result again in saved state; false when there is none. */
+    private fun putBackKept(): Boolean {
+        if (!savedState.contains(KEPT_ANSWER)) return false
+        move(KEPT_ANSWER, ANSWER)
+        move(KEPT_ENGINE, ENGINE_USED)
+        move(KEPT_ASPECT, RESULT_ASPECT)
+        move(KEPT_MUSIC, RESULT_MUSIC)
+        savedState.remove<String>(PREVIOUS)
+        savedState[WORKING] = false
+        _uiState.update { it.copy(keptEdit = false, confirmingLeave = false) }
+        return true
+    }
+
+    /**
+     * Shows the result set aside again: at once as it was, its preview made again, or, after a
+     * restart, read and checked again from its answer. False when there is none.
+     */
+    private fun showKept(): Boolean {
+        val held = kept
+        if (!putBackKept()) return false
+        kept = null
+        if (held == null) {
+            work = viewModelScope.launch { rebuildSaved() }
+            return true
+        }
+        answered = held.answered
+        _uiState.update {
+            it.copy(
+                stage = AiEditStage.Result,
+                result = held.result,
+                resultAspect = held.resultAspect,
+                resultMusic = held.resultMusic,
+                durationUs = held.durationUs,
+            )
+        }
+        rebuildResult()
+        return true
+    }
+
+    /** Drops the result Try again set aside, with its answer in the cache. */
+    private fun dropKept() {
+        kept = null
+        savedState.get<String>(KEPT_ANSWER)?.takeIf { it != savedState.get<String>(ANSWER) }?.let(cache::deleteAnswer)
+        listOf(KEPT_ANSWER, KEPT_ENGINE, KEPT_ASPECT, KEPT_MUSIC).forEach { savedState.remove<String>(it) }
+        _uiState.update { it.copy(keptEdit = false) }
+    }
+
+    /** Moves the saved value at [from] to [to], removing [to] when there is none. */
+    private fun move(from: String, to: String) {
+        val value = savedState.get<String>(from)
+        if (value == null) savedState.remove<String>(to) else savedState[to] = value
+        savedState.remove<String>(from)
     }
 
     /**
@@ -634,6 +764,12 @@ internal class AiEditViewModel @AssistedInject constructor(
         const val PREVIOUS = "previous_summary"
         const val RESULT_ASPECT = "result_aspect"
         const val RESULT_MUSIC = "result_music"
+
+        /** The result Try again set aside: its answer's name, who made it, and its aspect and music. */
+        const val KEPT_ANSWER = "kept_answer"
+        const val KEPT_ENGINE = "kept_engine"
+        const val KEPT_ASPECT = "kept_aspect"
+        const val KEPT_MUSIC = "kept_music"
 
         /** The edit's own name; saving gives the project the AI's title, or the screen's fallback name. */
         const val PLAN_NAME = "Auto edit"

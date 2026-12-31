@@ -112,6 +112,7 @@
     <string name="auto_edit_without_sound">Di ponsel ini · tanpa suara</string>
     <string name="auto_edit_try_again">Coba lagi</string>
     <string name="auto_edit_change_settings">Ubah pengaturan</string>
+    <string name="auto_edit_back_to_edit">Kembali ke edit Anda</string>
 
     <string name="auto_edit_unusable">Jawaban AI tidak dapat digunakan</string>
     <string name="auto_edit_interrupted">Terhenti: aplikasi tertutup sebelum AI menjawab</string>

@@ -78,6 +78,7 @@ class AiEditScreenTest {
         cancel = { calls += "cancel" },
         tryAgain = { calls += "try again" },
         changeSettings = { calls += "change settings" },
+        backToEdit = { calls += "back to edit" },
         setResultAspect = { calls += "result aspect $it" },
         setResultMusic = { calls += "result music $it" },
         togglePlay = { calls += "play" },
@@ -395,6 +396,25 @@ class AiEditScreenTest {
             compose.onNodeWithTag("auto_edit_try_again").assertIsEnabled().performClick()
             compose.onNodeWithTag("auto_edit_change_settings").performClick()
             assertEquals(listOf("try again", "change settings"), calls, message)
+        }
+    }
+
+    @Test
+    fun anEditTryAgainSetAsideCanBeShownAgain() {
+        show(setup().copy(stage = AiEditStage.Failed(RunFailure.Cloud(CloudError.NoInternet))))
+        compose.onNodeWithTag("auto_edit_back_to_edit").assertDoesNotExist()
+
+        val stages = listOf(
+            AiEditStage.Failed(RunFailure.Cloud(CloudError.NoInternet)),
+            AiEditStage.Failed(RunFailure.Unusable),
+            AiEditStage.Failed(RunFailure.Nano(NanoError.NOT_AVAILABLE)),
+            AiEditStage.Interrupted,
+        )
+        for (stage in stages) {
+            calls.clear()
+            state = setup().copy(stage = stage, keptEdit = true)
+            compose.onNodeWithText("Back to your edit").assertIsDisplayed().performClick()
+            assertEquals(listOf("back to edit"), calls, stage.toString())
         }
     }
 

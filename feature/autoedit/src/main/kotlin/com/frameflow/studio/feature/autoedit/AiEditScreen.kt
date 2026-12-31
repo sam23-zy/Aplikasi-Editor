@@ -55,6 +55,7 @@ internal data class AiEditActions(
     val cancel: () -> Unit,
     val tryAgain: () -> Unit,
     val changeSettings: () -> Unit,
+    val backToEdit: () -> Unit,
     val setResultAspect: (AspectChoice) -> Unit,
     val setResultMusic: (MusicChoice) -> Unit,
     val togglePlay: () -> Unit,
@@ -126,6 +127,7 @@ internal fun AiEditScreen(
             cancel = viewModel::cancel,
             tryAgain = viewModel::tryAgain,
             changeSettings = viewModel::changeSettings,
+            backToEdit = viewModel::backToEdit,
             setResultAspect = viewModel::setResultAspect,
             setResultMusic = viewModel::setResultMusic,
             togglePlay = viewModel::togglePlay,
@@ -183,6 +185,7 @@ internal fun AiEditContent(state: AiEditUiState, player: Player?, actions: AiEdi
                 canTryAgain = !stage.failure.nanoMissing,
                 engineReady = state.engine != null,
                 fixedInSettings = stage.failure.fixedInSettings,
+                keptEdit = state.keptEdit,
                 actions = actions,
             )
             AiEditStage.Interrupted -> AiEditFailed(
@@ -190,6 +193,7 @@ internal fun AiEditContent(state: AiEditUiState, player: Player?, actions: AiEdi
                 canTryAgain = true,
                 engineReady = state.engine != null,
                 fixedInSettings = false,
+                keptEdit = state.keptEdit,
                 actions = actions,
             )
         }

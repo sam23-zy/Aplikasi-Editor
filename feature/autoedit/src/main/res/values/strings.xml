@@ -117,6 +117,7 @@
     <string name="auto_edit_without_sound">On this phone · without sound</string>
     <string name="auto_edit_try_again">Try again</string>
     <string name="auto_edit_change_settings">Change settings</string>
+    <string name="auto_edit_back_to_edit">Back to your edit</string>
 
     <string name="auto_edit_unusable">The AI\'s answer couldn\'t be used</string>
     <string name="auto_edit_interrupted">Interrupted: the app closed before the AI answered</string>

@@ -550,6 +550,148 @@ class AiEditViewModelTest {
     }
 
     @Test
+    fun aTryAgainThatFailsCanGoBackToTheEditItWouldHaveReplaced() = runTest {
+        val viewModel = viewModel()
+        viewModel.made()
+        viewModel.setResultAspect(AspectChoice.R1_1)
+        runner.result = RunResult.Failed(RunFailure.Cloud(CloudError.NoInternet))
+
+        viewModel.tryAgain()
+
+        assertEquals(AiEditStage.Failed(RunFailure.Cloud(CloudError.NoInternet)), viewModel.uiState.value.stage)
+        assertTrue(viewModel.uiState.value.keptEdit)
+        viewModel.backToEdit()
+        val state = viewModel.uiState.value
+        assertEquals(AiEditStage.Result, state.stage)
+        assertEquals(SUMMARY, state.result?.summary)
+        assertEquals(AspectChoice.R1_1, state.resultAspect)
+        assertFalse(state.keptEdit)
+        assertEquals(2, runner.requests.size, "nothing is asked again")
+        assertEquals(AspectRatio.Square, viewModel.saved().canvas.aspectRatio)
+    }
+
+    @Test
+    fun aTryAgainWithAnUnusableAnswerCanGoBackToTheEditItWouldHaveReplaced() = runTest {
+        val viewModel = viewModel()
+        viewModel.made()
+        answers("I can't help with that.")
+
+        viewModel.tryAgain()
+
+        assertEquals(AiEditStage.Failed(RunFailure.Unusable), viewModel.uiState.value.stage)
+        assertTrue(viewModel.uiState.value.keptEdit)
+        viewModel.backToEdit()
+        assertEquals(AiEditStage.Result, viewModel.uiState.value.stage)
+        assertEquals(SUMMARY, viewModel.uiState.value.result?.summary)
+    }
+
+    @Test
+    fun cancellingATryAgainGoesBackToTheEditItWouldHaveReplaced() = runTest {
+        val viewModel = viewModel()
+        viewModel.made()
+        runner.hold = CompletableDeferred()
+        viewModel.tryAgain()
+
+        viewModel.cancel()
+
+        assertEquals(AiEditStage.Result, viewModel.uiState.value.stage)
+        assertEquals(SUMMARY, viewModel.uiState.value.result?.summary)
+        assertNotNull(player.compositions.last(), "its preview is made again")
+        assertEquals("Beach day", viewModel.saved().name)
+    }
+
+    @Test
+    fun stoppingATryAgainOnBackGoesBackToTheEditInsteadOfLeaving() = runTest {
+        val viewModel = viewModel()
+        viewModel.made()
+        runner.hold = CompletableDeferred()
+        viewModel.tryAgain()
+
+        viewModel.effects.test {
+            viewModel.back()
+            assertTrue(viewModel.uiState.value.confirmingLeave)
+            viewModel.confirmLeave()
+            expectNoEvents()
+        }
+        assertEquals(AiEditStage.Result, viewModel.uiState.value.stage)
+        assertFalse(viewModel.uiState.value.confirmingLeave)
+    }
+
+    @Test
+    fun aTryAgainThatWorksDropsTheEditItReplaced() = runTest {
+        val viewModel = viewModel()
+        val first = viewModel.made()
+        answers(ANSWER.replace(SUMMARY, "Another day at the beach."))
+
+        viewModel.tryAgain()
+
+        assertEquals("Another day at the beach.", viewModel.uiState.value.result?.summary)
+        assertFalse(viewModel.uiState.value.keptEdit)
+        assertNull(cache.readAnswer(first), "the answer it replaced is deleted")
+    }
+
+    @Test
+    fun aRestartDuringTryAgainCanGoBackToTheEditItWouldHaveReplaced() = runTest {
+        val savedState = SavedStateHandle()
+        val first = viewModel(savedState = savedState)
+        first.made()
+        first.setResultAspect(AspectChoice.R1_1)
+        runner.hold = CompletableDeferred()
+        first.tryAgain()
+
+        val restored = viewModel(savedState = savedState)
+
+        assertEquals(AiEditStage.Interrupted, restored.uiState.value.stage)
+        assertTrue(restored.uiState.value.keptEdit)
+        restored.backToEdit()
+        assertEquals(AiEditStage.Result, restored.uiState.value.stage)
+        assertEquals(SUMMARY, restored.uiState.value.result?.summary)
+        assertEquals(AspectChoice.R1_1, restored.uiState.value.resultAspect)
+        assertEquals(2, runner.requests.size, "nothing is asked again")
+    }
+
+    @Test
+    fun aRestartAfterAFailedTryAgainShowsTheEditItWouldHaveReplaced() = runTest {
+        val savedState = SavedStateHandle()
+        val first = viewModel(savedState = savedState)
+        first.made()
+        runner.result = RunResult.Failed(RunFailure.Cloud(CloudError.NoInternet))
+        first.tryAgain()
+
+        val restored = viewModel(savedState = savedState)
+
+        assertEquals(AiEditStage.Result, restored.uiState.value.stage)
+        assertEquals(SUMMARY, restored.uiState.value.result?.summary)
+        assertEquals(2, runner.requests.size, "nothing is asked again")
+    }
+
+    @Test
+    fun changingSettingsAfterAFailedTryAgainDropsTheEditItWouldHaveReplaced() = runTest {
+        val viewModel = viewModel()
+        val name = viewModel.made()
+        runner.result = RunResult.Failed(RunFailure.Cloud(CloudError.NoInternet))
+        viewModel.tryAgain()
+
+        viewModel.changeSettings()
+
+        assertEquals(AiEditStage.Setup, viewModel.uiState.value.stage)
+        assertFalse(viewModel.uiState.value.keptEdit)
+        assertNull(cache.readAnswer(name))
+    }
+
+    @Test
+    fun clearingDeletesTheEditATryAgainSetAside() = runTest {
+        val viewModel = viewModel()
+        val name = viewModel.made()
+        runner.hold = CompletableDeferred()
+        viewModel.tryAgain()
+
+        stores.single().clear()
+
+        assertNull(cache.readAnswer(name))
+    }
+
+    @Test
     fun resultAspectRebuildsWithoutANewRequest() = runTest {
         val viewModel = viewModel()
         viewModel.made()

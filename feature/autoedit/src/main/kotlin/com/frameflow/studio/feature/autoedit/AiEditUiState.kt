@@ -86,6 +86,8 @@ data class AiEditUiState(
     val asking: Boolean = false,
     /** "Stop the AI edit?" is open. */
     val confirmingLeave: Boolean = false,
+    /** Try again set the result aside: Back to your edit shows it again, as it was. */
+    val keptEdit: Boolean = false,
     val result: ResultSummary? = null,
     val resultAspect: AspectChoice? = null,
     val resultMusic: MusicChoice? = null,

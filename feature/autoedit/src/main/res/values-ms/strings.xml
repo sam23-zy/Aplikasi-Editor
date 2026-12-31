@@ -112,6 +112,7 @@
     <string name="auto_edit_without_sound">Di telefon ini · tanpa bunyi</string>
     <string name="auto_edit_try_again">Cuba lagi</string>
     <string name="auto_edit_change_settings">Tukar tetapan</string>
+    <string name="auto_edit_back_to_edit">Kembali ke suntingan anda</string>
 
     <string name="auto_edit_unusable">Jawapan AI tidak dapat digunakan</string>
     <string name="auto_edit_interrupted">Terganggu: aplikasi ditutup sebelum AI menjawab</string>

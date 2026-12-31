@@ -95,6 +95,7 @@ internal fun AiEditFailed(
     canTryAgain: Boolean,
     engineReady: Boolean,
     fixedInSettings: Boolean,
+    keptEdit: Boolean,
     actions: AiEditActions,
 ) {
     val colors = FrameflowTheme.colors
@@ -128,6 +129,16 @@ internal fun AiEditFailed(
                 onClick = actions.changeSettings,
                 style = FfButtonStyle.Outline,
                 modifier = Modifier.testTag("auto_edit_change_settings"),
+            )
+        }
+        // The result Try again set aside, still there to go back to.
+        if (keptEdit) {
+            Spacer(Modifier.height(FrameflowTheme.spacing.md))
+            FfButton(
+                text = stringResource(R.string.auto_edit_back_to_edit),
+                onClick = actions.backToEdit,
+                style = FfButtonStyle.Outline,
+                modifier = Modifier.testTag("auto_edit_back_to_edit"),
             )
         }
     }

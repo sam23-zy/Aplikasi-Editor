@@ -66,9 +66,11 @@ that have it. No edit is ever made by rules instead: without either, Auto Edit s
   so far, and "Building your edit…". **Cancel** stops at once.
 - **Result** — the edit plays in place, with its length, how many moments from how many clips,
   which AI made it, the AI's own one-line summary and what it chose. **Aspect** and **Music** change
-  without asking the AI again. **Try again** asks for a clearly different version, **Change
-  settings** goes back to Setup, **Edit** and **Export** save it as an ordinary project where
-  everything stays editable, and **Report** reports what the AI wrote.
+  without asking the AI again. **Try again** asks for a clearly different version and keeps the
+  edit shown until the new one is built: a Try again that is stopped, fails or gives nothing usable
+  offers **Back to your edit**, even after the app closed. **Change settings** goes back to Setup,
+  **Edit** and **Export** save it as an ordinary project where everything stays editable, and
+  **Report** reports what the AI wrote.
 - **What Gemini gets** — small pictures from your clips (at most 240, each fitted in 384 pixels and
   drawn again from the video's frames, so no location or other metadata goes with them), each
   clip's sound as mono 16 kHz AAC (at most 30 minutes in all), your description and choices, and

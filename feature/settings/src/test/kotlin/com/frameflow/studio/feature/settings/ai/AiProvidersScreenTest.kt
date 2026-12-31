@@ -120,7 +120,7 @@ class AiProvidersScreenTest {
         compose.onNodeWithTag("remove_GROQ").assertExists()
         compose.onNodeWithTag("test_STABILITY").assertDoesNotExist()
         compose.onNodeWithTag("remove_STABILITY").assertDoesNotExist()
-        scrollTo("Video from words or a photo (Veo)")
+        scrollTo("Auto Edit")
         compose.onNodeWithText("Enter your key again").assertExists()
         compose.onNodeWithText("4 requests this month").assertExists()
     }
@@ -196,7 +196,7 @@ class AiProvidersScreenTest {
         compose.onNodeWithTag("allowed_GEMINI").assertExists()
         compose.onNodeWithTag("allowed_GEMINI_AUTO_EDIT").assertExists()
         compose.onNodeWithTag("model_auto_edit_GEMINI").assertExists()
-        compose.onNodeWithText("Video (Veo)").assertExists()
+        compose.onNodeWithText("Testing the key").assertExists()
         compose.onNodeWithText("Model for Auto Edit").assertExists()
         compose.onNodeWithText("Chosen when you first use Auto Edit").assertExists()
         compose.onNodeWithTag("allowed_GROQ_AUTO_EDIT").assertDoesNotExist()

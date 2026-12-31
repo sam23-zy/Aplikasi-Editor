@@ -15,8 +15,8 @@ detection in the editor — and templates to browse, preview and fill with your 
 app's own stickers, shapes, frames, backgrounds, display fonts and sounds for any project — and AI
 that runs on the phone: cut-outs, retouching, smart crop, auto captions, speech to text and
 voiceovers, with Google's ML Kit and the phone's own voices — and cloud AI with your own keys: Groq
-for captions and speech to text, Stability AI to erase, upscale and enhance photos and to make
-pictures and music, and Google's Veo for video — and, in Phase 7, version 1.0.0: faster start-up
+for captions and speech to text, and Stability AI for music (its picture tools, and Google's Veo
+for video, were built too, but both services have since closed) — and, in Phase 7, version 1.0.0: faster start-up
 and previews, tests on Android 8, 14 and 16 on every push, fixes, and what Google Play needs to
 publish it — and, in Phase 8 Part A, version 1.1.0: Auto Edit made entirely by AI, with Gemini and
 your own key, or Gemini Nano on phones that have it.
@@ -30,7 +30,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (named like `FRAMEFLOW-Studio-1.1.0-build<number>.apk`).
+   download its `.apk` (named like `FRAMEFLOW-Studio-1.1.1-build<number>.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -101,6 +101,13 @@ that have it. No edit is ever made by rules instead: without either, Auto Edit s
   Gemini Nano reported as not on the emulator; and, with no key, Auto Edit asking for AI from Home
   and from AI Studio.
 
+**Two services have closed.** Stability AI closed its image API on 10 December 2026, and the
+Gemini API no longer has Veo (Veo 3.1 was shut down there on 22 October 2026). So Erase, Upscale
+and Enhance are gone from the photo editor, and AI Studio shows them, image generation, photo to
+video and video generation as **In development**, whatever keys are saved, until Phase 8 Part B
+builds them again on Google's current models with the same Gemini key. Music generation with
+Stability AI still works.
+
 Not yet: choosing in Settings which AI each feature uses (Phase 8 Part B), and choosing a project's
 aspect, resolution, frame rate and more before editing (Phase 8 Part C).
 
@@ -141,6 +148,10 @@ Not yet: the app on Google Play, which its owner publishes from their own Play C
 ([docs/play-release.md](docs/play-release.md)).
 
 ## What Phase 6 (Part B) contains: Cloud AI
+
+Stability AI's image API and the Gemini API's Veo have since closed: Erase, Upscale, Enhance, image
+generation, photo to video and video generation below no longer work, and the app no longer offers
+them (see Phase 8 Part A).
 
 AI services in the cloud, each used with a key of your own. Nothing is sent until you allow it, and
 the app talks only to these three hosts:
@@ -516,7 +527,7 @@ number and commit, which Settings › About shows.
 
 ## Release
 
-FRAMEFLOW Studio 1.1.0 is a video and photo editor with a multitrack timeline, colour, text,
+FRAMEFLOW Studio 1.1.1 is a video and photo editor with a multitrack timeline, colour, text,
 transitions, overlays, keyframes, effects, Auto Edit made by AI, templates, AI on the phone and
 cloud AI with your own keys. Everything Google Play needs is in this repository, except the upload
 key and its passwords, which only the owner holds.
@@ -529,7 +540,7 @@ key and its passwords, which only the owner holds.
   push. To sign on your own computer, put `storeFile`, `storePassword`, `keyAlias` and
   `keyPassword` in a `keystore.properties` at the repository's root (git ignores it) and run
   `./gradlew :app:bundleRelease`.
-- **The version** — `versionName` is 1.1.0; `versionCode` is the CI run number, so each upload
+- **The version** — `versionName` is 1.1.1; `versionCode` is the CI run number, so each upload
   is higher than the last.
 - **The store listing** — `fastlane/metadata/android/` holds the title, short and full
   description and the change notes in `en-US`, `ms` and `id`; `en-US/images` holds the icon, the

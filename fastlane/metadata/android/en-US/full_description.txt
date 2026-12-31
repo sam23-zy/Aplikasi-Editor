@@ -9,7 +9,7 @@ VIDEO EDITOR
 
 PHOTO EDITOR
 • Crop, adjust, filters, layers, text, a border, effects and perspective
-• Cut out the subject and retouch faces on the phone; erase, upscale or enhance with your own Stability AI key
+• Cut out the subject and retouch faces on the phone
 
 AUTO EDIT AND TEMPLATES
 • Auto Edit made by AI: Gemini with your own key, or Gemini Nano where your phone supports it, watches your clips and edits them to music
@@ -21,7 +21,7 @@ AI ON THE PHONE
 • Cut-outs, retouching, smart crop, auto captions, speech to text, and voiceovers in the phone's own voices, with Google's ML Kit and Android's text-to-speech; Auto Edit with Gemini Nano where your phone supports it, with nothing sent
 
 CLOUD AI WITH YOUR OWN KEY
-• With your own Groq, Stability AI or Gemini API key: captions and speech to text with Groq; erase, upscale, enhance, pictures and music with Stability AI; video from words or a photo with Google's Veo; and Auto Edit with Gemini, which sees small pictures from your clips and hears their sound, never the whole videos
+• With your own Groq, Stability AI or Gemini API key: captions and speech to text with Groq; music with Stability AI; and Auto Edit with Gemini, which sees small pictures from your clips and hears their sound, never the whole videos
 • The app asks before the first request to each provider, sends only what the feature needs, and can stop at a monthly limit you set
 • Report a cloud AI result from the screen that shows it
 

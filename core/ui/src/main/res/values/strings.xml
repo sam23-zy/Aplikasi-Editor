@@ -31,8 +31,8 @@
     <string name="cloud_error_no_space">There isn\'t enough free space on this phone to keep the result.</string>
     <string name="cloud_consent_title">Send to %1$s?</string>
     <string name="cloud_consent_groq">The sound of your clips or file goes to api.groq.com, in pieces of up to 10 minutes, to be turned into words.</string>
-    <string name="cloud_consent_stability">Your photo, or your words, go to api.stability.ai, and the picture or music it makes comes back.</string>
-    <string name="cloud_consent_gemini">Your words, and the photo if you add one, go to generativelanguage.googleapis.com to make a video.</string>
+    <string name="cloud_consent_stability">Your words go to api.stability.ai, and the music it makes comes back.</string>
+    <string name="cloud_consent_gemini">Your key goes to generativelanguage.googleapis.com, which says which models it can use. Nothing else is sent.</string>
     <string name="cloud_consent_gemini_auto_edit">Small pictures from your clips (not the whole videos) and their sound go to generativelanguage.googleapis.com, so Gemini can choose the moments and make the edit. With a key on Google\'s free tier, Google may use what you send to improve its products, and people may review it.</string>
     <string name="cloud_consent_terms">%1$s\'s terms and privacy policy apply, and each request uses your credits with %1$s. You can take this back in Settings › AI providers.</string>
     <string name="cloud_consent_allow">Allow and continue</string>

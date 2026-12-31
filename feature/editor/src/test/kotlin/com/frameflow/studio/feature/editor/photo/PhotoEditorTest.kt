@@ -158,6 +158,16 @@ class PhotoEditorTest {
     }
 
     @Test
+    fun theToolRowLeavesOutToolsWhoseServiceClosed() {
+        show(ready())
+
+        compose.onNodeWithTag("tool_crop").assertExists()
+        compose.onNodeWithTag("tool_retouch").assertExists()
+        // Erase, Upscale and Enhance sent the photo to Stability AI, whose image API closed on 10 December 2026.
+        for (tag in listOf("tool_erase", "tool_upscale", "tool_enhance")) compose.onNodeWithTag(tag).assertDoesNotExist()
+    }
+
+    @Test
     fun layersMode_dragMovesTheSelectedLayerLive_andCommitsOnceOnLift() {
         show(withLayer())
         compose.onNodeWithTag("layer_frame").assertExists()

@@ -118,7 +118,7 @@
     <string name="privacy_ai_title">Ciri AI</string>
     <string name="privacy_ai_body">AI pada peranti berjalan pada telefon ini, dengan ML Kit Google, teks ke pertuturan telefon itu sendiri dan, untuk Auto Edit pada telefon yang mempunyainya, Gemini Nano melalui AICore Android. ML Kit mungkin menghantar data penggunaan dan prestasi tanpa nama kepada Google di bawah terma Google, tetapi tidak sekali-kali foto, video atau bunyi anda.</string>
     <string name="privacy_cloud_title">AI awan</string>
-    <string name="privacy_cloud_body">Ciri AI awan menggunakan kunci anda sendiri untuk Groq, Stability AI atau Google Gemini API. Sebelum permintaan pertama kepada setiap satu, dan sebelum permintaan pertama Auto Edit kepada Gemini, FRAMEFLOW bertanya dahulu; kemudian ia hanya menghantar apa yang diperlukan oleh ciri itu — bunyi klip anda, foto, perkataan anda, atau untuk Auto Edit gambar kecil daripada klip anda dan bunyinya — ke alamat penyedia itu sendiri. Nama fail, tarikh, tempat dan video penuh tidak sekali-kali dihantar. Kunci anda disulitkan pada telefon ini dengan Android Keystore dan tidak pernah disandarkan. Hasil menunggu dalam storan FRAMEFLOW selama 7 hari melainkan anda menyimpan atau menggunakannya.</string>
+    <string name="privacy_cloud_body">Ciri AI awan menggunakan kunci anda sendiri untuk Groq, Stability AI atau Google Gemini API. Sebelum permintaan pertama kepada setiap satu, dan sebelum permintaan pertama Auto Edit kepada Gemini, FRAMEFLOW bertanya dahulu; kemudian ia hanya menghantar apa yang diperlukan oleh ciri itu — bunyi klip anda, perkataan anda, atau untuk Auto Edit gambar kecil daripada klip anda dan bunyinya — ke alamat penyedia itu sendiri. Nama fail, tarikh, tempat dan video penuh tidak sekali-kali dihantar. Kunci anda disulitkan pada telefon ini dengan Android Keystore dan tidak pernah disandarkan. Hasil menunggu dalam storan FRAMEFLOW selama 7 hari melainkan anda menyimpan atau menggunakannya.</string>
     <string name="privacy_reports_title">Laporan</string>
     <string name="privacy_reports_body">Butang Laporkan pada hasil AI membuka halaman laporan dalam pelayar anda, diisi dengan ciri, penyedia dan model, versi aplikasi, tarikh, serta sebab dan butiran anda, dengan perkataan anda hanya jika anda menandakannya. Halaman itu tidak sekali-kali mengandungi hasil itu sendiri, kunci atau nama fail, dan tiada apa-apa dihantar sehingga anda menghantar halaman itu. Laporan di GitHub boleh dilihat oleh umum.</string>
 
@@ -170,8 +170,8 @@
     <string name="ai_providers_title">Penyedia AI</string>
     <string name="ai_providers_note">Ciri awan menggunakan kunci anda sendiri dengan setiap penyedia. Tiada apa-apa dihantar sehingga anda membenarkannya.</string>
     <string name="ai_providers_groq_powers">Sari kata dan pertuturan ke teks</string>
-    <string name="ai_providers_stability_powers">Penjanaan imej, padam, naikkan resolusi, perbaiki dan muzik</string>
-    <string name="ai_providers_gemini_powers">Video daripada perkataan atau foto (Veo), dan Auto Edit</string>
+    <string name="ai_providers_stability_powers">Muzik</string>
+    <string name="ai_providers_gemini_powers">Auto Edit</string>
     <string name="ai_providers_key">Kunci</string>
     <string name="ai_providers_key_not_set">Belum ditetapkan</string>
     <string name="ai_providers_key_saved">Disimpan</string>
@@ -188,7 +188,7 @@
     <string name="ai_providers_model_turbo">Whisper large v3 turbo (lebih pantas)</string>
     <string name="ai_providers_model_large">Whisper large v3 (lebih tepat)</string>
     <string name="ai_providers_allowed">Dibenarkan menghantar</string>
-    <string name="ai_providers_allowed_video">Video (Veo)</string>
+    <string name="ai_providers_allowed_key_test">Menguji kunci</string>
     <string name="ai_providers_allowed_auto_edit">Auto Edit</string>
     <string name="ai_providers_model_auto_edit">Model untuk Auto Edit</string>
     <string name="ai_providers_model_auto_edit_later">Dipilih apabila anda mula-mula menggunakan Auto Edit</string>

@@ -67,15 +67,15 @@ Some features use a cloud provider, and only when you ask for them:
   Your use of the provider is between you and the provider, under its terms.
 - **After you allow it.** Before the first request to each provider, the app says what will be sent
   and where, and sends nothing until you allow it. Auto Edit asks again before its own first
-  request to Gemini, because it sends more than Gemini's video features do. You can take either
+  request to Gemini, because it sends more than testing your Gemini key does. You can take either
   back in Settings › AI providers.
 - **Only what the feature needs**, sent straight from your phone to the provider's own address:
 
 | Provider | What is sent | For | Its policies |
 |---|---|---|---|
 | Groq (`api.groq.com`) | The sound of your clips or file, in pieces of up to 10 minutes | Auto captions and speech to text | [Privacy policy](https://groq.com/privacy-policy), [Your data in GroqCloud](https://console.groq.com/docs/your-data) |
-| Stability AI (`api.stability.ai`) | Your photo (with the area you brushed, for Erase, and your description if you give one, for Enhance), or your words | Erase, Upscale and Enhance; image and music generation | [Privacy policy](https://stability.ai/2025-privacy-policy), [Privacy center](https://stability.ai/privacy-center) |
-| Google Gemini API (`generativelanguage.googleapis.com`) | Your words, and the photo if you add one; for Auto Edit, small pictures from your clips (never the whole videos) and their sound, with your description and choices | Video generation and photo to video, with Veo; Auto Edit | [Gemini API terms](https://ai.google.dev/gemini-api/terms), [Google privacy policy](https://policies.google.com/privacy) |
+| Stability AI (`api.stability.ai`) | Your words | Music generation | [Privacy policy](https://stability.ai/2025-privacy-policy), [Privacy center](https://stability.ai/privacy-center) |
+| Google Gemini API (`generativelanguage.googleapis.com`) | For Auto Edit, small pictures from your clips (never the whole videos) and their sound, with your description and choices; to test your key, only the key | Auto Edit | [Gemini API terms](https://ai.google.dev/gemini-api/terms), [Google privacy policy](https://policies.google.com/privacy) |
 
 For Auto Edit, Gemini also gets a few facts about each clip: its kind (video or photo) and its
 shape (width and height, upright); for a video, its length, its frame rate and whether it has sound;

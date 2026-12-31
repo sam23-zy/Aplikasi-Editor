@@ -19,8 +19,8 @@ import com.frameflow.studio.core.ui.R
 
 /**
  * Asked before the first request to [provider] for [use]: what goes where, whose terms apply and
- * whose credits are used. Auto Edit's consent says what it sends, apart from Gemini's video
- * consent. Only "Allow and continue" allows; Cancel, Back and tapping outside do not.
+ * whose credits are used. Auto Edit's consent says what it sends, apart from Gemini's other
+ * consent, which now covers testing the key. Only "Allow and continue" allows; Cancel, Back and tapping outside do not.
  */
 @Composable
 fun ConsentDialog(provider: AiProviderId, use: CloudUse = CloudUse.GENERAL, onAllow: () -> Unit, onCancel: () -> Unit) {

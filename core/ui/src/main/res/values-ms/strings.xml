@@ -30,8 +30,8 @@
     <string name="cloud_error_no_space">Ruang kosong pada telefon ini tidak mencukupi untuk menyimpan hasilnya.</string>
     <string name="cloud_consent_title">Hantar kepada %1$s?</string>
     <string name="cloud_consent_groq">Bunyi klip atau fail anda dihantar ke api.groq.com, dalam bahagian sehingga 10 minit, untuk ditukar menjadi perkataan.</string>
-    <string name="cloud_consent_stability">Foto anda, atau perkataan anda, dihantar ke api.stability.ai, dan gambar atau muzik yang dihasilkannya dihantar kembali.</string>
-    <string name="cloud_consent_gemini">Perkataan anda, dan foto jika anda menambahnya, dihantar ke generativelanguage.googleapis.com untuk membuat video.</string>
+    <string name="cloud_consent_stability">Perkataan anda dihantar ke api.stability.ai, dan muzik yang dihasilkannya dihantar kembali.</string>
+    <string name="cloud_consent_gemini">Kunci anda dihantar ke generativelanguage.googleapis.com, yang memberitahu model mana yang boleh digunakannya. Tiada apa-apa lagi dihantar.</string>
     <string name="cloud_consent_gemini_auto_edit">Gambar kecil daripada klip anda (bukan keseluruhan video) dan bunyinya dihantar ke generativelanguage.googleapis.com, supaya Gemini dapat memilih detiknya dan membuat suntingan. Dengan kunci pada peringkat percuma Google, Google mungkin menggunakan apa yang anda hantar untuk menambah baik produknya, dan orang mungkin menyemaknya.</string>
     <string name="cloud_consent_terms">Terma dan dasar privasi %1$s terpakai, dan setiap permintaan menggunakan kredit anda dengan %1$s. Anda boleh menarik balik kebenaran ini dalam Tetapan › Penyedia AI.</string>
     <string name="cloud_consent_allow">Benarkan dan teruskan</string>

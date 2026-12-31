@@ -9,7 +9,7 @@ EDITOR VIDEO
 
 EDITOR FOTO
 • Potong, penyesuaian, filter, lapisan, teks, bingkai tepi, efek, dan perspektif
-• Potong subjek dan percantik wajah di ponsel; hapus, perbesar, atau tingkatkan dengan kunci Stability AI milik Anda sendiri
+• Potong subjek dan percantik wajah di ponsel
 
 AUTO EDIT DAN TEMPLATE
 • Auto Edit dibuat oleh AI: Gemini dengan kunci Anda sendiri, atau Gemini Nano jika ponsel Anda mendukungnya, menonton klip Anda dan mengeditnya mengikuti musik
@@ -21,7 +21,7 @@ AI DI PONSEL
 • Potongan subjek, percantik wajah, potong pintar, teks terjemahan otomatis, ucapan ke teks, dan sulih suara dengan suara ponsel sendiri, menggunakan ML Kit Google dan teks ke ucapan Android; Auto Edit dengan Gemini Nano jika ponsel Anda mendukungnya, tanpa mengirim apa pun
 
 AI CLOUD DENGAN KUNCI ANDA SENDIRI
-• Dengan kunci API Groq, Stability AI, atau Gemini milik Anda sendiri: teks terjemahan dan ucapan ke teks dengan Groq; hapus, perbesar, tingkatkan, gambar, dan musik dengan Stability AI; video dari kata-kata atau foto dengan Veo Google; dan Auto Edit dengan Gemini, yang melihat gambar kecil dari klip Anda dan mendengar suaranya, tidak pernah video utuh
+• Dengan kunci API Groq, Stability AI, atau Gemini milik Anda sendiri: teks terjemahan dan ucapan ke teks dengan Groq; musik dengan Stability AI; dan Auto Edit dengan Gemini, yang melihat gambar kecil dari klip Anda dan mendengar suaranya, tidak pernah video utuh
 • Aplikasi bertanya sebelum permintaan pertama ke setiap penyedia, hanya mengirim yang dibutuhkan fitur itu, dan dapat berhenti pada batas bulanan yang Anda tetapkan
 • Laporkan hasil AI cloud dari layar yang menampilkannya
 

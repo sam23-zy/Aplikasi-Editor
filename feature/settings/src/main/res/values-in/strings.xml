@@ -118,7 +118,7 @@
     <string name="privacy_ai_title">Fitur AI</string>
     <string name="privacy_ai_body">AI di perangkat berjalan di ponsel ini, dengan ML Kit dari Google, text-to-speech ponsel itu sendiri, dan, untuk Auto Edit di ponsel yang memilikinya, Gemini Nano melalui AICore Android. ML Kit dapat mengirim data penggunaan dan performa anonim ke Google sesuai ketentuan Google, tetapi tidak pernah foto, video, atau suara Anda.</string>
     <string name="privacy_cloud_title">AI cloud</string>
-    <string name="privacy_cloud_body">Fitur AI cloud memakai kunci Anda sendiri untuk Groq, Stability AI, atau Google Gemini API. Sebelum permintaan pertama ke masing-masing, dan sebelum permintaan pertama Auto Edit ke Gemini, FRAMEFLOW bertanya dulu; lalu hanya mengirim yang dibutuhkan fitur itu — suara klip Anda, foto, kata-kata Anda, atau untuk Auto Edit gambar kecil dari klip Anda beserta suaranya — ke alamat penyedia itu sendiri. Nama file, tanggal, lokasi, dan video utuh tidak pernah dikirim. Kunci Anda dienkripsi di ponsel ini dengan Android Keystore dan tidak pernah dicadangkan. Hasil menunggu di penyimpanan FRAMEFLOW selama 7 hari kecuali Anda menyimpan atau memakainya.</string>
+    <string name="privacy_cloud_body">Fitur AI cloud memakai kunci Anda sendiri untuk Groq, Stability AI, atau Google Gemini API. Sebelum permintaan pertama ke masing-masing, dan sebelum permintaan pertama Auto Edit ke Gemini, FRAMEFLOW bertanya dulu; lalu hanya mengirim yang dibutuhkan fitur itu — suara klip Anda, kata-kata Anda, atau untuk Auto Edit gambar kecil dari klip Anda beserta suaranya — ke alamat penyedia itu sendiri. Nama file, tanggal, lokasi, dan video utuh tidak pernah dikirim. Kunci Anda dienkripsi di ponsel ini dengan Android Keystore dan tidak pernah dicadangkan. Hasil menunggu di penyimpanan FRAMEFLOW selama 7 hari kecuali Anda menyimpan atau memakainya.</string>
     <string name="privacy_reports_title">Laporan</string>
     <string name="privacy_reports_body">Tombol Laporkan pada hasil AI membuka halaman laporan di browser Anda, terisi dengan fitur, penyedia dan model, versi aplikasi, tanggal, serta alasan dan detail Anda, dengan kata-kata Anda hanya jika Anda mencentangnya. Halaman itu tidak pernah memuat hasilnya sendiri, kunci, atau nama file, dan tidak ada yang dikirim sampai Anda mengirim halaman itu. Laporan di GitHub bersifat publik.</string>
 
@@ -170,8 +170,8 @@
     <string name="ai_providers_title">Penyedia AI</string>
     <string name="ai_providers_note">Fitur cloud memakai kunci Anda sendiri di setiap penyedia. Tidak ada yang dikirim sampai Anda mengizinkannya.</string>
     <string name="ai_providers_groq_powers">Subtitel dan ucapan ke teks</string>
-    <string name="ai_providers_stability_powers">Pembuatan gambar, hapus objek, perbesar resolusi, perbaiki, dan musik</string>
-    <string name="ai_providers_gemini_powers">Video dari kata-kata atau foto (Veo), dan Auto Edit</string>
+    <string name="ai_providers_stability_powers">Musik</string>
+    <string name="ai_providers_gemini_powers">Auto Edit</string>
     <string name="ai_providers_key">Kunci</string>
     <string name="ai_providers_key_not_set">Belum diatur</string>
     <string name="ai_providers_key_saved">Tersimpan</string>
@@ -188,7 +188,7 @@
     <string name="ai_providers_model_turbo">Whisper large v3 turbo (lebih cepat)</string>
     <string name="ai_providers_model_large">Whisper large v3 (lebih akurat)</string>
     <string name="ai_providers_allowed">Diizinkan mengirim</string>
-    <string name="ai_providers_allowed_video">Video (Veo)</string>
+    <string name="ai_providers_allowed_key_test">Menguji kunci</string>
     <string name="ai_providers_allowed_auto_edit">Auto Edit</string>
     <string name="ai_providers_model_auto_edit">Model untuk Auto Edit</string>
     <string name="ai_providers_model_auto_edit_later">Dipilih saat Anda pertama kali memakai Auto Edit</string>

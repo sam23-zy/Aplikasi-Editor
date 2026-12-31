@@ -342,7 +342,7 @@ private fun ProviderSection(
             AllowedRow(
                 tag = "allowed_${provider.name}",
                 allowed = account.allowed,
-                use = stringResource(R.string.ai_providers_allowed_video),
+                use = stringResource(R.string.ai_providers_allowed_key_test),
                 onChange = { actions.setAllowed(provider, CloudUse.GENERAL, it) },
             )
             AllowedRow(

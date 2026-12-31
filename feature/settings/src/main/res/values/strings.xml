@@ -125,7 +125,7 @@
     <string name="privacy_ai_title">AI features</string>
     <string name="privacy_ai_body">On-device AI runs on this phone, with Google\'s ML Kit, the phone\'s own text-to-speech and, for Auto Edit on phones that have it, Gemini Nano through Android\'s AICore. ML Kit may send Google anonymous usage and performance data under Google\'s terms, never your photos, videos or sound.</string>
     <string name="privacy_cloud_title">Cloud AI</string>
-    <string name="privacy_cloud_body">Cloud AI features use your own key for Groq, Stability AI or the Google Gemini API. Before the first request to each, and before Auto Edit\'s first request to Gemini, FRAMEFLOW asks; then it sends only what the feature needs — the sound of your clips, a photo, your words, or for Auto Edit small pictures from your clips and their sound — to that provider\'s own address. File names, dates, places and whole videos are never sent. Your keys are encrypted on this phone with the Android Keystore and are never backed up. Results wait in FRAMEFLOW\'s storage for 7 days unless you save or use them.</string>
+    <string name="privacy_cloud_body">Cloud AI features use your own key for Groq, Stability AI or the Google Gemini API. Before the first request to each, and before Auto Edit\'s first request to Gemini, FRAMEFLOW asks; then it sends only what the feature needs — the sound of your clips, your words, or for Auto Edit small pictures from your clips and their sound — to that provider\'s own address. File names, dates, places and whole videos are never sent. Your keys are encrypted on this phone with the Android Keystore and are never backed up. Results wait in FRAMEFLOW\'s storage for 7 days unless you save or use them.</string>
     <string name="privacy_reports_title">Reports</string>
     <string name="privacy_reports_body">The Report button on an AI result opens a report page in your browser, filled in with the feature, the provider and model, the app version, the date, and your reason and details, with your prompt only if you tick it. It never holds the result itself, a key or a file name, and nothing is sent until you send that page. A report on GitHub is public.</string>
 
@@ -184,8 +184,8 @@
     <string name="ai_providers_title">AI providers</string>
     <string name="ai_providers_note">Cloud features use your own key with each provider. Nothing is sent until you allow it.</string>
     <string name="ai_providers_groq_powers">Captions and speech to text</string>
-    <string name="ai_providers_stability_powers">Image generation, erase, upscale, enhance and music</string>
-    <string name="ai_providers_gemini_powers">Video from words or a photo (Veo), and Auto Edit</string>
+    <string name="ai_providers_stability_powers">Music</string>
+    <string name="ai_providers_gemini_powers">Auto Edit</string>
     <string name="ai_providers_key">Key</string>
     <string name="ai_providers_key_not_set">Not set</string>
     <string name="ai_providers_key_saved">Saved</string>
@@ -204,7 +204,7 @@
     <string name="ai_providers_model_turbo">Whisper large v3 turbo (faster)</string>
     <string name="ai_providers_model_large">Whisper large v3 (more accurate)</string>
     <string name="ai_providers_allowed">Allowed to send</string>
-    <string name="ai_providers_allowed_video">Video (Veo)</string>
+    <string name="ai_providers_allowed_key_test">Testing the key</string>
     <string name="ai_providers_allowed_auto_edit">Auto Edit</string>
     <string name="ai_providers_model_auto_edit">Model for Auto Edit</string>
     <string name="ai_providers_model_auto_edit_later">Chosen when you first use Auto Edit</string>

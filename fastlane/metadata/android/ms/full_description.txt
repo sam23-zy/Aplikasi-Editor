@@ -9,7 +9,7 @@ PENYUNTING VIDEO
 
 PENYUNTING FOTO
 • Pangkas, laras, penapis, lapisan, teks, bingkai tepi, kesan dan perspektif
-• Potong keluar subjek dan perelok wajah pada telefon; padam, besarkan atau pertingkat dengan kunci Stability AI anda sendiri
+• Potong keluar subjek dan perelok wajah pada telefon
 
 AUTO EDIT DAN TEMPLAT
 • Auto Edit dibuat oleh AI: Gemini dengan kunci anda sendiri, atau Gemini Nano jika telefon anda menyokongnya, menonton klip anda dan menyuntingnya mengikut muzik
@@ -21,7 +21,7 @@ AI PADA TELEFON
 • Potongan subjek, perelok wajah, pangkas pintar, sari kata automatik, pertuturan kepada teks, dan suara latar dengan suara telefon sendiri, menggunakan ML Kit Google dan teks kepada pertuturan Android; Auto Edit dengan Gemini Nano jika telefon anda menyokongnya, tanpa menghantar apa-apa
 
 AI AWAN DENGAN KUNCI ANDA SENDIRI
-• Dengan kunci API Groq, Stability AI atau Gemini anda sendiri: sari kata dan pertuturan kepada teks dengan Groq; padam, besarkan, pertingkat, gambar dan muzik dengan Stability AI; video daripada perkataan atau foto dengan Veo Google; dan Auto Edit dengan Gemini, yang melihat gambar kecil daripada klip anda dan mendengar bunyinya, tidak sekali-kali video penuh
+• Dengan kunci API Groq, Stability AI atau Gemini anda sendiri: sari kata dan pertuturan kepada teks dengan Groq; muzik dengan Stability AI; dan Auto Edit dengan Gemini, yang melihat gambar kecil daripada klip anda dan mendengar bunyinya, tidak sekali-kali video penuh
 • Aplikasi bertanya sebelum permintaan pertama kepada setiap penyedia, menghantar hanya apa yang diperlukan ciri itu, dan boleh berhenti pada had bulanan yang anda tetapkan
 • Laporkan hasil AI awan dari skrin yang menunjukkannya
 

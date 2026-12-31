@@ -94,9 +94,10 @@ code of its own.
    (`com.google.mlkit:genai-prompt`), which reaches Gemini Nano through Android's AICore: they let
    the app find and bind to AICore on phones that have it, for Auto Edit on the phone. If the
    Console asks about them, that is their purpose.
-10. **Generative AI:** the app makes pictures, music and video. Its in-app report action is
-    **Report**, beside each cloud AI result (image, music and video generation, and the Erase,
-    Upscale and Enhance tools), which opens a filled-in report.
+10. **Generative AI:** the app makes music with Stability AI, and edits with Auto Edit. Its in-app
+    report action is **Report**, beside each cloud AI result (music generation and Auto Edit), which
+    opens a filled-in report. Its picture tools (Erase, Upscale, Enhance, image generation) and
+    its video generation are not offered while the services they used are closed.
 11. **Testing:** publish to internal testing first, read the pre-launch report, then move on to
     closed or open testing and production.
 
@@ -105,10 +106,9 @@ code of its own.
 - **Collected by the developer: nothing.** There is no account, server, analytics or crash
   reporting.
 - **Cloud AI with the person's own key:** what the person chooses to send goes from the phone to
-  that provider — audio for transcription (Groq), photos for Erase, Upscale, Enhance and Photo to
-  video (Stability AI, Google), and the words of a prompt (Stability AI, Google). Auto Edit with
-  Gemini sends Google small pictures taken from the person's videos and photos (never the whole
-  videos), their sound, and the person's description and choices, only with the person's own key
+  that provider — audio for transcription (Groq) and the words of a music prompt (Stability AI).
+  Auto Edit with Gemini sends Google small pictures taken from the person's videos and photos
+  (never the whole videos), their sound, and the person's description and choices, only with the person's own key
   and after Auto Edit's own consent; Auto Edit with Gemini Nano sends nothing. Declare these as
   *collected*: photos and videos, audio (voice or sound recordings), and other user-generated
   content; processed ephemerally; for app functionality; optional; encrypted in transit; not

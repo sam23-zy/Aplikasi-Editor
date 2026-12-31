@@ -69,17 +69,17 @@ class AiCatalogRepository internal constructor(
             AiFeatureId.VOICEOVER,
         )
 
-        /** The features whose cloud side is built: each cloud tool adds its own. */
+        /**
+         * The features whose cloud side is built and has a service to call: each cloud tool adds
+         * its own. Erase (object removal), Upscale, Enhance and image generation called Stability
+         * AI's image API, which closed on 10 December 2026; photo to video and video generation
+         * called Veo, which the Gemini API no longer has. They read as in development until they
+         * are built again on models that are there.
+         */
         val BUILT_CLOUD: Set<AiFeatureId> = setOf(
             AiFeatureId.CAPTIONS,
             AiFeatureId.SPEECH_TO_TEXT,
-            AiFeatureId.OBJECT_REMOVAL,
-            AiFeatureId.UPSCALING,
-            AiFeatureId.IMAGE_ENHANCEMENT,
-            AiFeatureId.IMAGE_GENERATION,
             AiFeatureId.MUSIC_GENERATION,
-            AiFeatureId.PHOTO_TO_VIDEO,
-            AiFeatureId.VIDEO_GENERATION,
             AiFeatureId.AUTO_EDIT,
         )
     }

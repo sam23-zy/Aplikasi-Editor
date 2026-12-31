@@ -362,11 +362,11 @@ private fun PhotoSpec.withDrafts(
 private fun TextClip.asPhotoText() = PhotoText(id = id, text = text, style = style, placement = placement)
 
 /**
- * The photo tools, in a row that scrolls sideways: Crop, Adjust, Filters, Cut out, Retouch, Erase,
- * Upscale, Enhance, Layers, Text, Effects and Border while the photo can be opened, and Info. Text
- * adds words; words already on the photo are taken up from the canvas or the Layers panel. Cut out
- * finds the subject, and Retouch the faces, the first time each is opened; Erase, Upscale and
- * Enhance send the photo to Stability AI.
+ * The photo tools, in a row that scrolls sideways: Crop, Adjust, Filters, Cut out, Retouch, Layers,
+ * Text, Effects and Border while the photo can be opened, and Info. Text adds words; words already
+ * on the photo are taken up from the canvas or the Layers panel. Cut out finds the subject, and
+ * Retouch the faces, the first time each is opened. Erase, Upscale and Enhance are left out: they
+ * sent the photo to Stability AI, whose image API closed on 10 December 2026.
  */
 @Composable
 private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText: () -> Unit) {
@@ -385,9 +385,6 @@ private fun PhotoTools(canEdit: Boolean, onTool: (EditorTool) -> Unit, onAddText
                 PhotoTool(FfIcons.Filters, R.string.editor_tool_filters, "tool_filters") { onTool(EditorTool.FILTERS) }
                 PhotoTool(FfIcons.BackgroundRemove, R.string.editor_tool_cut_out, "tool_cut_out") { onTool(EditorTool.CUT_OUT) }
                 PhotoTool(FfIcons.Portrait, R.string.editor_tool_retouch, "tool_retouch") { onTool(EditorTool.RETOUCH) }
-                PhotoTool(FfIcons.ObjectRemove, R.string.editor_tool_erase, "tool_erase") { onTool(EditorTool.ERASE) }
-                PhotoTool(FfIcons.Upscale, R.string.editor_tool_upscale, "tool_upscale") { onTool(EditorTool.UPSCALE) }
-                PhotoTool(FfIcons.Enhance, R.string.editor_tool_enhance, "tool_enhance") { onTool(EditorTool.ENHANCE) }
                 PhotoTool(FfIcons.Layers, R.string.editor_tool_layers, "tool_layers") { onTool(EditorTool.LAYERS) }
                 PhotoTool(FfIcons.Text, R.string.editor_tool_text, "tool_text", onAddText)
                 PhotoTool(FfIcons.Effects, R.string.editor_tool_effects, "tool_effects") { onTool(EditorTool.EFFECTS) }

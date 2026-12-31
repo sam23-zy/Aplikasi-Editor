@@ -14,14 +14,14 @@ body:
     attributes:
       label: Feature
       description: The AI feature that made the result.
-      placeholder: Image generation
+      placeholder: Music generation
     validations:
       required: true
   - type: input
     id: provider
     attributes:
       label: Provider and model
-      placeholder: Stability AI · Stable Image Core
+      placeholder: Stability AI · Stable Audio 2.5
   - type: input
     id: reason
     attributes:

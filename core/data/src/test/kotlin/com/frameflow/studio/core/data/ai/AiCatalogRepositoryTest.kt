@@ -84,36 +84,21 @@ class AiCatalogRepositoryTest {
     }
 
     @Test
-    fun objectRemovalIsBuiltWithStability() = runTest {
-        assertTrue(AiFeatureId.OBJECT_REMOVAL in AiCatalogRepository.BUILT_CLOUD)
-        keys.value = mapOf(STABILITY to KeyState.SAVED)
+    fun featuresWhoseServicesClosedAreInDevelopmentWhateverKeysAreSaved() = runTest {
+        keys.value = AiProviderId.entries.associateWith { KeyState.SAVED }
 
-        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
+        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first().associateBy { it.id }
 
-        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.OBJECT_REMOVAL))
-        assertEquals(AiPlace.CLOUD, features.single { it.id == AiFeatureId.OBJECT_REMOVAL }.place)
-    }
-
-    @Test
-    fun upscalingAndEnhancementAreBuiltWithStability() = runTest {
-        assertTrue(AiFeatureId.UPSCALING in AiCatalogRepository.BUILT_CLOUD)
-        assertTrue(AiFeatureId.IMAGE_ENHANCEMENT in AiCatalogRepository.BUILT_CLOUD)
-        keys.value = mapOf(STABILITY to KeyState.SAVED)
-
-        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
-
-        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.UPSCALING))
-        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.IMAGE_ENHANCEMENT))
-    }
-
-    @Test
-    fun imageGenerationIsBuiltWithStability() = runTest {
-        assertTrue(AiFeatureId.IMAGE_GENERATION in AiCatalogRepository.BUILT_CLOUD)
-        keys.value = mapOf(STABILITY to KeyState.SAVED)
-
-        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
-
-        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.IMAGE_GENERATION))
+        // Stability AI's image API closed on 10 December 2026, and the Gemini API no longer has Veo.
+        val closed = listOf(
+            AiFeatureId.OBJECT_REMOVAL,
+            AiFeatureId.UPSCALING,
+            AiFeatureId.IMAGE_ENHANCEMENT,
+            AiFeatureId.IMAGE_GENERATION,
+            AiFeatureId.PHOTO_TO_VIDEO,
+            AiFeatureId.VIDEO_GENERATION,
+        )
+        for (id in closed) assertEquals(AiFeatureStatus.IN_DEVELOPMENT, features.getValue(id).status, "$id")
     }
 
     @Test
@@ -124,18 +109,6 @@ class AiCatalogRepositoryTest {
         val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
 
         assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.MUSIC_GENERATION))
-    }
-
-    @Test
-    fun photoToVideoAndVideoGenerationAreBuiltWithGemini() = runTest {
-        assertTrue(AiFeatureId.PHOTO_TO_VIDEO in AiCatalogRepository.BUILT_CLOUD)
-        assertTrue(AiFeatureId.VIDEO_GENERATION in AiCatalogRepository.BUILT_CLOUD)
-        keys.value = mapOf(AiProviderId.GEMINI to KeyState.SAVED)
-
-        val features = catalogue(builtCloud = AiCatalogRepository.BUILT_CLOUD).features.first()
-
-        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.PHOTO_TO_VIDEO))
-        assertEquals(AiFeatureStatus.AVAILABLE, features.status(AiFeatureId.VIDEO_GENERATION))
     }
 
     @Test

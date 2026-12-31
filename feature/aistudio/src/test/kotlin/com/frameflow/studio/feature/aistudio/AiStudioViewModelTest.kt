@@ -35,10 +35,14 @@ class AiStudioViewModelTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         }
 
+    /**
+     * Erase, Upscale, Enhance, image generation, photo to video and video generation read as in
+     * development, because the services they called have closed; music and Auto Edit still need a key.
+     */
     private val builtCounts = mapOf(
         AiFeatureStatus.AVAILABLE to 8,
-        AiFeatureStatus.IN_DEVELOPMENT to 0,
-        AiFeatureStatus.REQUIRES_API to 8,
+        AiFeatureStatus.IN_DEVELOPMENT to 6,
+        AiFeatureStatus.REQUIRES_API to 2,
         AiFeatureStatus.NOT_ON_THIS_PHONE to 0,
     )
 

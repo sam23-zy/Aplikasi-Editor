@@ -89,6 +89,21 @@ class NanoEditorTest {
     }
 
     @Test
+    fun aRefusalAfterAPictureWasReadIsThatPicturesFailureNotThePhones() = runBlocking {
+        // The phone read the first picture, so a refusal of the second is about that picture alone.
+        model.describes += listOf(note("a beach", 8), NanoReply.Failed(NanoError.REFUSES_PICTURES), note("a dog", 7))
+        model.plan = NanoReply.Text("1 0 8", cutShort = false)
+
+        val outcome = editor.edit(nanoInput(listOf(first, second, third)), files(first, second, third)) {}
+
+        assertEquals(NanoOutcome.Plan("1 0 8"), outcome)
+        assertEquals(3, model.pictures.size, "every picture is tried")
+        assertFalse(memory.refusesPictures.first())
+        val plan = model.planPrompts.single()
+        assertTrue("a beach (8)" in plan && "a dog (7)" in plan, plan)
+    }
+
+    @Test
     fun busyStopsTheEdit() = runBlocking {
         model.describes += listOf(note("a beach", 8), NanoReply.Failed(NanoError.BUSY))
 

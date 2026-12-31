@@ -27,6 +27,9 @@ sealed interface NanoOutcome {
  * An edit by Gemini Nano, in two steps (design §6.2): each picture is described alone, then one plan
  * is asked from the notes, trimmed to what the model can read. Only counts and timings are logged
  * (tag FfAutoEdit), never the pictures, the notes, the prompt or the plan.
+ *
+ * A refusal before any picture was read means the phone refuses pictures, and it is remembered
+ * (§9); once one was read, a refusal is that picture's own failure and the others go on.
  */
 class NanoEditor @Inject constructor(
     private val model: NanoModel,
@@ -39,13 +42,17 @@ class NanoEditor @Inject constructor(
         val notes = mutableMapOf<MediaKey, PictureNote>()
         val describe = NanoPrompt.describe()
         val looking = SystemClock.elapsedRealtime()
+        var anyRead = false
         for ((index, key) in pictures.withIndex()) {
             val jpeg = read(files.getValue(key))
             val reply = if (jpeg == null) NanoReply.Failed(NanoError.FAILED) else model.describe(jpeg, describe)
             when (reply) {
-                is NanoReply.Text -> PictureNotes.read(reply.text)?.let { notes[key] = it }
+                is NanoReply.Text -> {
+                    anyRead = true
+                    PictureNotes.read(reply.text)?.let { notes[key] = it }
+                }
                 is NanoReply.Failed -> when (reply.error) {
-                    NanoError.REFUSES_PICTURES -> {
+                    NanoError.REFUSES_PICTURES -> if (!anyRead) {
                         remember()
                         return stopped(reply.error, index, pictures.size)
                     }

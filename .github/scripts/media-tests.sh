@@ -35,6 +35,9 @@ for class in $classes; do
     status=1
     echo "::error title=$name::Device tests failed"
     tail -n 300 "$results/$name.log"
+    # Which test was running, and which processes came and went: another app's noise can fill the lines above.
+    echo "$name, its tests and processes:"
+    grep -h "TestRunner\|ActivityManager" "$results/$name.log" | tail -n 80 || true
   fi
   kill "$logcat" 2>/dev/null || true
   # Lines a test logged to explain itself or to report a measurement, shown whether it passed or not.

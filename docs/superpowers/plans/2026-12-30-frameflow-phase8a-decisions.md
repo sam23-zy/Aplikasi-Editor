@@ -620,3 +620,15 @@ Each ruling comes with what it costs if it proves wrong.
   is the first in which it reached processes as important as the keyboard and the test services
   (oom_score_adj 200). The editor's memory test measured as before: 211,603 to 212,311 kB over its
   five opens on API 36, against 211,921 to 212,399 kB in run 106.
+
+#### Run 108 (main 61d8739, the fix merged)
+
+- Every job passed. On API 26, 34 and 36, the 42 classes and the 18 app tests passed, and none ran
+  a second time. `TemplateDeviceTest#firstVideoTemplateFilledWithTheClipsOpensInTheEditor`, whose
+  process crashed on API 34 in run 104, passed on all three.
+- `preview-latest` holds only `FRAMEFLOW-Studio-1.1.0-build108.apk` (6,809,758 bytes), built from
+  61d8739 and signed with the same key as build 104.
+- On API 36, the low-memory killer ended other processes 39 times during the app tests, this time
+  during other tests (17 times during `AiStudioDeviceTest`, none during the rotation test), and
+  never the test services. The editor's memory test measured 206,004 to 206,905 kB over its five
+  opens there.

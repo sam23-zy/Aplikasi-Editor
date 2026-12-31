@@ -44,11 +44,15 @@ interface PreviewPlayer {
 
     /**
      * The player to show on a surface, null until there is something to play. It is replaced by a
-     * new one when a composition needs a different video graph, so a surface follows this flow.
+     * new one when a composition needs another video graph, as one with layers always does, so a
+     * surface follows this flow.
      */
     val player: StateFlow<Player?>
 
-    /** Plays [composition] from [startUs]; null clears the preview (nothing left to play). */
+    /**
+     * Plays [composition] from [startUs], playing on if the preview was playing; null clears the
+     * preview (nothing left to play).
+     */
     fun setComposition(composition: Composition?, startUs: Long = 0)
 
     /** Silences the preview, or gives it its sound back; a new player keeps the choice. */
@@ -127,11 +131,14 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
         }
         val newShape = composition.sequences.map { it.trackTypes }
         layered = composition.sequences.count { C.TRACK_TYPE_VIDEO in it.trackTypes } > 1
+        val playing = current?.playWhenReady == true
         // Layers take a new player for each composition (see the class).
         val target = if (current != null && newShape == shape && !layered) current else replace(current, layered)
         shape = newShape
         hasComposition = true
         target.setComposition(composition, startUs / 1_000)
+        // A new player plays on, as a kept one does.
+        target.playWhenReady = playing
         target.prepare()
         publish()
     }

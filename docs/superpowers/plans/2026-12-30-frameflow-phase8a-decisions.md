@@ -195,9 +195,9 @@ The plan's own rulings, each applied as given.
 - consent is checked before anything is prepared with gate.refusal(GEMINI, counts = false, AUTO_EDIT) == NeedsConsent, for Gemini only; any other refusal (no key, monthly limit) is left to the runner, whose Failed stage words it with the cloud messages — §10, and one place words each refusal — none.
 - allow() records the consent and runs the request that was waiting (with its `previous`) directly, rather than calling make() again — Try again's request must keep asking for a different version after the dialog — none.
 - the person's own music is made ready before the old result is dropped or `working` set; music that cannot be made leaves the stage as it was (Setup, or the Result, Failed or Interrupted that Try again came from) with MUSIC_FAILED, and nothing is sent — the plan says "stays in Setup"; from Try again there is no Setup to stay in — none.
-- a new run drops the previous answer, its result and the result overrides when it starts, so a restart during Try again shows Interrupted (keeping previous_summary), never the old result — R6: the saved answer is the one being worked on — the old result is gone once Try again starts, as its replacement would make it anyway.
+- a new run drops the previous answer, its result and the result overrides when it starts, so a restart during Try again shows Interrupted (keeping previous_summary), never the old result — R6: the saved answer is the one being worked on — the old result is gone once Try again starts, as its replacement would make it anyway. *(Overturned by the final review (Important 2): Try again now sets the edit shown aside until the new one is built.)*
 - cancel() and confirmLeave() stop Building too, delete an answer that already came, and invalidate a run token so a stopped run's late stages (OkHttp's thread) are ignored — "Cancel stops at once" (§4.4) — none.
-- the AI's track that cannot be made at build time says MUSIC_FAILED (the first time, as EditMaterials reports it), sets musicFailed, and leaves musicTitle null and resultMusic None — Review Focus and §8: the clips keep their sound and the person is told — none.
+- the AI's track that cannot be made at build time says MUSIC_FAILED (the first time, as EditMaterials reports it), sets musicFailed, and leaves musicTitle null and resultMusic None — Review Focus and §8: the clips keep their sound and the person is told — none. *(Overturned in part by the final review (Important 4): when the music fails, every clip's sound now comes back, so no part the AI muted stays silent.)*
 - ResultSummary.musicTitle is the title of the music actually in the built edit (null for none or failed); resultAspect is the AspectChoice of the built canvas (the AI's own choice until overridden); resultMusic is the music in the edit, else None — what the Result's rows show — a canvas ratio outside AspectChoice shows no aspect.
 - onMusicPicked while Result shows becomes the result's music (setResultMusic), otherwise Setup's (setMusic) — the picker can be opened from either — none.
 - after Looking, a readable answer AND a readable engine_used rebuild the result; else `working` shows Interrupted; else Setup, dropping any stale answer — an answer without its engine cannot be read — a stale answer file waits for the cache sweep in the Interrupted case.
@@ -316,6 +316,15 @@ emulator timings, not phone timings.
 - `preview-latest` held only `FRAMEFLOW-Studio-1.1.0-build102.apk` (6,809,014 bytes), and run 102
   was the only run kept.
 
+### Run 103 (648fe94, after the final review's fixes)
+
+- build, the device tests on API 26, 34 and 36, and release-checks all passed, with no class run
+  again. `AutoEditDeviceTest`, `AutoEditInputsDeviceTest`, `AutoEditSoundDeviceTest`,
+  `NanoDeviceTest` and `ReverseDeviceTest` passed on all three, as did
+  `withoutAKeyAutoEditAsksForAi` (10.3, 8.7 and 9.5 s).
+- `preview-latest` held only `FRAMEFLOW-Studio-1.1.0-build103.apk` (6,826,142 bytes), and run 103
+  was the only run kept.
+
 ### Measurements (emulator figures)
 
 | | API 26 | API 34 | API 36 |
@@ -335,3 +344,162 @@ What the figures mean, by arithmetic rather than measurement:
   every picture were square noise. At that size the client's 20,000,000-byte cap refuses the
   request before anything is sent, and the person sees "The file is too large for Google Gemini".
   Phone footage at 16:9 with ordinary detail stays far below that.
+
+## Final review
+
+One fresh review of the whole branch (ec7cc06..0feb544), read-only, in five passes. The most
+capable reviewer model was unavailable (it was refused for want of usage credits before it read
+anything), so the review ran on the next most capable one. Its verdict was "with fixes": nothing
+Critical, 4 Important issues and 12 Minor ones, 4 rulings it would overturn, and 6 questions it
+declined to judge.
+
+Every Important issue was fixed in one pass, and so were two Minor ones re-graded Important by
+their effect on the person. Each fix has a test that failed first, and the whole suite passed
+after each fix.
+
+### Fixed
+
+- **A request Google got could go uncounted** (Important 1). When Cancel, a timeout or a dropped
+  connection came before the answer, the request didn't count against the monthly limit, and
+  "Already sent" showed from the first byte. An Auto Edit request now counts once its last byte
+  has gone to the connection. A refusal takes it back, a request cut off on the way never counts,
+  and "Already sent" shows only once all of it has gone. Tests that failed first:
+  `CloudHttpTest.aRequestCountedWhenSentIsCountedWhenItsAnswerTimesOut` and
+  `aRequestCountedWhenSentIsCountedWhenCancelledAfterSending`,
+  `GeminiEditClientTest.anEditIsCountedOnceSentEvenIfItIsCancelledBeforeTheAnswer`, and
+  `AiEditViewModelTest.stagesShowRealCounts` and
+  `cancelWhileTheRequestIsStillGoingSaysNothingAboutCounting`.
+- **Try again deleted the edit shown before the new one existed** (Important 2). A Try again that
+  was stopped, failed or gave nothing usable lost an edit the person had paid for. Try again now
+  sets the edit aside until the new one is built. A stopped Try again goes back to it, and one
+  that fails offers **Back to your edit**, even after the app was closed. Tests that failed first:
+  six `AiEditViewModelTest` tests (`aTryAgainThatFailsCanGoBackToTheEditItWouldHaveReplaced` and
+  the five beside it) and `AiEditScreenTest.anEditTryAgainSetAsideCanBeShownAgain`.
+- **One picture's refusal locked Gemini Nano out for good** (Important 3). A refusal now counts as
+  the phone's only when no picture has been read yet, as spec §9 says ("found with the first
+  picture"). After that, it is that picture's failure. Test that failed first:
+  `NanoEditorTest.aRefusalAfterAPictureWasReadIsThatPicturesFailureNotThePhones`.
+- **Music that couldn't be made left the parts the AI muted silent** (Important 4). When the music
+  fails, every clip's sound now comes back. Test that failed first:
+  `EditBuilderTest.musicThatFailedToPrepareGivesBackTheSoundTheAiMutedUnderIt`.
+- **A negative seed** (one of the questions the review declined to judge). The Gemini API types
+  the seed as int32 and states no range, so a negative seed is very likely accepted. If it were
+  refused, though, about half of all Gemini Auto Edits would fail, so it is now ruled a finding.
+  The seed is never negative now. Test that failed first:
+  `DefaultEditRunnerTest.theSeedIsNeverNegative`.
+- **Back on an edit not yet saved discarded it without asking** (Minor 7, re-graded Important).
+  The effect is the same as Important 2: a paid edit is lost, here from one edge swipe. Back now
+  asks **Discard this edit?** first. Tests that failed first:
+  `AiEditViewModelTest.leavingAnUnsavedEditAsksFirst` and
+  `leavingWithAnEditTryAgainSetAsideAsksFirst`, and
+  `AiEditScreenTest.leavingAnUnsavedEditAsksFirst` and `systemBackOnAnUnsavedEditAsksFirst`.
+- **The privacy policy said no metadata is ever sent** (the first half of Minor 12, re-graded
+  Important). A policy that misstates what is sent misinforms the person, and Play requires it to
+  be accurate. It now lists what Auto Edit sends about each clip and about the person's music.
+  Tests that failed first: `PrivacyPolicyTest.whatAutoEditSendsAboutEachClipIsListed` and
+  `nothingAutoEditSendsIsCalledNeverSent`.
+
+The whole suite passed after the last fix: 3,226 unit tests in 353 files with none failing, and build-logic's 8. The suite run after the fifth fix had failed
+once, in `NavigationTest.settingsOpensAiProviders`. That was a race in the test, not a fault in the
+app (see the rulings below).
+
+### Rulings on the review
+
+Each ruling comes with what it costs if it proves wrong.
+
+- **The reviewer model.** The review ran on the next most capable model, because the most capable
+  one was unavailable. Cost if wrong: a finding the other model would have caught is missed.
+- **`maxLength` in the answer's schema stays.** The Gemini API's own discovery document says not
+  every JSON Schema feature is supported, and its list of supported keywords leaves out
+  `maxLength`, so the keyword is accepted but not enforced. The checker cuts texts to 40
+  characters and the summary to 200 itself (rule 8). Cost if wrong: every Gemini Make is refused
+  with 400 until the keyword is removed. One real request will show which it is.
+- **`maxOutputTokens` of 32,768 stays.** The runner already sends the smaller of 32,768 and the
+  model's own output limit. Cost if wrong: an answer cut off at the cap reads as unusable.
+- **`responseJsonSchema` stays,** although the discovery document now marks it deprecated in
+  favour of `responseFormat`. Deprecated is not removed, and neither field can be tried here
+  without a key. Temperature is ignored on Gemini 3.6 Flash and newer, so a Try again differs
+  through its new seed and the previous summary in the prompt. Cost if wrong: a later removal of
+  the field breaks Make. Move to `responseFormat` once it can be tried with a real key.
+- **The quality of the AI's edits, and the prompt's wording, stay unjudged.** Only real models on
+  real phones can judge them. Before Play, try a few real edits with a key, and one with Gemini
+  Nano. Cost if wrong: edits that are poor although every check passes.
+- **A request whose connection dropped after the upload is taken as billed,** as the app already
+  tells the person. Cost if wrong: the person's own limit is reached one request early after a
+  Cancel or a timeout, and "Google still counts the request" overstates it.
+- **AICore's download policy stays.** The app shows AICore's own progress, and Cancel works
+  throughout. When the system holds the download back (for Wi-Fi or charging), the step can sit
+  at 0%. Cost if wrong: a person waits on a download they can't speed up.
+- **The 180-second read timeout stays,** as the spec fixes it. With Important 1 fixed, a request
+  that times out is counted. Once a real request has been timed, streaming or a thinking budget
+  is recommended. Cost if wrong: the largest requests time out after Google has billed them.
+- **The reviewer read test code, the fakes, the README and this file only where a finding needed
+  them.** They were written against each task's interfaces, and the whole suite is green. The AI
+  paths are exercised only by fakes and a mock server, which is why one real request is
+  recommended. Cost if wrong: a fake that differs from the real engine hides a bug that only a
+  phone shows.
+- **Task 12's "Nano is asked once each time availability is collected" stays,** although the
+  review would overturn it. Its two effects (the gate waits for every engine check, and Setup
+  keeps offering a Nano that just failed) are deferred minors below, and the fix to Important 3
+  keeps a single odd picture from removing Nano. Cost if wrong: a slower gate, and a Make that
+  fails again at once.
+- **An Auto Edit request counts once its last byte has gone to the connection and been flushed,**
+  not when the answer is read. A connection that drops in that very instant, or a Cancel within
+  microseconds of the last byte, can count a request Google never got. That errs toward the
+  person's monthly limit, which protects their money. Cost if wrong: one request too many in a
+  month's count, in a rare case.
+- **A Try again stopped from Back's "Stop the AI edit?" goes back to the edit it would have
+  replaced,** instead of leaving the screen, and Change settings drops the edit set aside, as it
+  drops a result that is shown. Nothing paid for is lost without a second Back that asks "Discard
+  this edit?". Cost if wrong: leaving after a stopped Try again takes one more Back.
+- **Spec §5.5's "never sent: … metadata" means the file's own details** (location, device, dates
+  and the other tags in the file), not the facts §5.3 sends. The privacy policy now lists those
+  facts. Cost if wrong: none to the person, since the spec's sentence stays as written.
+- **`NavigationTest.settingsOpensAiProviders` raced the screen.** Settings › AI providers draws its
+  rows only after the providers' settings are read from storage, off the main thread, and the
+  test's wait for idle doesn't cover that. Delaying that read by 1.5 s made the test fail the same
+  way. It now waits up to 5 s for the rows, as the same file already does for other data read off
+  the main thread, and it passes with the delay in place. Cost if wrong: none for the app; a read
+  that never comes still fails the test after 5 s.
+
+- **A failed local build was a stale compiler cache, not the code.** The final check's first build
+  failed inside Kotlin's incremental compilation of the Auto Edit module's release build (the
+  compiler's classpath diff named `core.common.Clock`, which hasn't changed since run 102), while
+  the debug build of the same sources compiled and passed every test. Run alone, the compile
+  passed, and the whole build passed when run again. No code changed, and CI builds from clean.
+  Cost if wrong: CI's build fails the same way and shows it.
+
+The review would also have overturned three rulings, and the fixes did so. These rulings no
+longer hold:
+- Task 13's "a new run drops the previous answer" (fixed by Important 2).
+- Task 13's "the clips keep their sound and the person is told", which was true only when every
+  segment was muted (fixed by Important 4).
+- The plan's "REFUSES_PICTURES on any picture: remember" in Task 11 (fixed by Important 3).
+
+### Deferred minors
+
+These are left for later, each as the review found it:
+1. **TooLarge offers a Try again that fails the same way.** After the whole preparing step, it
+   says "The file is too large for Google Gemini API" and offers a Try again that prepares the
+   same inputs. The §5.4 picture budget isn't enforced while preparing. Nothing is sent or
+   counted, and reaching it needs pictures that are all square and noise-like, plus 30 minutes of
+   sound.
+2. **The gate waits for every on-phone engine check,** though only Nano matters, and draws nothing
+   meanwhile. The checks are speech languages, a text-to-speech engine (opened with a 15 s
+   timeout, on every visit) and Play services modules.
+3. **Change settings still offers Nano after a Nano failure** in the same visit, so Make fails
+   again at once.
+4. **Gemini prepares every picture and the sound before it finds out the phone is offline.**
+5. **The "N clips weren't used" note ignores clips the length trim dropped.**
+6. **`cut()` can end an edit on a photo shown for 0.4–0.8 s,** while spec rule 3 says 0.8–6 s.
+7. **Some file work runs on the main thread.** The runner creates and deletes run folders (240 or
+   more files, also on Cancel) and saves the answer there, and the view model reads and deletes
+   answers there.
+8. **The template screen's Looking note still describes the old planner.**
+9. **Two Gemini Nano messages are wrong.** The battery-quota error reads as "busy, try again in a
+   moment", though the quota can last hours, and the picture refusal says "Gemini Nano isn't on
+   this phone".
+10. **A key with no Gemini model that can make edits gets the wrong message.** The person sees "an
+    answer FRAMEFLOW couldn't read" and a Try again.
+11. **The Generative AI item in `docs/play-release.md` leaves out Auto Edit.** It doesn't name Auto
+    Edit's AI-written title, texts and summary, or its Report button.

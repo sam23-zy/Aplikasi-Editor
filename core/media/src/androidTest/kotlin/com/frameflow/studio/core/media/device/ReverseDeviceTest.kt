@@ -24,6 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -39,6 +40,10 @@ class ReverseDeviceTest {
     private val probe = AndroidMediaProbe(context, IdGenerator { "probed" }, Clock.System, Dispatchers.IO)
     private val reverser = MediaCodecReverser(context, MediaLocator(directories), probe, Dispatchers.IO)
     private val steps by lazy { TestMedia.stepsVideo(context) }
+
+    /** A reverse takes seconds; one that never ends shows where it waits (CI runs 101 and 106, API 26). */
+    @get:Rule
+    val hangGuard = HangGuard(limitSeconds = 90)
 
     @Before
     fun startWithNoCopies() {

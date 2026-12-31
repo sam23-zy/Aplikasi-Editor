@@ -295,6 +295,20 @@ class DefaultEditRunnerTest {
     }
 
     @Test
+    fun theSeedIsNeverNegative() {
+        // The API types the seed as int32 with no range given: a seed at or above zero is valid either way.
+        repeat(SEEDS) { bed.server.enqueue(answer("{}")) }
+
+        val seeds = List(SEEDS) {
+            run()
+            sentBody().config().getValue("seed").jsonPrimitive.int
+        }
+
+        assertTrue("seeds $seeds", seeds.all { it >= 0 })
+        assertTrue("a new seed each time", seeds.toSet().size > 1)
+    }
+
+    @Test
     fun theAppLanguageIsNamedInEnglish() {
         appLanguage = "ms"
         bed.server.enqueue(answer("{}"))
@@ -442,5 +456,8 @@ class DefaultEditRunnerTest {
 
     private companion object {
         val FLASH = GeminiModel("models/gemini-3.0-flash", "Gemini 3.0 Flash", 65_536)
+
+        /** Enough requests that a seed drawn from every int would be negative at least once (all but 1 in 16 million). */
+        const val SEEDS = 24
     }
 }

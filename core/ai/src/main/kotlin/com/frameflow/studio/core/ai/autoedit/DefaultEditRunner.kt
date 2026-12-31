@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.first
  * The phone's [EditRunner] (design §5, §6 and §9):
  * - **Gemini:** the gate is asked first and then the model, so a refusal costs no preparing. The
  *   pictures and sound are written into a run folder, and one counted request goes with them, at
- *   temperature 0.9 (1.0 to try again) with a new seed each time.
+ *   temperature 0.9 (1.0 to try again) with a new seed (never negative) each time.
  * - **Gemini Nano:** it is downloaded first when it must be. The pictures are written, without
  *   sound, and [NanoEditor] makes the edit on the phone.
  *
@@ -89,7 +89,8 @@ class DefaultEditRunner @Inject constructor(
                 prompt = EditPrompt.build(input),
                 files = files,
                 temperature = if (request.previous.isNullOrBlank()) TEMPERATURE else TRY_AGAIN_TEMPERATURE,
-                seed = Random.nextInt(),
+                // int32 with no range given: one at or above zero is valid either way.
+                seed = Random.nextInt(0, Int.MAX_VALUE),
                 maxOutputTokens = cap,
             ) { sent, total ->
                 onStage(RunStage.Sending(sent, total))

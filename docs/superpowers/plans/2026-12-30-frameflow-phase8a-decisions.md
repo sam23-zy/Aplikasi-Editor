@@ -191,7 +191,7 @@ The plan's own rulings, each applied as given.
 
 ### Task 13 — The Auto Edit view model
 
-- `sent` turns true only at the first Sending stage, not at Looking — the plan says "Sending or Looking", but design §4.4 and R21 tie the message to a request that left the phone ("Google still counts it"), and Looking is Gemini Nano on the phone, which sends nothing; Working(Building) after a Gemini answer counts as sent — none.
+- `sent` turns true only at the first Sending stage, not at Looking — the plan says "Sending or Looking", but design §4.4 and R21 tie the message to a request that left the phone ("Google still counts it"), and Looking is Gemini Nano on the phone, which sends nothing; Working(Building) after a Gemini answer counts as sent — none. *(Changed by the final review's fix to Important 1: `sent` now turns true only once the whole request has gone, when Sending reaches its total.)*
 - consent is checked before anything is prepared with gate.refusal(GEMINI, counts = false, AUTO_EDIT) == NeedsConsent, for Gemini only; any other refusal (no key, monthly limit) is left to the runner, whose Failed stage words it with the cloud messages — §10, and one place words each refusal — none.
 - allow() records the consent and runs the request that was waiting (with its `previous`) directly, rather than calling make() again — Try again's request must keep asking for a different version after the dialog — none.
 - the person's own music is made ready before the old result is dropped or `working` set; music that cannot be made leaves the stage as it was (Setup, or the Result, Failed or Interrupted that Try again came from) with MUSIC_FAILED, and nothing is sent — the plan says "stays in Setup"; from Try again there is no Setup to stay in — none.
@@ -475,6 +475,9 @@ longer hold:
 - Task 13's "the clips keep their sound and the person is told", which was true only when every
   segment was muted (fixed by Important 4).
 - The plan's "REFUSES_PICTURES on any picture: remember" in Task 11 (fixed by Important 3).
+
+The fix to Important 1 also changed Task 13's ruling that `sent` turns true at the first Sending
+stage: it now turns true once the whole request has gone.
 
 ### Deferred minors
 

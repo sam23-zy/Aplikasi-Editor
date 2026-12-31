@@ -276,3 +276,62 @@ The plan's own rulings, each applied as given.
 - Data safety's cloud bullet adds Auto Edit with Gemini and declares "photos and videos" — Auto Edit's pictures are taken from videos, and Play's category is "Photos and videos" — cost if wrong: a declaration broader than needed for people who never use Auto Edit with Gemini, which Play allows.
 - README's "What Gemini gets" names the numbers in the code (240 pictures in 384 pixels, JPEG 70; mono 16 kHz AAC at 24 kbit/s, 30 minutes in all; Nano 40 pictures in 256 pixels), checked in PicturePlan, DefaultEditRunner, RunInputWriter, ClipSoundWriter and SoundPlan — a document that promises a limit the code doesn't keep is a false promise — cost if wrong: none.
 - the decisions file is generated from the plan's P-table, the ledger's pre-flight rows and every Task N Ruling line, then the CI figures, the final review and the deferred minors are added after CI and the review — the ledger is git-ignored and deleted at the end, so the decisions file is where these calls survive — cost if wrong: none.
+- the CI figures come from two FfDiag lines added to device tests: AutoEditInputsDeviceTest's three 384-pixel pictures of the 640×480 texture video (bytes and milliseconds), and AutoEditSoundDeviceTest's run, whose request body EditRequestBody sizes exactly (with the real prompt from EditPrompt.build) beside the time to prepare its inputs — the plan names AutoEditInputsDeviceTest alone, but core:media can't see core:ai's request body (Task 8 put the run's inputs in core:ai), and CI keeps only warnings from logcat, so the runner's own Info lines never reach the job log; the lines carry counts, bytes and milliseconds only — cost if wrong: none.
+- AutoEditInputsDeviceTest reads the pictures' orientation as ExifInterface reports a missing tag (ORIENTATION_UNDEFINED, 0) instead of expecting null — ExifInterface 1.4.2 adds Orientation, ImageWidth and ImageLength of 0 to every file it reads that lacks them (addDefaultValuesForCompatibility, read in the cached library's bytecode), so null could never pass on any phone; the APP1 count still proves the pictures carry no EXIF or XMP — cost if wrong: none.
+- portraitVideoPictureIsUpright checks the two-colour picture's upright shape (3:4 within a pixel, 320 to 384 pixels tall) instead of exactly 240×320, and the code stays — API 27 and later's getScaledFrameAtTime fills the 384 square with a small frame (288×384 on API 34), while API 26 takes the frame as it is and fitAndRotate never enlarges; only videos under 384 pixels are affected, whose pictures grow by a few KB on API 27 and later with nothing new for the AI to see, and FrameSampler is shared with analysis and the face finder, so changing it at the end of the phase costs more than it saves — cost if wrong: small videos' pictures are a few KB larger than needed.
+- the sound test's bound is both AAC files' priming and last-frame padding (under three 1,024-sample frames at 44.1 kHz plus under three 64 ms frames at 16 kHz: 261,659 µs) instead of the 16 kHz file's alone, and ClipSoundWriter stays — 240 ms is 35 whole 16 kHz frames, which is what 2,048-sample priming in both files gives (arithmetic, not measured), so API 36's decoder hands over the tone's own priming that API 34's did not; the prompt only labels the file "[clip N · sound]" for the keep-or-mute choice, and a start some 0.1 to 0.2 s late is finer than the AI's sense of time — cost if wrong: on API 36 phones the AI hears each clip's sound up to about 0.2 s late, so a segment it starts at a word could begin a moment into it.
+- media-tests.sh also prints a failed class's TestRunner and ActivityManager lines, and ReverseDeviceTest gets no retry and no change — Phase 8A touched nothing on the reverse path (MediaCodecReverser has its own AAC encoder and idle guards; TestMedia uses none of the AAC writers), so the next run shows whether the hang comes back, now with the test that was running named; a retry on a timeout would hide a real hang — cost if wrong: one more CI run if it hangs again.
+
+## CI on emulators
+
+The device tests ran in GitHub Actions on emulators at API 26, 34 and 36. Their timings are
+emulator timings, not phone timings.
+
+### Run 101 (03bb224, the release commit)
+
+- build and release-checks passed. The device tests failed on all three emulators, each time in
+  tests this phase added, and each time on a wrong expectation in the test, not in the app:
+  - `AutoEditInputsDeviceTest` (API 26, 34 and 36): ExifInterface reports a missing Orientation
+    tag as 0, never as null. The test now reads it as undefined, and the count of APP1 segments
+    still proves the pictures carry no EXIF or XMP.
+  - `portraitVideoPictureIsUpright` (API 34 and 36): from API 27 the phone's frame reader fills
+    the 384-pixel square with a small frame (a 240×320 frame came back as 288×384), while API 26
+    keeps its size. The test now checks the upright 3:4 shape inside the square.
+  - `soundIsEncodedAsAdtsAndDecodesBackToTheRightLength` (API 36): the 2 s tone came back 240 ms
+    long against a 192 ms bound, because API 36's decoder also hands over the tone's own encoder
+    priming. The bound now covers both files' priming and padding (261,659 µs).
+- On API 34, Play services' module loader ended the first run of `withoutAKeyAutoEditAsksForAi`
+  inside the app's process ("Module config changed, forcing restart due to module
+  mlkit_subject_segmentation"). It passed when run once more, as Phase 7's rule allows.
+- On API 26, `ReverseDeviceTest`, which this phase did not touch, reached the script's 20-minute
+  limit with no result, and its last 300 log lines were all the Google app's speech errors. The
+  script now also prints a failed class's test and process lines.
+
+### Run 102 (c239bed)
+
+- build, the device tests on API 26, 34 and 36, and release-checks all passed, with no class run
+  again. `AutoEditDeviceTest`, `AutoEditInputsDeviceTest`, `AutoEditSoundDeviceTest` and
+  `NanoDeviceTest` passed on all three, as did `withoutAKeyAutoEditAsksForAi` (6.5, 11.9 and
+  11.8 s) and `ReverseDeviceTest`.
+- `preview-latest` held only `FRAMEFLOW-Studio-1.1.0-build102.apk` (6,809,014 bytes), and run 102
+  was the only run kept.
+
+### Measurements (emulator figures)
+
+| | API 26 | API 34 | API 36 |
+|---|---|---|---|
+| Three 384-pixel pictures of the 640×480 noise texture | 86,091 B (largest 30,006 B) in 535 ms | 88,201 B (30,714 B) in 320 ms | 86,855 B (30,280 B) in 313 ms |
+| A request with one 64×48 photo and 2 s of sound | 17,293 B (picture 305 B, sound 6,369 B), prepared in 128 ms | 17,661 B (779 B, 6,170 B) in 325 ms | 18,721 B (779 B, 6,966 B) in 302 ms |
+| Phase 5A's analysis of 10 s of footage | 6,539 ms | 5,478 ms | 9,552 ms |
+
+Without the pictures and the sound, the prompt, the answer's schema and the JSON around them come
+to 8,393 bytes on all three.
+
+What the figures mean, by arithmetic rather than measurement:
+- Noise is JPEG's worst case. At about 30 KB a picture, 240 pictures are about 7.2 MB, or about
+  9.6 MB if every picture were square.
+- The sound came to 2.8 to 3.1 KB a second, so 30 minutes is 5.0 to 5.6 MB.
+- Base64 adds a third. The worst case is therefore about 17 MB on the wire, and about 20 MB if
+  every picture were square noise. At that size the client's 20,000,000-byte cap refuses the
+  request before anything is sent, and the person sees "The file is too large for Google Gemini".
+  Phone footage at 16:9 with ordinary detail stays far below that.

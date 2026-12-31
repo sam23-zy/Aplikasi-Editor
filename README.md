@@ -74,9 +74,10 @@ that have it. No edit is ever made by rules instead: without either, Auto Edit s
   first.
 - **What Gemini gets** — small pictures from your clips (at most 240, each fitted in 384 pixels and
   drawn again from the video's frames, so no location or other metadata goes with them), each
-  clip's sound as mono 16 kHz AAC (at most 30 minutes in all), your description and choices, and
-  each clip's kind, upright shape, length, frame rate and order. Never file names, dates, places,
-  whole videos or the project. The pictures and sound are written to the app's cache and deleted
+  clip's sound as mono 16 kHz AAC (at most 30 minutes in all), your description and choices, each
+  clip's kind and upright shape (and a video's length, frame rate and whether it has sound), its
+  pick order and place in date order (never the date), and a phone song's length and tempo (never
+  its name). Never file names, dates, places, whole videos or the project. The pictures and sound are written to the app's cache and deleted
   when the request ends, and the key goes only in the request's header.
 - **Consent** — Auto Edit asks its own consent before its first request to Gemini, even when Gemini
   is already allowed for video: Settings › AI providers › Gemini has a switch for each. Each Make or

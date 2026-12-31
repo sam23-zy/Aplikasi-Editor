@@ -77,9 +77,15 @@ Some features use a cloud provider, and only when you ask for them:
 | Stability AI (`api.stability.ai`) | Your photo (with the area you brushed, for Erase, and your description if you give one, for Enhance), or your words | Erase, Upscale and Enhance; image and music generation | [Privacy policy](https://stability.ai/2025-privacy-policy), [Privacy center](https://stability.ai/privacy-center) |
 | Google Gemini API (`generativelanguage.googleapis.com`) | Your words, and the photo if you add one; for Auto Edit, small pictures from your clips (never the whole videos) and their sound, with your description and choices | Video generation and photo to video, with Veo; Auto Edit | [Gemini API terms](https://ai.google.dev/gemini-api/terms), [Google privacy policy](https://policies.google.com/privacy) |
 
-Never sent: file names, dates, places or other metadata, whole videos, or your projects. Auto
-Edit's pictures are drawn again from the video's frames, so no location or other metadata goes
-with them, and its working files are deleted when the request ends.
+For Auto Edit, Gemini also gets a few facts about each clip: its kind (video or photo) and its
+shape (width and height, upright); for a video, its length, its frame rate and whether it has sound;
+and the order you picked it in and its place in date order (never the date itself). For a song from
+your phone it gets the song's length and tempo, never its name, and on Try again its own one-line
+summary of the edit it made before.
+
+Never sent: file names, dates, places, whole videos, or your projects. Auto Edit's pictures are
+drawn again from the video's frames, so no location or other details of the file go with them, and
+its working files are deleted when the request ends.
 
 Each provider handles what it receives under its own terms and policy. Under the Gemini API's
 terms, what you send with a key on its unpaid tier may be used by Google to improve its products

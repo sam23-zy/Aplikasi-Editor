@@ -126,10 +126,12 @@ object EditBuilder {
         val rng = Rng(documentId.hashCode().toLong())
         main = main.copy(clips = main.clips.mapIndexed { index, clip -> styled(clip, placed[index], canvas, edit.look, rng) })
 
-        // Rule 11: with no music, an edit that would be silent keeps its clips' sound.
+        // Rule 11: with no music, an edit that would be silent keeps its clips' sound. Music that
+        // couldn't be made gives back every clip's sound: the AI muted those parts for it.
         fun hasSound(clip: Clip) = assets[clip.assetId]?.let { it.kind == MediaKind.VIDEO && it.hasAudio } == true
         var forcedSound = false
-        if (music == null && main.clips.none { it.volume > 0f && hasSound(it) } && main.clips.any(::hasSound)) {
+        val silent = main.clips.none { it.volume > 0f && hasSound(it) }
+        if (music == null && (request.musicFailed || silent) && main.clips.any { it.volume == 0f && hasSound(it) }) {
             main = main.copy(clips = main.clips.map { if (hasSound(it)) it.copy(volume = 1f) else it })
             forcedSound = true
         }

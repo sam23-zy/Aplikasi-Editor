@@ -183,6 +183,16 @@ class EditBuilderTest {
     }
 
     @Test
+    fun musicThatFailedToPrepareGivesBackTheSoundTheAiMutedUnderIt() {
+        // The AI kept the first clip's sound and muted the second under its music, which couldn't be made.
+        val built = build(edit(seg(1, 0.0, 2.0, sound = true), seg(2, 0.0, 2.0, sound = false), seg(3, 0.0, 2.5, sound = false)), musicFailed = true)
+
+        assertNull(built.audio)
+        assertEquals(listOf(1f, 1f, 0f), built.main.clips.map { it.volume }) // a photo has no sound to give back
+        assertTrue(built.forcedSound)
+    }
+
+    @Test
     fun lengthOverTheAskedIsTrimmedFromTheEnd() {
         val long = EditClips.of(listOf(video(durationUs = 30.s), video(durationUs = 30.s)))
         val thirty = EditChoices(lengthS = 30)

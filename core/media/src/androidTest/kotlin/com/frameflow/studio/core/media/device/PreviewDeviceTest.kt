@@ -263,6 +263,28 @@ class PreviewDeviceTest {
         assertTrue("the edit did not end on blue: ${seen.takeLast(5).map { hex(it.second) }}", seen.isNotEmpty() && isBlue(seen.last().second))
     }
 
+    @Test
+    fun aLayeredPreviewEditedWhilePlayingPlaysOn() {
+        val document = redThenBlue()
+        val preview = start(document)
+        awaitState(preview, "ready") { it.ready }
+        assertTrue("a transition is played as layers", preview.state.value.layered)
+        instrumentation.runOnMainSync { preview.play() }
+        awaitState(preview, "playing") { it.isPlaying && it.positionUs >= 300_000 }
+
+        // As the editor does, the edit plays from where the playhead is.
+        val edited = compositionOf(document.setTransition("c2", Transition(TransitionKind.DISSOLVE, 300_000), nowMillis = 3))
+        val mark = DeviceLog.mark()
+        instrumentation.runOnMainSync {
+            val before = preview.player.value
+            preview.setComposition(edited, startUs = preview.state.value.positionUs)
+            if (preview.player.value !== before) giveSurface(preview)
+        }
+
+        awaitState(preview, "playing after the edit") { it.isPlaying }
+        assertNoDecoderOnAGoneSurface(mark, "edited while playing")
+    }
+
     /**
      * Fails if this process's log after [mark] says a decoder wrote into a surface that was gone: a
      * layer's decoder left running once the picture graph went, which can end the app (CI run 104).

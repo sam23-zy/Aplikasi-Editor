@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -245,6 +246,8 @@ class NavigationTest {
         openSettingsRow("AI providers")
 
         compose.onNode(hasText("AI providers") and isHeading()).assertIsDisplayed()
+        // The providers come from storage, read off the main thread.
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Groq").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Groq").assertIsDisplayed()
         compose.onAllNodes(isTab).assertCountEquals(0)
 

@@ -543,6 +543,15 @@ Each ruling comes with what it costs if it proves wrong.
   preview keeps its player. Cost if wrong: each edit of a project with layers builds a new player
   and picture graph, so the edited preview shows a moment later, and two players exist for a
   moment.
+- **A new player keeps the play intent of the one it replaces.** An edit that comes while a layered
+  preview plays gives it a new player, which plays on from the playhead, as a kept player does.
+  Cost if wrong: none beyond a kept player's: where a kept one-layer player plays on after an
+  edit, a new one does too.
+- **`ReverseDeviceTest` fails a test that runs over 90 s, after logging where each thread is.** On
+  API 26, a test of the class ran into the script's 20-minute limit in runs 101 and 106, and its
+  process logged nothing meanwhile. Why is not known yet; the next hang will show where it waits.
+  A reverse there takes 1 to 6 s. Cost if wrong: a reverse slower than 90 s on a slow emulator
+  fails a test that would have passed.
 
 ### CI
 
@@ -566,3 +575,22 @@ Each ruling comes with what it costs if it proves wrong.
   while waiting for ready after the edit".
 - The other 41 core:media and core:ai classes and the app tests passed on all three, with no
   class run again.
+
+#### Run 106 (96a9087, the fix, and a third test)
+
+- `aLayeredPreviewReleasedWhilePlayingLeavesNoDecoderOnAGoneSurface` and
+  `aLayeredPreviewPlaysAnEditOfItsComposition` passed on API 26, 34 and 36.
+- `aLayeredPreviewEditedWhilePlayingPlaysOn` failed on all three, as it should before its fix:
+  "The preview was not playing after the edit within 10 s: PreviewState(isPlaying=false,
+  positionUs=320000, durationUs=3700000, ready=true, failed=false, layered=true)" on API 26, with
+  positionUs 354000 on API 34 and 334000 on API 36. The new player was ready at the playhead, and
+  paused.
+- Two classes failed for reasons outside the preview. On API 26,
+  `ReverseDeviceTest#sidewaysSourceKeepsItsOrientation` started at 10:21:38 and was still running
+  when the script's 20-minute limit ended the class, as a test of the class did in run 101. On
+  API 36, Google Play services ended `NanoDeviceTest`'s process both times it ran ("Module config
+  changed, forcing restart").
+- The other 40 classes on API 26 and 36, and 41 on API 34, passed, and so did the 18 app tests on
+  each. On API 36, Play services also ended the process of
+  `AiStudioDeviceTest#everyFeatureShowsAStatusAndAnAvailableOneOpens`, which passed when run once
+  more.

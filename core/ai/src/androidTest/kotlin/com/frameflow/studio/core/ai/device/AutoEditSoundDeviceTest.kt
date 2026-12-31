@@ -77,7 +77,9 @@ class AutoEditSoundDeviceTest {
         }
         assertEquals(PcmDecoder.Result.DECODED, result)
         val overUs = frames * 1_000_000 / rate - CLIP_US
-        // ADTS cannot mark the encoder's priming and the last frame's padding: up to three 64 ms frames at 16 kHz.
+        // Each AAC encoder adds priming before the sound and pads its last frame, and not every decoder
+        // takes them off: the tone's own, under three 1,024-sample frames at 44.1 kHz, and the 16 kHz
+        // file's, which ADTS cannot mark at all, under three 64 ms frames.
         assertTrue("decoded $overUs µs past the clip's sound", overUs in -50_000..AAC_FRAMES_US)
         // 24 kbit/s is 6,000 bytes in two seconds.
         assertTrue("about 24 kbit/s: ${bytes.size} bytes", bytes.size in 2_000..12_000)
@@ -154,6 +156,6 @@ class AutoEditSoundDeviceTest {
 
     private companion object {
         const val CLIP_US = 2_000_000L
-        const val AAC_FRAMES_US = 192_000L
+        const val AAC_FRAMES_US = 3 * 64_000L + 3 * 1_024 * 1_000_000L / 44_100
     }
 }

@@ -13,6 +13,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Composition
 import androidx.media3.transformer.CompositionPlayer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -222,6 +223,57 @@ class PreviewDeviceTest {
         assertFalse(preview.state.value.failed)
     }
 
+    @Test
+    fun aLayeredPreviewReleasedWhilePlayingLeavesNoDecoderOnAGoneSurface() {
+        val preview = start(redThenBlue())
+        awaitState(preview, "ready") { it.ready }
+        assertTrue("a transition is played as layers", preview.state.value.layered)
+        instrumentation.runOnMainSync { preview.play() }
+        // Red plays on the bottom layer and the filler on the layer above: two decoders at work.
+        awaitState(preview, "playing") { it.isPlaying && it.positionUs >= 300_000 }
+
+        val mark = DeviceLog.mark()
+        instrumentation.runOnMainSync { preview.release() }
+        player = null
+
+        assertNoDecoderOnAGoneSurface(mark, "released")
+    }
+
+    @Test
+    fun aLayeredPreviewPlaysAnEditOfItsComposition() {
+        val document = redThenBlue()
+        val preview = start(document)
+        awaitState(preview, "ready") { it.ready }
+        assertTrue("a transition is played as layers", preview.state.value.layered)
+
+        // An edit that keeps the layers, handed over as the editor does: the surface follows the player.
+        val edited = compositionOf(document.setTransition("c2", Transition(TransitionKind.DISSOLVE, 300_000), nowMillis = 3))
+        val mark = DeviceLog.mark()
+        instrumentation.runOnMainSync {
+            val before = preview.player.value
+            preview.setComposition(edited)
+            if (preview.player.value !== before) giveSurface(preview)
+        }
+        awaitState(preview, "ready after the edit") { it.ready }
+        assertNoDecoderOnAGoneSurface(mark, "given the edit")
+
+        val seen = playToTheEnd(preview)
+
+        assertFalse(preview.state.value.failed)
+        assertTrue("the edit did not end on blue: ${seen.takeLast(5).map { hex(it.second) }}", seen.isNotEmpty() && isBlue(seen.last().second))
+    }
+
+    /**
+     * Fails if this process's log after [mark] says a decoder wrote into a surface that was gone: a
+     * layer's decoder left running once the picture graph went, which can end the app (CI run 104).
+     */
+    private fun assertNoDecoderOnAGoneSurface(mark: String, what: String) {
+        // The codecs' own threads log a moment after the call that caused it.
+        SystemClock.sleep(LATE_LINES_MS)
+        val gone = DeviceLog.linesAfter(mark).filter { "has been abandoned" in it || "Codec reported err" in it }
+        assertTrue("decoders wrote into a gone surface when the layered preview was $what:\n${gone.take(8).joinToString("\n")}", gone.isEmpty())
+    }
+
     /** Red (2 s) then blue (2 s), blue coming in over red's last half second: 3.5 s in all. */
     private fun redThenBlue(): ProjectDocument {
         val red = TestMedia.solidVideo(context, Color.RED, "red")
@@ -271,7 +323,7 @@ class PreviewDeviceTest {
      * when given, sees every composited frame.
      */
     private fun start(document: ProjectDocument, probe: CompositedColours? = null, surface: Boolean = true): ProjectPreviewPlayer {
-        val built = checkNotNull(DeviceMedia.factory(context).build(document, emptySet()))
+        val built = compositionOf(document)
         val composition = if (probe == null) built else built.withLastVideoEffect(probe)
         lateinit var created: ProjectPreviewPlayer
         instrumentation.runOnMainSync {
@@ -282,6 +334,8 @@ class PreviewDeviceTest {
         player = created
         return created
     }
+
+    private fun compositionOf(document: ProjectDocument): Composition = checkNotNull(DeviceMedia.factory(context).build(document, emptySet()))
 
     /** Gives [preview]'s player the off-screen surface, listening for first frames from then on. Main thread. */
     private fun giveSurface(preview: ProjectPreviewPlayer) {
@@ -308,5 +362,8 @@ class PreviewDeviceTest {
 
         /** How long a ready preview may take to draw its first frame on an emulator's software GPU. */
         const val FIRST_FRAME_MS = 5_000L
+
+        /** How long after a call the device log is read, for what the codecs' threads log late. */
+        const val LATE_LINES_MS = 500L
     }
 }

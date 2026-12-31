@@ -79,7 +79,10 @@ class AutoEditInputsDeviceTest {
         assertEquals(upright.height to upright.width, turned.width to turned.height)
         // Turned a quarter clockwise, the red left half is on top.
         val twoColours = decode(write(TestMedia.sideways(context, TestMedia.twoColourVideo(context)), listOf(500_000L)).values.single())
-        assertEquals(TestMedia.HEIGHT to TestMedia.WIDTH, twoColours.width to twoColours.height)
+        // Upright and in the square: API 27 and later fill the square with a small frame, API 26 keeps its size.
+        val shape = "${twoColours.width}×${twoColours.height}"
+        assertTrue(shape, twoColours.height in TestMedia.WIDTH..SIDE)
+        assertTrue(shape, abs(twoColours.width * TestMedia.WIDTH - twoColours.height * TestMedia.HEIGHT) <= TestMedia.WIDTH)
         assertEquals("red", twoColours.colourAt(0.5f, 0.25f))
         assertEquals("blue", twoColours.colourAt(0.5f, 0.75f))
     }
@@ -147,6 +150,8 @@ class AutoEditInputsDeviceTest {
     private fun assertNoMetadata(file: File) {
         val exif = ExifInterface(file.path)
         for (tag in IDENTIFYING_TAGS) assertNull("$file has $tag", exif.getAttribute(tag))
+        // ExifInterface reads an orientation it does not find as 0 (undefined), never as null.
+        assertEquals("$file is turned by its EXIF", ExifInterface.ORIENTATION_UNDEFINED, exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, -1))
         assertFalse("$file has a place", exif.latLong != null)
         assertEquals("EXIF or XMP segments in $file", 0, app1Segments(file))
     }
@@ -179,7 +184,6 @@ class AutoEditInputsDeviceTest {
             ExifInterface.TAG_MAKE,
             ExifInterface.TAG_MODEL,
             ExifInterface.TAG_SOFTWARE,
-            ExifInterface.TAG_ORIENTATION,
         )
     }
 }

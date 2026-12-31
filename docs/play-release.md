@@ -71,7 +71,9 @@ code of its own.
 3. **Privacy policy URL:**
    `https://github.com/sam23-zy/Aplikasi-Editor/blob/main/docs/privacy-policy.md`.
 4. **App access:** no sign-in is needed. Cloud AI features need the tester's own Groq,
-   Stability AI or Gemini API key; everything else can be tested without one.
+   Stability AI or Gemini API key; everything else can be tested without one. Auto Edit needs a
+   Gemini API key, or a phone with Gemini Nano; without either it says so and offers Connect
+   Gemini, and templates work without AI.
 5. **Ads:** the app has no ads.
 6. **Content rating:** answer the questionnaire for the app's own content, which has none of the
    listed themes, no way for people to talk to or share with each other in the app, and no
@@ -86,6 +88,12 @@ code of its own.
    - foreground service types `dataSync` and `mediaProcessing`: exports that keep running when the
      person leaves the app, with a notification and Cancel;
    - microphone: recording a voice-over in the editor.
+
+   The manifest also has `com.google.android.apps.aicore.service.BIND_SERVICE` and a `<queries>`
+   entry for `com.google.android.aicore`. Both come with ML Kit's GenAI Prompt API
+   (`com.google.mlkit:genai-prompt`), which reaches Gemini Nano through Android's AICore: they let
+   the app find and bind to AICore on phones that have it, for Auto Edit on the phone. If the
+   Console asks about them, that is their purpose.
 10. **Generative AI:** the app makes pictures, music and video. Its in-app report action is
     **Report**, beside each cloud AI result (image, music and video generation, and the Erase,
     Upscale and Enhance tools), which opens a filled-in report.
@@ -98,9 +106,13 @@ code of its own.
   reporting.
 - **Cloud AI with the person's own key:** what the person chooses to send goes from the phone to
   that provider — audio for transcription (Groq), photos for Erase, Upscale, Enhance and Photo to
-  video (Stability AI, Google), and the words of a prompt (Stability AI, Google). Declare these as
-  *collected*: photos, audio (voice or sound recordings), and other user-generated content;
-  processed ephemerally; for app functionality; optional; encrypted in transit; not shared.
+  video (Stability AI, Google), and the words of a prompt (Stability AI, Google). Auto Edit with
+  Gemini sends Google small pictures taken from the person's videos and photos (never the whole
+  videos), their sound, and the person's description and choices, only with the person's own key
+  and after Auto Edit's own consent; Auto Edit with Gemini Nano sends nothing. Declare these as
+  *collected*: photos and videos, audio (voice or sound recordings), and other user-generated
+  content; processed ephemerally; for app functionality; optional; encrypted in transit; not
+  shared. The developer receives none of it.
 - **ML Kit (Google):** the on-device AI library sends Google diagnostics about its own use, such
   as the device model, Android version, app version, performance and error codes — never the
   person's photos, videos or sound. Play counts data an SDK collects as the app's, so declare what

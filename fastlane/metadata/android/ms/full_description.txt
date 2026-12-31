@@ -12,15 +12,16 @@ PENYUNTING FOTO
 • Potong keluar subjek dan perelok wajah pada telefon; padam, besarkan atau pertingkat dengan kunci Stability AI anda sendiri
 
 AUTO EDIT DAN TEMPLAT
-• Auto Edit menjadikan 1 hingga 50 video dan foto satu suntingan siap yang boleh disunting, dipotong mengikut rentak, dalam sebelas gaya, dengan dua belas lagu asli yang dihasilkan pada telefon
+• Auto Edit dibuat oleh AI: Gemini dengan kunci anda sendiri, atau Gemini Nano jika telefon anda menyokongnya, menonton klip anda dan menyuntingnya mengikut muzik
+• Terangkan video yang anda mahu untuk 1 hingga 50 video dan foto, atau biar AI memilih gaya, nisbah, panjang dan muzik: salah satu daripada dua belas lagu asli yang dihasilkan pada telefon, atau lagu anda sendiri. Hasilnya ialah projek biasa yang boleh anda sunting, dan templat berfungsi tanpa AI
 • Tiga puluh templat untuk dipratonton dan diisi dengan media anda sendiri
 • Pengesanan babak, serta pelekat, bentuk, bingkai, latar dan bunyi kami sendiri
 
 AI PADA TELEFON
-• Potongan subjek, perelok wajah, pangkas pintar, sari kata automatik, pertuturan kepada teks, dan suara latar dengan suara telefon sendiri, menggunakan ML Kit Google dan teks kepada pertuturan Android
+• Potongan subjek, perelok wajah, pangkas pintar, sari kata automatik, pertuturan kepada teks, dan suara latar dengan suara telefon sendiri, menggunakan ML Kit Google dan teks kepada pertuturan Android; Auto Edit dengan Gemini Nano jika telefon anda menyokongnya, tanpa menghantar apa-apa
 
 AI AWAN DENGAN KUNCI ANDA SENDIRI
-• Dengan kunci API Groq, Stability AI atau Gemini anda sendiri: sari kata dan pertuturan kepada teks dengan Groq; padam, besarkan, pertingkat, gambar dan muzik dengan Stability AI; video daripada perkataan atau foto dengan Veo Google
+• Dengan kunci API Groq, Stability AI atau Gemini anda sendiri: sari kata dan pertuturan kepada teks dengan Groq; padam, besarkan, pertingkat, gambar dan muzik dengan Stability AI; video daripada perkataan atau foto dengan Veo Google; dan Auto Edit dengan Gemini, yang melihat gambar kecil daripada klip anda dan mendengar bunyinya, tidak sekali-kali video penuh
 • Aplikasi bertanya sebelum permintaan pertama kepada setiap penyedia, menghantar hanya apa yang diperlukan ciri itu, dan boleh berhenti pada had bulanan yang anda tetapkan
 • Laporkan hasil AI awan dari skrin yang menunjukkannya
 

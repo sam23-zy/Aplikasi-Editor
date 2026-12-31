@@ -50,6 +50,25 @@ class StoreListingTest {
         }
     }
 
+    /**
+     * Auto Edit is made by AI: the full description's Auto Edit line, and any line of the change notes
+     * that names Auto Edit, names Gemini with the person's key and Gemini Nano only where the phone
+     * supports it.
+     */
+    @Test
+    fun autoEditLineNamesTheKeyAndNano() {
+        for ((language, supports) in SUPPORTS) {
+            val description = text(language, "full_description.txt").lines().filter { it.startsWith("• Auto Edit") }
+            assertEquals("$language: Auto Edit lines in the full description", 1, description.size)
+            val notes = text(language, "changelogs/default.txt").lines().filter { it.contains("Auto Edit") }
+            for (line in description + notes) {
+                assertTrue("$language: \"$line\" does not name Gemini Nano", line.contains("Gemini Nano"))
+                assertTrue("$language: \"$line\" does not name the person's own key", KEY.getValue(language).containsMatchIn(line))
+                assertTrue("$language: \"$line\" lacks \"$supports\"", line.contains(supports, ignoreCase = true))
+            }
+        }
+    }
+
     @Test
     fun theIconAndFeatureGraphicHavePlaysSizesAndFormats() {
         assertEquals("icon: 512 × 512, RGBA", Png(512, 512, COLOUR_RGBA), png("icon.png"))
@@ -94,6 +113,13 @@ class StoreListingTest {
             "en-US" to "where your phone supports it",
             "ms" to "jika telefon anda menyokongnya",
             "id" to "jika ponsel Anda mendukungnya",
+        )
+
+        /** Gemini with the person's own key, in each language. */
+        val KEY = mapOf(
+            "en-US" to Regex("Gemini with your own key"),
+            "ms" to Regex("Gemini dengan kunci anda sendiri"),
+            "id" to Regex("Gemini dengan kunci Anda sendiri"),
         )
 
         /** A resolution or frame rate some phones cannot make. */

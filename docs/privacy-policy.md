@@ -1,6 +1,6 @@
 # FRAMEFLOW Studio privacy policy
 
-Last updated: 29 December 2026. This policy covers FRAMEFLOW Studio for Android, version 1.0.0 and
+Last updated: 30 December 2026. This policy covers FRAMEFLOW Studio for Android, version 1.0.0 and
 later (package `com.frameflow.studio`).
 
 FRAMEFLOW Studio is a video and photo editor. It has no account, no server of its own, no ads, no
@@ -16,6 +16,9 @@ your projects, not how you use it.
   and deleted with the project.
 - **Thumbnails, filmstrips, waveforms and media analysis:** caches that make the editor fast.
   Settings › Storage shows them and can clear them.
+- **Auto Edit's working files:** the small pictures and sound prepared for one request, deleted
+  when the request ends, and the AI's answer, so the edit can be built again if the app closes
+  before you see it; start-up removes answers older than a day.
 - **Your settings**, your saved templates, colour presets and imported LUTs.
 - **Cloud AI keys** you enter, encrypted on the phone with the Android Keystore, and how many
   requests each provider accepted this month.
@@ -37,6 +40,7 @@ projects and settings can be part of your device backup; caches and your keys ar
 | Foreground service (`FOREGROUND_SERVICE`, with the `dataSync` and `mediaProcessing` types) | Keeping an export running when you leave the app. |
 | Storage on Android 8 and 9 (`WRITE_EXTERNAL_STORAGE`, up to Android 9 only) | Saving exports and voiceovers into Movies, Pictures and Music. |
 | Internet and network state (`INTERNET`, `ACCESS_NETWORK_STATE`) | Sending a cloud AI request to the provider you allowed, and saying so when the phone is offline. |
+| Gemini Nano (`com.google.android.apps.aicore.service.BIND_SERVICE`) | Reaching Gemini Nano through Android's AICore, on phones that have it, so Auto Edit can run on the phone. It comes with Google's ML Kit GenAI library. |
 
 You can take back any of these in Android's settings at any time; the features that need it then
 ask again.
@@ -51,6 +55,10 @@ send your photos, videos or sound anywhere; it may send Google anonymous perform
 about itself, as described in
 [ML Kit's data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
 
+On phones that have it, Auto Edit can also be made by Gemini Nano, Google's model that runs on the
+phone, through Android's AICore and ML Kit's GenAI library. Your pictures and descriptions then stay
+on the phone: nothing is sent, and no request is counted.
+
 ## Cloud AI
 
 Some features use a cloud provider, and only when you ask for them:
@@ -58,15 +66,20 @@ Some features use a cloud provider, and only when you ask for them:
 - **With your own key.** You create a key with the provider and enter it in Settings › AI providers.
   Your use of the provider is between you and the provider, under its terms.
 - **After you allow it.** Before the first request to each provider, the app says what will be sent
-  and where, and sends nothing until you allow it. You can take that back in Settings › AI
-  providers.
+  and where, and sends nothing until you allow it. Auto Edit asks again before its own first
+  request to Gemini, because it sends more than Gemini's video features do. You can take either
+  back in Settings › AI providers.
 - **Only what the feature needs**, sent straight from your phone to the provider's own address:
 
 | Provider | What is sent | For | Its policies |
 |---|---|---|---|
 | Groq (`api.groq.com`) | The sound of your clips or file, in pieces of up to 10 minutes | Auto captions and speech to text | [Privacy policy](https://groq.com/privacy-policy), [Your data in GroqCloud](https://console.groq.com/docs/your-data) |
 | Stability AI (`api.stability.ai`) | Your photo (with the area you brushed, for Erase, and your description if you give one, for Enhance), or your words | Erase, Upscale and Enhance; image and music generation | [Privacy policy](https://stability.ai/2025-privacy-policy), [Privacy center](https://stability.ai/privacy-center) |
-| Google Gemini API (`generativelanguage.googleapis.com`) | Your words, and the photo if you add one | Video generation and photo to video, with Veo | [Gemini API terms](https://ai.google.dev/gemini-api/terms), [Google privacy policy](https://policies.google.com/privacy) |
+| Google Gemini API (`generativelanguage.googleapis.com`) | Your words, and the photo if you add one; for Auto Edit, small pictures from your clips (never the whole videos) and their sound, with your description and choices | Video generation and photo to video, with Veo; Auto Edit | [Gemini API terms](https://ai.google.dev/gemini-api/terms), [Google privacy policy](https://policies.google.com/privacy) |
+
+Never sent: file names, dates, places or other metadata, whole videos, or your projects. Auto
+Edit's pictures are drawn again from the video's frames, so no location or other metadata goes
+with them, and its working files are deleted when the request ends.
 
 Each provider handles what it receives under its own terms and policy. Under the Gemini API's
 terms, what you send with a key on its unpaid tier may be used by Google to improve its products

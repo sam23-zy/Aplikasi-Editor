@@ -12,15 +12,16 @@ EDITOR FOTO
 • Potong subjek dan percantik wajah di ponsel; hapus, perbesar, atau tingkatkan dengan kunci Stability AI milik Anda sendiri
 
 AUTO EDIT DAN TEMPLATE
-• Auto Edit mengubah 1 hingga 50 video dan foto menjadi hasil edit jadi yang tetap dapat diedit, dipotong mengikuti ketukan, dalam sebelas gaya, dengan dua belas lagu orisinal yang dibuat di ponsel
+• Auto Edit dibuat oleh AI: Gemini dengan kunci Anda sendiri, atau Gemini Nano jika ponsel Anda mendukungnya, menonton klip Anda dan mengeditnya mengikuti musik
+• Jelaskan video yang Anda inginkan untuk 1 hingga 50 video dan foto, atau biarkan AI memilih gaya, rasio aspek, durasi, dan musik: salah satu dari dua belas lagu orisinal yang dibuat di ponsel, atau lagu Anda sendiri. Hasilnya adalah proyek biasa yang dapat Anda edit, dan template berfungsi tanpa AI
 • Tiga puluh template untuk dipratinjau dan diisi dengan media Anda sendiri
 • Deteksi adegan, serta stiker, bentuk, bingkai, latar, dan suara buatan kami sendiri
 
 AI DI PONSEL
-• Potongan subjek, percantik wajah, potong pintar, teks terjemahan otomatis, ucapan ke teks, dan sulih suara dengan suara ponsel sendiri, menggunakan ML Kit Google dan teks ke ucapan Android
+• Potongan subjek, percantik wajah, potong pintar, teks terjemahan otomatis, ucapan ke teks, dan sulih suara dengan suara ponsel sendiri, menggunakan ML Kit Google dan teks ke ucapan Android; Auto Edit dengan Gemini Nano jika ponsel Anda mendukungnya, tanpa mengirim apa pun
 
 AI CLOUD DENGAN KUNCI ANDA SENDIRI
-• Dengan kunci API Groq, Stability AI, atau Gemini milik Anda sendiri: teks terjemahan dan ucapan ke teks dengan Groq; hapus, perbesar, tingkatkan, gambar, dan musik dengan Stability AI; video dari kata-kata atau foto dengan Veo Google
+• Dengan kunci API Groq, Stability AI, atau Gemini milik Anda sendiri: teks terjemahan dan ucapan ke teks dengan Groq; hapus, perbesar, tingkatkan, gambar, dan musik dengan Stability AI; video dari kata-kata atau foto dengan Veo Google; dan Auto Edit dengan Gemini, yang melihat gambar kecil dari klip Anda dan mendengar suaranya, tidak pernah video utuh
 • Aplikasi bertanya sebelum permintaan pertama ke setiap penyedia, hanya mengirim yang dibutuhkan fitur itu, dan dapat berhenti pada batas bulanan yang Anda tetapkan
 • Laporkan hasil AI cloud dari layar yang menampilkannya
 

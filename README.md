@@ -1,6 +1,7 @@
 # FRAMEFLOW Studio
 
-An Android video and photo editor, built in phases. This repository holds **Phases 1 to 7**: the
+An Android video and photo editor, built in phases. This repository holds **Phases 1 to 7 and Part A
+of Phase 8**: the
 foundation every later phase builds on — projects you can create, keep
 and resume, a custom gallery, and an honest view of what is still to come — the core video editor:
 a zoomable timeline under a large preview, with trim, split, speed, volume, crop, rotate, flip,
@@ -17,7 +18,8 @@ voiceovers, with Google's ML Kit and the phone's own voices — and cloud AI wit
 for captions and speech to text, Stability AI to erase, upscale and enhance photos and to make
 pictures and music, and Google's Veo for video — and, in Phase 7, version 1.0.0: faster start-up
 and previews, tests on Android 8, 14 and 16 on every push, fixes, and what Google Play needs to
-publish it.
+publish it — and, in Phase 8 Part A, version 1.1.0: Auto Edit made entirely by AI, with Gemini and
+your own key, or Gemini Nano on phones that have it.
 
 ## Install the preview APK
 
@@ -28,7 +30,7 @@ builds are not kept, and each successful build removes the older runs from the A
 
 1. On an Android phone (Android 8.0 or newer), open
    [preview-latest](https://github.com/sam23-zy/Aplikasi-Editor/releases/tag/preview-latest) and
-   download its `.apk` (named like `FRAMEFLOW-Studio-1.0.0-build<number>.apk`).
+   download its `.apk` (named like `FRAMEFLOW-Studio-1.1.0-build<number>.apk`).
 2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 3. Open **FRAMEFLOW Preview**.
 
@@ -44,6 +46,59 @@ sentiasa memegang build terbaru, dan muat turun fail `.apk`nya. Buka fail itu, b
 apl tidak dikenali jika diminta, kemudian buka **FRAMEFLOW Preview**. Setiap build baharu dipasang
 menggantikan build sebelumnya. Hanya satu keluaran disimpan: setiap push menggantikan APK di
 `preview-latest`, dan setiap build yang berjaya memadam run lama daripada senarai Actions.
+
+## What Phase 8 (Part A) contains: AI Auto Edit, 1.1.0
+
+Auto Edit is now made entirely by AI: Gemini, with your own Gemini API key, or Gemini Nano on phones
+that have it. No edit is ever made by rules instead: without either, Auto Edit says so.
+
+- **Getting there** — Home's Auto Edit tool and AI Studio's Auto Edit row first look at which AI is
+  there. With one, the gallery opens for 1 to 50 videos and photos; without, a sheet says "Auto Edit
+  needs AI", and **Connect Gemini** opens Settings › AI providers at Gemini's key.
+- **Setup** — describe the video you want (up to 300 characters, or nothing), then the **AI**
+  (Gemini, with its model's name, or On this phone (Gemini Nano)), the **Style** (AI chooses, or one
+  of the eleven styles, as an instruction to the AI), the **Aspect**, the **Length** (AI chooses,
+  from 5 seconds to 3 minutes, or 15 s, 30 s, 45 s, 1 min, 1 min 30 s or 3 min) and the **Music**
+  (AI chooses one of the twelve tracks or none, or your own pick: a track, a song from the phone, or
+  none). The line under **Make with AI** says what goes where.
+- **Working** — only real progress: the pictures and sound prepared ("37 of 120"), then the bytes
+  sent to Gemini, or the pictures Gemini Nano has looked at; then "The AI is editing…" with the time
+  so far, and "Building your edit…". **Cancel** stops at once.
+- **Result** — the edit plays in place, with its length, how many moments from how many clips,
+  which AI made it, the AI's own one-line summary and what it chose. **Aspect** and **Music** change
+  without asking the AI again. **Try again** asks for a clearly different version, **Change
+  settings** goes back to Setup, **Edit** and **Export** save it as an ordinary project where
+  everything stays editable, and **Report** reports what the AI wrote.
+- **What Gemini gets** — small pictures from your clips (at most 240, each fitted in 384 pixels and
+  drawn again from the video's frames, so no location or other metadata goes with them), each
+  clip's sound as mono 16 kHz AAC (at most 30 minutes in all), your description and choices, and
+  each clip's kind, upright shape, length, frame rate and order. Never file names, dates, places,
+  whole videos or the project. The pictures and sound are written to the app's cache and deleted
+  when the request ends, and the key goes only in the request's header.
+- **Consent** — Auto Edit asks its own consent before its first request to Gemini, even when Gemini
+  is already allowed for video: Settings › AI providers › Gemini has a switch for each. Each Make or
+  Try again counts as one request towards the monthly limit.
+- **Gemini Nano** — on phones that have it, Auto Edit runs on the phone: it describes the pictures
+  one at a time (up to 40, or one for each item when there are more), then plans the edit from those
+  descriptions. It hears no sound, says so on the result, and sends nothing. Settings › AI on this
+  phone has a Gemini Nano row with its status and Download.
+- **The model** — Settings › AI providers › Gemini › **Model for Auto Edit** lists the models your
+  key can use, and starts with the newest Flash model. Reading the list is never counted.
+- **Checked, then built on the phone** — the AI's answer is checked rule by rule (clips, times,
+  speeds, repeats, length, never silent) and built into an ordinary project, cut to the music's
+  beat. An answer with nothing usable left says so and offers Try again. If the app closes after
+  the answer arrived, the edit is built again from it without a new request; before, Auto Edit says
+  it was interrupted. Nothing is ever sent again on its own.
+- **Templates** work without AI, as before. The rule-based planner and its options (Transitions,
+  Intensity, Original sound, Order, Title and Shuffle) are gone.
+- **Checked on real media** — on the emulator in CI: the pictures and sound written for a request,
+  with the request's size and the time to prepare it (as emulator figures); a portrait video stored
+  on its side giving upright pictures; an edit built from a fixed answer, exported and played;
+  Gemini Nano reported as not on the emulator; and, with no key, Auto Edit asking for AI from Home
+  and from AI Studio.
+
+Not yet: choosing in Settings which AI each feature uses (Phase 8 Part B), and choosing a project's
+aspect, resolution, frame rate and more before editing (Phase 8 Part C).
 
 ## What Phase 7 contains: 1.0.0
 
@@ -90,7 +145,7 @@ the app talks only to these three hosts:
 |---|---|---|
 | Groq | `api.groq.com` | Auto captions and speech to text (Whisper large v3 turbo, or large v3) |
 | Stability AI | `api.stability.ai` | Erase, Upscale and Enhance in the photo editor; image generation; music generation |
-| Google Gemini API | `generativelanguage.googleapis.com` | Photo to video and video generation (Veo) |
+| Google Gemini API | `generativelanguage.googleapis.com` | Photo to video and video generation (Veo); Auto Edit (from Phase 8 Part A) |
 
 - **Your keys** — enter each key in **Settings › AI providers**. It is encrypted with a key that
   lives in the Android Keystore and cannot leave it, kept in a file that is never backed up, and
@@ -224,6 +279,9 @@ Not yet: AI processing (Phase 6); the performance and compatibility pass and the
 (Phase 7).
 
 ## What Phase 5 (Part A) contains
+
+Phase 8 Part A replaced this Auto Edit with one made by AI. Its styles, music, analysis and Scenes
+stay; the planner and the options below that only it used are gone.
 
 - **Auto Edit** — Home's Auto Edit tool, or AI Studio's Auto Edit row, opens the gallery for 1 to 50
   videos and photos. **Next** looks through them ("Looking through your media · 4 of 12", with real
@@ -453,10 +511,10 @@ number and commit, which Settings › About shows.
 
 ## Release
 
-FRAMEFLOW Studio 1.0.0 is a video and photo editor with a multitrack timeline, colour, text,
-transitions, overlays, keyframes, effects, Auto Edit, templates, AI on the phone and cloud AI with
-your own keys. Everything Google Play needs is in this repository, except the upload key and its
-passwords, which only the owner holds.
+FRAMEFLOW Studio 1.1.0 is a video and photo editor with a multitrack timeline, colour, text,
+transitions, overlays, keyframes, effects, Auto Edit made by AI, templates, AI on the phone and
+cloud AI with your own keys. Everything Google Play needs is in this repository, except the upload
+key and its passwords, which only the owner holds.
 
 - **The signed bundle** — in Actions, run the workflow by hand with **Build the signed Play
   bundle** ticked. It needs four repository secrets (the upload keystore in base64, its password,
@@ -466,7 +524,7 @@ passwords, which only the owner holds.
   push. To sign on your own computer, put `storeFile`, `storePassword`, `keyAlias` and
   `keyPassword` in a `keystore.properties` at the repository's root (git ignores it) and run
   `./gradlew :app:bundleRelease`.
-- **The version** — `versionName` is 1.0.0; `versionCode` is the CI run number, so each upload
+- **The version** — `versionName` is 1.1.0; `versionCode` is the CI run number, so each upload
   is higher than the last.
 - **The store listing** — `fastlane/metadata/android/` holds the title, short and full
   description and the change notes in `en-US`, `ms` and `id`; `en-US/images` holds the icon, the
@@ -491,17 +549,31 @@ passwords, which only the owner holds.
 | `app` | The application: navigation, dependency injection, startup |
 | `core:model` | The project document and its rules (pure Kotlin) |
 | `core:common` | Shared utilities (pure Kotlin) |
-| `core:autoedit` | Auto Edit's maths (pure Kotlin): frame measurements, shot changes and scene cuts, the beat tracker, the music composer and synthesizer, the styles and the planner; the thirty templates, the template builder and the turning of a project into a template |
+| `core:autoedit` | Auto Edit's maths (pure Kotlin): frame measurements, shot changes and scene cuts, the beat tracker, the music composer and synthesizer, and the styles; AI Auto Edit's choices, picture and sound plans, prompt and schema, the reading and checking of answers and the building of the project; the thirty templates, the template builder and the turning of a project into a template |
 | `core:designsystem` | Theme, type, icons and components |
 | `core:ui` | Shared media and project thumbnails, the voice controls the editor and AI Studio share, the cloud controls the screens share, and the Report sheet for AI results |
 | `core:database` | The Room index of projects |
 | `core:datastore` | Saved settings |
 | `core:data` | Project storage, autosave, recovery, storage usage, the font library, saved templates and the template catalogue, and AI Studio's catalogue |
 | `core:media` | MediaStore, media probing, thumbnails and filmstrip frames, the render plan and the editing composition (layers, transitions, the sound mix, titles and captions), colour (GPU shader, LUTs, looks), the photo renderer, text drawing, waveforms, built-in sounds, voice recording, the media a project owns, overlays with keyframed placement, effect shaders, chroma key and masks, freeze stills and reversed copies, media analysis and its cache, the scene finder, the built-in music library and music beats, the app's own pictures (stickers, shapes, backgrounds, frames and template placeholders) and the canvas colour, the bundled fonts, cut-outs and retouching in the photo renderer, video and photo export, saving to the gallery and to Music, encoder capabilities |
-| `core:ai` | The AI that runs on the phone: ML Kit's subject segmentation, face detection and speech recognition (through Google Play services), the phone's text-to-speech, the engines' states, and their pure logic: caption cues and transcripts, 16 kHz sound windows, the smart-crop path, cut-out masks and face shapes; and the cloud AI used with the person's own keys: the Groq, Stability AI and Gemini API clients, the key vault, consent, monthly limits and the app-wide cloud jobs |
+| `core:ai` | The AI that runs on the phone: ML Kit's subject segmentation, face detection and speech recognition (through Google Play services), the phone's text-to-speech, the engines' states, and their pure logic: caption cues and transcripts, 16 kHz sound windows, the smart-crop path, cut-out masks and face shapes; and the cloud AI used with the person's own keys: the Groq, Stability AI and Gemini API clients, the key vault, consent, monthly limits and the app-wide cloud jobs; and AI Auto Edit: Gemini's edit client and model choice, Gemini Nano, the answers' cache and the runner |
 | `core:testing` | Fakes and rules for tests |
 | `feature:*` | Screens: `home`, `gallery` (with the Music picker), `projects`, `editor` (timeline lanes, photo editor, tools, crop, colour, layers, audio, text, captions, transitions, overlays, keyframes, transform, effects, freeze and reverse, Replace, Save as template, stickers, shapes, frames and backgrounds, Cut out, Retouch, Smart crop, Auto captions and Voiceover), `export` (export choices, progress, Compress, the background export), `autoedit` (the Auto Edit screen and its option sheets; the template and template result screens), `aistudio` (the four statuses, Speech to text, Voiceover, and image, music and video generation), `templates` (the Templates tab: categories, posters and My templates), `settings` (with AI on this phone and AI providers) |
 | `baselineprofile` | The Baseline Profile generator, the start-up benchmark and the minified journey, through UI Automator |
+
+Packages added in Phase 8 Part A:
+
+| Package | Holds |
+| --- | --- |
+| `core.autoedit.ai` | AI Auto Edit without Android: the choices and clips, the picture and sound plans, the prompt, building blocks and answer schema, reading Gemini's JSON and Gemini Nano's lines, checking the answer, and building the project from it |
+| `core.ai.autoedit` | Which AIs Auto Edit can use, writing a request's pictures and sound, the cache of answers, and the runner that ties Gemini or Gemini Nano to the screen |
+| `core.ai.nano` | Gemini Nano through ML Kit's GenAI Prompt API: its state, download, picture notes, plan and errors |
+| `core.media.autoedit` | Small JPEG pictures drawn again from a clip's frames, upright |
+
+Also new: in `core.ai.cloud`, Gemini's Auto Edit client, its streamed request body and its model
+list and choice; in `core.media.audio`, AAC in ADTS frames for a clip's sound; in
+`feature.autoedit`, the gate before the gallery, the "needs AI" sheet and the Setup, Working and
+Result screens.
 
 Packages added in Phase 7:
 
@@ -553,7 +625,7 @@ Packages added in Phase 5 Part A:
 | `core.autoedit.music.synth` | The streaming synthesizer: oscillators, filters, instruments, reverb, delay and the limiter |
 | `core.autoedit.plan` | The styles, options and intensity, and the planner that writes a project |
 | `core.media.analysis` | Frame sampling, the analyzer and its cache, and the scene finder |
-| `feature.autoedit` | The Auto Edit screen, its preview and its option sheets |
+| `feature.autoedit` | The Auto Edit screen, its preview and its option sheets (replaced in Phase 8 Part A) |
 
 Packages added in Phase 4 Part B:
 
@@ -577,5 +649,6 @@ A's plan and decisions are the `phase4a` ones, Part B's the `phase4b` ones), Pha
 `2026-12-24-frameflow-phase5*` files (Part A's plan and decisions are the `phase5a` ones, Part B's the
 `phase5b` ones), Phase 6 in the `2026-12-24-frameflow-phase6*` and `2026-12-25-frameflow-phase6b*`
 files (one design; Part A's plan and decisions are the `phase6a` ones, Part B's the `phase6b` ones),
-and Phase 7 in the `2026-12-28-frameflow-phase7*` files. The owner's product brief is
+Phase 7 in the `2026-12-28-frameflow-phase7*` files, and Phase 8 Part A in the
+`2026-12-30-frameflow-phase8a*` files. The owner's product brief is
 [`2026-12-21-frameflow-product-brief.md`](docs/superpowers/specs/2026-12-21-frameflow-product-brief.md).

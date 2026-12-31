@@ -88,6 +88,8 @@ data class AiEditUiState(
     val confirmingLeave: Boolean = false,
     /** Try again set the result aside: Back to your edit shows it again, as it was. */
     val keptEdit: Boolean = false,
+    /** "Discard this edit?" is open. */
+    val confirmingDiscard: Boolean = false,
     val result: ResultSummary? = null,
     val resultAspect: AspectChoice? = null,
     val resultMusic: MusicChoice? = null,

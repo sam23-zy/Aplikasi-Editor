@@ -291,12 +291,17 @@ internal class AiEditViewModel @AssistedInject constructor(
         rebuildResult()
     }
 
-    /** Back: while the AI works it asks first ("Stop the AI edit?"); otherwise the screen is left. */
+    /**
+     * Back: while the AI works it asks first ("Stop the AI edit?"), and with an edit not yet saved,
+     * shown or set aside by Try again, it asks "Discard this edit?"; otherwise the screen is left.
+     * The screen leaves once an edit is saved, so a result still shown is never saved.
+     */
     fun back() {
-        if (_uiState.value.stage is AiEditStage.Working) {
-            _uiState.update { it.copy(confirmingLeave = true) }
-        } else {
-            _effects.trySend(AiEditEffect.Leave)
+        val state = _uiState.value
+        when {
+            state.stage is AiEditStage.Working -> _uiState.update { it.copy(confirmingLeave = true) }
+            state.stage == AiEditStage.Result || state.keptEdit -> _uiState.update { it.copy(confirmingDiscard = true) }
+            else -> _effects.trySend(AiEditEffect.Leave)
         }
     }
 
@@ -308,6 +313,18 @@ internal class AiEditViewModel @AssistedInject constructor(
         val backToEdit = _uiState.value.stage is AiEditStage.Working && stop()
         _uiState.update { it.copy(confirmingLeave = false) }
         if (!backToEdit) _effects.trySend(AiEditEffect.Leave)
+    }
+
+    /** "Discard this edit?" answered Discard: the screen is left, and the edit with it. */
+    fun confirmDiscard() {
+        if (!_uiState.value.confirmingDiscard) return
+        _uiState.update { it.copy(confirmingDiscard = false) }
+        _effects.trySend(AiEditEffect.Leave)
+    }
+
+    /** "Discard this edit?" answered Cancel: the edit stays. */
+    fun keepEdit() {
+        _uiState.update { it.copy(confirmingDiscard = false) }
     }
 
     /** "Stop the AI edit?" answered Keep going. */

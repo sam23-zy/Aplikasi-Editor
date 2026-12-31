@@ -70,7 +70,8 @@ that have it. No edit is ever made by rules instead: without either, Auto Edit s
   edit shown until the new one is built: a Try again that is stopped, fails or gives nothing usable
   offers **Back to your edit**, even after the app closed. **Change settings** goes back to Setup,
   **Edit** and **Export** save it as an ordinary project where everything stays editable, and
-  **Report** reports what the AI wrote.
+  **Report** reports what the AI wrote. Back on an edit not yet saved asks **Discard this edit?**
+  first.
 - **What Gemini gets** — small pictures from your clips (at most 240, each fitted in 384 pixels and
   drawn again from the video's frames, so no location or other metadata goes with them), each
   clip's sound as mono 16 kHz AAC (at most 30 minutes in all), your description and choices, and

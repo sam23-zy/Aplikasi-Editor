@@ -897,17 +897,53 @@ class AiEditViewModelTest {
     }
 
     @Test
-    fun leavingSetupOrTheResultIsAtOnce() = runTest {
+    fun leavingSetupOrAFailureWithNoEditIsAtOnce() = runTest {
         val viewModel = viewModel()
 
         viewModel.effects.test {
             viewModel.back()
             assertEquals(AiEditEffect.Leave, awaitItem())
-            viewModel.made()
+            runner.result = RunResult.Failed(RunFailure.Cloud(CloudError.NoInternet))
+            viewModel.make()
             viewModel.back()
             assertEquals(AiEditEffect.Leave, awaitItem())
         }
         assertFalse(viewModel.uiState.value.confirmingLeave)
+        assertFalse(viewModel.uiState.value.confirmingDiscard)
+    }
+
+    @Test
+    fun leavingAnUnsavedEditAsksFirst() = runTest {
+        val viewModel = viewModel()
+        viewModel.made()
+
+        viewModel.effects.test {
+            viewModel.back()
+            assertTrue(viewModel.uiState.value.confirmingDiscard)
+            viewModel.keepEdit()
+            expectNoEvents()
+            assertFalse(viewModel.uiState.value.confirmingDiscard)
+            assertEquals(AiEditStage.Result, viewModel.uiState.value.stage)
+
+            viewModel.back()
+            viewModel.confirmDiscard()
+            assertEquals(AiEditEffect.Leave, awaitItem())
+        }
+        assertFalse(viewModel.uiState.value.confirmingDiscard)
+    }
+
+    @Test
+    fun leavingWithAnEditTryAgainSetAsideAsksFirst() = runTest {
+        val viewModel = viewModel()
+        viewModel.made()
+        runner.result = RunResult.Failed(RunFailure.Cloud(CloudError.NoInternet))
+        viewModel.tryAgain()
+
+        viewModel.effects.test {
+            viewModel.back()
+            expectNoEvents()
+        }
+        assertTrue(viewModel.uiState.value.confirmingDiscard)
     }
 
     @Test

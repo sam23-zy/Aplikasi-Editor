@@ -93,6 +93,9 @@
     <string name="auto_edit_stop_title">Hentikan edit AI?</string>
     <string name="auto_edit_stop">Hentikan</string>
     <string name="auto_edit_keep_going">Lanjutkan</string>
+    <string name="auto_edit_discard_title">Buang edit ini?</string>
+    <string name="auto_edit_discard_message">Edit ini belum disimpan: Edit atau Ekspor menyimpannya sebagai proyek.</string>
+    <string name="auto_edit_discard">Buang</string>
 
     <string name="auto_edit_result_line">%1$s · %2$s %3$s · %4$s</string>
     <plurals name="auto_edit_moments">

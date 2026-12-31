@@ -79,6 +79,8 @@ class AiEditScreenTest {
         tryAgain = { calls += "try again" },
         changeSettings = { calls += "change settings" },
         backToEdit = { calls += "back to edit" },
+        confirmDiscard = { calls += "confirm discard" },
+        keepEdit = { calls += "keep edit" },
         setResultAspect = { calls += "result aspect $it" },
         setResultMusic = { calls += "result music $it" },
         togglePlay = { calls += "play" },
@@ -497,6 +499,41 @@ class AiEditScreenTest {
 
         state = setup()
         compose.runOnIdle { assertFalse(dispatcher.hasEnabledCallbacks(), "elsewhere Back leaves as usual") }
+    }
+
+    @Test
+    fun leavingAnUnsavedEditAsksFirst() {
+        show(result())
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(listOf("back"), calls)
+
+        state = result().copy(confirmingDiscard = true)
+        compose.onNodeWithText("Discard this edit?").assertIsDisplayed()
+        compose.onNode(hasText("It isn't saved yet: Edit or Export saves it as a project.") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(hasText("Discard") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(listOf("back", "keep edit", "confirm discard"), calls)
+    }
+
+    @Test
+    fun systemBackOnAnUnsavedEditAsksFirst() {
+        lateinit var dispatcher: OnBackPressedDispatcher
+        state = result()
+        compose.setContent {
+            dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            FrameflowTheme {
+                AiEditContent(state = state, player = null, actions = actions, clock = Clock { NOW })
+            }
+        }
+
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        state = setup().copy(stage = AiEditStage.Failed(RunFailure.Unusable), keptEdit = true)
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        assertEquals(listOf("back", "back"), calls)
+
+        state = setup().copy(stage = AiEditStage.Failed(RunFailure.Unusable))
+        compose.runOnIdle { assertFalse(dispatcher.hasEnabledCallbacks(), "with no edit, Back leaves as usual") }
     }
 
     @Test

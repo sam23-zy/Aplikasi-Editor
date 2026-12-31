@@ -95,6 +95,9 @@
     <string name="auto_edit_stop_title">Stop the AI edit?</string>
     <string name="auto_edit_stop">Stop</string>
     <string name="auto_edit_keep_going">Keep going</string>
+    <string name="auto_edit_discard_title">Discard this edit?</string>
+    <string name="auto_edit_discard_message">It isn\'t saved yet: Edit or Export saves it as a project.</string>
+    <string name="auto_edit_discard">Discard</string>
 
     <string name="auto_edit_result_line">%1$s · %2$s %3$s · %4$s</string>
     <plurals name="auto_edit_moments">

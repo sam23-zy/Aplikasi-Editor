@@ -56,6 +56,8 @@ internal data class AiEditActions(
     val tryAgain: () -> Unit,
     val changeSettings: () -> Unit,
     val backToEdit: () -> Unit,
+    val confirmDiscard: () -> Unit,
+    val keepEdit: () -> Unit,
     val setResultAspect: (AspectChoice) -> Unit,
     val setResultMusic: (MusicChoice) -> Unit,
     val togglePlay: () -> Unit,
@@ -128,6 +130,8 @@ internal fun AiEditScreen(
             tryAgain = viewModel::tryAgain,
             changeSettings = viewModel::changeSettings,
             backToEdit = viewModel::backToEdit,
+            confirmDiscard = viewModel::confirmDiscard,
+            keepEdit = viewModel::keepEdit,
             setResultAspect = viewModel::setResultAspect,
             setResultMusic = viewModel::setResultMusic,
             togglePlay = viewModel::togglePlay,
@@ -149,8 +153,9 @@ internal fun AiEditScreen(
  */
 @Composable
 internal fun AiEditContent(state: AiEditUiState, player: Player?, actions: AiEditActions, clock: Clock = Clock.System) {
-    // Leaving while the AI works asks first (design §4.4).
-    BackHandler(enabled = state.stage is AiEditStage.Working, onBack = actions.back)
+    // Leaving while the AI works asks first (design §4.4), and so does leaving an edit not yet saved.
+    val asksFirst = state.stage is AiEditStage.Working || state.stage == AiEditStage.Result || state.keptEdit
+    BackHandler(enabled = asksFirst, onBack = actions.back)
     Column(
         Modifier
             .fillMaxSize()
@@ -210,6 +215,17 @@ internal fun AiEditContent(state: AiEditUiState, player: Player?, actions: AiEdi
             onConfirm = actions.confirmLeave,
             onDismiss = actions.stay,
             message = if (sent) stringResource(R.string.auto_edit_already_sent) else null,
+            destructive = true,
+        )
+    }
+    if (state.confirmingDiscard) {
+        FfConfirmDialog(
+            title = stringResource(R.string.auto_edit_discard_title),
+            confirmLabel = stringResource(R.string.auto_edit_discard),
+            dismissLabel = stringResource(R.string.auto_edit_cancel),
+            onConfirm = actions.confirmDiscard,
+            onDismiss = actions.keepEdit,
+            message = stringResource(R.string.auto_edit_discard_message),
             destructive = true,
         )
     }

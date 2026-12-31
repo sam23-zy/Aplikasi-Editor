@@ -74,9 +74,15 @@ fun interface PreviewPlayerFactory {
  * A composition player keeps the video graph it was built with, and cannot take a sequence away
  * from it, so a new one is made whenever the sequences change shape (their track types, in
  * order): one input's graph for a single picture layer, Media3's multiple-input graph for layers.
- * Each player leaves a few lines in the log (tag FfPreview), never one for each edit: when it is
- * made and goes, the size of the surface it is given, when it is first ready and first draws, and
- * why it fails; enough to tell a stage that stays black apart without a debugger.
+ * A player for layers is made for each composition, too: without video pre-warming (see
+ * [builder]), Media3 1.11.1 lets the picture graph go with the first sequence's video renderer
+ * whenever the player lets its sequences go, and never makes it again, so a second composition
+ * would play on a graph that is gone.
+ *
+ * Each player leaves a few lines in the log (tag FfPreview): when it is made and goes, the size of
+ * the surface it is given, when it is first ready and first draws, and why it fails; never one for
+ * each edit of a single picture layer. Enough to tell a stage that stays black apart without a
+ * debugger.
  */
 @OptIn(UnstableApi::class, ExperimentalApi::class)
 class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
@@ -121,7 +127,8 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
         }
         val newShape = composition.sequences.map { it.trackTypes }
         layered = composition.sequences.count { C.TRACK_TYPE_VIDEO in it.trackTypes } > 1
-        val target = if (current != null && newShape == shape) current else replace(current, layered)
+        // Layers take a new player for each composition (see the class).
+        val target = if (current != null && newShape == shape && !layered) current else replace(current, layered)
         shape = newShape
         hasComposition = true
         target.setComposition(composition, startUs / 1_000)
@@ -174,8 +181,16 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
         return created
     }
 
+    /**
+     * Lets [player] go, its sequences stopped first. Media3 1.11.1 releases a player's sequences one
+     * by one, and without video pre-warming (layers) the first one's video renderer takes the shared
+     * picture graph with it while a later sequence's decoder is still writing into the graph's
+     * surface: that decoder fails, and its buffers can be freed while they are being filled, which
+     * ends the app (CI run 104). Stopping releases every decoder first, while the graph is there.
+     */
     private fun dispose(player: CompositionPlayer) {
         player.removeListener(listener)
+        player.stop()
         player.release()
     }
 
@@ -237,7 +252,7 @@ class ProjectPreviewPlayer(context: Context) : PreviewPlayer {
         /**
          * A player for one shape of composition: Media3's defaults for one picture layer; for
          * layers, the multiple-input graph and no video pre-warming, without which a layer stops
-         * at its first change of clip.
+         * at its first change of clip (and with which a player plays one composition only).
          */
         fun builder(context: Context, layered: Boolean): CompositionPlayer.Builder =
             CompositionPlayer.Builder(context).apply {

@@ -22,7 +22,8 @@ import okhttp3.Request
 /**
  * Google's Gemini API for AI Auto Edit, with the person's own key: the models the key may use,
  * and one request that sends the pictures and sound with the prompt and gives back the answer's
- * text. Only the request itself is counted, and it asks for Auto Edit's own consent.
+ * text. Only the request itself is counted, as soon as all of it has gone, because Google counts
+ * it from then whether or not its answer comes back; it asks for Auto Edit's own consent.
  */
 @Singleton
 class GeminiEditClient @Inject constructor(private val http: CloudHttp) {
@@ -54,7 +55,7 @@ class GeminiEditClient @Inject constructor(private val http: CloudHttp) {
             Log.i(TAG, "edit request: ${body.contentLength()} B, over $MAX_BODY_BYTES B, not sent")
             return CloudOutcome.Failed(CloudError.TooLarge)
         }
-        val reply = http.send(AiProviderId.GEMINI, counts = true, use = CloudUse.AUTO_EDIT, readTimeoutMillis = READ_TIMEOUT_MS) { key ->
+        val reply = http.send(AiProviderId.GEMINI, counts = true, use = CloudUse.AUTO_EDIT, readTimeoutMillis = READ_TIMEOUT_MS, countWhenSent = true) { key ->
             Request.Builder()
                 .url(http.url(AiProviderId.GEMINI, "${GeminiVideoClient.VERSION}/$model:generateContent"))
                 .keyed(AiProviderId.GEMINI, key)

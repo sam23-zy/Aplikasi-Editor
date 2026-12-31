@@ -158,9 +158,10 @@ the app talks only to these three hosts:
   to which host, that the provider's terms apply and that it uses your credits, and asks you to
   **Allow and continue**. The choice is kept per provider, and **Allowed to send** in AI providers
   takes it back.
-- **Monthly limits** — each provider counts the requests it accepted this month. Set a limit (Off,
-  10, 25, 50, 100 or 250 a month): at the limit a request is refused before anything is sent, with
-  a message that says where to change it.
+- **Monthly limits** — each provider counts the requests it accepted this month; an Auto Edit
+  request counts as soon as all of it has gone to Google, which counts it from then even if you
+  stop or its answer never arrives. Set a limit (Off, 10, 25, 50, 100 or 250 a month): at the limit
+  a request is refused before anything is sent, with a message that says where to change it.
 - **Captions and speech to text with Groq** — the editor's **Auto captions** and AI Studio's
   **Speech to text** can **Listen with** Groq instead of the phone, in the same languages or with
   **Detect language**.

@@ -22,7 +22,7 @@ sealed interface AiEditStage {
     /** The person chooses what the AI makes. */
     data object Setup : AiEditStage
 
-    /** The AI is at [step]; [sent] once the request has gone to Google, which then counts it. */
+    /** The AI is at [step]; [sent] once the request's last byte has gone to Google, which then counts it. */
     data class Working(val step: WorkStep, val sent: Boolean) : AiEditStage
 
     data object Result : AiEditStage

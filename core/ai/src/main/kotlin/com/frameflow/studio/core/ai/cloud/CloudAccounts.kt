@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * Consent, monthly limits and requests counted, per provider, in the `ai_cloud` file. Consent is
  * kept per use (a provider's features, and Auto Edit on its own); the limit and the count are one
  * per provider, whatever the use. A month is the calendar month in the phone's time zone; a
- * request counts once the provider accepts it.
+ * request counts once the provider accepts it, or, for Auto Edit, once it has gone to the provider.
  */
 @Singleton
 class CloudAccounts internal constructor(
@@ -102,13 +102,25 @@ class CloudAccounts internal constructor(
         store.edit { it[GROQ_MODEL] = model.name }
     }
 
-    /** One more request the provider accepted this month; a new month starts again at one. */
-    suspend fun recordRequest(provider: AiProviderId) {
+    /**
+     * One more request the provider accepted, or that has gone to it, this month; a new month
+     * starts again at one. Gives the month it was counted in.
+     */
+    suspend fun recordRequest(provider: AiProviderId): String {
         val month = currentMonth()
         store.edit { prefs ->
             val used = usedIn(prefs, provider, month)
             prefs[monthKey(provider)] = month
             prefs[countKey(provider)] = used + 1
+        }
+        return month
+    }
+
+    /** Takes back a request counted in [month] that the provider then refused; a later month's count is left as it is. */
+    suspend fun forgetRequest(provider: AiProviderId, month: String) {
+        store.edit { prefs ->
+            val used = usedIn(prefs, provider, month)
+            if (used > 0) prefs[countKey(provider)] = used - 1
         }
     }
 

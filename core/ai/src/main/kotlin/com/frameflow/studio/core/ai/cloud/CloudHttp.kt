@@ -10,16 +10,22 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.runBlocking
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody
 import okio.Buffer
+import okio.BufferedSink
 import okio.buffer
 import okio.sink
 
@@ -49,7 +55,8 @@ fun Request.Builder.keyed(provider: AiProviderId, key: String): Request.Builder 
  * The one way the app talks to a provider. Before anything is sent it checks the network, the
  * key, consent, the monthly limit (for a request that [counts]) and that the request goes to the
  * provider's own host. Every failure becomes one [CloudError]; a request that counts is counted
- * once the provider accepts it. Redirects are never followed, except by [download].
+ * once the provider accepts it, or, when it is counted as sent, once its last byte has gone (a
+ * refusal then takes it back). Redirects are never followed, except by [download].
  */
 @Singleton
 class CloudHttp internal constructor(
@@ -80,19 +87,25 @@ class CloudHttp internal constructor(
     /**
      * Sends the request [build] makes with the key, for [use]. With [readTimeoutMillis], this one
      * request may wait that long between bytes of the answer; the shared client is unchanged.
+     *
+     * With [countWhenSent], a request that [counts] is counted as soon as its whole body has been
+     * written, because the provider counts it from then even if no answer ever comes (Cancel, a
+     * timeout, a dropped connection, the app closing); it is not counted again when answered, and a
+     * refusal that does come back takes it back.
      */
     suspend fun send(
         provider: AiProviderId,
         counts: Boolean,
         use: CloudUse = CloudUse.GENERAL,
         readTimeoutMillis: Long? = null,
+        countWhenSent: Boolean = false,
         build: (key: String) -> Request,
     ): CloudReply =
-        call(provider, counts, use, readTimeoutMillis, build) { response -> okReply(response, readUpTo(response.body, BODY_MAX) ?: throw AnswerTooLarge(), null) }
+        call(provider, counts, countWhenSent, use, readTimeoutMillis, build) { response -> okReply(response, readUpTo(response.body, BODY_MAX) ?: throw AnswerTooLarge(), null) }
 
     /** Like [send], but a 2xx body that is not JSON is streamed into [target]. */
     suspend fun sendToFile(provider: AiProviderId, counts: Boolean, target: File, build: (key: String) -> Request): CloudReply =
-        call(provider, counts, CloudUse.GENERAL, null, build) { response ->
+        call(provider, counts, countWhenSent = false, CloudUse.GENERAL, null, build) { response ->
             if (isJson(response.body)) {
                 okReply(response, readUpTo(response.body, BODY_MAX) ?: throw AnswerTooLarge(), null)
             } else {
@@ -155,6 +168,7 @@ class CloudHttp internal constructor(
     private suspend fun call(
         provider: AiProviderId,
         counts: Boolean,
+        countWhenSent: Boolean,
         use: CloudUse,
         readTimeoutMillis: Long?,
         build: (key: String) -> Request,
@@ -167,8 +181,16 @@ class CloudHttp internal constructor(
             KeyRead.Missing -> return CloudReply.Failed(CloudError.NoKey)
             KeyRead.Unreadable -> return CloudReply.Failed(CloudError.EnterKeyAgain)
         }
-        val request = build(key)
-        if (!hosts.isOwnHost(provider, request.url)) return CloudReply.Failed(CloudError.UnexpectedAnswer)
+        val built = build(key)
+        if (!hosts.isOwnHost(provider, built.url)) return CloudReply.Failed(CloudError.UnexpectedAnswer)
+        // The month a request counted as sent was counted in, once its last byte has gone.
+        val sentIn = AtomicReference<String?>(null)
+        val body = built.body
+        val request = if (counts && countWhenSent && accounts != null && body != null) {
+            built.newBuilder().method(built.method, WhenSent(body) { sentIn.set(runBlocking { accounts.recordRequest(provider) }) }).build()
+        } else {
+            built
+        }
         val caller = readTimeoutMillis?.let { client.newBuilder().readTimeout(it, TimeUnit.MILLISECONDS).build() } ?: client
         val step = try {
             caller.newCall(request).await { response -> if (response.isSuccessful) Step.Answer(onOk(response)) else refused(response) }
@@ -179,11 +201,42 @@ class CloudHttp internal constructor(
         }
         return when (step) {
             is Step.Answer -> {
-                if (counts) accounts?.recordRequest(provider)
+                if (counts && sentIn.get() == null) accounts?.recordRequest(provider)
                 step.reply
             }
-            is Step.Refused -> CloudReply.Failed(step.error(provider))
+            is Step.Refused -> {
+                // The provider answered that it would not do it: a request counted as sent is taken back.
+                sentIn.get()?.let { month -> accounts?.forgetRequest(provider, month) }
+                CloudReply.Failed(step.error(provider))
+            }
             else -> CloudReply.Failed(CloudError.UnexpectedAnswer)
+        }
+    }
+
+    /**
+     * [body] as it is, telling [onSent] once, on OkHttp's thread, when all of it has been written
+     * and flushed. A body cut off on the way (Cancel, a dropped connection) never tells it.
+     */
+    private class WhenSent(private val body: RequestBody, private val onSent: () -> Unit) : RequestBody() {
+        private val told = AtomicBoolean(false)
+
+        override fun contentType(): MediaType? = body.contentType()
+
+        override fun contentLength(): Long = body.contentLength()
+
+        override fun isOneShot(): Boolean = body.isOneShot()
+
+        override fun isDuplex(): Boolean = body.isDuplex()
+
+        override fun writeTo(sink: BufferedSink) {
+            body.writeTo(sink)
+            sink.flush()
+            if (!told.compareAndSet(false, true)) return
+            try {
+                onSent()
+            } catch (e: IOException) {
+                // A count that couldn't be kept never fails a request that has gone.
+            }
         }
     }
 

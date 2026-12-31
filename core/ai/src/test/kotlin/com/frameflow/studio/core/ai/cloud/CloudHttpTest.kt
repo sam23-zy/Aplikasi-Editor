@@ -12,6 +12,7 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +24,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -169,6 +174,70 @@ class CloudHttpTest {
         http.send(GROQ, true) { get("b", it) }
         http.send(GROQ, false) { get("c", it) }
         assertEquals(1, accounts.accounts.first().getValue(GROQ).usedThisMonth)
+    }
+
+    private fun post(key: String) = Request.Builder().url(http.url(GEMINI, "edit")).keyed(GEMINI, key)
+        .post("""{"parts":[]}""".toRequestBody("application/json".toMediaType())).build()
+
+    private suspend fun used(provider: AiProviderId): Int = accounts.accounts.first().getValue(provider).usedThisMonth
+
+    @Test
+    fun aRequestCountedWhenSentIsCountedWhenItsAnswerTimesOut() = runBlocking<Unit> {
+        server.enqueue(ok("{}").newBuilder().headersDelay(2, TimeUnit.SECONDS).build())
+        assertEquals(CloudReply.Failed(CloudError.TimedOut), quickHttp.send(GEMINI, counts = true, countWhenSent = true) { post(it) })
+        assertEquals(1, used(GEMINI))
+    }
+
+    @Test
+    fun aRequestCountedWhenSentIsCountedWhenCancelledAfterSending() = runBlocking<Unit> {
+        server.enqueue(ok("{}").newBuilder().headersDelay(5, TimeUnit.SECONDS).build())
+        val job = launch(Dispatchers.IO) { http.send(GEMINI, counts = true, countWhenSent = true) { post(it) } }
+        server.takeRequest() // the whole request has arrived
+        job.cancelAndJoin()
+        assertEquals(1, used(GEMINI))
+    }
+
+    @Test
+    fun aRequestCountedWhenSentIsCountedOnceWhenAnswered() = runBlocking<Unit> {
+        server.enqueue(ok("{}"))
+        assertTrue(http.send(GEMINI, counts = true, countWhenSent = true) { post(it) } is CloudReply.Ok)
+        assertEquals(1, used(GEMINI))
+    }
+
+    @Test
+    fun aRefusalTakesBackARequestCountedWhenSent() = runBlocking<Unit> {
+        server.enqueue(MockResponse.Builder().code(503).build())
+        server.enqueue(MockResponse.Builder().code(429).build())
+        http.send(GEMINI, counts = true, countWhenSent = true) { post(it) }
+        http.send(GEMINI, counts = true, countWhenSent = true) { post(it) }
+        assertEquals(0, used(GEMINI))
+    }
+
+    @Test
+    fun aRequestCancelledWhileItsBodyIsWrittenIsNotCounted() = runBlocking<Unit> {
+        server.enqueue(ok("{}"))
+        val writing = CompletableDeferred<Unit>()
+        val release = java.util.concurrent.CountDownLatch(1)
+        val slow = object : RequestBody() {
+            override fun contentType() = "application/json".toMediaType()
+
+            override fun writeTo(sink: BufferedSink) {
+                sink.writeUtf8("{\"parts\":")
+                sink.flush()
+                writing.complete(Unit)
+                release.await()
+                sink.writeUtf8("[]}")
+            }
+        }
+        val job = launch(Dispatchers.IO) {
+            http.send(GEMINI, counts = true, countWhenSent = true) { key -> Request.Builder().url(http.url(GEMINI, "edit")).keyed(GEMINI, key).post(slow).build() }
+        }
+        writing.await()
+        job.cancel()
+        delay(300) // the call is cancelled before the body's last bytes go
+        release.countDown()
+        job.join()
+        assertEquals(0, used(GEMINI))
     }
 
     @Test

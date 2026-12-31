@@ -228,7 +228,7 @@ internal class AiEditViewModel @AssistedInject constructor(
         _uiState.update { it.copy(asking = false) }
     }
 
-    /** Stops the AI at once and goes back to Setup; a request already sent is still counted by Google. */
+    /** Stops the AI at once and goes back to Setup; a request that has all gone is still counted by Google. */
     fun cancel() {
         val working = _uiState.value.stage as? AiEditStage.Working ?: return
         stop()
@@ -411,8 +411,10 @@ internal class AiEditViewModel @AssistedInject constructor(
             if (runToken !== token || working == null || working.step !is WorkStep.Run) {
                 state
             } else {
-                // Only Gemini's request leaves the phone; Gemini Nano's steps never count as sent.
-                state.copy(stage = AiEditStage.Working(WorkStep.Run(stage), sent = working.sent || stage is RunStage.Sending))
+                // Only Gemini's request leaves the phone, and Google counts it once its last byte has
+                // gone; Gemini Nano's steps never count as sent.
+                val allGone = stage is RunStage.Sending && stage.total > 0 && stage.sent >= stage.total
+                state.copy(stage = AiEditStage.Working(WorkStep.Run(stage), sent = working.sent || allGone))
             }
         }
     }

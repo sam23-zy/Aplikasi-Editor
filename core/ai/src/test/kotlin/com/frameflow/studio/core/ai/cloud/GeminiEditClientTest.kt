@@ -12,6 +12,10 @@ import com.frameflow.studio.core.model.ai.CloudUse
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.Base64
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -235,6 +239,19 @@ class GeminiEditClientTest {
         bed.accounts.takeBack(AiProviderId.GEMINI, CloudUse.AUTO_EDIT)
         assertEquals(CloudOutcome.Failed(CloudError.NeedsConsent), edit())
         assertEquals(1, bed.server.requestCount)
+        assertEquals(1, bed.used(AiProviderId.GEMINI))
+    }
+
+    @Test
+    fun anEditIsCountedOnceSentEvenIfItIsCancelledBeforeTheAnswer() = runBlocking<Unit> {
+        // Google counts the request from the moment it has it, answered or not.
+        bed.server.enqueue(answer("{}").newBuilder().headersDelay(5, TimeUnit.SECONDS).build())
+        val job = launch(Dispatchers.IO) {
+            gemini.edit("models/gemini-x-flash", prompt, files, temperature = 0.9f, seed = 42, onSent = { _, _ -> })
+        }
+        bed.server.takeRequest()
+        job.cancelAndJoin()
+
         assertEquals(1, bed.used(AiProviderId.GEMINI))
     }
 

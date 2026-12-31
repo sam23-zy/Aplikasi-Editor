@@ -377,15 +377,22 @@ class AiEditViewModelTest {
         val viewModel = viewModel()
         val seen = mutableListOf<AiEditStage>()
         runner.afterEach = { seen += viewModel.uiState.value.stage }
-        runner.stages = listOf(RunStage.Preparing(37, 120), RunStage.Sending(3_100_000, 8_400_000), RunStage.Thinking(4_000))
+        runner.stages = listOf(
+            RunStage.Preparing(37, 120),
+            RunStage.Sending(3_100_000, 8_400_000),
+            RunStage.Sending(8_400_000, 8_400_000),
+            RunStage.Thinking(4_000),
+        )
         runner.hold = CompletableDeferred()
 
         viewModel.made()
 
+        // The request counts as sent once its last byte has gone, when Google counts it.
         assertEquals(
             listOf<AiEditStage>(
                 AiEditStage.Working(WorkStep.Run(RunStage.Preparing(37, 120)), sent = false),
-                AiEditStage.Working(WorkStep.Run(RunStage.Sending(3_100_000, 8_400_000)), sent = true),
+                AiEditStage.Working(WorkStep.Run(RunStage.Sending(3_100_000, 8_400_000)), sent = false),
+                AiEditStage.Working(WorkStep.Run(RunStage.Sending(8_400_000, 8_400_000)), sent = true),
                 AiEditStage.Working(WorkStep.Run(RunStage.Thinking(4_000)), sent = true),
             ),
             seen,
@@ -475,9 +482,23 @@ class AiEditViewModelTest {
     }
 
     @Test
-    fun cancelAfterSendingSaysGoogleStillCountsIt() = runTest {
+    fun cancelWhileTheRequestIsStillGoingSaysNothingAboutCounting() = runTest {
         val viewModel = viewModel()
         runner.stages = listOf(RunStage.Preparing(120, 120), RunStage.Sending(1_000, 8_400_000))
+        runner.hold = CompletableDeferred()
+        viewModel.made()
+
+        viewModel.effects.test {
+            viewModel.cancel()
+            expectNoEvents()
+        }
+        assertEquals(AiEditStage.Setup, viewModel.uiState.value.stage)
+    }
+
+    @Test
+    fun cancelAfterSendingSaysGoogleStillCountsIt() = runTest {
+        val viewModel = viewModel()
+        runner.stages = listOf(RunStage.Preparing(120, 120), RunStage.Sending(1_000, 8_400_000), RunStage.Sending(8_400_000, 8_400_000))
         runner.hold = CompletableDeferred()
         viewModel.made()
 
